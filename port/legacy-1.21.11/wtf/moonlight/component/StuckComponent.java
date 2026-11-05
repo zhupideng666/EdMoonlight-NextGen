@@ -1,0 +1,95 @@
+package wtf.moonlight.component;
+
+import com.cubk.EventTarget;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import org.joml.Vector2f;
+import wtf.moonlight.events.packet.PacketEvent;
+import wtf.moonlight.events.player.UpdateEvent;
+import wtf.moonlight.util.misc.InstanceAccess;
+import wtf.moonlight.util.packet.PacketUtils;
+import wtf.moonlight.util.player.RotationUtil;
+
+public final class StuckComponent implements InstanceAccess {
+   private static double x;
+   private static double y;
+   private static double z;
+   private static double motionX;
+   private static double motionY;
+   private static double motionZ;
+   private static boolean onGround;
+   public static Vector2f rotation;
+   private static boolean onStuck = false;
+   private static boolean stateChange = false;
+
+   @EventTarget
+   public void onPacket(PacketEvent event) {
+      if (event.getPacket() instanceof ClientboundPlayerPositionPacket playerPosLook) {
+         x = playerPosLook.change().position().x;
+         y = playerPosLook.change().position().y;
+         z = playerPosLook.change().position().z;
+         setStuck(false, false);
+      }
+
+      if (event.getPacket() instanceof ClientboundSetEntityMotionPacket velocity && mc.player != null && velocity.getId() == mc.player.getId()) {
+         setStuck(false, true);
+      }
+
+      if (onStuck) {
+         if (event.getPacket() instanceof ServerboundUseItemOnPacket || event.getPacket() instanceof ServerboundUseItemPacket) {
+            Vector2f current = new Vector2f(RotationUtil.serverRotation[0], RotationUtil.serverRotation[1]);
+            float f = mc.options.sensitivity().get().floatValue() + 0.2F;
+            float gcd = f * f * f * 1.2F;
+            current.x = current.x - current.x % gcd;
+            current.y = current.y - current.y % gcd;
+            if (rotation != null && rotation.equals(current)) {
+               return;
+            }
+
+            rotation = current;
+            PacketUtils.sendPacketNoEvent(new ServerboundMovePlayerPacket.Rot(current.x, current.y, onGround, mc.player.horizontalCollision));
+         }
+
+         if (event.getPacket() instanceof ServerboundMovePlayerPacket) {
+            event.setCancelled(true);
+         }
+      }
+   }
+
+   @EventTarget
+   public void onUpdate(UpdateEvent event) {
+      if (onStuck) {
+         mc.player.setPos(x, y, z);
+         mc.player.setDeltaMovement(0.0, 0.0, 0.0);
+      } else if (stateChange) {
+         stateChange = false;
+         mc.player.setPos(x, y, z);
+         mc.player.setDeltaMovement(motionX, motionY, motionZ);
+         mc.player.setYRot(mc.player.getYRot() + 0.01F);
+      }
+   }
+
+   public static void setStuck(boolean stuckRequire, boolean setStuckPos) {
+      if (onStuck != stuckRequire && !stateChange) {
+         stateChange = true;
+      }
+
+      onStuck = stuckRequire;
+      if (setStuckPos) {
+         x = mc.player.getX();
+         y = mc.player.getY();
+         z = mc.player.getZ();
+         motionX = mc.player.getDeltaMovement().x;
+         motionY = mc.player.getDeltaMovement().y;
+         motionZ = mc.player.getDeltaMovement().z;
+         onGround = mc.player.onGround();
+      }
+   }
+
+   public static boolean getStuckState() {
+      return onStuck;
+   }
+}

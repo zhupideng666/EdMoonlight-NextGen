@@ -1,0 +1,201 @@
+package wtf.moonlight.mixin.player;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import wtf.moonlight.core.ext.LocalPlayerExt;
+import wtf.moonlight.events.player.MotionEvent;
+import wtf.moonlight.events.player.MoveEvent;
+import wtf.moonlight.events.player.PlayerTickEvent;
+import wtf.moonlight.events.player.SlowDownEvent;
+import wtf.moonlight.events.player.SprintEvent;
+import wtf.moonlight.events.player.UpdateEvent;
+import wtf.moonlight.hook.Hooks;
+
+@Mixin(LocalPlayer.class)
+public abstract class LocalPlayerMixin implements LocalPlayerExt {
+    @Unique
+    private final LocalPlayerExt.Data ed$data = new LocalPlayerExt.Data();
+
+    @Shadow public ClientInput input;
+    @Shadow public ClientPacketListener connection;
+    @Shadow protected Minecraft minecraft;
+    @Shadow public int sprintTriggerTime;
+    @Shadow private double xLast;
+    @Shadow private double yLast;
+    @Shadow private double zLast;
+    @Shadow private float yRotLast;
+    @Shadow private float xRotLast;
+    @Shadow private boolean lastOnGround;
+    @Shadow private boolean lastHorizontalCollision;
+    @Shadow private int positionReminder;
+    @Shadow private boolean autoJumpEnabled;
+
+    @Shadow protected abstract void sendIsSprintingIfNeeded();
+    @Shadow protected abstract boolean isControlledCamera();
+    @Shadow protected abstract float itemUseSpeedMultiplier();
+
+    @Override
+    public LocalPlayerExt.Data edPlayer() {
+        return this.ed$data;
+    }
+
+    @Unique
+    private LocalPlayer ed$self() {
+        return (LocalPlayer) (Object) this;
+    }
+
+    // ---- PlayerTickEvent (1.8 EntityPlayerSP.onUpdate)
+
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/TickThrottler;tick()V"), cancellable = true)
+    private void ed$tickPre(CallbackInfo ci) {
+        if (Hooks.call(new PlayerTickEvent(PlayerTickEvent.State.PRE)).isCancelled()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;tick()V", shift = At.Shift.AFTER))
+    private void ed$tickPost(CallbackInfo ci) {
+        Hooks.call(new PlayerTickEvent(PlayerTickEvent.State.POST));
+    }
+
+    // ---- MotionEvent (1.8 onUpdateWalkingPlayer): modules change the sent position/rotation/ground state
+
+    @Inject(method = "sendPosition", at = @At("HEAD"), cancellable = true)
+    private void ed$sendPosition(CallbackInfo ci) {
+        ci.cancel();
+        LocalPlayer self = this.ed$self();
+        MotionEvent motion = Hooks.call(new MotionEvent(self.getX(), self.getY(), self.getZ(), self.getYRot(), self.getXRot(), self.onGround(), MotionEvent.State.PRE));
+        if (motion.isCancelled()) {
+            return;
+        }
+        // the rotation module's rotation replaces the sent one
+        float[] rotation = Hooks.handler().motionRotation(motion.getYaw(), motion.getPitch());
+        float yaw = rotation[0];
+        float pitch = rotation[1];
+        boolean onGround = motion.isOnGround();
+        this.sendIsSprintingIfNeeded();
+        if (this.isControlledCamera()) {
+            double dx = motion.getX() - this.xLast;
+            double dy = motion.getY() - this.yLast;
+            double dz = motion.getZ() - this.zLast;
+            double dYaw = yaw - this.yRotLast;
+            double dPitch = pitch - this.xRotLast;
+            this.positionReminder++;
+            boolean move = Mth.lengthSquared(dx, dy, dz) > Mth.square(2.0E-4) || this.positionReminder >= 20;
+            boolean rot = dYaw != 0.0 || dPitch != 0.0;
+            Vec3 position = new Vec3(motion.getX(), motion.getY(), motion.getZ());
+            boolean hc = self.horizontalCollision;
+            if (move && rot) {
+                this.connection.send(new ServerboundMovePlayerPacket.PosRot(position, yaw, pitch, onGround, hc));
+            } else if (move) {
+                this.connection.send(new ServerboundMovePlayerPacket.Pos(position, onGround, hc));
+            } else if (rot) {
+                this.connection.send(new ServerboundMovePlayerPacket.Rot(yaw, pitch, onGround, hc));
+            } else if (this.lastOnGround != onGround || this.lastHorizontalCollision != hc) {
+                this.connection.send(new ServerboundMovePlayerPacket.StatusOnly(onGround, hc));
+            }
+            if (move) {
+                this.xLast = motion.getX();
+                this.yLast = motion.getY();
+                this.zLast = motion.getZ();
+                this.positionReminder = 0;
+            }
+            if (rot) {
+                this.yRotLast = yaw;
+                this.xRotLast = pitch;
+            }
+            // the model's head shows the sent rotation
+            self.yHeadRot = yaw;
+            self.ed().rotationPitchHead = pitch;
+            this.lastOnGround = onGround;
+            this.lastHorizontalCollision = hc;
+            this.autoJumpEnabled = this.minecraft.options.autoJump().get();
+        }
+        Hooks.call(new MotionEvent(MotionEvent.State.POST));
+    }
+
+    // ---- UpdateEvent / SlowDownEvent / SprintEvent (aiStep)
+
+    @Inject(method = "aiStep", at = @At("HEAD"))
+    private void ed$update(CallbackInfo ci) {
+        Hooks.call(UpdateEvent.INSTANCE);
+        this.ed$data.slowDownApplied = false;
+    }
+
+    /** SlowDownEvent: item-use slowdown and sprint state, applied once to the move vector after input.tick(). */
+    @Inject(method = "aiStep", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;noPhysics:Z", ordinal = 0))
+    private void ed$slowDown(CallbackInfo ci) {
+        LocalPlayer self = this.ed$self();
+        if (self.isUsingItem() && !self.isPassenger()) {
+            float itemSpeed = this.itemUseSpeedMultiplier();
+            SlowDownEvent event = Hooks.call(new SlowDownEvent(itemSpeed, itemSpeed, self.isSprinting()));
+            Vec2 move = this.input.getMoveVector();
+            this.input.moveVector = new Vec2(move.x * event.getStrafe(), move.y * event.getForward());
+            this.ed$data.slowDownApplied = true;
+            self.setSprinting(event.isSprinting());
+            this.sprintTriggerTime = 0;
+        }
+    }
+
+    /** Vanilla item-use slowdown is skipped once SlowDownEvent applied its own. */
+    @ModifyExpressionValue(method = "modifyInput", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isPassenger()Z"))
+    private boolean ed$skipVanillaSlowDown(boolean passenger) {
+        return passenger || this.ed$data.slowDownApplied;
+    }
+
+    @Inject(method = "aiStep", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/player/Abilities;mayfly:Z", ordinal = 0))
+    private void ed$sprint(CallbackInfo ci) {
+        Hooks.call(new SprintEvent());
+    }
+
+    // ---- Sprint "Omni": sprint without forward input and through horizontal collisions
+
+    @ModifyExpressionValue(method = "shouldStopRunSprinting", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;hasForwardImpulse()Z"))
+    private boolean ed$omniKeepSprint(boolean forward) {
+        return forward || this.ed$data.omniSprint;
+    }
+
+    @ModifyExpressionValue(method = "shouldStopRunSprinting", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;horizontalCollision:Z"))
+    private boolean ed$omniCollision(boolean collision) {
+        return collision && !this.ed$data.omniSprint;
+    }
+
+    @ModifyExpressionValue(method = "canStartSprinting", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;hasForwardImpulse()Z"))
+    private boolean ed$omniStartSprint(boolean forward) {
+        return forward || this.ed$data.omniSprint;
+    }
+
+    // ---- MoveEvent (1.8 moveEntity)
+
+    @WrapMethod(method = "move")
+    private void ed$move(MoverType type, Vec3 delta, Operation<Void> original) {
+        MoveEvent event = Hooks.call(new MoveEvent(delta.x, delta.y, delta.z));
+        if (event.isCancelled()) {
+            return;
+        }
+        original.call(type, new Vec3(event.getX(), event.getY(), event.getZ()));
+    }
+
+    // ---- MouseOverEvent reach
+
+    @ModifyExpressionValue(method = "raycastHitResult", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;entityInteractionRange()D"))
+    private double ed$pickRange(double range) {
+        return this.ed$data.pickRange >= 0.0 ? this.ed$data.pickRange : range;
+    }
+}

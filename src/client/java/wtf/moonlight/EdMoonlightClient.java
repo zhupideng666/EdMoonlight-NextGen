@@ -1,11 +1,26 @@
 package wtf.moonlight;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+import wtf.moonlight.events.misc.TickEvent;
+import wtf.moonlight.hook.Hooks;
 
+/** Fabric client entrypoint. Game hooks are mixins (wtf.moonlight.mixin) that post to {@link Hooks}. */
 public final class EdMoonlightClient implements ClientModInitializer {
 	public static final String MOD_ID = "edmoonlight";
 
 	@Override
 	public void onInitializeClient() {
+		if (Boolean.getBoolean("edmoonlight.mixinAudit")) {
+			// Applies every pending mixin now (fails on any missing target), then quits: ./gradlew runClient -Paudit
+			MixinEnvironment.getCurrentEnvironment().audit();
+			System.out.println("[EdMoonlight] mixin audit passed");
+			System.exit(0);
+		}
+		// 1.8 Minecraft.runTick start: Fabric's tick event instead of a mixin
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> Hooks.call(new TickEvent()));
+		// Starts wtf.moonlight.Client when it is part of the build (installs the event bus and hook handler)
+		Hooks.bootClient();
 	}
 }

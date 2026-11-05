@@ -4,6 +4,18 @@
 	"package": "wtf.moonlight.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"client.KeyboardHandlerMixin",
+		"client.MinecraftMixin",
+		"client.MultiPlayerGameModeMixin",
+		"entity.EntityMixin",
+		"entity.LivingEntityMixin",
+		"entity.PlayerMixin",
+		"misc.BlockPosMixin",
+		"misc.HitResultMixin",
+		"network.ClientPacketListenerMixin",
+		"network.ConnectionMixin",
+		"player.KeyboardInputMixin",
+		"player.LocalPlayerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

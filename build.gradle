@@ -8,10 +8,17 @@ base {
 
 repositories {
 	mavenCentral()
+	maven { url = 'https://repo.viaversion.com' }
 }
 
 loom {
 	splitEnvironmentSourceSets()
+	runs {
+		client {
+			// ./gradlew runClient -Paudit : apply every mixin at startup, then exit (verifies all targets)
+			if (project.hasProperty('audit')) vmArg '-Dedmoonlight.mixinAudit=true'
+		}
+	}
 	accessWidenerPath = file("src/client/resources/edmoonlight.classtweaker")
 
 	mods {
@@ -43,6 +50,12 @@ dependencies {
 		'fabric-screen-api-v1',
 		'fabric-message-api-v1',
 	].each { implementation fabricApi.module(it, project.fabric_api_version) }
+
+	// Version translation is provided at runtime by ViaFabricPlus (optional); compile against the Via API only.
+	compileOnly 'com.viaversion:viaversion-common:5.7.2'
+
+	// Bundled client libraries (httpclient/hutool for the alt manager, javacv+ffmpeg for music/video) are added
+	// with the packages that use them, as `embed` dependencies.
 }
 
 processResources {
@@ -56,6 +69,7 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = 'UTF-8'
 	it.options.release = 25
+	it.options.compilerArgs += ['-Xmaxerrs', '100000']
 }
 
 java {
