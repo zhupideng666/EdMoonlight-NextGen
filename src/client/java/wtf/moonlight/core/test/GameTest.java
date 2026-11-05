@@ -1,0 +1,275 @@
+package wtf.moonlight.core.test;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import wtf.moonlight.Client;
+import wtf.moonlight.module.Module;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Coordinator's in-game smoke test (-Dedmoonlight.gametest=killaura,scaffold,gui): creates a flat test world, runs each
+ * check, writes run/edtest/result.txt and screenshots, then quits. Not active in normal runs.
+ */
+public final class GameTest {
+    private static final String WORLD = "edtest";
+    private final List<Step> steps = new ArrayList<>();
+    private final File out;
+    private int index;
+    private int waited;
+    private UUID target;
+    private double scaffoldStartX;
+
+    private record Step(String name, int maxTicks, Runnable action, BooleanSupplier done) {
+    }
+
+    public static void installIfRequested() {
+        String spec = System.getProperty("edmoonlight.gametest");
+        if (spec == null || spec.isBlank()) {
+            return;
+        }
+        GameTest test = new GameTest(spec);
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> test.tick(mc));
+    }
+
+    private GameTest(String spec) {
+        Minecraft mc = Minecraft.getInstance();
+        this.out = new File(mc.gameDirectory, "edtest");
+        this.out.mkdirs();
+        new File(this.out, "result.txt").delete();
+        this.steps.add(new Step("wait-title", 2400, () -> {
+        }, () -> mc.gui.screen() instanceof TitleScreen || mc.gui.screen() != null && mc.gui.screen().getClass().getName().contains("moonlight")));
+        this.steps.add(new Step("join", 2400, () -> this.join(mc), () -> mc.player != null && mc.level != null && mc.gui.screen() == null));
+        this.steps.add(new Step("setup", 60, () -> {
+            this.disableAll();
+            cmd("gamerule doDaylightCycle false");
+            cmd("gamerule doMobSpawning false");
+            cmd("time set noon");
+            cmd("difficulty easy");
+            cmd("gamemode survival");
+            cmd("effect give @s resistance infinite 255 true");
+            cmd("effect give @s saturation infinite 255 true");
+        }, () -> false));
+        for (String t : spec.toLowerCase().split(",")) {
+            switch (t.trim()) {
+                case "killaura" -> this.killAura(mc);
+                case "scaffold" -> this.scaffold(mc);
+                case "gui" -> this.gui(mc);
+                default -> log("unknown test " + t);
+            }
+        }
+        this.steps.add(new Step("quit", 40, () -> {
+        }, () -> false));
+        this.steps.add(new Step("stop", 1, mc::stop, () -> true));
+    }
+
+    private void join(Minecraft mc) {
+        if (mc.getLevelSource().levelExists(WORLD)) {
+            mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new TitleScreen()));
+        } else {
+            LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE,
+                new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), true,
+                WorldDataConfiguration.DEFAULT);
+            mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(20261106L, false, false),
+                registries -> WorldPresets.createNormalWorldDimensions(registries), new TitleScreen());
+        }
+    }
+
+    // ---- KillAura: a still zombie 3 blocks away must take damage within 5 s
+
+    private void killAura(Minecraft mc) {
+        this.steps.add(new Step("ka-arena", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("item replace entity @s hotbar.0 with minecraft:diamond_sword");
+            cmd("tp @s 0.5 201 0.5 0 0");
+            cmd("summon minecraft:zombie 0.5 201 3.5 {NoAI:1b,PersistenceRequired:1b,Health:20f,Tags:[\"edtarget\"]}");
+        }, () -> false));
+        this.steps.add(new Step("ka-find", 40, () -> {
+        }, () -> (this.target = this.findTagged(mc)) != null));
+        this.steps.add(new Step("ka-enable", 1, () -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            this.enable("KillAura", true);
+        }, () -> true));
+        this.steps.add(new Step("ka-run", 100, () -> {
+        }, () -> {
+            LivingEntity z = this.serverEntity(mc);
+            return z == null || z.getHealth() < 20.0F;
+        }));
+        this.steps.add(new Step("ka-check", 1, () -> {
+            LivingEntity z = this.serverEntity(mc);
+            boolean hit = z == null || z.getHealth() < 20.0F;
+            log("KillAura " + (hit ? "PASS" : "FAIL") + ": zombie health " + (z == null ? "dead" : z.getHealth()));
+            this.shot(mc, "killaura");
+            this.enable("KillAura", false);
+            cmd("kill @e[tag=edtarget]");
+        }, () -> true));
+    }
+
+    // ---- Scaffold: walk off a 1x1 pillar edge for 3 s; must not fall and must place blocks
+
+    private void scaffold(Minecraft mc) {
+        this.steps.add(new Step("sc-arena", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("fill -20 200 -20 20 200 20 minecraft:air");
+            cmd("setblock 0 200 0 minecraft:stone");
+            cmd("clear");
+            cmd("item replace entity @s hotbar.0 with minecraft:stone 64");
+            cmd("item replace entity @s hotbar.1 with minecraft:oak_planks 64");
+            cmd("tp @s 0.5 201 0.5 -90 80");
+        }, () -> false));
+        this.steps.add(new Step("sc-enable", 5, () -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            this.scaffoldStartX = mc.player.getX();
+            this.enable("Scaffold", true);
+        }, () -> false));
+        this.steps.add(new Step("sc-walk", 60, () -> mc.options.keyUp.setDown(true), () -> false));
+        this.steps.add(new Step("sc-check", 1, () -> {
+            mc.options.keyUp.setDown(false);
+            int placed = 0;
+            for (int x = 1; x <= 15; x++) {
+                if (!mc.level.getBlockState(new BlockPos(x, 200, 0)).isAir()) {
+                    placed++;
+                }
+            }
+            double y = mc.player.getY();
+            double dx = mc.player.getX() - this.scaffoldStartX;
+            boolean ok = y >= 200.9 && placed >= 3;
+            log("Scaffold " + (ok ? "PASS" : "FAIL") + ": y=" + String.format("%.2f", y) + " walked=" + String.format("%.2f", dx) + " blocks placed=" + placed);
+            this.shot(mc, "scaffold");
+            this.enable("Scaffold", false);
+        }, () -> true));
+    }
+
+    // ---- GUI: HUD in world, ClickGUI open
+
+    private void gui(Minecraft mc) {
+        this.steps.add(new Step("gui-hud", 40, () -> {
+            this.arena(mc);
+            cmd("tp @s 0.5 201 0.5 0 0");
+        }, () -> false));
+        this.steps.add(new Step("gui-hudshot", 1, () -> this.shot(mc, "hud"), () -> true));
+        this.steps.add(new Step("gui-click", 40, () -> this.enable("ClickGUI", true), () -> false));
+        this.steps.add(new Step("gui-clickshot", 1, () -> {
+            log("ClickGUI screen: " + (mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getName()));
+            this.shot(mc, "clickgui");
+            mc.gui.setScreen(null);
+        }, () -> true));
+    }
+
+    // ---- helpers
+
+    private void tick(Minecraft mc) {
+        if (this.index >= this.steps.size()) {
+            return;
+        }
+        Step step = this.steps.get(this.index);
+        if (this.waited == 0) {
+            try {
+                step.action.run();
+            } catch (Throwable t) {
+                log("step " + step.name + " threw " + t);
+                t.printStackTrace();
+            }
+        }
+        this.waited++;
+        boolean done;
+        try {
+            done = this.waited > 1 && step.done.getAsBoolean();
+        } catch (Throwable t) {
+            done = false;
+        }
+        if (done || this.waited >= step.maxTicks) {
+            if (!done && step.maxTicks > 1 && step.name.startsWith("wait") || !done && step.name.equals("join") || !done && step.name.equals("ka-find")) {
+                log("step " + step.name + " timed out");
+            }
+            this.index++;
+            this.waited = 0;
+        }
+    }
+
+    private void arena(Minecraft mc) {
+        cmd("fill -20 200 -20 20 205 20 minecraft:air");
+        cmd("fill -20 200 -20 20 200 20 minecraft:stone");
+    }
+
+    private UUID findTagged(Minecraft mc) {
+        ServerLevel level = mc.getSingleplayerServer() == null ? null : mc.getSingleplayerServer().overworld();
+        if (level == null) {
+            return null;
+        }
+        for (Entity e : level.getAllEntities()) {
+            if (e.entityTags().contains("edtarget")) {
+                return e.getUUID();
+            }
+        }
+        return null;
+    }
+
+    private LivingEntity serverEntity(Minecraft mc) {
+        if (this.target == null || mc.getSingleplayerServer() == null) {
+            return null;
+        }
+        Entity e = mc.getSingleplayerServer().overworld().getEntity(this.target);
+        return e instanceof LivingEntity l && l.isAlive() ? l : null;
+    }
+
+    private void disableAll() {
+        for (Module m : Client.INSTANCE.getModuleManager().getModules()) {
+            if (m.isEnabled() && !m.getName().equals("Interface")) {
+                m.setEnabled(false);
+            }
+        }
+    }
+
+    private void enable(String name, boolean on) {
+        Module m = Client.INSTANCE.getModuleManager().getModule(name);
+        if (m == null) {
+            log("module not found: " + name);
+            return;
+        }
+        m.setEnabled(on);
+    }
+
+    private void shot(Minecraft mc, String name) {
+        Screenshot.grab(this.out, name + ".png", mc.gameRenderer.mainRenderTarget(), 1, c -> {
+        });
+    }
+
+    private static void cmd(String command) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.player.connection.sendCommand(command);
+        }
+    }
+
+    private void log(String line) {
+        System.out.println("[EdTest] " + line);
+        try {
+            Files.writeString(new File(this.out, "result.txt").toPath(), line + "\n", StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException ignored) {
+        }
+    }
+}

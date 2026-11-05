@@ -22,5 +22,7 @@ public final class EdMoonlightClient implements ClientModInitializer {
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> Hooks.call(new TickEvent()));
 		// Starts wtf.moonlight.Client when it is part of the build (installs the event bus and hook handler)
 		Hooks.bootClient();
+		// Coordinator smoke test, only with -Dedmoonlight.gametest=... (./gradlew runClient -Pgametest=killaura,scaffold,gui)
+		wtf.moonlight.core.test.GameTest.installIfRequested();
 	}
 }

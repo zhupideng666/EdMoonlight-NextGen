@@ -17,6 +17,8 @@ loom {
 		client {
 			// ./gradlew runClient -Paudit : apply every mixin at startup, then exit (verifies all targets)
 			if (project.hasProperty('audit')) vmArg '-Dedmoonlight.mixinAudit=true'
+			// ./gradlew runClient -Pgametest=killaura,scaffold,gui : in-game smoke test, results in run/edtest
+			if (project.hasProperty('gametest')) vmArg "-Dedmoonlight.gametest=${project.property('gametest')}"
 		}
 	}
 	accessWidenerPath = file("src/client/resources/edmoonlight.classtweaker")
