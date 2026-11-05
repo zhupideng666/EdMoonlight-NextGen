@@ -1,0 +1,39 @@
+{
+	"schemaVersion": 1,
+	"id": "edmoonlight",
+	"version": "${version}",
+	"name": "EdMoonlight",
+	"description": "EdMoonlight client",
+	"authors": ["EdMoonlight"],
+	"license": "All-Rights-Reserved",
+	"icon": "assets/edmoonlight/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["wtf.moonlight.EdMoonlightClient"]
+	},
+	"accessWidener": "edmoonlight.classtweaker",
+	"mixins": [
+		{ "config": "edmoonlight.client.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api-base": "*",
+		"fabric-lifecycle-events-v1": "*",
+		"fabric-networking-api-v1": "*",
+		"fabric-rendering-v1": "*",
+		"fabric-resource-loader-v1": "*",
+		"fabric-key-mapping-api-v1": "*",
+		"fabric-screen-api-v1": "*",
+		"fabric-message-api-v1": "*"
+	},
+	"recommends": {
+		"sodium": "*",
+		"lithium": "*",
+		"ferritecore": "*",
+		"immediatelyfast": "*",
+		"entityculling": "*",
+		"viafabricplus": "*"
+	}
+}

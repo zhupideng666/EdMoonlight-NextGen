@@ -1,0 +1,78 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	mavenCentral()
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	accessWidenerPath = file("src/client/resources/edmoonlight.classtweaker")
+
+	mods {
+		"edmoonlight" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+configurations {
+	// Libraries bundled into the mod jar (not shipped by the launcher or Fabric).
+	embed
+	implementation.extendsFrom embed
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API: only the modules the client actually uses (no fabric-api umbrella).
+	[
+		'fabric-api-base',
+		'fabric-lifecycle-events-v1',
+		'fabric-networking-api-v1',
+		'fabric-rendering-v1',
+		'fabric-resource-loader-v1',
+		'fabric-key-mapping-api-v1',
+		'fabric-screen-api-v1',
+		'fabric-message-api-v1',
+	].each { implementation fabricApi.module(it, project.fabric_api_version) }
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = 'UTF-8'
+	it.options.release = 25
+}
+
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(25)
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+def embedFiles = configurations.embed
+def licenseName = "LICENSE_${project.archives_base_name}"
+jar {
+	from("LICENSE") {
+		rename { licenseName }
+	}
+	// Bundled libraries are unpacked into the jar (no nested jars, no transitive extras).
+	from { embedFiles.collect { it.isDirectory() ? it : zipTree(it) } } {
+		exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/versions/**', 'module-info.class'
+	}
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
