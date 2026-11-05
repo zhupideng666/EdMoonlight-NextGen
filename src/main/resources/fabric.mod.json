@@ -20,6 +20,26 @@
 		{
 			"config": "edmoonlight.client.mixins.json",
 			"environment": "client"
+		},
+		{
+			"config": "edmoonlight.render.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "edmoonlight.combat.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "edmoonlight.visual.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "edmoonlight.script.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "edmoonlight.gui.mixins.json",
+			"environment": "client"
 		}
 	],
 	"depends": {

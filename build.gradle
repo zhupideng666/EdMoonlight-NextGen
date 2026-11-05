@@ -54,8 +54,18 @@ dependencies {
 	// Version translation is provided at runtime by ViaFabricPlus (optional); compile against the Via API only.
 	compileOnly 'com.viaversion:viaversion-common:5.7.2'
 
-	// Bundled client libraries (httpclient/hutool for the alt manager, javacv+ffmpeg for music/video) are added
-	// with the packages that use them, as `embed` dependencies.
+	// Bundled client libraries (were vendored as sources in the 1.8 client)
+	embed 'org.luaj:luaj-jse:3.0.1'                          // Lua scripts
+	embed 'org.apache.httpcomponents:httpclient:4.5.14'      // alt manager / NetEase API
+	embed 'org.apache.httpcomponents:httpmime:4.5.14'
+	embed 'cn.hutool:hutool-http:5.8.32'
+	// NetEase music / video playback decode with FFmpeg (same versions as the 1.8 client); Windows natives only
+	embed('org.bytedeco:javacv:1.5.10') { transitive = false }
+	embed 'org.bytedeco:javacpp:1.5.10'
+	embed 'org.bytedeco:javacpp:1.5.10:windows-x86_64'
+	embed 'org.bytedeco:ffmpeg:6.1.1-1.5.10'
+	embed 'org.bytedeco:ffmpeg:6.1.1-1.5.10:windows-x86_64'
+	compileOnly 'com.viaversion:viabackwards-common:5.7.2'
 }
 
 processResources {
@@ -89,4 +99,12 @@ jar {
 		exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/versions/**', 'module-info.class'
 	}
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// Writes the client compile classpath for port/check.sh (standalone javac checks while porting)
+tasks.register('writeClasspath') {
+	def cp = sourceSets.client.compileClasspath
+	def out = file('build/client-classpath.txt')
+	outputs.file(out)
+	doLast { out.text = cp.files.collect { it.absolutePath }.join(File.pathSeparator) }
 }

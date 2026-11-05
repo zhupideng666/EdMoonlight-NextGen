@@ -1,0 +1,64 @@
+package wtf.moonlight.script;
+
+import java.io.File;
+import java.io.InputStream;
+import java.nio.file.Files;
+import wtf.moonlight.Client;
+
+/**
+ * 把 jar 里的文档和示例放到 scripts 目录：API.md 和 library/edmoonlight.lua（编辑器补全）每次都更新；
+ * examples/ 下的示例缺了才写（用户改过的不覆盖）；第一次运行时把 hello.lua 放进 scripts 让分类里有个可以看的例子。
+ */
+final class ScriptResources {
+   static final String ROOT = "/assets/minecraft/moonlight/scripts/";
+   static final String[] EXAMPLES = {
+      "hello.lua", "targethud.lua", "keystrokes.lua", "vanilla_hud.lua", "esp.lua", "auto_gg.lua", "speed_graph.lua", "packet_logger.lua",
+      "block_anim.lua", "scaffold_counter.lua", "raven_style.lua", "chest_view.lua", "hud_styles.lua"
+   };
+
+   private ScriptResources() {
+   }
+
+   private static boolean copy(String resource, File target, boolean overwrite) {
+      if (target.exists() && !overwrite) {
+         return false;
+      }
+
+      try (InputStream in = ScriptResources.class.getResourceAsStream(ROOT + resource)) {
+         if (in == null) {
+            return false;
+         }
+
+         byte[] data = in.readAllBytes();
+         if (target.isFile() && java.util.Arrays.equals(data, Files.readAllBytes(target.toPath()))) {
+            return false;
+         }
+
+         target.getParentFile().mkdirs();
+         Files.write(target.toPath(), data);
+         return true;
+      } catch (Exception e) {
+         Client.LOGGER.warn("[Script] could not install {}", resource, e);
+         return false;
+      }
+   }
+
+   static void install(File dir) {
+      copy("API.md", new File(dir, "API.md"), true);
+      copy("AI_PROMPT.md", new File(dir, "AI_PROMPT.md"), true);
+      File examples = new File(dir, "examples");
+      for (String e : EXAMPLES) {
+         copy("examples/" + e, new File(examples, e), false);
+      }
+
+      File marker = new File(dir, "data/.installed");
+      if (!marker.exists()) {
+         copy("examples/hello.lua", new File(dir, "hello.lua"), false);
+         try {
+            marker.getParentFile().mkdirs();
+            Files.write(marker.toPath(), new byte[0]);
+         } catch (Exception ignored) {
+         }
+      }
+   }
+}
