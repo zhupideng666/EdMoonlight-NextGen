@@ -46,9 +46,9 @@ public class BedPlates extends Module {
    // 1.8 的 wool / stained_hardened_clay / stained_glass / planks / log / log2 是带 meta 的单个方块；
    // 1.21 拆成了按颜色/木种的多个方块，见 normalize()：统一映射回 1.8 meta 0 时显示的那个方块
    private static final Set<Block> targetBlocks = Set.of(
-      Blocks.WHITE_WOOL,
-      Blocks.WHITE_TERRACOTTA,
-      Blocks.WHITE_STAINED_GLASS,
+      Blocks.WOOL.white(),
+      Blocks.DYED_TERRACOTTA.white(),
+      Blocks.STAINED_GLASS.white(),
       Blocks.OAK_PLANKS,
       Blocks.OAK_LOG,
       Blocks.ACACIA_LOG,
@@ -61,11 +61,11 @@ public class BedPlates extends Module {
    private static Block normalize(BlockState state) {
       Block block = state.getBlock();
       if (state.is(BlockTags.WOOL)) {
-         return Blocks.WHITE_WOOL;
+         return Blocks.WOOL.white();
       } else if (state.is(BlockTags.TERRACOTTA) && block != Blocks.TERRACOTTA) {
-         return Blocks.WHITE_TERRACOTTA;
+         return Blocks.DYED_TERRACOTTA.white();
       } else if (block instanceof StainedGlassBlock) {
-         return Blocks.WHITE_STAINED_GLASS;
+         return Blocks.STAINED_GLASS.white();
       } else if (state.is(BlockTags.PLANKS)) {
          return Blocks.OAK_PLANKS;
       } else if (block == Blocks.ACACIA_LOG || block == Blocks.DARK_OAK_LOG) {

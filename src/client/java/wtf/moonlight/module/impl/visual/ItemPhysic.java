@@ -59,7 +59,7 @@ public class ItemPhysic extends Module {
     */
    public boolean submit(net.minecraft.client.renderer.entity.state.ItemEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack pose,
                          net.minecraft.client.renderer.SubmitNodeCollector collector) {
-      if (!(state.edEntity instanceof ItemEntity item)) {
+      if (!(RenderStates.entity(state) instanceof ItemEntity item)) {
          return false;
       }
 
@@ -111,7 +111,7 @@ public class ItemPhysic extends Module {
       }
 
       pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(item.getXRot()));
-      net.minecraft.client.renderer.block.model.ItemTransform ground = state.item.edTransform();
+      net.minecraft.client.resources.model.cuboid.ItemTransform ground = RenderStates.firstTransform(state.item);
 
       for (int k = 0; k < count; k++) {
          pose.pushPose();
@@ -124,7 +124,7 @@ public class ItemPhysic extends Module {
 
          // 1.8 RenderItem.renderItem(stack, model) draws the baked model at half size
          pose.scale(0.5F, 0.5F, 0.5F);
-         if (ground != net.minecraft.client.renderer.block.model.ItemTransform.NO_TRANSFORM) {
+         if (ground != net.minecraft.client.resources.model.cuboid.ItemTransform.NO_TRANSFORM) {
             pose.scale(1.0F / ground.scale().x(), 1.0F / ground.scale().y(), 1.0F / ground.scale().z());
             pose.mulPose(new org.joml.Quaternionf().rotationXYZ(
                (float)Math.toRadians(ground.rotation().x()), (float)Math.toRadians(ground.rotation().y()), (float)Math.toRadians(ground.rotation().z())).invert());

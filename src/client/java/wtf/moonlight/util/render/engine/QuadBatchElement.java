@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.joml.Matrix3x2f;
 import org.jspecify.annotations.Nullable;
 
@@ -35,11 +35,11 @@ public record QuadBatchElement(
             buffer.addVertexWith2DPose(this.pose, this.xy[v * 2], this.xy[v * 2 + 1])
                     .setColor(this.colors[v])
                     .setUv(this.uv[v * 2], this.uv[v * 2 + 1]);
-            buffer.setFloats(MoonFormats.LOCAL_POS, 0, 0, 0, 0);
-            buffer.setFloats(MoonFormats.SHAPE_A, 1, 1, 0, 0);
-            buffer.setFloats(MoonFormats.SHAPE_B, 0, Draw2D.MODE_PLAIN, 0, 0);
-            buffer.setFloats(MoonFormats.CLIP, this.clipX0, this.clipY0, this.clipX1, this.clipY1);
-            buffer.setFloats(MoonFormats.EXTRA, this.clipRadius, 0, 0, 0);
+            MoonFormats.put(buffer, MoonFormats.LOCAL_POS, 0, 0, 0, 0);
+            MoonFormats.put(buffer, MoonFormats.SHAPE_A, 1, 1, 0, 0);
+            MoonFormats.put(buffer, MoonFormats.SHAPE_B, 0, Draw2D.MODE_PLAIN, 0, 0);
+            MoonFormats.put(buffer, MoonFormats.CLIP, this.clipX0, this.clipY0, this.clipX1, this.clipY1);
+            MoonFormats.put(buffer, MoonFormats.EXTRA, this.clipRadius, 0, 0, 0);
         }
     }
 }

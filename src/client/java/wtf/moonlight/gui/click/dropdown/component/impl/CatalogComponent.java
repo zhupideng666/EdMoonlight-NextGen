@@ -3,8 +3,9 @@ package wtf.moonlight.gui.click.dropdown.component.impl;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.renderer.GlStateManager;
-import org.lwjgl.opengl.GL11;
+import wtf.moonlight.util.input.Keyboard;
+import wtf.moonlight.util.render.legacy.GL11;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import wtf.moonlight.Client;
 import wtf.moonlight.accessory.Catalog;
 import wtf.moonlight.gui.click.Component;
@@ -357,7 +358,7 @@ public class CatalogComponent extends Component {
          return;
       }
 
-      if (keyCode == 14) {
+      if (keyCode == Keyboard.KEY_BACK) {
          if (!this.query.isEmpty()) {
             this.query = this.query.substring(0, this.query.length() - 1);
             this.scrollTarget = 0.0F;
@@ -366,12 +367,12 @@ public class CatalogComponent extends Component {
          return;
       }
 
-      if (keyCode == 28 || keyCode == 1) {
+      if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_ESCAPE) {
          typing = null;
          return;
       }
 
-      if (net.minecraft.util.ChatAllowedCharacters.isAllowedCharacter(typedChar) && this.query.length() < 32) {
+      if (net.minecraft.util.StringUtil.isAllowedChatCharacter(typedChar) && this.query.length() < 32) {
          this.query += typedChar;
          this.scrollTarget = 0.0F;
       }

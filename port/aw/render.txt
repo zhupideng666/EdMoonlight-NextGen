@@ -1,0 +1,5 @@
+# worker render: engine (custom vertex attributes, GUI split points)
+# BufferBuilder: write the client's extra shape attributes (LocalPos, ShapeA ...) right after the vanilla elements of a vertex
+accessible field com/mojang/blaze3d/vertex/BufferBuilder vertexPointer J
+# GuiRenderState: client split points (blur / shadow sources that must see the GUI drawn so far)
+accessible class net/minecraft/client/renderer/state/gui/GuiRenderState$Node

@@ -137,7 +137,7 @@ public final class HudStyles {
    }
 
    private static void common(LuaTable ctx) {
-      net.minecraft.client.gui.ScaledResolution sr = ScriptDraw.res();
+      wtf.moonlight.util.render.ScaledResolution sr = ScriptDraw.res();
       ctx.rawset("screenWidth", LuaValue.valueOf(sr.getScaledWidth()));
       ctx.rawset("screenHeight", LuaValue.valueOf(sr.getScaledHeight()));
       ctx.rawset("time", LuaValue.valueOf((double)System.currentTimeMillis()));

@@ -2,7 +2,7 @@ package wtf.moonlight.script;
 
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GlStateManager;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
@@ -114,7 +114,7 @@ final class ScriptFonts {
 
    static float width(FontRenderer f, float size, String text) {
       if (f == null) {
-         return Minecraft.getMinecraft().fontRendererObj.getStringWidth(text) * (size / DEFAULT_SIZE);
+         return Minecraft.getInstance().fontRendererObj.getStringWidth(text) * (size / DEFAULT_SIZE);
       }
 
       return f.getStringWidth(text);
@@ -136,7 +136,7 @@ final class ScriptFonts {
          GlStateManager.pushMatrix();
          GlStateManager.translate(x + dx, y + dy, 0.0F);
          GlStateManager.scale(k, k, 1.0F);
-         Minecraft.getMinecraft().fontRendererObj.drawString(text, 0.0F, 0.0F, color, st.shadow);
+         Minecraft.getInstance().fontRendererObj.drawString(text, 0.0F, 0.0F, color, st.shadow);
          GlStateManager.popMatrix();
       } else if (st.shadow) {
          f.drawStringWithShadow(text, x + dx, y + dy, color);

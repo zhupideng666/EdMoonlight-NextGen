@@ -29,7 +29,7 @@ import net.minecraft.network.Packet;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
@@ -54,7 +54,7 @@ import wtf.moonlight.util.render.shader.KawaseBlur;
 
 /** OpenB4 的 ScriptBridge / ScriptProtected 换成 EdMoonlight 的实现（模块、好友、转头、模糊、发包 ...）。 */
 final class RavenBridge {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
    static final String[] DIRECTIONS = {"SOUTH", "SOUTHWEST", "WEST", "NORTHWEST", "NORTH", "NORTHEAST", "EAST", "SOUTHEAST"};
    private static Framebuffer bloomBuffer;
 
@@ -314,10 +314,10 @@ final class RavenBridge {
             }
          }
       };
-      if (mc.isCallingFromMinecraftThread()) {
+      if (mc.isSameThread()) {
          r.run();
       } else {
-         mc.addScheduledTask(r);
+         mc.execute(r);
       }
    }
 
@@ -402,7 +402,7 @@ final class RavenBridge {
    }
 
    static void pling() {
-      mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("note.pling"), 1.0F));
+      mc.getSoundHandler().playSound(PositionedSoundRecord.create(new Identifier("note.pling"), 1.0F));
    }
 
    static boolean isHoldingWeapon(EntityLivingBase e) {

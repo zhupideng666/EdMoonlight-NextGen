@@ -358,15 +358,15 @@ public class Velocity extends Module {
    public void onPacket(PacketEvent event) {
       Packet<?> packet = event.getPacket();
       if (!this.getModule(LongJump.class).isEnabled()) {
-         if (packet instanceof ClientboundSetEntityMotionPacket velocity && velocity.getId() == mc.player.getId()) {
+         if (packet instanceof ClientboundSetEntityMotionPacket velocity && velocity.id() == mc.player.getId()) {
             String var4 = this.mode.getValue();
             switch (var4) {
                case "Cancel":
                   if (this.horizontal.getValue() == 0.0F && this.vertical.getValue() == 0.0F) {
                      event.setCancelled(true);
                   } else {
-                     Vec3 motion = velocity.getMovement();
-                     event.setPacket(new ClientboundSetEntityMotionPacket(velocity.getId(),
+                     Vec3 motion = velocity.movement();
+                     event.setPacket(new ClientboundSetEntityMotionPacket(velocity.id(),
                         new Vec3(motion.x, (int)(motion.y * 8000.0 * this.vertical.getValue()) / 8000.0, motion.z)));
                   }
                case "Reduce":
@@ -379,7 +379,7 @@ public class Velocity extends Module {
                   break;
                case "Boost":
                   if (mc.player.onGround()) {
-                     event.setPacket(new ClientboundSetEntityMotionPacket(velocity.getId(), mc.player.getDeltaMovement()));
+                     event.setPacket(new ClientboundSetEntityMotionPacket(velocity.id(), mc.player.getDeltaMovement()));
                   } else {
                      this.veloPacket = true;
                   }
@@ -388,7 +388,7 @@ public class Velocity extends Module {
                   AABB axisAlignedBB = mc.player.getBoundingBox().move(0.0, 1.0, 0.0);
                   if (mc.level.getBlockCollisions(mc.player, axisAlignedBB).iterator().hasNext()) {
                      event.setCancelled(true);
-                     mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, velocity.getMovement().y, mc.player.getDeltaMovement().z);
+                     mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, velocity.movement().y, mc.player.getDeltaMovement().z);
                   }
                   break;
                case "Matrix Reverse":
@@ -442,9 +442,9 @@ public class Velocity extends Module {
                   if (this.jumpResetMode.is("Packet")) {
                      this.veloPacket = true;
                   } else if (this.jumpResetMode.is("Advanced")) {
-                     double velocityX = velocity.getMovement().x;
-                     double velocityY = velocity.getMovement().y;
-                     double velocityZ = velocity.getMovement().z;
+                     double velocityX = velocity.movement().x;
+                     double velocityY = velocity.movement().y;
+                     double velocityZ = velocity.movement().z;
                      this.isFallDamage = velocityX == 0.0 && velocityZ == 0.0 && velocityY < 0.0;
                   }
                   break;

@@ -3,21 +3,24 @@ package wtf.moonlight.accessory;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import java.nio.IntBuffer;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.renderer.GlStateManager;
-import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+import wtf.moonlight.Client;
 
 /**
- * 一张（可能带帧动画的）GL 纹理。像素在后台解码好，第一次 {@link #bind()} 时在渲染线程上传。
- * 动画只上传当前帧到画布的 region 区域（glTexSubImage2D），不为每帧建纹理。
+ * 一张（可能带帧动画的）纹理。像素在后台解码好，第一次 {@link #bind()} 时在渲染线程上传。
+ * 动画只把当前帧写到画布的 region 区域，不为每帧建纹理。
  * 披风用 canvas &gt; region：帧只占画布左上角（原版披风 UV 的 22×17 区域）。
  */
 public final class StripTexture {
-   private static IntBuffer uploadBuffer;
+   private static final AtomicInteger ID_COUNTER = new AtomicInteger();
    public final int canvasW;
    public final int canvasH;
    public final int regionW;
@@ -27,7 +30,8 @@ public final class StripTexture {
    private final int[] order;
    private final int[] times;
    private final int totalTicks;
-   private int glId = -1;
+   private Texture texture;
+   private Identifier id;
    private int uploaded = -1;
    private boolean deleted;
 
@@ -141,57 +145,57 @@ public final class StripTexture {
       return this.order[0];
    }
 
-   /** 绑定到 GL_TEXTURE_2D；需要时分配纹理并上传当前帧。只在渲染线程调用。 */
-   public void bind() {
+   /**
+    * 需要时分配纹理并上传当前帧，返回可用于 RenderType / Draw2D 的纹理 id（已删除返回 null）。只在渲染线程调用。
+    * <p>
+    * 26.2：没有裸 GL 纹理，改为注册到 TextureManager 的 {@link DynamicTexture}（采样器同 1.8：NEAREST + CLAMP_TO_EDGE）；
+    * 换帧时把当前帧写进 NativeImage 的 region 区域再整张上传（26.2 的 writeToTexture 没有子区域版本）。
+    */
+   public Identifier bind() {
       if (this.deleted) {
-         return;
+         return null;
       }
 
-      if (this.glId == -1) {
-         this.glId = GlStateManager.generateTexture();
-         GlStateManager.bindTexture(this.glId);
-         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
-         IntBuffer buf = buffer(this.canvasW * this.canvasH);
-         for (int i = 0; i < this.canvasW * this.canvasH; i++) {
-            buf.put(0);
-         }
-
-         buf.flip();
-         GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, this.canvasW, this.canvasH, 0, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, buf);
+      if (this.texture == null) {
+         int n = ID_COUNTER.incrementAndGet();
+         this.id = Identifier.fromNamespaceAndPath(Client.RESOURCE_ID, "dynamic/accessory/" + n);
+         this.texture = new Texture("EdMoonlight accessory " + n, this.canvasW, this.canvasH);
+         Minecraft.getInstance().getTextureManager().register(this.id, this.texture);
          this.uploaded = -1;
-      } else {
-         GlStateManager.bindTexture(this.glId);
       }
 
       int frame = this.currentFrame();
       if (frame != this.uploaded) {
-         IntBuffer buf = buffer(this.regionW * this.regionH);
-         buf.put(this.frames[frame], 0, this.regionW * this.regionH);
-         buf.flip();
-         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, this.regionW, this.regionH, GL12.GL_BGRA, GL12.GL_UNSIGNED_INT_8_8_8_8_REV, buf);
+         NativeImage img = this.texture.getPixels();
+         int[] px = this.frames[frame];
+         for (int y = 0; y < this.regionH; y++) {
+            for (int x = 0; x < this.regionW; x++) {
+               img.setPixel(x, y, px[y * this.regionW + x]);
+            }
+         }
+
+         this.texture.upload();
          this.uploaded = frame;
       }
+
+      return this.id;
    }
 
-   /** 释放 GL 纹理。只在渲染线程调用；之后 bind() 不再生效。 */
+   /** 释放纹理。只在渲染线程调用；之后 bind() 不再生效。 */
    public void delete() {
       this.deleted = true;
-      if (this.glId != -1) {
-         GlStateManager.deleteTexture(this.glId);
-         this.glId = -1;
+      if (this.texture != null) {
+         Minecraft.getInstance().getTextureManager().release(this.id);
+         this.texture = null;
+         this.id = null;
       }
    }
 
-   private static IntBuffer buffer(int size) {
-      if (uploadBuffer == null || uploadBuffer.capacity() < size) {
-         uploadBuffer = BufferUtils.createIntBuffer(Math.max(size, 4096));
+   /** 画布全透明初始化（同 1.8 先上传全 0 的画布），采样器为 NEAREST + CLAMP_TO_EDGE。 */
+   private static final class Texture extends DynamicTexture {
+      Texture(String label, int w, int h) {
+         super(() -> label, w, h, true);
+         this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
       }
-
-      uploadBuffer.clear();
-      return uploadBuffer;
    }
 }

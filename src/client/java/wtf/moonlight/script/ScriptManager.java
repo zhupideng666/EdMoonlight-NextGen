@@ -191,7 +191,7 @@ public final class ScriptManager {
       File f = new File(get().dir, "AI_PROMPT.md");
       try {
          String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-         net.minecraft.client.gui.GuiScreen.setClipboardString(text);
+         net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(text);
          wtf.moonlight.gui.notification.NotificationManager.post(
             wtf.moonlight.gui.notification.NotificationType.OKAY, "AI prompt copied", "Paste it into your AI chat, then describe the script you want"
          );

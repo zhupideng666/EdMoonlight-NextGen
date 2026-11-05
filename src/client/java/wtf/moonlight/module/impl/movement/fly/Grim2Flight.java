@@ -9,7 +9,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 
 import com.cubk.EventTarget;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import java.util.LinkedList;
 import java.util.Queue;
 import wtf.moonlight.events.misc.WorldEvent;
@@ -87,7 +86,7 @@ public class Grim2Flight extends Mode<Fly> {
             }
          }
 
-         if (packet instanceof ClientboundSetEntityMotionPacket && ((ClientboundSetEntityMotionPacket)packet).getId() == mc.player.getId()) {
+         if (packet instanceof ClientboundSetEntityMotionPacket && ((ClientboundSetEntityMotionPacket)packet).id() == mc.player.getId()) {
             if (this.blinking || !heldPackets.isEmpty()) {
                return;
             }
@@ -122,7 +121,7 @@ public class Grim2Flight extends Mode<Fly> {
    }
 
    private void sendFallFlyingPacket() {
-      if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_9)) {
+      if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_9)) {
          // EdMoonlight: 1.8 客户端经 ViaRewind 直接发 1.9+ 的包；NextGen 客户端本身就是 1.21，直接发原生包
          PacketUtils.sendPacketNoEvent(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
       }

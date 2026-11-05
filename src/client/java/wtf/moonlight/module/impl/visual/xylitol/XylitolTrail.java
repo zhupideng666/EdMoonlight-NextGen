@@ -57,7 +57,7 @@ public final class XylitolTrail implements InstanceAccess {
                double x = v.x - Draw3D.cameraPos().x;
                double y = v.y - Draw3D.cameraPos().y;
                double z = v.z - Draw3D.cameraPos().z;
-               double distanceFromPlayer = mc.player.distanceToSqr(v.x, v.y - 1.0, v.z);
+               double distanceFromPlayer = Math.sqrt(mc.player.distanceToSqr(v.x, v.y - 1.0, v.z));
                int quality = (int)(distanceFromPlayer * 4.0 + 10.0);
                if (quality > 350) {
                   quality = 350;

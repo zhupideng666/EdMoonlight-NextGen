@@ -1,8 +1,8 @@
 package wtf.moonlight.util;
 
 import java.util.Locale;
-import org.lwjglx.input.Keyboard;
-import org.lwjglx.input.Mouse;
+import wtf.moonlight.util.input.Keyboard;
+import wtf.moonlight.util.input.Mouse;
 
 /** 文本按键：键盘键名（a、space、lshift…）或鼠标键 m0..m15（m0 = 左键） */
 public final class KeyUtil {
@@ -25,7 +25,7 @@ public final class KeyUtil {
       }
    }
 
-   /** 键盘返回 LWJGL keycode；鼠标返回 -(button+1)；无效返回 Integer.MIN_VALUE */
+   /** 键盘返回 GLFW keycode（1.8 为 LWJGL keycode，键名相同）；鼠标返回 -(button+1)；无效返回 Integer.MIN_VALUE */
    private static int parse(String input) {
       if (input == null) {
          return Integer.MIN_VALUE;
@@ -44,6 +44,6 @@ public final class KeyUtil {
          }
       }
       int code = Keyboard.getKeyIndex(s.toUpperCase(Locale.ROOT));
-      return code == Keyboard.KEY_NONE ? Integer.MIN_VALUE : code;
+      return code <= Keyboard.KEY_NONE ? Integer.MIN_VALUE : code;
    }
 }

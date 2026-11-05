@@ -3,7 +3,7 @@ package wtf.moonlight.script;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
+import wtf.moonlight.util.render.ScaledResolution;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import wtf.moonlight.gui.hud.HudItem;
@@ -15,7 +15,7 @@ import wtf.moonlight.module.values.impl.SliderValue;
  * 绑定了模块的元素：显示 = 模块开着，编辑器里开关它就是开关模块。
  */
 public final class ScriptHud implements HudItem {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
    final Script script;
    final String name;
    final LuaTable handle;

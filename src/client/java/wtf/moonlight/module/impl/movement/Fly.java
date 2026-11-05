@@ -200,7 +200,7 @@ public class Fly extends Module {
                if (this.cancelSetback.get() && event.getPacket() instanceof ClientboundPlayerPositionPacket s08 && mc.player.tickCount >= 100) {
                   event.setCancelled(true);
                   PacketUtils.sendPacketNoEvent(
-                     new ServerboundMovePlayerPacket.PosRot(s08.getX(), s08.getY(), s08.getZ(), s08.getYaw(), s08.getPitch(), mc.player.onGround(), mc.player.horizontalCollision)
+                     new ServerboundMovePlayerPacket.PosRot(s08.change().position().x, s08.change().position().y, s08.change().position().z, s08.change().yRot(), s08.change().xRot(), mc.player.onGround(), mc.player.horizontalCollision)
                   );
                   PacketUtils.sendPacketNoEvent(
                      new ServerboundMovePlayerPacket.PosRot(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.yRot, mc.player.xRot, mc.player.onGround(), mc.player.horizontalCollision)
@@ -209,9 +209,9 @@ public class Fly extends Module {
             case "CancelS08":
                if (packet instanceof ClientboundPlayerPositionPacket s08 && mc.player.zza != 0.0F) {
                   event.setCancelled(true);
-                  mc.player.absSnapTo(s08.getX(), s08.getY(), s08.getZ(), s08.getYaw(), s08.getPitch());
+                  mc.player.absSnapTo(s08.change().position().x, s08.change().position().y, s08.change().position().z, s08.change().yRot(), s08.change().xRot());
                   this.sendPacketNoEvent(
-                     new ServerboundMovePlayerPacket.PosRot(s08.getX(), s08.getY(), s08.getZ(), s08.getYaw(), s08.getPitch(), mc.player.onGround(), mc.player.horizontalCollision)
+                     new ServerboundMovePlayerPacket.PosRot(s08.change().position().x, s08.change().position().y, s08.change().position().z, s08.change().yRot(), s08.change().xRot(), mc.player.onGround(), mc.player.horizontalCollision)
                   );
                   DebugUtil.sendMessage("ClientboundPlayerPositionPacket Cancelled!");
                }

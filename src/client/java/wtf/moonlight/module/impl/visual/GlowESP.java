@@ -4,8 +4,7 @@ import com.cubk.EventTarget;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DestFactor;
-import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.platform.BlendFactor;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -35,7 +34,7 @@ import wtf.moonlight.util.render.engine.PostFx;
 )
 public class GlowESP extends Module {
    /** glBlendFunc(770, 771, 1, 0) */
-   private static final BlendFunction BLEND = new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE_MINUS_SRC_ALPHA, SourceFactor.ONE, DestFactor.ZERO);
+   private static final BlendFunction BLEND = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ONE, BlendFactor.ZERO);
    private static final RenderPipeline OUTLINE = PostFx.blended("glowesp_outline", BLEND, "InSampler");
    private static final RenderPipeline GLOW = PostFx.blended("glowesp_glow", BLEND, "InSampler");
 

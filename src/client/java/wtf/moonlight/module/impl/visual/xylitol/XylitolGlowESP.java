@@ -3,8 +3,7 @@ package wtf.moonlight.module.impl.visual.xylitol;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DestFactor;
-import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.platform.BlendFactor;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,9 +25,9 @@ import wtf.moonlight.util.render.engine.PostFx;
  */
 public final class XylitolGlowESP implements InstanceAccess {
    /** glBlendFunc(770, 771) */
-   private static final BlendFunction NORMAL = new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE_MINUS_SRC_ALPHA);
+   private static final BlendFunction NORMAL = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA);
    /** glBlendFunc(1, 1) */
-   private static final BlendFunction ADD = new BlendFunction(SourceFactor.ONE, DestFactor.ONE);
+   private static final BlendFunction ADD = new BlendFunction(BlendFactor.ONE, BlendFactor.ONE);
    private static final RenderPipeline OUTLINE = PostFx.blended("xylitol_glow_outline", NORMAL, "InSampler");
    private static final RenderPipeline GLOW_ADD = PostFx.blended("xylitol_glow_blur", ADD, "InSampler");
    private static final RenderPipeline GLOW_NORMAL = PostFx.blended("xylitol_glow_blur", NORMAL, "InSampler");

@@ -1,6 +1,7 @@
 package wtf.moonlight.module.impl.misc.hackerdetector;
 
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
+import wtf.moonlight.util.ProtocolUtil;
+
 import de.florianmichael.vialoadingbase.ViaLoadingBase;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockBed;
@@ -32,22 +33,22 @@ public final class PlayerUtil {
    private PlayerUtil() {
    }
 
-   public static ProtocolVersion version() {
+   public static ProtocolUtil.Version version() {
       try {
          return ViaLoadingBase.getInstance().getTargetVersion();
       } catch (Throwable t) {
-         return ProtocolVersion.v1_8;
+         return ProtocolUtil.Version.v1_8;
       }
    }
 
    /** 服务端 >= 1.9：有副手/盾/鞘翅/横扫/攻击冷却。 */
    public static boolean modern() {
-      return version().newerThanOrEqualTo(ProtocolVersion.v1_9);
+      return version().newerThanOrEqualTo(ProtocolUtil.Version.v1_9);
    }
 
    /** 服务端 >= 1.14：Swift Sneak/潜行冲刺 bug（MC-152728）/爬行。 */
    public static boolean v114() {
-      return version().newerThanOrEqualTo(ProtocolVersion.v1_14);
+      return version().newerThanOrEqualTo(ProtocolUtil.Version.v1_14);
    }
 
    public static int ping(EntityPlayer player) {

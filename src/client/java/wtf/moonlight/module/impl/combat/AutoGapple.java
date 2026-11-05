@@ -537,9 +537,9 @@ public class AutoGapple extends Module {
                   if (this.shouldQueueWeaponSwap()) {
                      ArmorBreakerServerModel.onQueued(c03);
                   }
-                  if (c03.getRotating()) {
-                     this.lastYaw = c03.getYaw();
-                     this.lastPitch = c03.getPitch();
+                  if (c03.hasRot) {
+                     this.lastYaw = c03.yRot;
+                     this.lastPitch = c03.xRot;
                   }
                } else if (this.invalidC03.get()) {
                   return;
@@ -548,7 +548,7 @@ public class AutoGapple extends Module {
                event.setCancelled(true);
                this.packets.add(packet);
             }
-         } else if (packet instanceof ClientboundSetEntityMotionPacket wrapped && wrapped.getId() == mc.player.getId()
+         } else if (packet instanceof ClientboundSetEntityMotionPacket wrapped && wrapped.id() == mc.player.getId()
             || packet instanceof ClientboundExplodePacket explosion
                && explosion.playerKnockback().filter(k -> k.x != 0.0 || k.y != 0.0 || k.z != 0.0).isPresent()) {
             // 击退：暂停空中卡包，直到击退把人带离地面再落地（见 onMoveMath），否则卡包会把击退位移吃掉 → 服务器回拉

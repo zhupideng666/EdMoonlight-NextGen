@@ -5,7 +5,7 @@ import java.nio.IntBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.GLAllocation;
-import net.minecraft.client.renderer.GlStateManager;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
@@ -18,7 +18,7 @@ import wtf.moonlight.util.render.RenderUtil;
 
 /** render.*：世界坐标绘制（在 render3D 事件里用）和世界坐标 → 屏幕坐标投影（任何时候都能用）。 */
 final class ScriptRenderLib {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
    private static final FloatBuffer MODEL = GLAllocation.createDirectFloatBuffer(16);
    private static final FloatBuffer PROJ = GLAllocation.createDirectFloatBuffer(16);
    private static final IntBuffer VIEW = GLAllocation.createDirectIntBuffer(16);

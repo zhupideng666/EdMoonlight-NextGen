@@ -87,11 +87,11 @@ public class GuiSessionLogin extends LegacyScreen {
    @Override
    protected void keyTyped(char typedChar, int keyCode) {
       this.sessionField.textboxKeyTyped(typedChar, keyCode);
-      if (keyCode == 28 && this.sessionField.isFocused()) {
+      if (keyCode == wtf.moonlight.util.input.Keyboard.KEY_RETURN && this.sessionField.isFocused()) {
          this.actionPerformed(this.buttonList.iterator().next());
       }
 
-      if (keyCode == 1) {
+      if (keyCode == wtf.moonlight.util.input.Keyboard.KEY_ESCAPE) {
          this.actionPerformed(this.cancelButton);
       }
    }

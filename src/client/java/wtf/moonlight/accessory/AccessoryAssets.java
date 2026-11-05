@@ -20,12 +20,12 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
- * 饰品资源：类路径读取（/assets/minecraft/moonlight/accessories/...）、后台加载线程、下载缓存目录。
+ * 饰品资源：类路径读取（/assets/moonlight/accessories/...；1.8 在 /assets/minecraft/moonlight/ 下，26.2 资源命名空间是 moonlight）、后台加载线程、下载缓存目录。
  * 所有解析 / 解码都放到后台线程，GL 上传留给渲染线程（见 {@link StripTexture}）。
  */
 public final class AccessoryAssets {
    public static final Logger LOG = LogManager.getLogger("EdMoonlight Accessories");
-   public static final String ROOT = "/assets/minecraft/moonlight/accessories/";
+   public static final String ROOT = "/assets/" + wtf.moonlight.Client.RESOURCE_ID + "/accessories/";
    private static final ExecutorService WORKER = Executors.newFixedThreadPool(2, r -> {
       Thread t = new Thread(r, "EdMoonlight Accessories");
       t.setDaemon(true);
@@ -71,7 +71,7 @@ public final class AccessoryAssets {
       }
 
       try (Reader r = new InputStreamReader(new java.io.ByteArrayInputStream(data), StandardCharsets.UTF_8)) {
-         JsonElement e = new JsonParser().parse(r);
+         JsonElement e = JsonParser.parseReader(r);
          return e != null && e.isJsonObject() ? e.getAsJsonObject() : null;
       } catch (Exception e) {
          AccessoryAssets.LOG.warn("[Accessories] bad json {}: {}", path, e.toString());

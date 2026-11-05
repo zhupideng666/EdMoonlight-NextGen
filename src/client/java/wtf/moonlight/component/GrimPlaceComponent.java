@@ -1,7 +1,6 @@
 package wtf.moonlight.component;
 
 import com.cubk.EventTarget;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -149,7 +148,7 @@ public final class GrimPlaceComponent implements InstanceAccess {
       } else if (packet instanceof ServerboundInteractPacket u) {
          s = "C02 " + interactionAction(u) + " #" + interactionEntityId(u);
       } else if (packet instanceof ServerboundContainerClickPacket c) {
-         s = "C0E w=" + c.containerId() + " slot=" + c.slotNum() + " b=" + c.buttonNum() + " m=" + c.clickType();
+         s = "C0E w=" + c.containerId() + " slot=" + c.slotNum() + " b=" + c.buttonNum() + " m=" + c.containerInput();
       } else if (packet instanceof ServerboundPlayerActionPacket d) {
          s = "C07 " + d.getAction();
       } else if (packet instanceof ServerboundSwingPacket) {
@@ -387,12 +386,12 @@ public final class GrimPlaceComponent implements InstanceAccess {
 
    /** 1.9+ 客户端没有 idle 包，Grim 的 RotationPlace 多给一个 (lastXRot, lastYRot)。 */
    private static boolean modern() {
-      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_9);
+      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_9);
    }
 
    /** 现在的目标版本下 Grim 会不会把"位置不变的 C06"当成 1.17 重复包（不算一 tick：不模拟、不算 Timer/Post/AimDuplicateLook）。 */
    public static boolean duplicatePacketsExempt() {
-      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_17);
+      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17);
    }
 
    /**
@@ -403,7 +402,7 @@ public final class GrimPlaceComponent implements InstanceAccess {
          return false;
       }
 
-      double threshold = ProtocolUtil.targetVersion().olderThan(ProtocolVersion.v1_18_2) ? 0.03 : 0.0002;
+      double threshold = ProtocolUtil.targetVersion().olderThan(ProtocolUtil.Version.v1_18_2) ? 0.03 : 0.0002;
       double dx = flying.getX(0) - claimX;
       double dy = flying.getY(0) - claimY;
       double dz = flying.getZ(0) - claimZ;

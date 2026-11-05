@@ -1,12 +1,18 @@
 package wtf.moonlight.accessory;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.AbstractClientPlayer;
-import net.minecraft.client.model.ModelPlayer;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.entity.RenderPlayer;
-import net.minecraft.client.renderer.entity.layers.LayerRenderer;
-import org.lwjgl.opengl.GL11;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.item.ItemStack;
 import wtf.moonlight.Client;
 import wtf.moonlight.accessory.pet.PetInstance;
 import wtf.moonlight.accessory.wearable.WearableModel;
@@ -21,52 +27,89 @@ import wtf.moonlight.module.impl.accessories.Wings;
  * 头饰 / 翅膀沿用 1.21 头部物品的变换链：部件 postRender → translate(0,-0.25,0) · rotY(180) · scale(0.625,-0.625,-0.625)
  * → 模型的 display.head；翅膀挂在身体上，先上移 1.5 格（与 Hoplite 原模型的 display 约定一致）。
  * 宠物在 G 系（Bedrock 像素，y 向上，原点在脚底）里画，换到身体部件坐标：translate(0, 1.5, 0) · scale(-1/16, -1/16, 1/16)。
+ * <p>
+ * 26.2：渲染层只拿得到渲染状态（{@link AvatarRenderState}），实体相关的东西在提取阶段（{@link #extract}，
+ * 由 mixin.visual 的 AvatarRendererMixin 调用）记到状态的 Fabric 数据里；几何体经 SubmitNodeCollector 提交，不用裸 GL。
+ * 1.8 潜行时额外 translate(0, 0.2, 0)：26.2 的 PlayerModel.setupAnim 已经把头 / 身体按下蹲姿势摆好（同原版头盔 / 头部物品层），不再叠加。
  */
-public final class AccessoryLayer implements LayerRenderer<AbstractClientPlayer> {
+public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
    private static final TextureCache PET_TEXTURES = new TextureCache(16);
-   private final RenderPlayer renderer;
+   /** 提取阶段记下的本地玩家信息；不是本地玩家时为 null。 */
+   public static final RenderStateDataKey<Target> TARGET = RenderStateDataKey.create(() -> "edmoonlight:accessory_target");
+   /** Lunar 披风纹理（已就绪时）；没有为 null。 */
+   public static final RenderStateDataKey<Identifier> CAPE = RenderStateDataKey.create(() -> "edmoonlight:lunar_cape");
 
-   public AccessoryLayer(RenderPlayer renderer) {
-      this.renderer = renderer;
+   /** player：本地玩家；preview：在 ClickGUI 预览里画；partialTicks：提取时的插值。 */
+   public record Target(AbstractClientPlayer player, boolean preview, float partialTicks) {
    }
 
-   @Override
-   public void doRenderLayer(AbstractClientPlayer player, float limbSwing, float limbAmount, float partialTicks, float age, float headYaw, float headPitch, float scale) {
-      if (player != Minecraft.getMinecraft().thePlayer || player.isInvisible()) {
+   public AccessoryLayer(RenderLayerParent<AvatarRenderState, PlayerModel> renderer) {
+      super(renderer);
+   }
+
+   /** AvatarRenderer.extractRenderState 末尾调用：记录饰品需要的实体信息，并按 1.8 的规则藏起头盔 / 头部方块、换 Lunar 披风。 */
+   public static void extract(Avatar entity, AvatarRenderState state, float partialTicks) {
+      state.setData(TARGET, null);
+      state.setData(CAPE, null);
+      if (Client.INSTANCE.getModuleManager() == null) {
          return;
       }
 
-      ModelPlayer model = this.renderer.getMainModel();
       try {
-         this.headwear(player, model);
-         this.wings(player, model);
-         this.pet(player, model, partialTicks);
+         if (AccessoryHooks.hideHelmet(entity)) {
+            // 1.8 LayerArmorBase(armorSlot 4) 与 LayerCustomHead 都跳过：盔甲头部 + 头部物品 / 头颅
+            state.headEquipment = ItemStack.EMPTY;
+            state.headItem.clear();
+            state.wornHeadType = null;
+            state.wornHeadProfile = null;
+         }
+
+         StripTexture cape = AccessoryHooks.cape(entity);
+         if (cape != null) {
+            state.setData(CAPE, cape.bind());
+         }
+
+         if (entity == Minecraft.getInstance().player && entity instanceof AbstractClientPlayer player) {
+            state.setData(TARGET, new Target(player, AccessoryHooks.inPreview(), partialTicks));
+         }
+      } catch (RuntimeException e) {
+         AccessoryAssets.LOG.warn("[Accessories] extract failed: {}", e.toString());
+      }
+   }
+
+   @Override
+   public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
+      Target target = state.getData(TARGET);
+      if (target == null || state.isInvisible) {
+         return;
+      }
+
+      PlayerModel model = this.getParentModel();
+      try {
+         this.headwear(poseStack, collector, light, model);
+         this.wings(poseStack, collector, light, model);
+         this.pet(poseStack, collector, light, model, target);
       } catch (RuntimeException e) {
          AccessoryAssets.LOG.warn("[Accessories] render failed: {}", e.toString());
       }
-
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
    }
 
-   private void headwear(AbstractClientPlayer player, ModelPlayer model) {
+   private void headwear(PoseStack pose, SubmitNodeCollector collector, int light, PlayerModel model) {
       String path = Client.INSTANCE.getModuleManager().getModule(Headwear.class).modelPath();
       WearableModel m = path == null ? null : WearableRenderer.model(path);
       if (m == null) {
          return;
       }
 
-      GlStateManager.pushMatrix();
-      if (player.isSneaking()) {
-         GlStateManager.translate(0.0F, 0.2F, 0.0F);
-      }
-
-      model.bipedHead.postRender(0.0625F);
-      headItemSpace();
-      WearableRenderer.drawHead(m);
-      GlStateManager.popMatrix();
+      pose.pushPose();
+      model.root().translateAndRotate(pose);
+      model.head.translateAndRotate(pose);
+      headItemSpace(pose);
+      WearableRenderer.drawHead(m, pose, collector, light);
+      pose.popPose();
    }
 
-   private void wings(AbstractClientPlayer player, ModelPlayer model) {
+   private void wings(PoseStack pose, SubmitNodeCollector collector, int light, PlayerModel model) {
       Wings wings = Client.INSTANCE.getModuleManager().getModule(Wings.class);
       String path = wings.modelPath();
       WearableModel m = path == null ? null : WearableRenderer.model(path);
@@ -74,31 +117,28 @@ public final class AccessoryLayer implements LayerRenderer<AbstractClientPlayer>
          return;
       }
 
-      GlStateManager.pushMatrix();
-      if (player.isSneaking()) {
-         GlStateManager.translate(0.0F, 0.2F, 0.0F);
-      }
-
-      model.bipedBody.postRender(0.0625F);
+      pose.pushPose();
+      model.root().translateAndRotate(pose);
+      model.body.translateAndRotate(pose);
       float s = wings.scale.getValue();
-      GlStateManager.translate(0.0F, -wings.offsetY.getValue(), 0.0F);
-      GlStateManager.scale(s, s, s);
-      GlStateManager.translate(0.0F, -1.5F, 0.0F);
-      headItemSpace();
-      WearableRenderer.drawHead(m);
-      GlStateManager.popMatrix();
+      pose.translate(0.0F, -wings.offsetY.getValue(), 0.0F);
+      pose.scale(s, s, s);
+      pose.translate(0.0F, -1.5F, 0.0F);
+      headItemSpace(pose);
+      WearableRenderer.drawHead(m, pose, collector, light);
+      pose.popPose();
    }
 
    /** 1.8 / 1.21 头部物品共同的那段变换。 */
-   private static void headItemSpace() {
-      GlStateManager.translate(0.0F, -0.25F, 0.0F);
-      GlStateManager.rotate(180.0F, 0.0F, 1.0F, 0.0F);
-      GlStateManager.scale(0.625F, -0.625F, -0.625F);
+   private static void headItemSpace(PoseStack pose) {
+      pose.translate(0.0F, -0.25F, 0.0F);
+      pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+      pose.scale(0.625F, -0.625F, -0.625F);
    }
 
-   private void pet(AbstractClientPlayer player, ModelPlayer model, float partialTicks) {
+   private void pet(PoseStack pose, SubmitNodeCollector collector, int light, PlayerModel model, Target target) {
       Pet pet = Client.INSTANCE.getModuleManager().getModule(Pet.class);
-      boolean gui = AccessoryHooks.inPreview();
+      boolean gui = target.preview();
       PetInstance inst = pet.instance(gui);
       if (inst == null || inst.def.texture == null) {
          return;
@@ -109,52 +149,27 @@ public final class AccessoryLayer implements LayerRenderer<AbstractClientPlayer>
          return;
       }
 
-      inst.update(player, partialTicks, gui);
+      inst.update(target.player(), target.partialTicks(), gui);
       float topG = inst.topY();
       if (!gui && !Float.isNaN(topG)) {
          // G 系 y → 部件局部 y：1.5 - y/16（头 / 身体的枢轴都在站姿原点）
          AccessoryHooks.reportPetTop(AccessoryHooks.bodyToWorld(1.5 - topG / 16.0 - pet.offsetY.getValue()));
       }
       boolean left = pet.side.is("Left");
-      GlStateManager.pushMatrix();
-      if (player.isSneaking()) {
-         GlStateManager.translate(0.0F, 0.2F, 0.0F);
+      Identifier texture = tex.bind();
+      if (texture == null) {
+         return;
       }
 
-      (inst.def.head ? model.bipedHead : model.bipedBody).postRender(0.0625F);
-      GlStateManager.translate(pet.offsetX.getValue() * (left ? -1.0F : 1.0F), -pet.offsetY.getValue(), pet.offsetZ.getValue());
-      GlStateManager.translate(0.0F, 1.5F, 0.0F);
+      pose.pushPose();
+      model.root().translateAndRotate(pose);
+      (inst.def.head ? model.head : model.body).translateAndRotate(pose);
+      pose.translate(pet.offsetX.getValue() * (left ? -1.0F : 1.0F), -pet.offsetY.getValue(), pet.offsetZ.getValue());
+      pose.translate(0.0F, 1.5F, 0.0F);
       // G 系 → 模型像素：x_m = -x_G，y_m = 24 - y_G，z 不变（右肩时行列式为正）；左肩再镜像一次
-      GlStateManager.scale(left ? 0.0625F : -0.0625F, -0.0625F, 0.0625F);
-      boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-      boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
-      GL11.glEnable(GL11.GL_CULL_FACE);
-      // 左肩是镜像（行列式为负），绕向反过来
-      GL11.glFrontFace(left ? GL11.GL_CW : GL11.GL_CCW);
-      GlStateManager.enableRescaleNormal();
-      GL11.glEnable(GL11.GL_NORMALIZE);
-      GlStateManager.enableAlpha();
-      GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1F);
-      GlStateManager.enableBlend();
-      GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-      GlStateManager.enableTexture2D();
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-      inst.draw(tex);
-      GL11.glFrontFace(GL11.GL_CCW);
-      GL11.glDisable(GL11.GL_NORMALIZE);
-      if (!blend) {
-         GlStateManager.disableBlend();
-      }
-
-      if (!cull) {
-         GL11.glDisable(GL11.GL_CULL_FACE);
-      }
-
-      GlStateManager.popMatrix();
-   }
-
-   @Override
-   public boolean shouldCombineTextures() {
-      return false;
+      pose.scale(left ? 0.0625F : -0.0625F, -0.0625F, 0.0625F);
+      // 左肩是镜像（行列式为负）：1.8 用 glFrontFace(GL_CW)，26.2 管线固定绕向，改为倒序输出每个四边形的顶点
+      inst.draw(texture, pose, collector, light, left);
+      pose.popPose();
    }
 }

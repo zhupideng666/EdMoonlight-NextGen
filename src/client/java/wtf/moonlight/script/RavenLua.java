@@ -543,7 +543,7 @@ final class RavenLua {
 
    /** 装进脚本的 Globals：库合并进已有的同名表（Raven 的函数优先，同名但参数对不上时用 EdMoonlight 的），对象类成为全局构造器。 */
    static void install(org.luaj.vm2.Globals g) {
-      if (net.minecraft.client.Minecraft.getMinecraft().gameSettings != null) {
+      if (net.minecraft.client.Minecraft.getInstance().gameSettings != null) {
          Raven.Access.setupCache();
       }
 

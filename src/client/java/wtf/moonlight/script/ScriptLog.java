@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.ChatComponentText;
+import net.minecraft.network.chat.Component;
 import wtf.moonlight.Client;
 
 /** 脚本输出：聊天栏（带 [Lua] 前缀，限频）+ 日志。 */
@@ -18,18 +18,18 @@ final class ScriptLog {
 
    /** 在聊天栏显示一行（任意线程都可以调用，最终在主线程上加到聊天栏）。 */
    static void chat(String text) {
-      Minecraft mc = Minecraft.getMinecraft();
+      Minecraft mc = Minecraft.getInstance();
       Runnable r = () -> {
-         if (mc.thePlayer != null && mc.ingameGUI != null) {
-            mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(PREFIX + text));
+         if (mc.player != null && mc.gui != null) {
+            mc.gui.hud.getChat().addClientSystemMessage(Component.literal(PREFIX + text));
          } else {
             Client.LOGGER.info("[Lua] {}", text.replaceAll("§.", ""));
          }
       };
-      if (mc.isCallingFromMinecraftThread()) {
+      if (mc.isSameThread()) {
          r.run();
       } else {
-         mc.addScheduledTask(r);
+         mc.execute(r);
       }
    }
 

@@ -115,7 +115,7 @@ public final class XylitolKillEffect implements InstanceAccess {
          }
 
          if (effect.equals("LightningBolt (Xylitol)")) {
-            LightningBolt entityLightningBolt = new LightningBolt(EntityType.LIGHTNING_BOLT, mc.level);
+            LightningBolt entityLightningBolt = new LightningBolt(net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT, mc.level);
             entityLightningBolt.setPos(this.target.getX(), this.target.getY(), this.target.getZ());
             entityLightningBolt.setId((int)(-Math.random() * 100000.0));
             mc.level.addEntity(entityLightningBolt);
@@ -130,7 +130,7 @@ public final class XylitolKillEffect implements InstanceAccess {
          }
 
          if (effect.equals("Squid (Xylitol)")) {
-            this.squid = new Squid(EntityType.SQUID, mc.level);
+            this.squid = new Squid(net.minecraft.world.entity.EntityTypes.SQUID, mc.level);
             this.squid.setId(-8);
             this.squid.setPos(this.target.getX(), this.target.getY(), this.target.getZ());
             mc.level.addEntity(this.squid);

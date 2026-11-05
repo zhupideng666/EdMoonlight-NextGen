@@ -3,8 +3,8 @@ package wtf.moonlight.script;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
+import wtf.moonlight.util.render.ScaledResolution;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import org.lwjgl.opengl.GL11;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.impl.display.Interface;
@@ -16,7 +16,7 @@ import wtf.moonlight.util.render.RoundedUtil;
  * 只在主线程用。
  */
 final class ScriptDraw {
-   static final Minecraft mc = Minecraft.getMinecraft();
+   static final Minecraft mc = Minecraft.getInstance();
    /** 当前局部坐标 → 屏幕坐标：screen = offset + local * scale。 */
    static float ox;
    static float oy;

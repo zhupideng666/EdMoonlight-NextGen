@@ -163,7 +163,7 @@ public class GuiMicrosoftAuth extends LegacyScreen {
 
    @Override
    protected void keyTyped(char typedChar, int keyCode) {
-      if (keyCode == 1) {
+      if (keyCode == wtf.moonlight.util.input.Keyboard.KEY_ESCAPE) {
          this.actionPerformed(this.cancelButton);
       }
    }

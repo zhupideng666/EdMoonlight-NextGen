@@ -38,10 +38,10 @@ public class SilentView extends Module {
    @EventPriority(-1)
    public void onLook(LookEvent event) {
       if (this.fixAim.get()) {
-         event.prevPitch = mc.player.prevRotationPitchHead;
+         event.prevPitch = mc.player.ed().prevRotationPitchHead;
          event.prevYaw = mc.player.yHeadRotO;
          event.yaw = mc.player.yHeadRot;
-         event.pitch = mc.player.rotationPitchHead;
+         event.pitch = mc.player.ed().rotationPitchHead;
       }
    }
 

@@ -664,7 +664,7 @@ public class Scaffold extends Module {
     * 按着跳跃时 1 / 2 tick；水平速度不大时，起跳头 1 tick（两轴都在动）/ 2 tick（贴着轴走或原地）不放。
     */
    private boolean tellyReady() {
-      int off = mc.player.offGroundTicks;
+      int off = mc.player.ed().offGroundTicks;
       if (!this.tellyTiming.is("Flux")) {
          return off >= this.tellyTicks;
       }
@@ -697,7 +697,7 @@ public class Scaffold extends Module {
    }
 
    public boolean doesNotContainBlock(int down) {
-      return mc.level.getBlockState(new BlockPos(mc.player).down(down)).canBeReplaced();
+      return mc.level.getBlockState(wtf.moonlight.core.ext.BlockPosExt.of(mc.player).down(down)).canBeReplaced();
    }
 
    @EventTarget
@@ -795,7 +795,7 @@ public class Scaffold extends Module {
 
          if (this.addons.isEnabled("Sneak")) {
             double dif = 0.5;
-            BlockPos blockPos = new BlockPos(mc.player).below();
+            BlockPos blockPos = wtf.moonlight.core.ext.BlockPosExt.of(mc.player).below();
 
             for (Direction side : Direction.values()) {
                if (side.getAxis() != Direction.Axis.Y) {
@@ -845,7 +845,7 @@ public class Scaffold extends Module {
          if (this.wdLowhop.canDisplay() && this.wdLowhop.is("7 Tick") && this.placed && !this.towering() && !this.isEnabled(Speed.class) && !this.towerMoving()
             )
           {
-            switch (mc.player.offGroundTicks) {
+            switch (mc.player.ed().offGroundTicks) {
                case 1:
                   mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y + (0.057F), mc.player.getDeltaMovement().z);
                case 2:
@@ -860,16 +860,16 @@ public class Scaffold extends Module {
          }
 
          if (this.towerMove.is("Low") && this.towerMoving()) {
-            if (mc.player.offGroundTicks == 1) {
+            if (mc.player.ed().offGroundTicks == 1) {
                mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y + (0.057F), mc.player.getDeltaMovement().z);
                MovementUtil.strafe(Math.max(MovementUtil.getSpeed(), 0.33F + MovementUtil.getSpeedEffect() * 0.075));
             }
 
-            if (mc.player.offGroundTicks == 3) {
+            if (mc.player.ed().offGroundTicks == 3) {
                mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.1309F), mc.player.getDeltaMovement().z);
             }
 
-            if (mc.player.offGroundTicks == 4) {
+            if (mc.player.ed().offGroundTicks == 4) {
                mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.2), mc.player.getDeltaMovement().z);
             }
          }
@@ -959,7 +959,7 @@ public class Scaffold extends Module {
          "t=%d g=%s off=%d y=%.3f my=%.3f gY=%.3f tgt=%s data=%s can=%s rot=%s srv=%s place=[%s]%s%s%s%s%s held=%s",
          mc.player.tickCount,
          mc.player.onGround() ? "1" : "0",
-         mc.player.offGroundTicks,
+         mc.player.ed().offGroundTicks,
          minY,
          mc.player.getDeltaMovement().y,
          this.onGroundY,
@@ -1067,7 +1067,7 @@ public class Scaffold extends Module {
                boolean z2 = Math.abs(wrapAngleTo180_float2 % 90.0F) <= 10.0F || Math.abs(wrapAngleTo180_float2 % 90.0F) >= 80.0F;
                if (!mc.player.onGround()) {
                   this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 90.0F;
-                  if (mc.player.offGroundTicks > 0) {
+                  if (mc.player.ed().offGroundTicks > 0) {
                      this.canPlace = true;
                   }
                } else {
@@ -1192,7 +1192,7 @@ public class Scaffold extends Module {
             if (this.tower.canDisplay()
                && this.tower.getValue().equals("NCP")
                && !mc.player.hasEffect(MobEffects.JUMP_BOOST)
-               && (!this.towerStop.get() || this.towerStop.get() && mc.player.offGroundTicks < this.towerStopTick.getValue())
+               && (!this.towerStop.get() || this.towerStop.get() && mc.player.ed().offGroundTicks < this.towerStopTick.getValue())
                && this.towering()) {
                MovementUtil.stopXZ();
                if (mc.player.getY() % 1.0 == 0.5) {
@@ -1214,7 +1214,7 @@ public class Scaffold extends Module {
                && MovementUtil.isMoving()
                && MovementUtil.getSpeed() > 0.1
                && !mc.player.hasEffect(MobEffects.JUMP_BOOST)
-               && (!this.towerMoveStop.get() || this.towerMoveStop.get() && mc.player.offGroundTicks < this.towerMoveStopTick.getValue())
+               && (!this.towerMoveStop.get() || this.towerMoveStop.get() && mc.player.ed().offGroundTicks < this.towerMoveStopTick.getValue())
                && this.towerMoving()) {
                int valY = (int)Math.round(event.y % 1.0 * 10000.0);
                if (valY == 0) {
@@ -1248,8 +1248,8 @@ public class Scaffold extends Module {
    public void onPacket(PacketEvent event) {
       if (event.getPacket() instanceof ClientboundSetEntityMotionPacket velocity
          && mc.player != null
-         && velocity.getId() == mc.player.getId()
-         && Math.hypot(velocity.getMovement().x, velocity.getMovement().z) >= 1.5) {
+         && velocity.id() == mc.player.getId()
+         && Math.hypot(velocity.movement().x, velocity.movement().z) >= 1.5) {
          this.bigVelocityTicks = 60;
       }
 
@@ -1385,7 +1385,7 @@ public class Scaffold extends Module {
 
       // 先水平平移到终点那一列，再沿竖直方向扫；只算脚底以下的方块，侧面撞到桥边/墙不算落地
       AABB sweep = bb.move(dx, 0.0, dz).expandTowards(0.0, dy, 0.0);
-      for (AABB box : mc.level.getCollidingBoundingBoxes(mc.player, sweep)) {
+      for (AABB box : wtf.moonlight.util.player.WorldUtil.getCollidingBoundingBoxes(mc.level, mc.player, sweep)) {
          if (box.maxY <= bb.minY + 1.0E-3) {
             return true;
          }
@@ -1433,7 +1433,7 @@ public class Scaffold extends Module {
 
             // 这一 tick 的竖直位移扫一遍；只认脚底以下的碰撞箱（侧面撞到桥边/墙不算落地）
             AABB sweep = bb.move(dx, dy, dz).expandTowards(0.0, my, 0.0);
-            for (AABB box : mc.level.getCollidingBoundingBoxes(mc.player, sweep)) {
+            for (AABB box : wtf.moonlight.util.player.WorldUtil.getCollidingBoundingBoxes(mc.level, mc.player, sweep)) {
                if (box.maxY <= feet + 1.0E-3) {
                   return i;
                }
@@ -1611,7 +1611,7 @@ public class Scaffold extends Module {
    private boolean landingSupported() {
       AABB bb = mc.player.getBoundingBox();
       double below = Mth.floor(bb.minY) - 1.0;
-      return !mc.level.getCollidingBoundingBoxes(mc.player, new AABB(bb.minX, below, bb.minZ, bb.maxX, bb.minY, bb.maxZ)).isEmpty();
+      return !wtf.moonlight.util.player.WorldUtil.getCollidingBoundingBoxes(mc.level, mc.player, new AABB(bb.minX, below, bb.minZ, bb.maxX, bb.minY, bb.maxZ)).isEmpty();
    }
 
    /** 立即发 C08 放 data（与 old.jar Packet 放置相同：onPlayerRightClick + 挥手），成功返回 true。 */
@@ -1670,7 +1670,7 @@ public class Scaffold extends Module {
             if (this.data != null) {
                this.rotation = new float[]{
                   RotationUtil.oppositeYaw(MovementUtil.getBindsDirection(mc.player.yRot)),
-                  (float)(75.0 + Math.random() + mc.player.offGroundTicks * 0.2)
+                  (float)(75.0 + Math.random() + mc.player.ed().offGroundTicks * 0.2)
                };
             }
             break;
@@ -1755,7 +1755,7 @@ public class Scaffold extends Module {
       if (this.unPatch.canDisplay()
          && (this.addons.isEnabled("Speed Keep Y") && this.isEnabled(Speed.class) || !this.addons.isEnabled("Speed Keep Y"))
          && this.unPatch.get()
-         && (mc.player.offGroundTicks == 1 || mc.player.onGround())
+         && (mc.player.ed().offGroundTicks == 1 || mc.player.onGround())
          && !this.towering()
          && !this.towerMoving()) {
          this.rotation = new float[]{mc.player.yRot, this.previousRotation[1]};
@@ -1871,7 +1871,7 @@ public class Scaffold extends Module {
 
       Vec3 look = mc.player.getLookCustom(aim[0], aim[1]);
       double reach = mc.player.blockInteractionRange();
-      HitResult ray = mc.level.rayTraceBlocks(eye, eye.add(look.x * reach, look.y * reach, look.z * reach), false, false, false);
+      HitResult ray = wtf.moonlight.util.player.WorldUtil.rayTraceBlocks(mc.level, eye, eye.add(look.x * reach, look.y * reach, look.z * reach), false, false, false);
       Vec3 hitVec = ray != null && ray.getLocation() != null && ray.getType() == HitResult.Type.BLOCK && ray.getDirection() == facing && support.equals(ray.getBlockPos())
          ? ray.getLocation()
          : aimPoint;
@@ -1938,7 +1938,7 @@ public class Scaffold extends Module {
 
       for (int offset = -180; offset <= 180; offset += 45) {
          Vec3 look = mc.player.getLookCustom(mc.player.yRot + offset * 3, 0.0F);
-         HitResult ray = mc.level.rayTraceBlocks(eye, eye.add(look.x * 4.5, look.y * 4.5, look.z * 4.5), false, false, false);
+         HitResult ray = wtf.moonlight.util.player.WorldUtil.rayTraceBlocks(mc.level, eye, eye.add(look.x * 4.5, look.y * 4.5, look.z * 4.5), false, false, false);
          if (ray == null || ray.getLocation() == null) {
             return;
          }

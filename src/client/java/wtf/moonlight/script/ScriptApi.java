@@ -34,8 +34,8 @@ final class ScriptApi {
       script.set("log", Lua.proc("log", a -> Client.LOGGER.info("[Lua:{}] {}", s.name, concat(g, a))));
       script.set("error", Lua.proc("error", a -> s.report("script.error", concat(g, a))));
       // reload() / unload()：在下一次主线程循环里重载 / 卸载自己
-      script.set("reload", Lua.proc("reload", a -> Minecraft.getMinecraft().addScheduledTask(() -> s.manager.reload(s.name, true))));
-      script.set("unload", Lua.proc("unload", a -> Minecraft.getMinecraft().addScheduledTask(() -> s.manager.unload(s.name, true))));
+      script.set("reload", Lua.proc("reload", a -> Minecraft.getInstance().execute(() -> s.manager.reload(s.name, true))));
+      script.set("unload", Lua.proc("unload", a -> Minecraft.getInstance().execute(() -> s.manager.unload(s.name, true))));
       script.set("events", Lua.fn("events", a -> Lua.strings(ScriptListeners.EVENTS)));
       g.set("script", script);
       // print 进聊天栏（带脚本名，限频）
@@ -59,7 +59,7 @@ final class ScriptApi {
       g.set("json", ScriptUtilLib.json());
       g.set("http", ScriptHttp.create(s));
       g.set("java", ScriptJavaLib.create(s));
-      g.set("mc", Lua.of(Minecraft.getMinecraft()));
+      g.set("mc", Lua.of(Minecraft.getInstance()));
       // 给内置模块加模式：Animations → Block Anim、Scaffold → Counter
       LuaTable animations = new LuaTable();
       animations.set("block", Lua.fn("block", a -> ScriptModes.register(s, ScriptModes.blockAnims(), a, "block animation")));

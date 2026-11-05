@@ -35,7 +35,7 @@ public class Sprint extends Module {
       }
 
       if (this.omni.get()) {
-         mc.player.omniSprint = MovementUtil.isMoving();
+         mc.player.edPlayer().omniSprint = MovementUtil.isMoving();
       }
 
       if (this.silent.get()) {
@@ -55,6 +55,6 @@ public class Sprint extends Module {
    @Override
    public void onDisable() {
       Keys.setState(Keys.code(mc.options.keySprint), false);
-      mc.player.omniSprint = false;
+      mc.player.edPlayer().omniSprint = false;
    }
 }

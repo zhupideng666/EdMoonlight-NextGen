@@ -99,7 +99,7 @@ public class LongJump extends Module {
          || packet instanceof ServerboundPongPacket
          || packet instanceof ServerboundKeepAlivePacket
          || packet instanceof ClientboundKeepAlivePacket) {
-         if (packet instanceof ClientboundSetEntityMotionPacket s12 && s12.getId() == mc.player.getId()) {
+         if (packet instanceof ClientboundSetEntityMotionPacket s12 && s12.id() == mc.player.getId()) {
             this.kbCount++;
             packets.add(packet);
             event.setCancelled(true);

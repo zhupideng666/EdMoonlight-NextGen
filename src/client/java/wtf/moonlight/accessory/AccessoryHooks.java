@@ -1,6 +1,6 @@
 package wtf.moonlight.accessory;
 
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import wtf.moonlight.Client;
 import wtf.moonlight.accessory.wearable.WearableModel;
 import wtf.moonlight.accessory.wearable.WearableRenderer;
@@ -29,7 +29,7 @@ public final class AccessoryHooks {
     * NameTags / Xylitol ESP / ChinaHat 用它把东西往上挪，免得挡住帽子 / 宠物。站姿计算，潜行由调用方原有逻辑处理。
     */
    public static double extraTop(Entity entity) {
-      if (entity != net.minecraft.client.Minecraft.getMinecraft().thePlayer) {
+      if (entity != net.minecraft.client.Minecraft.getInstance().player) {
          return 0.0;
       }
 
@@ -132,7 +132,7 @@ public final class AccessoryHooks {
       }
    }
 
-   /** 自己的 Lunar 披风已就绪时返回纹理（调用方 bind 后照常画披风），否则 null。 */
+   /** 自己的 Lunar 披风已就绪时返回纹理（调用方 bind 后照常画披风），否则 null。26.2：在 AvatarRenderer 提取渲染状态时调用（mixin.visual）。 */
    public static StripTexture cape(Entity entity) {
       try {
          return Client.INSTANCE.getModuleManager().getModule(Cape.class).textureFor(entity);

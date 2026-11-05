@@ -539,7 +539,7 @@ public class KillAura extends Module {
          && mc.player.onGround()
          && (this.sprintCheck.get() && MovementUtil.canSprint(true) || !this.sprintCheck.get())) {
          mc.player.jumpFromGround();
-         if (mc.player.offGroundTicks >= 4) {
+         if (mc.player.ed().offGroundTicks >= 4) {
             this.autoHitSelect = true;
          }
       } else {

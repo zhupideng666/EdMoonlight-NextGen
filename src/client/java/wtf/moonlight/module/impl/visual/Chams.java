@@ -48,11 +48,11 @@ public class Chams extends Module {
     * (through walls), then in the visible colour with depth. Lighting stays on for CSGO. Layers (armour …) stay vanilla.
     * Returns false when vanilla should submit the model.
     */
-   @SuppressWarnings({"rawtypes", "unchecked"})
    public boolean submitModel(net.minecraft.client.model.EntityModel model, net.minecraft.client.renderer.entity.state.LivingEntityRenderState state,
                               com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector, int light, int overlay,
                               net.minecraft.client.renderer.rendertype.RenderType vanilla) {
-      if (!this.isEnabled() || state.edEntity == null || !this.isValid(state.edEntity) || !(this.modeValue.is("Color") || this.modeValue.is("CSGO"))) {
+      Entity entity = RenderStates.entity(state);
+      if (!this.isEnabled() || entity == null || !this.isValid(entity) || !(this.modeValue.is("Color") || this.modeValue.is("CSGO"))) {
          return false;
       }
 
@@ -62,7 +62,7 @@ public class Chams extends Module {
       int invisible = this.rainbow.get() ? rainbowColor : this.invisibleColorValue.get().getRGB();
       int visible = this.rainbow.get() ? rainbowColor : this.visibleColorValue.get().getRGB();
       // 1.8 forced the lightmap to full bright (240, 240)
-      int fullBright = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
+      int fullBright = net.minecraft.util.LightCoordsUtil.FULL_BRIGHT;
       collector.submitModel(model, state, pose, lit ? wtf.moonlight.util.render.entity.EntityFx.CHAMS_LIT_WALL : wtf.moonlight.util.render.entity.EntityFx.CHAMS_FLAT_WALL,
          fullBright, overlay, invisible, null, 0, null);
       collector.submitModel(model, state, pose, lit ? wtf.moonlight.util.render.entity.EntityFx.CHAMS_LIT : wtf.moonlight.util.render.entity.EntityFx.CHAMS_FLAT,

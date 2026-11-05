@@ -4,7 +4,7 @@ import com.cubk.EventTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.awt.Color;
 import java.io.InputStream;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import wtf.moonlight.events.misc.TickEvent;
@@ -27,7 +27,7 @@ import wtf.moonlight.module.values.impl.ColorValue;
 public class EnchantGlint extends Module {
    /** 1.8 default glint colour -8372020 */
    private static final int VANILLA = 0x8040CC;
-   private static final Identifier[] GLINTS = {ItemRenderer.ENCHANTED_GLINT_ITEM, ItemRenderer.ENCHANTED_GLINT_ARMOR};
+   private static final Identifier[] GLINTS = {ItemFeatureRenderer.ENCHANTED_GLINT_ITEM, ItemFeatureRenderer.ENCHANTED_GLINT_ARMOR};
    public final BoolValue syncColor = new BoolValue("Sync Color", false, this);
    public final ColorValue color = new ColorValue("Color", new Color(0, 255, 255), this, () -> !this.syncColor.get());
    private int applied = -1;

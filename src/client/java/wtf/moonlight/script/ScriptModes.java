@@ -176,11 +176,20 @@ public final class ScriptModes {
 
    // ---------------------------------------------------------------- 防砍动画
 
+   /** 第一人称渲染（Animations / FirstPersonAnimations）给脚本 ctx:transform() / ctx:block() 用的原版摆放。 */
+   public interface BlockAnimHost {
+      /** 1.8 ItemRenderer.transformFirstPersonItem(equip, swing)。 */
+      void transformFirstPersonItem(float equipProgress, float swingProgress);
+
+      /** 1.8 ItemRenderer.doBlockTransformations()。 */
+      void doBlockTransformations();
+   }
+
    /**
-    * ItemRenderer 防砍时，选中的是脚本模式就调用它（已经做过 Block-X/Y/Z 偏移）。
-    * 返回 false：不是脚本模式或者脚本出错，调用方按原版画。
+    * 第一人称防砍时（Block Anim 的 default 分支），选中的是脚本模式就调用它（已经做过 Block-X/Y/Z 偏移）。
+    * 脚本的变换直接作用在 {@code pose} 上；返回 false：不是脚本模式或者脚本出错（pose 已恢复），调用方按 NightX / 原版画。
     */
-   public static boolean blockAnim(net.minecraft.client.renderer.ItemRenderer r, float equip, float swing, float partialTicks) {
+   public static boolean blockAnim(BlockAnimHost r, com.mojang.blaze3d.vertex.PoseStack pose, float equip, float swing, float partialTicks) {
       Slot slot = blockAnims;
       Entry e = slot == null ? null : slot.selected();
       if (e == null || !e.script.active()) {
@@ -192,16 +201,21 @@ public final class ScriptModes {
          ctx = e.ctx = ScriptModeCtx.blockAnim();
       }
 
-      ScriptModeCtx.updateBlock(ctx, r, equip, swing, partialTicks);
-      net.minecraft.client.renderer.GlStateManager.pushMatrix();
-      Varargs res = e.script.invoke("block anim " + e.name, e.fn, LuaValue.varargsOf(ctx, e.handle), Script.FRAME_BUDGET);
+      // 1.8 是 pushMatrix，失败时 popMatrix；这里记下当前矩阵，失败时还原
+      com.mojang.blaze3d.vertex.PoseStack.Pose before = pose.last().copy();
+      ScriptModeCtx.updateBlock(ctx, r, pose, equip, swing, partialTicks);
+      Varargs res;
+      try {
+         res = e.script.invoke("block anim " + e.name, e.fn, LuaValue.varargsOf(ctx, e.handle), Script.FRAME_BUDGET);
+      } finally {
+         ScriptModeCtx.afterItem();
+      }
+
       if (res == null) {
-         net.minecraft.client.renderer.GlStateManager.popMatrix();
+         pose.last().set(before);
          return false;
       }
 
-      // 保留脚本的变换给接下来画物品用；外层 ItemRenderer 的 glPopMatrix 会把这一层一起弹掉
-      ScriptModeCtx.pendingPops++;
       return true;
    }
 
@@ -245,7 +259,7 @@ public final class ScriptModes {
    }
 
    /** Click Effect 选了脚本模式就让脚本画这个槽的点击效果，返回 true；否则 false（调用方画内置 Ripple / 不画）。 */
-   public static boolean chestClick(int slotIndex, float cx, float cy, float size, float progress, long elapsed, float popupAlpha, net.minecraft.item.ItemStack stack) {
+   public static boolean chestClick(int slotIndex, float cx, float cy, float size, float progress, long elapsed, float popupAlpha, net.minecraft.world.item.ItemStack stack) {
       Slot slot = chestClicks;
       Entry e = slot == null ? null : slot.selected();
       if (e == null || !e.script.active()) {
@@ -264,7 +278,7 @@ public final class ScriptModes {
       ctx.rawset("progress", LuaValue.valueOf(progress));
       ctx.rawset("elapsed", LuaValue.valueOf((double)elapsed));
       ctx.rawset("alpha", LuaValue.valueOf(popupAlpha));
-      ctx.rawset("item", stack == null ? LuaValue.NIL : ScriptInventoryLib.stack(stack));
+      ctx.rawset("item", stack == null || stack.isEmpty() ? LuaValue.NIL : ScriptInventoryLib.stack(stack));
       ScriptDraw.beginLocal(0.0F, 0.0F, 1.0F);
       try {
          e.script.invoke("chest click " + e.name, e.fn, LuaValue.varargsOf(ctx, e.handle), Script.FRAME_BUDGET);
@@ -281,7 +295,7 @@ public final class ScriptModes {
    private static long counterLast;
 
    /** ScriptEvents.onRender2D 里调用：选中的是脚本计数器就画它（Scaffold 开着时，关掉后淡出）。 */
-   static void drawCounter(net.minecraft.client.gui.ScaledResolution sr, float partialTicks) {
+   static void drawCounter(wtf.moonlight.util.render.ScaledResolution sr, float partialTicks) {
       Slot slot = counters;
       Entry e = slot == null ? null : slot.selected();
       if (e == null || !e.script.active()) {

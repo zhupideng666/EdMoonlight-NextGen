@@ -1,8 +1,6 @@
 package wtf.moonlight.module.impl.player;
 
 import com.cubk.EventTarget;
-import com.viaversion.viafabricplus.injection.access.interaction.container_clicking.IAbstractContainerMenu;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,15 +23,6 @@ import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import com.viaversion.viafabricplus.protocoltranslator.ProtocolTranslator;
-import com.viaversion.viafabricplus.protocoltranslator.translator.ItemTranslator;
-import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
-import com.viaversion.viaversion.api.type.Types;
-import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
-import com.viaversion.viaversion.protocols.v1_16_1to1_16_2.packet.ServerboundPackets1_16_2;
-import com.viaversion.viaversion.protocols.v1_16_4to1_17.Protocol1_16_4To1_17;
-import com.viaversion.viaversion.protocols.v1_21_2to1_21_4.packet.ServerboundPackets1_21_4;
-import com.viaversion.viaversion.protocols.v1_21_4to1_21_5.Protocol1_21_4To1_21_5;
 import wtf.moonlight.util.packet.PacketUtils;
 import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
@@ -944,7 +933,7 @@ public final class ChestStealer extends Module {
       Vec3 eyes = mc.player.getEyePosition(1.0F);
       Vec3 look = mc.player.getLookCustom(rotation[0], rotation[1]);
       Vec3 end = eyes.add(look.x * reach, look.y * reach, look.z * reach);
-      HitResult ray = mc.level.rayTraceBlocks(eyes, end, false, false, false);
+      HitResult ray = wtf.moonlight.util.player.WorldUtil.rayTraceBlocks(mc.level, eyes, end, false, false, false);
       if (ray != null
          && ray.getType() == HitResult.Type.BLOCK
          && ray.getBlockPos() != null
@@ -1001,7 +990,7 @@ public final class ChestStealer extends Module {
 
    /** 服务器 <= 1.16.4（ViaFabricPlus 翻译）：服务器仍有 S32/C0F 事务；1.17+ 服务器没有（即 1.8 版里的 "1.17+ 目标版本"）。 */
    private static boolean legacyTransactions() {
-      return ProtocolUtil.targetVersion().olderThanOrEqualTo(ProtocolVersion.v1_16_4);
+      return ProtocolUtil.targetVersion().olderThanOrEqualTo(ProtocolUtil.Version.v1_16_4);
    }
 
    /** 主线程：按到达顺序处理网络线程排队的 S32(Ping)/S30；S30 还没被游戏处理（stateId 未更新）就留到下一 tick。 */
@@ -1359,7 +1348,7 @@ public final class ChestStealer extends Module {
 
       if (this.isConfirmTracking()) {
          // 1.8 Container.transactionID：ViaFabricPlus 发 1.16 点击包时自增的 actionNumber。
-         short action = ((IAbstractContainerMenu)container).viaFabricPlus$getActionId();
+         short action = ProtocolUtil.actionId(container);
          this.pendingClicks.put(action, slot);
          this.pendingClickTimes.put(action, System.currentTimeMillis());
       }
@@ -1418,7 +1407,7 @@ public final class ChestStealer extends Module {
       this.pendingClicks.clear();
       this.pendingClickTimes.clear();
       this.resyncAction = sendResyncClick(container);
-      if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_17)) {
+      if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17)) {
          // 1.17.1+：ViaBackwards 每个点击都取走记下的 stateId，紧跟的第二个点击带 stateId=0，与服务器不符 → 服务器重发整窗（S30）。
          // 1.8 服务器（服务端 Via）上第一个就会被拒绝并重发整窗，第二个无害。
          // 1.21 原生客户端：sendResyncClick 本身就带着错误的 stateId，一次就够，不再发第二个。
@@ -1440,30 +1429,9 @@ public final class ChestStealer extends Module {
       short[] action = {0};
       InventoryUtil.runNoSprint(() -> {
          ItemStack stick = new ItemStack(Items.STICK);
-         ProtocolVersion target = ProtocolUtil.targetVersion();
          try {
-            if (target.olderThanOrEqualTo(ProtocolVersion.v1_16_4)) {
-               short id = ((IAbstractContainerMenu)container).viaFabricPlus$incrementAndGetActionId();
-               PacketWrapper click = PacketWrapper.create(ServerboundPackets1_16_2.CONTAINER_CLICK, ProtocolTranslator.getPlayNetworkUserConnection());
-               click.write(Types.BYTE, (byte)container.containerId);
-               click.write(Types.SHORT, (short)-999);
-               click.write(Types.BYTE, (byte)0);
-               click.write(Types.SHORT, id);
-               click.write(Types.VAR_INT, ContainerInput.PICKUP.ordinal());
-               click.write(Types.ITEM1_13_2, ItemTranslator.mcToVia(stick, ProtocolVersion.v1_16_4));
-               click.scheduleSendToServer(Protocol1_16_4To1_17.class);
-               action[0] = id;
-            } else if (target.olderThanOrEqualTo(ProtocolVersion.v1_21_4)) {
-               PacketWrapper click = PacketWrapper.create(ServerboundPackets1_21_4.CONTAINER_CLICK, ProtocolTranslator.getPlayNetworkUserConnection());
-               click.write(Types.VAR_INT, container.containerId);
-               click.write(Types.VAR_INT, -1);
-               click.write(Types.SHORT, (short)-999);
-               click.write(Types.BYTE, (byte)0);
-               click.write(Types.VAR_INT, ContainerInput.PICKUP.id());
-               click.write(Types.VAR_INT, 0);
-               click.write(VersionedTypes.V1_21_4.item, ItemTranslator.mcToVia(stick, ProtocolVersion.v1_21_4));
-               click.scheduleSendToServer(Protocol1_21_4To1_21_5.class);
-            } else {
+            // <= 1.21.4 (ViaFabricPlus): written straight into the older protocol, see ProtocolUtil.sendLegacyResyncClick
+            if (!ProtocolUtil.sendLegacyResyncClick(container, stick, action)) {
                PacketUtils.sendPacket(new ServerboundContainerClickPacket(
                   container.containerId, -1, (short)-999, (byte)0, ContainerInput.PICKUP, new Int2ObjectOpenHashMap<>(),
                   HashedStack.create(stick, mc.getConnection().decoratedHashOpsGenenerator())
@@ -1594,7 +1562,7 @@ public final class ChestStealer extends Module {
    private boolean isResyncVerifying() {
       // <= 1.16.4 也要核对：被接受的 S32 被 ViaVersion 丢掉，被反作弊吞掉的点击和被接受的点击看起来一样。
       return this.waitConfirm.get()
-         && (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_17) || !this.acceptedConfirmVisible())
+         && (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17) || !this.acceptedConfirmVisible())
          && InvMove.InvPacketList.isEmpty();
    }
 
@@ -1605,7 +1573,7 @@ public final class ChestStealer extends Module {
     */
    private boolean isShiftPacing() {
       return !this.shiftResyncUnsupported
-         && ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_17)
+         && ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17)
          && InvMove.InvPacketList.isEmpty();
    }
 
@@ -1614,7 +1582,7 @@ public final class ChestStealer extends Module {
     * 1.8 服务器算出的结果一致，不会被拒绝锁窗，可以和 1.8 原生客户端一样连点；shift 点击只在光标被占用时作为后备（见 isShiftPacing）。
     */
    private boolean isPickupPlacing() {
-      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_17)
+      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17)
          && InvMove.InvPacketList.isEmpty();
    }
 

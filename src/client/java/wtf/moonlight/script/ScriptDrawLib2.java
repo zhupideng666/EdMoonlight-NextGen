@@ -6,12 +6,12 @@ import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.network.NetworkPlayerInfo;
-import net.minecraft.client.renderer.GlStateManager;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
@@ -24,7 +24,7 @@ import wtf.moonlight.util.render.RoundedUtil;
 
 /** draw.* 第二部分：文字、物品、头像、实体、图片、变换、裁剪、面板/模糊/阴影、鼠标。 */
 final class ScriptDrawLib2 {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
 
    private ScriptDrawLib2() {
    }
@@ -90,7 +90,7 @@ final class ScriptDrawLib2 {
       }));
       // head(entity | playerName, x, y, size=16, hat=true)
       d.set("head", Lua.proc("head", a -> {
-         ResourceLocation skin = skin(a.arg1());
+         Identifier skin = skin(a.arg1());
          float x = Lua.f(a, 2, 0), y = Lua.f(a, 3, 0), s = Lua.f(a, 4, 16);
          GlStateManager.enableBlend();
          GlStateManager.enableTexture2D();
@@ -126,7 +126,7 @@ final class ScriptDrawLib2 {
       ScriptDrawLib3.install(script, d);
    }
 
-   static ResourceLocation skin(LuaValue v) {
+   static Identifier skin(LuaValue v) {
       Object raw = v.isuserdata() ? wtf.moonlight.script.raven.Raven.Access.unwrap(v.touserdata()) : null;
       if (raw instanceof AbstractClientPlayer p) {
          return p.getLocationSkin();

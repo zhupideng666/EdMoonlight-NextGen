@@ -4,7 +4,9 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 其他玩家的逐 tick 运动样本（服务端位置 serverPos/32，比渲染插值位置新 ~3 tick）。
@@ -24,42 +26,44 @@ public final class MotionTracker {
    }
 
    public void tick() {
-      Minecraft mc = Minecraft.getMinecraft();
-      if (mc.theWorld == null || mc.thePlayer == null) {
+      Minecraft mc = Minecraft.getInstance();
+      if (mc.level == null || mc.player == null) {
          this.tracks.clear();
          this.lastWorld = null;
          return;
       }
 
-      if (mc.theWorld != this.lastWorld) {
+      if (mc.level != this.lastWorld) {
          this.tracks.clear();
-         this.lastWorld = mc.theWorld;
+         this.lastWorld = mc.level;
       }
 
-      if (mc.thePlayer == this.lastPlayer && mc.thePlayer.ticksExisted == this.lastPlayerTick) {
+      if (mc.player == this.lastPlayer && mc.player.tickCount == this.lastPlayerTick) {
          return;
       }
 
-      this.lastPlayer = mc.thePlayer;
-      this.lastPlayerTick = mc.thePlayer.ticksExisted;
+      this.lastPlayer = mc.player;
+      this.lastPlayerTick = mc.player.tickCount;
       this.clock++;
-      for (EntityPlayer p : mc.theWorld.playerEntities) {
-         if (p == mc.thePlayer || p.isDead || p.getDistanceSqToEntity(mc.thePlayer) > TRACK_RADIUS_SQ) {
+      for (AbstractClientPlayer p : mc.level.players()) {
+         if (p == mc.player || p.isRemoved() || p.distanceToSqr(mc.player) > TRACK_RADIUS_SQ) {
             continue;
          }
 
-         double sx = p.serverPosX / 32.0;
-         double sy = p.serverPosY / 32.0;
-         double sz = p.serverPosZ / 32.0;
+         // 1.8 serverPosX/32：26.2 的 positionCodec base 就是最后一次收到的服务端位置
+         Vec3 server = p.getPositionCodec().getBase();
+         double sx = server.x;
+         double sy = server.y;
+         double sz = server.z;
          // serverPos 没初始化 / 被别的东西改过时退回实体位置
-         if ((sx - p.posX) * (sx - p.posX) + (sy - p.posY) * (sy - p.posY) + (sz - p.posZ) * (sz - p.posZ) > 64.0) {
-            sx = p.posX;
-            sy = p.posY;
-            sz = p.posZ;
+         if ((sx - p.getX()) * (sx - p.getX()) + (sy - p.getY()) * (sy - p.getY()) + (sz - p.getZ()) * (sz - p.getZ()) > 64.0) {
+            sx = p.getX();
+            sy = p.getY();
+            sz = p.getZ();
          }
 
-         Track t = this.tracks.computeIfAbsent(p.getEntityId(), k -> new Track());
-         t.push(this.clock, sx, sy, sz, p.onGround, p.hurtTime, p.width, p.height);
+         Track t = this.tracks.computeIfAbsent(p.getId(), k -> new Track());
+         t.push(this.clock, sx, sy, sz, p.onGround(), p.hurtTime, p.getBbWidth(), p.getBbHeight());
       }
 
       Iterator<Track> it = this.tracks.values().iterator();
@@ -70,8 +74,8 @@ public final class MotionTracker {
       }
    }
 
-   public Track get(EntityPlayer p) {
-      return p == null ? null : this.tracks.get(p.getEntityId());
+   public Track get(Player p) {
+      return p == null ? null : this.tracks.get(p.getId());
    }
 
    public long clock() {

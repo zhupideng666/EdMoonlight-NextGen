@@ -1,7 +1,7 @@
 package wtf.moonlight.script;
 
 import java.awt.Color;
-import net.minecraft.client.renderer.GlStateManager;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import wtf.moonlight.Client;

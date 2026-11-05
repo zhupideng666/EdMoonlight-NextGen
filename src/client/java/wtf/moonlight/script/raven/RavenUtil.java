@@ -7,7 +7,7 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.item.Item;
 import net.minecraft.util.MathHelper;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -24,12 +24,12 @@ final class RavenUtil {
    }
 
    static String blockName(Block block) {
-      ResourceLocation r = block == null ? null : Block.blockRegistry.getNameForObject(block);
+      Identifier r = block == null ? null : Block.blockRegistry.getNameForObject(block);
       return r == null ? "air" : r.getResourcePath();
    }
 
    static String itemName(Item item) {
-      ResourceLocation r = item == null ? null : Item.itemRegistry.getNameForObject(item);
+      Identifier r = item == null ? null : Item.itemRegistry.getNameForObject(item);
       return r == null ? "air" : r.getResourcePath();
    }
 
@@ -53,7 +53,7 @@ final class RavenUtil {
    }
 
    static boolean inGame() {
-      Minecraft mc = Minecraft.getMinecraft();
+      Minecraft mc = Minecraft.getInstance();
       return mc.thePlayer != null && mc.theWorld != null;
    }
 

@@ -213,7 +213,7 @@ public final class ArmorBreakerTrace {
       }
 
       if (packet instanceof ServerboundMovePlayerPacket c03) {
-         write(String.format("C03 %d %d %d %.2f %.2f", tick, c03.isMoving() ? 1 : 0, c03.getRotating() ? 1 : 0, attrBefore, heldAttr));
+         write(String.format("C03 %d %d %d %.2f %.2f", tick, c03.hasPos ? 1 : 0, c03.hasRot ? 1 : 0, attrBefore, heldAttr));
       } else if (packet instanceof ServerboundContainerClickPacket c0e) {
          write(String.format("C0E %d %d %d %.2f", tick, c0e.slotNum(), c0e.buttonNum(), heldAttr));
       } else if (packet instanceof ServerboundUseItemPacket) {
@@ -271,12 +271,12 @@ public final class ArmorBreakerTrace {
 
       if (packet instanceof ClientboundAnimatePacket anim && anim.getId() == id && (anim.getAction() == 4 || anim.getAction() == 5)) {
          write("S0B " + id + " " + anim.getAction());
-      } else if (packet instanceof ClientboundSetEntityMotionPacket v && v.getId() == id) {
+      } else if (packet instanceof ClientboundSetEntityMotionPacket v && v.id() == id) {
          // 目标被击退（服务端 velocityChanged 广播给追踪者）：单位 1/8000 方块/tick
-         write(String.format("S12T %.3f %.3f %.3f", v.getMovement().x, v.getMovement().y, v.getMovement().z));
-      } else if (packet instanceof ClientboundSetEntityMotionPacket v && v.getId() == selfId) {
+         write(String.format("S12T %.3f %.3f %.3f", v.movement().x, v.movement().y, v.movement().z));
+      } else if (packet instanceof ClientboundSetEntityMotionPacket v && v.id() == selfId) {
          // 自己被击退（Velocity 修改之前的原始值）
-         write(String.format("S12SELF %.3f %.3f %.3f", v.getMovement().x, v.getMovement().y, v.getMovement().z));
+         write(String.format("S12SELF %.3f %.3f %.3f", v.movement().x, v.movement().y, v.movement().z));
       } else if (packet instanceof ClientboundEntityEventPacket st && st.getEventId() == 2
          && Minecraft.getInstance().level != null && st.getEntity(Minecraft.getInstance().level) != null
          && st.getEntity(Minecraft.getInstance().level).getId() == selfId) {

@@ -25,7 +25,7 @@ public class MotionCheck extends Check {
          this.flag(player, "Too fast");
       }
 
-      if (!player.onGround() && !MovementUtil.isMoving(player) && player.getDeltaMovement().y == 0.0 && player.offGroundTicks >= 5) {
+      if (!player.onGround() && !MovementUtil.isMoving(player) && player.getDeltaMovement().y == 0.0 && player.ed().offGroundTicks >= 5) {
          this.flag(player, "Not moving on air for a long time");
       }
    }

@@ -190,8 +190,8 @@ public final class ArmorBreakerServerModel {
       wireItemAttr = ArmorBreakerLadder.itemAttr(wireHeld(player));
       boolean ground = c03.isOnGround();
       // 服务端玩家实体自己的 motionY（processPlayer：onUpdateEntity 重力/撞地 → 起跳判定），首击击退的竖直速度由它算
-      double fromY = Double.isNaN(lastY) ? (c03.isMoving() ? c03.getPositionY() : player.getY()) : lastY;
-      double srvDy = c03.isMoving() && !Double.isNaN(lastY) ? c03.getPositionY() - lastY : 0.0;
+      double fromY = Double.isNaN(lastY) ? (c03.hasPos ? c03.y : player.getY()) : lastY;
+      double srvDy = c03.hasPos && !Double.isNaN(lastY) ? c03.y - lastY : 0.0;
       double sm = srvStep(srvMotionY, fromY, srvGroundTop, serverOnGround, ground, srvDy, srvJumpV);
       srvMotionY = sm;
       synchronized (srvHist) {
@@ -199,12 +199,12 @@ public final class ArmorBreakerServerModel {
          srvHistN++;
       }
 
-      if (c03.isMoving()) {
-         double y = c03.getPositionY();
+      if (c03.hasPos) {
+         double y = c03.y;
          double dy = Double.isNaN(lastY) ? 0.0 : y - lastY;
          lastY = y;
-         lastX = c03.getPositionX();
-         lastZ = c03.getPositionZ();
+         lastX = c03.x;
+         lastZ = c03.z;
          // Entity.updateFallState：落地清零；空中只累积下降量。|dy| 过大当作传送（S08 回执），不累积
          if (ground) {
             serverFallDistance = 0.0F;
@@ -317,8 +317,8 @@ public final class ArmorBreakerServerModel {
       float fd = serverFallDistance;
       if (ground) {
          fd = 0.0F;
-      } else if (c03.isMoving() && !Double.isNaN(lastY)) {
-         double dy = c03.getPositionY() - lastY;
+      } else if (c03.hasPos && !Double.isNaN(lastY)) {
+         double dy = c03.y - lastY;
          if (dy < 0.0 && dy > -10.0) {
             fd = (float)(fd - dy);
          }

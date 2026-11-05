@@ -1,7 +1,7 @@
 package wtf.moonlight.gui.click.dropdown.component.impl;
 
 import java.awt.Color;
-import org.lwjglx.input.Keyboard;
+import wtf.moonlight.util.input.Keyboard;
 import wtf.moonlight.gui.click.Component;
 import wtf.moonlight.gui.click.dropdown.DropdownFont;
 import wtf.moonlight.gui.click.dropdown.DropdownStyle;

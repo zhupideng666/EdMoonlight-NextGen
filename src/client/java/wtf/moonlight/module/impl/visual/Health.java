@@ -83,17 +83,17 @@ public final class Health extends Module {
       RenderUtil.drawVanillaString(mc.font, string, absorptionHealth > 0.0F ? x - 15.5F : x - 3.5F, y, color.getRGB(), true);
       GlStateManager.pushMatrix();
       // 1.21: the hearts of 1.8 icons.png are GUI sprites (hud/heart/*), see heart(...)
-      this.random.setSeed(mc.gui.getGuiTicks() * 312871L);
+      this.random.setSeed(mc.gui.hud.getGuiTicks() * 312871L);
       float width = scaledResolution.getScaledWidth() / 2.0F - mc.player.getMaxHealth() / 2.5F * 10.0F / 2.0F;
       float maxHealth = mc.player.getMaxHealth();
       int healthInt = Mth.ceil(mc.player.getHealth());
       long now = Util.getMillis();
       if (healthInt < this.lastHealth && mc.player.invulnerableTime > 0) {
          this.lastHealthTime = now;
-         this.healthUpdateCounter = mc.gui.getGuiTicks() + 20;
+         this.healthUpdateCounter = mc.gui.hud.getGuiTicks() + 20;
       } else if (healthInt > this.lastHealth && mc.player.invulnerableTime > 0) {
          this.lastHealthTime = now;
-         this.healthUpdateCounter = mc.gui.getGuiTicks() + 10;
+         this.healthUpdateCounter = mc.gui.hud.getGuiTicks() + 10;
       }
 
       if (now - this.lastHealthTime > 1000L) {
@@ -104,10 +104,10 @@ public final class Health extends Module {
       this.lastHealth = healthInt;
       int lastPlayerHealth = this.lastPlayerHealth;
       int l2 = -1;
-      boolean flag = this.healthUpdateCounter > mc.gui.getGuiTicks()
-         && (this.healthUpdateCounter - mc.gui.getGuiTicks()) / 3L % 2L == 1L;
+      boolean flag = this.healthUpdateCounter > mc.gui.hud.getGuiTicks()
+         && (this.healthUpdateCounter - mc.gui.hud.getGuiTicks()) / 3L % 2L == 1L;
       if (mc.player.hasEffect(MobEffects.REGENERATION)) {
-         l2 = mc.gui.getGuiTicks() % Mth.ceil(maxHealth + 5.0F);
+         l2 = mc.gui.hud.getGuiTicks() % Mth.ceil(maxHealth + 5.0F);
       }
 
       GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

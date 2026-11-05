@@ -33,7 +33,6 @@ import java.util.Queue;
 import java.util.Random;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import wtf.moonlight.component.BlinkComponent;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
@@ -92,9 +91,9 @@ public final class GrimTestVelocity extends Mode<Velocity> {
    public void onPacketSend(PacketEvent event) {
       if (event.getState() == PacketEvent.State.OUTGOING && mc.player != null && mc.level != null) {
          if (this.u("Grim Full")) {
-            if (event.getPacket() instanceof ServerboundMovePlayerPacket c03packetplayer && c03packetplayer.getRotating()) {
-               float f = c03packetplayer.getYaw();
-               float f1 = c03packetplayer.getPitch();
+            if (event.getPacket() instanceof ServerboundMovePlayerPacket c03packetplayer && c03packetplayer.hasRot) {
+               float f = c03packetplayer.yRot;
+               float f1 = c03packetplayer.xRot;
                if (this.h(f) || this.h(f1)) {
                   float f2 = this.grimLevel.getValue();
                   float f3 = f + (this.random.nextBoolean() ? 1 : -1) * f2;
@@ -118,7 +117,7 @@ public final class GrimTestVelocity extends Mode<Velocity> {
 
       Packet<?> packet = event.getPacket();
       if (this.u("Grim Full")) {
-         if (packet instanceof ClientboundSetEntityMotionPacket s12packetentityvelocity && s12packetentityvelocity.getId() == mc.player.getId()) {
+         if (packet instanceof ClientboundSetEntityMotionPacket s12packetentityvelocity && s12packetentityvelocity.id() == mc.player.getId()) {
             event.setCancelled(true);
             return;
          }
@@ -143,16 +142,16 @@ public final class GrimTestVelocity extends Mode<Velocity> {
       }
 
       if (packet instanceof ClientboundSetEntityMotionPacket s12packetentityvelocity1) {
-         if (s12packetentityvelocity1.getId() != mc.player.getId()) {
+         if (s12packetentityvelocity1.id() != mc.player.getId()) {
             return;
          }
 
          this.velocityReceived = true;
          KillAura killaura = this.getModule(KillAura.class);
          this.target = killaura != null ? killaura.target : null;
-         double d0 = s12packetentityvelocity1.getMovement().x;
-         double d1 = s12packetentityvelocity1.getMovement().y;
-         double d2 = s12packetentityvelocity1.getMovement().z;
+         double d0 = s12packetentityvelocity1.movement().x;
+         double d1 = s12packetentityvelocity1.movement().y;
+         double d2 = s12packetentityvelocity1.movement().z;
          double d3 = Math.sqrt(d0 * d0 + d2 * d2);
          this.knockbackSpeed = d3;
          if (this.u("Reduce")) {

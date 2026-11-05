@@ -74,7 +74,7 @@ public class Grim191181Flight extends Mode<Fly> {
    public void onPacketReceive(PacketEvent event) {
       if (event.getState() == PacketEvent.State.INCOMING) {
          Packet<?> packet = event.getPacket();
-         if (packet instanceof ClientboundSetEntityMotionPacket && ((ClientboundSetEntityMotionPacket)packet).getId() == mc.player.getId()) {
+         if (packet instanceof ClientboundSetEntityMotionPacket && ((ClientboundSetEntityMotionPacket)packet).id() == mc.player.getId()) {
             this.frozen = false;
             event.setCancelled(true);
             this.shouldFly = true;

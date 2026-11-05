@@ -95,7 +95,7 @@ public final class BlockRateComponent implements InstanceAccess {
       } else if (packet instanceof ServerboundContainerClickPacket click) {
          // 玩家背包容器里快捷栏 n 的槽号是 36 + n；SWAP 的 button 是被交换的快捷栏下标
          int slot = serverSlot;
-         if (serverBlocking && slot >= 0 && (click.clickType() == ContainerInput.SWAP && click.buttonNum() == slot || click.slotNum() == 36 + slot)) {
+         if (serverBlocking && slot >= 0 && (click.containerInput() == ContainerInput.SWAP && click.buttonNum() == slot || click.slotNum() == 36 + slot)) {
             heldSwapped = true;
          }
       } else if (packet instanceof ServerboundMovePlayerPacket) {

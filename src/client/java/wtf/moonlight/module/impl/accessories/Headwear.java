@@ -1,6 +1,6 @@
 package wtf.moonlight.module.impl.accessories;
 
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import wtf.moonlight.accessory.Catalog;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
@@ -30,6 +30,6 @@ public class Headwear extends Module {
 
    /** 这个实体的头盔 / 头部方块要不要藏起来（只对自己）。 */
    public boolean hidesHelmet(Entity entity) {
-      return entity == mc.thePlayer && this.hideHelmet.get() && this.modelPath() != null;
+      return entity == mc.player && this.hideHelmet.get() && this.modelPath() != null;
    }
 }

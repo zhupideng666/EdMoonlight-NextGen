@@ -55,7 +55,7 @@ public final class EntityTickComponent implements InstanceAccess {
       if (event.getState() == PacketEvent.State.INCOMING && mc.level != null && mc.player != null && !event.isCancelled()) {
          Packet<?> packet = event.getPacket();
          if (packet instanceof ClientboundSetEntityMotionPacket wrapper) {
-            Entity entity = mc.level.getEntity(wrapper.getId());
+            Entity entity = mc.level.getEntity(wrapper.id());
             if (entity == null) {
                return;
             }
@@ -66,7 +66,7 @@ public final class EntityTickComponent implements InstanceAccess {
             }
 
             ticks[0] = 0;
-            if (wrapper.getMovement().y > 0.1 && Math.hypot(wrapper.getMovement().z, wrapper.getMovement().x) > 0.2) {
+            if (wrapper.movement().y > 0.1 && Math.hypot(wrapper.movement().z, wrapper.movement().x) > 0.2) {
                ticks[1] = 0;
             }
          } else if (packet instanceof ClientboundPlayerPositionPacket) {

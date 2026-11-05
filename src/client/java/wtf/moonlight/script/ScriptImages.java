@@ -10,9 +10,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.renderer.GlStateManager;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * draw.image 的纹理缓存：脚本目录下的图片文件、http(s) 图片（后台下载，下好之前不画）、
@@ -22,7 +22,7 @@ final class ScriptImages {
    private static final Map<String, Entry> cache = new ConcurrentHashMap<>();
 
    private static final class Entry {
-      volatile ResourceLocation location;
+      volatile Identifier location;
       volatile int width = 256;
       volatile int height = 256;
       volatile boolean failed;
@@ -71,7 +71,7 @@ final class ScriptImages {
             e.failed = true;
          }
       } else {
-         e.location = new ResourceLocation(path);
+         e.location = new Identifier(path);
       }
 
       return e;
@@ -87,12 +87,12 @@ final class ScriptImages {
          DynamicTexture tex = new DynamicTexture(img);
          e.width = img.getWidth();
          e.height = img.getHeight();
-         e.location = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("lua_image", tex);
+         e.location = Minecraft.getInstance().getTextureManager().getDynamicTextureLocation("lua_image", tex);
       };
-      if (Minecraft.getMinecraft().isCallingFromMinecraftThread()) {
+      if (Minecraft.getInstance().isSameThread()) {
          r.run();
       } else {
-         Minecraft.getMinecraft().addScheduledTask(r);
+         Minecraft.getInstance().execute(r);
       }
    }
 
@@ -107,7 +107,7 @@ final class ScriptImages {
       GlStateManager.enableTexture2D();
       GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
       GlStateManager.color((tint >> 16 & 0xFF) / 255.0F, (tint >> 8 & 0xFF) / 255.0F, (tint & 0xFF) / 255.0F, (tint >>> 24) / 255.0F);
-      Minecraft.getMinecraft().getTextureManager().bindTexture(e.location);
+      Minecraft.getInstance().getTextureManager().bindTexture(e.location);
       Gui.drawModalRectWithCustomSizedTexture(x, y, 0.0F, 0.0F, w, h, w, h);
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
       return true;
@@ -122,9 +122,9 @@ final class ScriptImages {
    static void release(Script script) {
       cache.entrySet().removeIf(en -> {
          if (en.getValue().owner == script && en.getKey().startsWith(script.name + "|")) {
-            ResourceLocation loc = en.getValue().location;
+            Identifier loc = en.getValue().location;
             if (loc != null) {
-               Minecraft.getMinecraft().getTextureManager().deleteTexture(loc);
+               Minecraft.getInstance().getTextureManager().deleteTexture(loc);
             }
 
             return true;

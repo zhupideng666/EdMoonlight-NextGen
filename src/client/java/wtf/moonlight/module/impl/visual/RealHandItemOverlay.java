@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.visual;
 
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -71,7 +70,7 @@ import wtf.moonlight.util.render.animations.advanced.impl.DecelerateAnimation;
  */
 @ModuleInfo(
    name = "RealHandItemOverlay",
-   category = Categor.Visual
+   category = Categor.Display
 )
 public class RealHandItemOverlay extends Module {
 
@@ -520,7 +519,7 @@ public class RealHandItemOverlay extends Module {
    @EventTarget
    public void onPacket(PacketEvent event) {
       if (event.getState() == PacketEvent.State.OUTGOING
-         && event.getPacket() instanceof ServerboundUseItemOnPacket
+         && (event.getPacket() instanceof ServerboundUseItemOnPacket || event.getPacket() instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket)
          && !this.isArmorBreakerMode()) {
          this.addRipple(System.currentTimeMillis(), false);
       }
@@ -802,7 +801,7 @@ public class RealHandItemOverlay extends Module {
       return mc.player != null
          && mc.level != null
          && (mc.gui.screen() == null || isChatOpen())
-         && !mc.options.hideGui
+         && !mc.gui.hud.isHidden()
          && !mc.debugEntries.isOverlayVisible()
          && mc.player.isAlive()
          && !mc.gameMode.isSpectator();

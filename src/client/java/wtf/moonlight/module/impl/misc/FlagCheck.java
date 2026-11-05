@@ -40,7 +40,7 @@ public class FlagCheck extends Module {
             String text = "Detect Flag!"
                + (
                   this.showPositionText.get()
-                     ? " Position: " + String.format("%.2f", s08.getX()) + "," + String.format("%.2f", s08.getY()) + "," + String.format("%.2f", s08.getZ())
+                     ? " Position: " + String.format("%.2f", s08.change().position().x) + "," + String.format("%.2f", s08.change().position().y) + "," + String.format("%.2f", s08.change().position().z)
                      : ""
                );
             String var5 = this.displayMode.getValue();

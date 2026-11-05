@@ -77,7 +77,7 @@ final class ScriptHttp {
 
          LuaValue[] r = result;
          if (callback.isfunction()) {
-            Minecraft.getMinecraft().addScheduledTask(() -> {
+            Minecraft.getInstance().execute(() -> {
                if (script.active()) {
                   script.invoke("http callback", callback, LuaValue.varargsOf(r));
                }

@@ -92,8 +92,8 @@ public class Timer extends Module {
       }
 
       if (this.mode.is("Balance") && packet instanceof ServerboundMovePlayerPacket c03PacketPlayer) {
-         if (!c03PacketPlayer.getRotating()
-            && !c03PacketPlayer.isMoving()
+         if (!c03PacketPlayer.hasRot
+            && !c03PacketPlayer.hasPos
             && !BadPacketsComponent.bad()
             && (
                !this.onlyWhenStill.get()
@@ -113,7 +113,7 @@ public class Timer extends Module {
       }
 
       if (this.mode.is("Hypixel Cancel")) {
-         if (packet instanceof ServerboundMovePlayerPacket c03 && !c03.isMoving() && !c03.getRotating()) {
+         if (packet instanceof ServerboundMovePlayerPacket c03 && !c03.hasPos && !c03.hasRot) {
             event.setCancelled(true);
             return;
          }

@@ -1,8 +1,6 @@
 package wtf.moonlight.module.impl.player;
 
 import com.cubk.EventTarget;
-import com.viaversion.viafabricplus.injection.access.interaction.container_clicking.IAbstractContainerMenu;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -240,11 +238,11 @@ public class InvManager extends Module {
    }
 
    private static boolean usesStateConfirm() {
-      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_17);
+      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17);
    }
 
    private static short nextAction(AbstractContainerMenu container) {
-      return (short)(((IAbstractContainerMenu)container).viaFabricPlus$getActionId() + 1);
+      return (short)(ProtocolUtil.actionId(container) + 1);
    }
 
    /** 由 ClientPacketListener.handleConfirmTransaction 在主线程调用（windowId 0）。 */
@@ -321,7 +319,7 @@ public class InvManager extends Module {
    /** C0E 会改动的 inventoryContainer 槽位掩码，见 AbstractContainerMenu.slotClick。 */
    private static long touchedSlots(ServerboundContainerClickPacket click) {
       int slot = click.slotNum();
-      int mode = click.clickType().ordinal();
+      int mode = click.containerInput().ordinal();
       if (mode == 1 || mode == 5 || mode == 6) {
          return -1L;
       }
@@ -1728,7 +1726,7 @@ public class InvManager extends Module {
     * 改用数字键交换（mode 2）或左键拿起 + 放下（mode 0），它们携带的物品与服务器算出的一致，不会锁背包。
     */
    private boolean noShiftClick() {
-      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_17);
+      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17);
    }
 
    /** 主背包（9-35）第一个空槽的容器槽号，没有返回 -1；与原版 shift 点击把快捷栏物品放进主背包的顺序一致。 */

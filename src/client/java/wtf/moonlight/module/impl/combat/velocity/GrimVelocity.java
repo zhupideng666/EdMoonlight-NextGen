@@ -1,7 +1,6 @@
 package wtf.moonlight.module.impl.combat.velocity;
 
 import com.cubk.EventTarget;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.Packet;
@@ -71,9 +70,9 @@ public final class GrimVelocity extends Mode<Velocity> {
       }
 
       boolean flag = this.grimSpeedFastFall();
-      if (!flushing && mc.player.ticksSinceTeleport >= 7 && !mc.player.isInWeb() && !flag) {
+      if (!flushing && mc.player.ed().ticksSinceTeleport >= 7 && !mc.player.isInWeb() && !flag) {
          Packet<?> packet = event.getPacket();
-         if (packet instanceof ClientboundSetEntityMotionPacket s12packetentityvelocity && s12packetentityvelocity.getId() == mc.player.getId()) {
+         if (packet instanceof ClientboundSetEntityMotionPacket s12packetentityvelocity && s12packetentityvelocity.id() == mc.player.getId()) {
             // Grim 2.3.65：地面击退原本走“冻结移动 + 脚下 C08”，但 T2 应答后 likelyKB 必须在下一个带坐标的
             // 移动包里体现（KnockbackHandler.java:198-206），冻结只会推迟到解冻时立即回弹 → 地面击退交给原版处理。
             // 空中击退仍按原逻辑连同之后的 S32 等一起暂存到落地起跳时释放（在 Grim 看来只是延迟）。
@@ -122,12 +121,12 @@ public final class GrimVelocity extends Mode<Velocity> {
    @EventTarget
    public void onMove(MoveEvent event) {
       boolean flag = this.grimSpeedFastFall();
-      if (mc.player.ticksSinceTeleport >= 7 && !mc.player.isInWeb() && !flag || !mc.player.onGround()) {
+      if (mc.player.ed().ticksSinceTeleport >= 7 && !mc.player.isInWeb() && !flag || !mc.player.onGround()) {
          if (this.movementFrozen) {
             event.setCancelled(true);
          }
 
-         if (mc.player.offGroundTicks > 25 && dj) {
+         if (mc.player.ed().offGroundTicks > 25 && dj) {
             dj = false;
             flushing = true;
             for (Packet<?> p; (p = this.heldPackets.poll()) != null; ) PacketUtils.receive(p);
@@ -149,8 +148,8 @@ public final class GrimVelocity extends Mode<Velocity> {
 
    @EventTarget
    public void onStrafe(StrafeEvent event) {
-      if (mc.player.ticksSinceTeleport >= 7 && !mc.player.isInWeb()) {
-         if (mc.player.onGroundTicks > 3 && mc.player.onGround() && dj) {
+      if (mc.player.ed().ticksSinceTeleport >= 7 && !mc.player.isInWeb()) {
+         if (mc.player.ed().onGroundTicks > 3 && mc.player.onGround() && dj) {
             mc.player.jumpFromGround();
          }
 
@@ -173,7 +172,7 @@ public final class GrimVelocity extends Mode<Velocity> {
    @EventTarget
    public void onJump(JumpEvent event) {
       boolean flag = this.grimSpeedFastFall();
-      if (mc.player.ticksSinceTeleport >= 7 && !mc.player.isInWeb() && !flag && mc.player.onGround() && dj) {
+      if (mc.player.ed().ticksSinceTeleport >= 7 && !mc.player.isInWeb() && !flag && mc.player.onGround() && dj) {
          // 原逻辑释放后把速度还原成释放前（丢弃击退）并进入冻结，Grim 下必然 AntiKB 回弹。
          // 改为：释放 → 击退被应用 → 随后 jump() 设 motionY / +0.2，与原版“受击同 tick 起跳”的顺序一致（jump reset）
          dj = false;
@@ -193,7 +192,7 @@ public final class GrimVelocity extends Mode<Velocity> {
 
       boolean flag = this.grimSpeedFastFall();
       if (this.movementFrozen && !flag) {
-         BlockPos blockpos = new BlockPos(mc.player);
+         BlockPos blockpos = wtf.moonlight.core.ext.BlockPosExt.of(mc.player);
          if (this.rotations.get()) {
             rotating = true;
             if (!this.smartCombatForHighPing.get()) {
@@ -211,7 +210,7 @@ public final class GrimVelocity extends Mode<Velocity> {
          net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
             new net.minecraft.world.phys.Vec3(blockpos1.getX() + f, blockpos1.getY() + f1, blockpos1.getZ() + f2), enumfacing, blockpos1, false
          );
-         if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_19)) {
+         if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_19)) {
             PacketUtils.useItemOn(net.minecraft.world.InteractionHand.MAIN_HAND, hit);
          } else {
             PacketUtils.useItemOn(net.minecraft.world.InteractionHand.MAIN_HAND, hit);

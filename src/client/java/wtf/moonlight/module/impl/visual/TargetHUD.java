@@ -22,7 +22,7 @@ import wtf.moonlight.util.render.animations.advanced.impl.DecelerateAnimation;
 
 @ModuleInfo(
    name = "TargetHUD",
-   category = Categor.Visual
+   category = Categor.Display
 )
 public class TargetHUD extends Module {
    public final ListValue targetHudMode = new ListValue(
@@ -55,7 +55,10 @@ public class TargetHUD extends Module {
          "Sils (Xylitol)",
          "WTFNovo (Xylitol)",
          "Exire (Xylitol)",
-         "Moon (Xylitol)"
+         "Moon (Xylitol)",
+         "Onyx",
+         "Naven",
+         "Southside"
       },
       "Duel",
       this

@@ -229,7 +229,7 @@ public class NameTags extends Module {
          double posZ = MathUtil.interpolate(player.zo, player.getZ(), partialTicks) - Draw3D.cameraPos().z;
          double halfWidth = player.getBbWidth() / 2.0;
          AABB bb = new AABB(
-               posX - halfWidth, posY, posZ - halfWidth, posX + halfWidth, posY + player.getBbHeight() + (player.isShiftKeyDown() ? -0.2 : 0.1), posZ + halfWidth
+               posX - halfWidth, posY, posZ - halfWidth, posX + halfWidth, posY + player.getBbHeight() + (player.isShiftKeyDown() ? -0.2 : 0.1) + wtf.moonlight.accessory.AccessoryHooks.extraTop(player), posZ + halfWidth
             )
             .inflate(0.1, 0.1, 0.1);
          double[][] vectors = new double[][]{

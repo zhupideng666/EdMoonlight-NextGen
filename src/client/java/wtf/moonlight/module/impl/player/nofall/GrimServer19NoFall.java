@@ -46,10 +46,10 @@ public class GrimServer19NoFall extends Mode<NoFall> {
          && !mc.player.horizontalCollision) {
          Packet<?> packet = event.getPacket();
          if (packet instanceof ClientboundSetEntityMotionPacket s12packetentityvelocity) {
-            if (s12packetentityvelocity.getId() == mc.player.getId() && !event.isCancelled()) {
-               if (s12packetentityvelocity.getId() == mc.player.getId() && s12packetentityvelocity.getMovement().y > 0
-                  || mc.player.ticksSinceVelocity <= 14
-                  || mc.player.onGroundTicks <= 1) {
+            if (s12packetentityvelocity.id() == mc.player.getId() && !event.isCancelled()) {
+               if (s12packetentityvelocity.id() == mc.player.getId() && s12packetentityvelocity.movement().y > 0
+                  || mc.player.ed().ticksSinceVelocity <= 14
+                  || mc.player.ed().onGroundTicks <= 1) {
                   this.shouldJump = true;
                }
 
@@ -104,8 +104,8 @@ public class GrimServer19NoFall extends Mode<NoFall> {
       }
 
       if (PlayerUtil.distanceToBlockUnder() > 5.0
-         && mc.player.offGroundTicks == 9
-         && mc.player.ticksSinceTeleport > 200
+         && mc.player.ed().offGroundTicks == 9
+         && mc.player.ed().ticksSinceTeleport > 200
          && this.newestGrimMayFlagTheAnticheat.get()) {
          mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, MovementUtil.predictedMotionY(mc.player.getDeltaMovement().y, 10), mc.player.getDeltaMovement().z);
       }

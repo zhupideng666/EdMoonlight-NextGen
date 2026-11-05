@@ -32,7 +32,7 @@ import wtf.moonlight.events.render.Shader2DEvent;
  * 处理函数返回 false 会取消可取消的事件（和 e:setCancelled(true) 一样）。
  */
 final class ScriptEvents {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
    private final ScriptManager manager;
    private final boolean[] mouse = new boolean[3];
    private int ticks;
@@ -356,23 +356,23 @@ final class ScriptEvents {
       ScriptRenderLib.partialTicks = e.partialTicks();
       for (Script s : this.manager.active()) {
          if (s.listens("render3D")) {
-            net.minecraft.client.renderer.GlStateManager.pushMatrix();
+            wtf.moonlight.util.render.legacy.GlStateManager.pushMatrix();
             try {
                s.dispatch("render3D", LuaValue.valueOf(e.partialTicks()));
             } finally {
-               net.minecraft.client.renderer.GlStateManager.popMatrix();
-               net.minecraft.client.renderer.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+               wtf.moonlight.util.render.legacy.GlStateManager.popMatrix();
+               wtf.moonlight.util.render.legacy.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
             }
          }
       }
 
       if (RavenRuntime.any("onRenderWorld")) {
-         net.minecraft.client.renderer.GlStateManager.pushMatrix();
+         wtf.moonlight.util.render.legacy.GlStateManager.pushMatrix();
          try {
             RavenRuntime.fire("onRenderWorld", () -> LuaValue.valueOf(e.partialTicks()));
          } finally {
-            net.minecraft.client.renderer.GlStateManager.popMatrix();
-            net.minecraft.client.renderer.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+            wtf.moonlight.util.render.legacy.GlStateManager.popMatrix();
+            wtf.moonlight.util.render.legacy.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
          }
       }
    }

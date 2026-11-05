@@ -176,7 +176,8 @@ public class ChinaHat extends Module {
          }
 
          GlStateManager.pushMatrix();
-         GlStateManager.translate(x, y + 1.9, z);
+         // 戴着头饰 / 肩宠时抬到饰品上方，不插进帽子里
+         GlStateManager.translate(x, y + 1.9 + wtf.moonlight.accessory.AccessoryHooks.extraTop(player), z);
          if (player.isShiftKeyDown()) {
             GlStateManager.translate(0.0, -0.2, 0.0);
          }
@@ -191,7 +192,7 @@ public class ChinaHat extends Module {
          );
          float pitch = motionRot
             ? MathUtil.interpolate(this.xyPrevPitch, this.xyPitch, partialTicks)
-            : MathUtil.interpolate(player.prevRotationPitchHead, player.rotationPitchHead, partialTicks);
+            : MathUtil.interpolate(player.ed().prevRotationPitchHead, player.ed().rotationPitchHead, partialTicks);
          GlStateManager.rotate(pitch / 3.0F, 1.0F, 0.0F, 0.0F);
          GlStateManager.translate(0.0, 0.0, pitch / 270.0F);
          GL11.glEnable(2848);

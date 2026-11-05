@@ -34,7 +34,7 @@ public final class StuckComponent implements InstanceAccess {
          setStuck(false, false);
       }
 
-      if (event.getPacket() instanceof ClientboundSetEntityMotionPacket velocity && mc.player != null && velocity.getId() == mc.player.getId()) {
+      if (event.getPacket() instanceof ClientboundSetEntityMotionPacket velocity && mc.player != null && velocity.id() == mc.player.getId()) {
          setStuck(false, true);
       }
 

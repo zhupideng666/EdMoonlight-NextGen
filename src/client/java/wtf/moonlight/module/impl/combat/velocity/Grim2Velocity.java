@@ -35,16 +35,16 @@ public final class Grim2Velocity extends Mode<Velocity> {
    @EventTarget
    public void onPacketSend(PacketEvent event) {
       if (event.getState() == PacketEvent.State.OUTGOING && mc.player != null && mc.level != null) {
-         if (this.fullRotationFix.get() && event.getPacket() instanceof ServerboundMovePlayerPacket c03packetplayer && c03packetplayer.getRotating()) {
-            float f = c03packetplayer.getYaw();
-            float f1 = c03packetplayer.getPitch();
+         if (this.fullRotationFix.get() && event.getPacket() instanceof ServerboundMovePlayerPacket c03packetplayer && c03packetplayer.hasRot) {
+            float f = c03packetplayer.yRot;
+            float f1 = c03packetplayer.xRot;
             if (this.h(f) || this.h(f1)) {
                float f2 = this.up.getValue();
                float f3 = f + (this.random.nextBoolean() ? 1 : -1) * f2;
                float f4 = f1 + (this.random.nextBoolean() ? 1 : -1) * f2;
-               c03packetplayer.setYaw(f3);
+               c03packetplayer.yRot = f3;
                // pitch 噪声可能把 ±90 推到 90.001，Grim 2.3.65 BadPacketsD 判定越界
-                     c03packetplayer.setPitch(Mth.clamp(f4, -90.0F, 90.0F));
+                     c03packetplayer.xRot = Mth.clamp(f4, -90.0F, 90.0F);
                this.debug("Full rotation bypass");
             }
          }
@@ -56,7 +56,7 @@ public final class Grim2Velocity extends Mode<Velocity> {
       if (event.getState() == PacketEvent.State.INCOMING && mc.player != null && mc.level != null) {
          Packet<?> packet = event.getPacket();
          if (this.fakeS08.get() && packet instanceof ClientboundPlayerPositionPacket s08packetplayerposlook) {
-            mc.player.setPos(s08packetplayerposlook.getX(), s08packetplayerposlook.getY(), s08packetplayerposlook.getZ());
+            mc.player.setPos(s08packetplayerposlook.change().position().x, s08packetplayerposlook.change().position().y, s08packetplayerposlook.change().position().z);
             mc.player.setDeltaMovement(0.0, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z);
             mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.0, mc.player.getDeltaMovement().z);
             mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y, 0.0);
@@ -66,7 +66,7 @@ public final class Grim2Velocity extends Mode<Velocity> {
 
          if (this.cancelVelocity.get()
             && packet instanceof ClientboundSetEntityMotionPacket s12packetentityvelocity
-            && s12packetentityvelocity.getId() == mc.player.getId()) {
+            && s12packetentityvelocity.id() == mc.player.getId()) {
             event.setCancelled(true);
             this.debug("Velocity cancelled");
          }

@@ -8,7 +8,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.network.Packet;
 import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import wtf.moonlight.Client;
@@ -23,7 +23,7 @@ import wtf.moonlight.util.player.PlayerUtil;
 
 /** client.*：聊天、命令、通知、发包、计时器、声音、剪贴板、好友、杀戮光环目标等。 */
 final class ScriptClientLib {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
 
    private ScriptClientLib() {
    }
@@ -84,14 +84,14 @@ final class ScriptClientLib {
       t.set("setTimer", Lua.proc("setTimer", a -> mc.timer.timerSpeed = Math.max(0.05F, Math.min(10.0F, Lua.f(a, 1, 1)))));
       // sound("random.orb", pitch=1)
       t.set("sound", Lua.proc("sound", a -> main(() -> mc.getSoundHandler().playSound(
-         PositionedSoundRecord.create(new ResourceLocation(a.checkjstring(1)), Lua.f(a, 2, 1.0F))
+         PositionedSoundRecord.create(new Identifier(a.checkjstring(1)), Lua.f(a, 2, 1.0F))
       ))));
       t.set("clipboard", Lua.fn("clipboard", a -> LuaValue.valueOf(GuiScreen.getClipboardString())));
       t.set("setClipboard", Lua.proc("setClipboard", a -> GuiScreen.setClipboardString(a.checkjstring(1))));
       // schedule(fn)：放到主线程下一次循环执行（网络线程的 packetReceive 里碰世界 / 界面要用它）
       t.set("schedule", Lua.proc("schedule", a -> {
          LuaValue fn = a.checkfunction(1);
-         mc.addScheduledTask(() -> script.invoke("schedule", fn, LuaValue.NONE));
+         mc.execute(() -> script.invoke("schedule", fn, LuaValue.NONE));
       }));
       t.set("isFriend", Lua.fn("isFriend", a -> LuaValue.valueOf(Client.INSTANCE.getFriendManager().isFriend(name(a.arg1())))));
       t.set("addFriend", Lua.proc("addFriend", a -> Client.INSTANCE.getFriendManager().add(name(a.arg1()))));
@@ -121,10 +121,10 @@ final class ScriptClientLib {
 
    /** 在主线程执行（已经在主线程就立刻执行）。 */
    static void main(Runnable r) {
-      if (mc.isCallingFromMinecraftThread()) {
+      if (mc.isSameThread()) {
          r.run();
       } else {
-         mc.addScheduledTask(r);
+         mc.execute(r);
       }
    }
 }

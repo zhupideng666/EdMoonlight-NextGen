@@ -5,7 +5,11 @@ import java.util.Arrays;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.RunningOnDifferentThreadException;
@@ -54,9 +58,52 @@ public class PacketUtils implements InstanceAccess {
       }
    }
 
-   public static boolean isClientPacket(Packet<?> packet) {
-      return Arrays.stream(NetworkAPI.serverbound).anyMatch(clazz -> clazz == packet.getClass());
+   // ---- 26.2 packet shapes (1.8 C02PacketUseEntity / C03PacketPlayer / S08 / S12 helpers) ----
+
+   /** 1.8 new C02PacketUseEntity(entity, ATTACK): 26.2 has its own attack packet. */
+   public static ServerboundAttackPacket attackPacket(Entity target) {
+      return new ServerboundAttackPacket(target.getId());
    }
+
+   /**
+    * 1.8 new C02PacketUseEntity(entity, INTERACT): 26.2 merged INTERACT/INTERACT_AT into one packet that always
+    * carries a location relative to the entity; use the point where the look ray hits the entity box
+    * (vanilla does the same), the box centre when the ray misses.
+    */
+   public static ServerboundInteractPacket interactPacket(Entity target, boolean sneaking, InteractionHand hand) {
+      Vec3 eye = mc.player.getEyePosition(1.0F);
+      Vec3 look = mc.player.getViewVector(1.0F);
+      net.minecraft.world.phys.AABB box = target.getBoundingBox().inflate(target.getPickRadius());
+      Vec3 hit = box.clip(eye, eye.add(look.scale(8.0))).orElse(box.getCenter());
+      return new ServerboundInteractPacket(target.getId(), hand, hit.subtract(target.getX(), target.getY(), target.getZ()), sneaking);
+   }
+
+   /** 1.8 C02PacketUseEntity with action ATTACK. */
+   public static boolean isAttack(Packet<?> packet) {
+      return packet instanceof ServerboundAttackPacket;
+   }
+
+   /** Entity id of a C02 (attack or interact), -1 for other packets. */
+   public static int useEntityId(Packet<?> packet) {
+      if (packet instanceof ServerboundAttackPacket attack) {
+         return attack.entityId();
+      }
+      if (packet instanceof ServerboundInteractPacket interact) {
+         return interact.entityId();
+      }
+      return -1;
+   }
+
+   /** 1.8 C02PacketUseEntity: attack or interact. */
+   public static boolean isUseEntity(Packet<?> packet) {
+      return packet instanceof ServerboundAttackPacket || packet instanceof ServerboundInteractPacket;
+   }
+
+   public static boolean isClientPacket(Packet<?> packet) {
+      // 26.2: every packet knows its direction (NetworkAPI.serverbound is a fixed list that misses new packets such as ServerboundAttackPacket)
+      return packet.type().flow() == PacketFlow.SERVERBOUND;
+   }
+
 
    public static void useItemOn(InteractionHand hand, BlockHitResult hitResult) {
       if (mc.level == null) return;

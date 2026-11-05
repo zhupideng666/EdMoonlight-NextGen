@@ -18,7 +18,7 @@ import wtf.moonlight.module.Module;
 
 /** 各个内置 HUD 给脚本样式的数据（ctx 字段）。 */
 public final class HudStyleData {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
 
    private HudStyleData() {
    }

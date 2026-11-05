@@ -23,6 +23,8 @@ final class ScriptState {
    private JsonObject root = new JsonObject();
    private String lastWritten = "";
    boolean dirty;
+   /** 正在恢复的脚本记录是 1.8 版存的（LWJGL2 键码）；26.2 写的记录带 "keys": "glfw"。 */
+   private boolean legacyKeys;
 
    ScriptState(File file) {
       this.file = file;
@@ -98,7 +100,7 @@ final class ScriptState {
       this.root.add("disabled", list);
    }
 
-   private JsonObject section(String scriptName, String kind) {
+   private JsonObject script(String scriptName) {
       if (!this.root.has("scripts")) {
          this.root.add("scripts", new JsonObject());
       }
@@ -108,7 +110,16 @@ final class ScriptState {
          scripts.add(scriptName, new JsonObject());
       }
 
-      JsonObject s = scripts.getAsJsonObject(scriptName);
+      return scripts.getAsJsonObject(scriptName);
+   }
+
+   private boolean legacyKeys(String scriptName) {
+      JsonObject s = this.script(scriptName);
+      return !s.has("keys") || !"glfw".equals(s.get("keys").getAsString());
+   }
+
+   private JsonObject section(String scriptName, String kind) {
+      JsonObject s = this.script(scriptName);
       if (!s.has(kind)) {
          s.add(kind, new JsonObject());
       }
@@ -138,7 +149,11 @@ final class ScriptState {
       return o;
    }
 
-   private static void readValues(List<Value> values, JsonObject o) {
+   private int key(int stored) {
+      return this.legacyKeys ? Legacy18.toGlfw(stored) : stored;
+   }
+
+   private void readValues(List<Value> values, JsonObject o) {
       if (o == null) {
          return;
       }
@@ -150,7 +165,7 @@ final class ScriptState {
 
          try {
             if (v instanceof wtf.moonlight.module.values.impl.KeyValue k) {
-               k.set(o.get(v.getName()).getAsInt());
+               k.set(this.key(o.get(v.getName()).getAsInt()));
             } else if (v instanceof RangeValue r) {
                JsonObject range = o.getAsJsonObject(v.getName());
                r.setRange(range.get("Low").getAsFloat(), range.get("High").getAsFloat());
@@ -171,7 +186,12 @@ final class ScriptState {
       JsonObject all = this.section(s.name, "modeValues");
       String key = slot.module.getName() + "/" + e.name;
       if (all.has(key)) {
-         readValues(e.values, all.getAsJsonObject(key));
+         this.legacyKeys = this.legacyKeys(s.name);
+         try {
+            readValues(e.values, all.getAsJsonObject(key));
+         } finally {
+            this.legacyKeys = false;
+         }
       }
    }
 
@@ -190,7 +210,22 @@ final class ScriptState {
          return;
       }
 
+      boolean legacy = this.legacyKeys(s.name);
       JsonObject mods = this.section(s.name, "modules");
+      if (legacy) {
+         // 这个脚本的旧记录（1.8 键码）：模块键码转一次；设置里的 Key 值分不出类型，只在 apply 读的时候转
+         this.legacyKeys = true;
+         for (String k : mods.keySet()) {
+            JsonObject o = mods.getAsJsonObject(k);
+            if (o.has("key")) {
+               o.addProperty("key", this.key(o.get("key").getAsInt()));
+            }
+         }
+
+         this.legacyKeys = false;
+      }
+
+      this.script(s.name).addProperty("keys", "glfw");
       for (ScriptModule m : s.modules) {
          JsonObject o = new JsonObject();
          o.addProperty("enabled", m.isEnabled());
@@ -218,6 +253,7 @@ final class ScriptState {
          return;
       }
 
+      this.legacyKeys = this.legacyKeys(s.name);
       JsonObject huds = this.section(s.name, "huds");
       for (ScriptHud h : s.huds) {
          JsonObject o = huds.has(h.name) ? huds.getAsJsonObject(h.name) : null;
@@ -244,7 +280,7 @@ final class ScriptState {
             }
 
             readValues(m.getValues(), o.getAsJsonObject("values"));
-            m.setKeyBind(o.has("key") ? o.get("key").getAsInt() : m.getKeyBind());
+            m.setKeyBind(o.has("key") ? this.key(o.get("key").getAsInt()) : m.getKeyBind());
             m.setHidden(o.has("hidden") && o.get("hidden").getAsBoolean());
             if (o.has("enabled") && o.get("enabled").getAsBoolean()) {
                m.setEnabled(true);
@@ -252,6 +288,7 @@ final class ScriptState {
          }
       } finally {
          Module.quietToggle = quiet;
+         this.legacyKeys = false;
       }
    }
 }

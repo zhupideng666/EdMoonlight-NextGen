@@ -318,7 +318,7 @@ public final class Script {
 
    /** 加锁。主线程一直等；其他线程（网络）最多等 50ms，拿不到就跳过这次调用，避免和主线程互相等死。 */
    boolean acquire() {
-      if (this.lock.isHeldByCurrentThread() || Minecraft.getMinecraft().isCallingFromMinecraftThread() || ASYNC.get() == this) {
+      if (this.lock.isHeldByCurrentThread() || Minecraft.getInstance().isSameThread() || ASYNC.get() == this) {
          this.lock.lock();
          return true;
       }
@@ -540,10 +540,10 @@ public final class Script {
 
          ScriptLog.chat("§c" + this.name + " stopped: §7" + reason + " §8(.script reload " + this.name + ")");
       };
-      if (Minecraft.getMinecraft().isCallingFromMinecraftThread()) {
+      if (Minecraft.getInstance().isSameThread()) {
          off.run();
       } else {
-         Minecraft.getMinecraft().addScheduledTask(off);
+         Minecraft.getInstance().execute(off);
       }
    }
 

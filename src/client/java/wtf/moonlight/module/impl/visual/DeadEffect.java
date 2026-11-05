@@ -159,7 +159,7 @@ public class DeadEffect extends Module {
       pose.scale(-1.0F, -1.0F, 1.0F);
       pose.scale(1.0F + person.width, person.height, 1.0F + person.width);
       pose.translate(0.0F, -1.501F, 0.0F);
-      model.renderToBuffer(pose, WIREFRAME.set(argb, 1.0F), net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+      model.renderToBuffer(pose, WIREFRAME.set(argb, 1.0F), net.minecraft.util.LightCoordsUtil.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, -1);
    }
 
    private static final wtf.moonlight.util.render.entity.WireframeConsumer WIREFRAME = new wtf.moonlight.util.render.entity.WireframeConsumer();

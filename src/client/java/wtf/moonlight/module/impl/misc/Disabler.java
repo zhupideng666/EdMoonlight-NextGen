@@ -147,8 +147,8 @@ public class Disabler extends Module {
                this.jump = false;
                this.disabled = true;
                mc.player.jumpFromGround();
-            } else if (this.testTicks != -1 && this.disabled && mc.player.offGroundTicks >= this.tick.getValue()) {
-               if (mc.player.offGroundTicks % 2 == 0) {
+            } else if (this.testTicks != -1 && this.disabled && mc.player.ed().offGroundTicks >= this.tick.getValue()) {
+               if (mc.player.ed().offGroundTicks % 2 == 0) {
                   RotationUtil.setRotation(new float[]{(float)(mc.player.yRot - 10.0F + (Math.random() - 0.5) * 3.0), mc.player.xRot});
                   event.setX(event.getX() + 0.095 + Math.random() / 100.0);
                }
@@ -258,7 +258,7 @@ public class Disabler extends Module {
          if (this.options.isEnabled("Miniblox") && packet instanceof ClientboundPlayerPositionPacket s08 && mc.player.tickCount >= 100) {
             event.setCancelled(true);
             PacketUtils.sendPacketNoEvent(
-               new ServerboundMovePlayerPacket.PosRot(s08.getX(), s08.getY(), s08.getZ(), s08.getYaw(), s08.getPitch(), mc.player.onGround(), mc.player.horizontalCollision)
+               new ServerboundMovePlayerPacket.PosRot(s08.change().position().x, s08.change().position().y, s08.change().position().z, s08.change().yRot(), s08.change().xRot(), mc.player.onGround(), mc.player.horizontalCollision)
             );
             PacketUtils.sendPacketNoEvent(
                new ServerboundMovePlayerPacket.PosRot(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.yRot, mc.player.xRot, mc.player.onGround(), mc.player.horizontalCollision)
@@ -278,7 +278,7 @@ public class Disabler extends Module {
          return false;
       } else {
          return packet instanceof ClientboundSetEntityMotionPacket velocityPacket
-            ? velocityPacket.getId() == mc.player.getId()
+            ? velocityPacket.id() == mc.player.getId()
             : packet instanceof ClientboundPingPacket
                || packet instanceof ClientboundSectionBlocksUpdatePacket
                || packet instanceof ClientboundSetEquipmentPacket

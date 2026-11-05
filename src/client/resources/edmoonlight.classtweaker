@@ -34,3 +34,7 @@ accessible field net/minecraft/network/protocol/game/ServerboundMovePlayerPacket
 mutable field net/minecraft/network/protocol/game/ServerboundMovePlayerPacket onGround Z
 accessible field net/minecraft/network/protocol/game/ServerboundMovePlayerPacket hasPos Z
 accessible field net/minecraft/network/protocol/game/ServerboundMovePlayerPacket hasRot Z
+# visual modules (RenderStates.firstTransform: Animations / ItemPhysic undo the 26.2 item display transform)
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState activeLayerCount I
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState layers [Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState itemTransform Lnet/minecraft/client/resources/model/cuboid/ItemTransform;

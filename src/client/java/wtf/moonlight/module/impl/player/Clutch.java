@@ -187,7 +187,7 @@ public class Clutch extends Module {
          return;
       }
 
-      if (mc.player.ticksSinceTeleport <= 15 || mc.player.tickCount <= 50 || BadPacketsComponent.bad()) {
+      if (mc.player.ed().ticksSinceTeleport <= 15 || mc.player.tickCount <= 50 || BadPacketsComponent.bad()) {
          this.stopWorking();
          return;
       }
@@ -211,7 +211,7 @@ public class Clutch extends Module {
          return;
       }
 
-      boolean falling = mc.player.offGroundTicks > 3 && !PlayerUtil.isBlockUnder(10);
+      boolean falling = mc.player.ed().offGroundTicks > 3 && !PlayerUtil.isBlockUnder(10);
       // Auto：只在真正下落时触发（被击退上抛的上升段不提前转头）；Sneak 保持原 OpenRise 行为
       if (falling && (this.trigger.is("Sneak") || mc.player.getDeltaMovement().y < 0.0)) {
          this.toggle = 10;
@@ -229,7 +229,7 @@ public class Clutch extends Module {
       }
 
       // 脚下是空气才累计 ticksOnAir，用于 Place Delay 判断
-      if (mc.level.getBlockState(new BlockPos(mc.player).below()).canBeReplaced()) {
+      if (mc.level.getBlockState(wtf.moonlight.core.ext.BlockPosExt.of(mc.player).below()).canBeReplaced()) {
          this.ticksOnAir++;
       } else {
          this.ticksOnAir = 0;

@@ -15,7 +15,7 @@ import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.MovingObjectPosition;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Vec3;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
@@ -23,7 +23,7 @@ import org.luaj.vm2.Varargs;
 
 /** world.*：实体、方块、射线、Tab 列表、记分板。不在游戏里时列表为空、查询返回 nil。 */
 final class ScriptWorldLib {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
 
    private ScriptWorldLib() {
    }
@@ -33,7 +33,7 @@ final class ScriptWorldLib {
    }
 
    static String blockName(Block b) {
-      ResourceLocation r = Block.blockRegistry.getNameForObject(b);
+      Identifier r = Block.blockRegistry.getNameForObject(b);
       return r == null ? "unknown" : r.getResourcePath();
    }
 

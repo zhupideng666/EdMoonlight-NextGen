@@ -2,58 +2,59 @@ package wtf.moonlight.script;
 
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiChat;
-import net.minecraft.client.settings.GameSettings;
-import net.minecraft.client.settings.KeyBinding;
-import net.minecraft.network.Packet;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.network.protocol.Packet;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
-import org.lwjglx.input.Keyboard;
-import org.lwjglx.input.Mouse;
+import wtf.moonlight.util.input.Keyboard;
+import wtf.moonlight.util.input.Keys;
+import wtf.moonlight.util.input.Mouse;
 
 /** input.*（键盘 / 鼠标 / 原版按键绑定）和 packet.*（按名字识别、读写字段）。 */
 final class ScriptInputLib {
-   private static final Minecraft mc = Minecraft.getMinecraft();
-   private static final String[] PACKET_PACKAGES = {
-      "net.minecraft.network.play.client.", "net.minecraft.network.play.server.", "net.minecraft.network.login.client.",
-      "net.minecraft.network.login.server.", "net.minecraft.network.status.client.", "net.minecraft.network.status.server.",
-      "net.minecraft.network.handshake.client."
-   };
-
+   private static final Minecraft mc = Minecraft.getInstance();
    private ScriptInputLib() {
    }
 
-   /** 键：数字（LWJGL 键码）或名字（"R"、"LSHIFT"、"SPACE"...）。 */
+   /**
+    * 键：数字（1.8 LWJGL 键码，和 1.8 脚本一样）或名字（"R"、"LSHIFT"、"SPACE"...）。返回客户端内部用的 GLFW 键码（0 = NONE）。
+    */
    static int key(LuaValue v) {
       if (v.type() == LuaValue.TNUMBER) {
-         return v.toint();
+         return Legacy18.toGlfw(v.toint());
+      }
+
+      if (v.tojstring().equalsIgnoreCase("NONE")) {
+         return 0;
       }
 
       int k = Keyboard.getKeyIndex(v.checkjstring().toUpperCase(Locale.ROOT));
-      if (k == 0 && !v.tojstring().equalsIgnoreCase("NONE")) {
+      if (k <= 0) {
          throw new LuaError("unknown key '" + v.tojstring() + "'");
       }
 
       return k;
    }
 
-   static KeyBinding binding(String name) {
-      GameSettings s = mc.gameSettings;
+   static KeyMapping binding(String name) {
+      Options s = mc.options;
       return switch (name.toLowerCase(Locale.ROOT)) {
-         case "forward" -> s.keyBindForward;
-         case "back" -> s.keyBindBack;
-         case "left" -> s.keyBindLeft;
-         case "right" -> s.keyBindRight;
-         case "jump" -> s.keyBindJump;
-         case "sneak" -> s.keyBindSneak;
-         case "sprint" -> s.keyBindSprint;
-         case "attack" -> s.keyBindAttack;
-         case "use" -> s.keyBindUseItem;
-         case "drop" -> s.keyBindDrop;
-         case "inventory" -> s.keyBindInventory;
-         case "pick" -> s.keyBindPickBlock;
-         case "playerlist", "tab" -> s.keyBindPlayerList;
+         case "forward" -> s.keyUp;
+         case "back" -> s.keyDown;
+         case "left" -> s.keyLeft;
+         case "right" -> s.keyRight;
+         case "jump" -> s.keyJump;
+         case "sneak" -> s.keyShift;
+         case "sprint" -> s.keySprint;
+         case "attack" -> s.keyAttack;
+         case "use" -> s.keyUse;
+         case "drop" -> s.keyDrop;
+         case "inventory" -> s.keyInventory;
+         case "pick" -> s.keyPickItem;
+         case "playerlist", "tab" -> s.keyPlayerList;
          default -> throw new LuaError("unknown binding '" + name + "' (forward/back/left/right/jump/sneak/sprint/attack/use/drop/inventory/pick/tab)");
       };
    }
@@ -63,14 +64,19 @@ final class ScriptInputLib {
       t.set("keyDown", Lua.fn("keyDown", a -> LuaValue.valueOf(Keyboard.isKeyDown(key(a.arg1())))));
       // mouseDown(0 左 / 1 右 / 2 中)
       t.set("mouseDown", Lua.fn("mouseDown", a -> LuaValue.valueOf(Mouse.isButtonDown(Lua.i(a, 1, 0)))));
-      t.set("keyName", Lua.fn("keyName", a -> LuaValue.valueOf(Keyboard.getKeyName(Lua.i(a, 1, 0)))));
-      t.set("keyCode", Lua.fn("keyCode", a -> LuaValue.valueOf(key(a.arg1()))));
+      // keyName(1.8 键码) / keyCode(名字) -> 1.8 键码（脚本里比较 key 事件的键码用）
+      t.set("keyName", Lua.fn("keyName", a -> LuaValue.valueOf(Keyboard.getKeyName(Legacy18.toGlfw(Lua.i(a, 1, 0))))));
+      t.set("keyCode", Lua.fn("keyCode", a -> LuaValue.valueOf(Legacy18.toLwjgl(key(a.arg1())))));
       // binding("jump") -> 是否按下；setBinding("jump", true) 模拟按住
-      t.set("binding", Lua.fn("binding", a -> LuaValue.valueOf(binding(a.checkjstring(1)).isKeyDown())));
-      t.set("setBinding", Lua.proc("setBinding", a -> binding(a.checkjstring(1)).setPressed(Lua.b(a, 2, true))));
-      t.set("bindingKey", Lua.fn("bindingKey", a -> LuaValue.valueOf(binding(a.checkjstring(1)).getKeyCode())));
-      t.set("chatOpen", Lua.fn("chatOpen", a -> LuaValue.valueOf(mc.currentScreen instanceof GuiChat)));
-      t.set("inGui", Lua.fn("inGui", a -> LuaValue.valueOf(mc.currentScreen != null)));
+      t.set("binding", Lua.fn("binding", a -> LuaValue.valueOf(binding(a.checkjstring(1)).isDown())));
+      t.set("setBinding", Lua.proc("setBinding", a -> binding(a.checkjstring(1)).setDown(Lua.b(a, 2, true))));
+      // bindingKey(name) -> 1.8 键码；鼠标键和 1.8 一样是 按钮 - 100
+      t.set("bindingKey", Lua.fn("bindingKey", a -> {
+         KeyMapping k = binding(a.checkjstring(1));
+         return LuaValue.valueOf(k.key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE ? k.key.getValue() - 100 : Legacy18.toLwjgl(Keys.code(k)));
+      }));
+      t.set("chatOpen", Lua.fn("chatOpen", a -> LuaValue.valueOf(mc.gui.screen() instanceof ChatScreen)));
+      t.set("inGui", Lua.fn("inGui", a -> LuaValue.valueOf(mc.gui.screen() != null)));
       return t;
    }
 

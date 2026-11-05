@@ -90,8 +90,8 @@ public class GrimLongJump extends Mode<LongJump> {
       Packet<?> packet = event.getPacket();
       if (event.getState() == PacketEvent.State.INCOMING) {
          if (packet instanceof ClientboundSetEntityMotionPacket s12PacketEntityVelocity
-            && s12PacketEntityVelocity.getId() == mc.player.getId()
-            && s12PacketEntityVelocity.getMovement().y < 0.0) {
+            && s12PacketEntityVelocity.id() == mc.player.getId()
+            && s12PacketEntityVelocity.movement().y < 0.0) {
             this.toggle();
          }
 

@@ -1,6 +1,6 @@
 package wtf.moonlight.module.impl.accessories;
 
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import wtf.moonlight.accessory.Catalog;
 import wtf.moonlight.accessory.StripTexture;
 import wtf.moonlight.accessory.cape.LunarCapes;
@@ -24,7 +24,7 @@ public class Cape extends Module {
 
    /** 自己的 Lunar 披风纹理（已就绪时），否则 null。只在渲染线程调用。 */
    public StripTexture textureFor(Entity entity) {
-      if (entity != mc.thePlayer || !this.isEnabled()) {
+      if (entity != mc.player || !this.isEnabled()) {
          return null;
       }
 

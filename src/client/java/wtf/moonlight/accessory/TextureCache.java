@@ -43,7 +43,7 @@ public final class TextureCache {
          it.remove();
          f.thenAccept(t -> {
             if (t != null) {
-               net.minecraft.client.Minecraft.getMinecraft().addScheduledTask(t::delete);
+               net.minecraft.client.Minecraft.getInstance().execute(t::delete);
             }
          });
       }
@@ -55,7 +55,7 @@ public final class TextureCache {
          byte[] meta = AccessoryAssets.read(path + ".mcmeta");
          JsonObject mcmeta = null;
          if (meta != null) {
-            mcmeta = new com.google.gson.JsonParser().parse(new String(meta, StandardCharsets.UTF_8)).getAsJsonObject();
+            mcmeta = com.google.gson.JsonParser.parseString(new String(meta, StandardCharsets.UTF_8)).getAsJsonObject();
          }
 
          return StripTexture.fromStrip(img, mcmeta);

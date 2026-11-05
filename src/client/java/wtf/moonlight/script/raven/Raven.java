@@ -38,11 +38,11 @@ import java.util.concurrent.Executors;
 import java.util.zip.GZIPInputStream;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
+import wtf.moonlight.util.render.ScaledResolution;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.GLAllocation;
-import net.minecraft.client.renderer.GlStateManager;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
@@ -99,7 +99,7 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import org.lwjglx.input.Keyboard;
@@ -3487,7 +3487,7 @@ implements Defaults {
 
         public static boolean bindTexture(String string) {
             try {
-                Defaults.mc.getTextureManager().bindTexture(new ResourceLocation(string));
+                Defaults.mc.getTextureManager().bindTexture(new Identifier(string));
                 return true;
             }
             catch (Exception exception) {
@@ -4143,7 +4143,7 @@ implements Defaults {
         public int stackSize;
 
         public ItemStack(String string) {
-            this((byte) 0, new net.minecraft.item.ItemStack((Item)Item.itemRegistry.getObject(new ResourceLocation("minecraft:" + string))));
+            this((byte) 0, new net.minecraft.item.ItemStack((Item)Item.itemRegistry.getObject(new Identifier("minecraft:" + string))));
         }
 
         protected ItemStack(byte by, net.minecraft.item.ItemStack itemStack) {

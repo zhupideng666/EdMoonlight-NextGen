@@ -17,7 +17,7 @@ import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
 import net.minecraft.item.ItemTool;
-import net.minecraft.util.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
@@ -27,7 +27,7 @@ import org.luaj.vm2.LuaValue;
  * 空格子是 nil。hotbar 槽位 0-8，背包 inventory.stack(9..35)，盔甲 inventory.armor(0 头 .. 3 脚)。
  */
 final class ScriptInventoryLib {
-   private static final Minecraft mc = Minecraft.getMinecraft();
+   private static final Minecraft mc = Minecraft.getInstance();
 
    private ScriptInventoryLib() {
    }
@@ -39,7 +39,7 @@ final class ScriptInventoryLib {
 
       LuaTable t = new LuaTable();
       Item item = s.getItem();
-      ResourceLocation r = Item.itemRegistry.getNameForObject(item);
+      Identifier r = Item.itemRegistry.getNameForObject(item);
       t.set("name", r == null ? "unknown" : r.getResourcePath());
       t.set("id", Item.getIdFromItem(item));
       t.set("count", s.stackSize);

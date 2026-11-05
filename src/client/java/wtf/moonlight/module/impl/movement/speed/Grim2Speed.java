@@ -9,7 +9,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 import com.cubk.EventTarget;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.JumpEvent;
 import wtf.moonlight.events.player.MotionEvent;
@@ -97,7 +96,7 @@ public class Grim2Speed extends Mode<Speed> {
 
          if (packet instanceof ClientboundSetEntityMotionPacket s12PacketEntityVelocity) {
             this.sentDoublePacket = false;
-            if (s12PacketEntityVelocity.getId() == mc.player.getId()) {
+            if (s12PacketEntityVelocity.id() == mc.player.getId()) {
                this.shouldJump = true;
             }
          }
@@ -124,8 +123,8 @@ public class Grim2Speed extends Mode<Speed> {
          PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(false, mc.player.horizontalCollision));
       }
 
-      if (ProtocolUtil.targetVersion().equalTo(ProtocolVersion.v1_8)
-         || ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_18_2)) {
+      if (ProtocolUtil.targetVersion().equalTo(ProtocolUtil.Version.v1_8)
+         || ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_18_2)) {
          DebugUtil.sendMessage("this will only work 1.9-1.18.1");
       } else {
          DebugUtil.sendMessage("ping needs to be below 150ms for this to work consistantly");

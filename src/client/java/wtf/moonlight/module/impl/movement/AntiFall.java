@@ -56,7 +56,7 @@ public class AntiFall extends Module {
                   } else if (!this.packets.isEmpty()) {
                      for (Packet<?> packet : this.packets) {
                         ServerboundMovePlayerPacket c03 = (ServerboundMovePlayerPacket)packet;
-                        c03.setY(this.lastGroundY);
+                        c03.y = this.lastGroundY;
                         PacketUtils.sendPacketNoEvent(packet);
                      }
 

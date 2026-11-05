@@ -5,21 +5,21 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityEnderPearl;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemAxe;
-import net.minecraft.item.ItemBow;
-import net.minecraft.item.ItemEgg;
-import net.minecraft.item.ItemSnowball;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemSword;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.MathHelper;
-import net.minecraft.util.MovingObjectPosition;
-import net.minecraft.util.Vec3;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.EggItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SnowballItem;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.Client;
 import wtf.moonlight.component.FreeLookComponent;
 import wtf.moonlight.events.misc.WorldEvent;
@@ -35,7 +35,9 @@ import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.MultiBoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.TimerUtil;
+import wtf.moonlight.util.player.InventoryUtil;
 import wtf.moonlight.util.player.PlayerUtil;
+import wtf.moonlight.util.player.WorldUtil;
 import wtf.moonlight.util.player.RotationUtil;
 
 /**
@@ -95,7 +97,7 @@ public class AimAssist extends Module {
    private final Random random = new Random();
    /** 珍珠 id → {落点 x, y, z}；不是敌人扔的记为 null。 */
    private final Map<Integer, double[]> pearls = new HashMap<>();
-   private EntityLivingBase target;
+   private LivingEntity target;
    private boolean active;
    private long lastClickMs;
    private long lastFrameNs;
@@ -168,11 +170,11 @@ public class AimAssist extends Module {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      if (mc.thePlayer == null || mc.theWorld == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
-      if (mc.gameSettings.keyBindAttack.isKeyDown()) {
+      if (mc.options.keyAttack.isDown()) {
          this.lastClickMs = System.currentTimeMillis();
       }
 
@@ -201,8 +203,8 @@ public class AimAssist extends Module {
 
    /** 用渲染位置的 tick 差估速度，EMA 平滑；只取水平分量（跳跃落地抖动会让竖直预测更糟）。 */
    private void updateVelocity(Entity t) {
-      double vx = t.posX - t.lastTickPosX;
-      double vz = t.posZ - t.lastTickPosZ;
+      double vx = t.getX() - t.xOld;
+      double vz = t.getZ() - t.zOld;
       if (t != this.velEntity) {
          this.velEntity = t;
          this.velX = vx;
@@ -213,20 +215,20 @@ public class AimAssist extends Module {
       }
    }
 
-   private void updateProjectileAim(EntityLivingBase t) {
-      if (!this.projectileAim.get() || !(t instanceof EntityPlayer p)) {
+   private void updateProjectileAim(LivingEntity t) {
+      if (!this.projectileAim.get() || !(t instanceof Player p)) {
          return;
       }
 
-      ItemStack held = mc.thePlayer.getHeldItem();
+      ItemStack held = mc.player.getMainHandItem();
       Item item = held == null ? null : held.getItem();
       double spd;
       double gravity;
-      if (item instanceof ItemSnowball || item instanceof ItemEgg) {
+      if (item instanceof SnowballItem || item instanceof EggItem) {
          spd = ProjectilePhysics.SPEED_THROWABLE;
          gravity = ProjectilePhysics.GRAVITY_THROWABLE;
-      } else if (item instanceof ItemBow && mc.thePlayer.isUsingItem()) {
-         float ts = (held.getMaxItemUseDuration() - mc.thePlayer.getItemInUseCount()) / 20.0F;
+      } else if (item instanceof BowItem && mc.player.isUsingItem()) {
+         float ts = mc.player.getTicksUsingItem() / 20.0F;
          float power = Math.min(1.0F, (ts * ts + ts * 2.0F) / 3.0F);
          if (power < 0.2F) {
             return;
@@ -240,10 +242,10 @@ public class AimAssist extends Module {
 
       ProjectilePredictor.Prediction pr = this.getModule(AutoProjectile.class).predictFor(p, spd, gravity);
       if (pr != null && pr.converged && pr.confidence >= this.minPredictConfidence.getValue()) {
-         this.tickAim = new float[]{pr.yaw, MathHelper.clamp_float(pr.pitch, -90.0F, 90.0F)};
+         this.tickAim = new float[]{pr.yaw, Mth.clamp(pr.pitch, -90.0F, 90.0F)};
          this.tickAimConfidence = pr.confidence;
-         double dist = Math.max(1.0, mc.thePlayer.getDistanceToEntity(p));
-         this.tickAimTolerance = Math.max(0.5, Math.toDegrees(Math.atan(p.width * this.freeZone.getValue() * 0.5 / dist)));
+         double dist = Math.max(1.0, mc.player.distanceTo(p));
+         this.tickAimTolerance = Math.max(0.5, Math.toDegrees(Math.atan(p.getBbWidth() * this.freeZone.getValue() * 0.5 / dist)));
       }
    }
 
@@ -254,13 +256,13 @@ public class AimAssist extends Module {
       long now = System.nanoTime();
       double dt = this.lastFrameNs == 0L ? 0.0 : Math.min(0.1, (now - this.lastFrameNs) / 1.0E9);
       this.lastFrameNs = now;
-      if (mc.thePlayer == null || mc.theWorld == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
       // 上一帧末到现在的视角变化 = 玩家鼠标（模块自己的增量在帧末记入基准，不算在内）
-      float inYaw = Float.isNaN(this.lastYaw) ? 0.0F : MathHelper.wrapAngleTo180_float(mc.thePlayer.rotationYaw - this.lastYaw);
-      float inPitch = Float.isNaN(this.lastPitch) ? 0.0F : mc.thePlayer.rotationPitch - this.lastPitch;
+      float inYaw = Float.isNaN(this.lastYaw) ? 0.0F : Mth.wrapDegrees(mc.player.getYRot() - this.lastYaw);
+      float inPitch = Float.isNaN(this.lastPitch) ? 0.0F : mc.player.getXRot() - this.lastPitch;
       this.releaseTimer = Math.max(0.0, this.releaseTimer - dt);
       if (this.active && dt > 0.0 && !this.isCanceledNow()) {
          this.applyFrame(event.partialTicks(), dt, inYaw, inPitch);
@@ -271,13 +273,13 @@ public class AimAssist extends Module {
          this.vYaw = this.vPitch = 0.0;
       }
 
-      this.lastYaw = mc.thePlayer.rotationYaw;
-      this.lastPitch = mc.thePlayer.rotationPitch;
+      this.lastYaw = mc.player.getYRot();
+      this.lastPitch = mc.player.getXRot();
    }
 
    /** tick 间也可能出现的让出条件（打开界面、别的模块接管）。 */
    private boolean isCanceledNow() {
-      return mc.currentScreen != null || RotationUtil.currentRotation != null;
+      return mc.gui.screen() != null || RotationUtil.currentRotation != null;
    }
 
    private void applyFrame(float pt, double dt, float inYaw, float inPitch) {
@@ -299,13 +301,13 @@ public class AimAssist extends Module {
       double rnd = this.randomness.getValue();
       this.aimU = 0.5 + 0.2 * rnd * this.noise(3, this.clock);
       this.aimV = 0.55 + 0.18 * rnd * this.noise(4, this.clock);
-      AxisAlignedBB tb;
+      AABB tb;
       if (this.pearlLanding != null) {
          double[] l = this.pearlLanding;
-         tb = new AxisAlignedBB(l[0] - 0.3, l[1], l[2] - 0.3, l[0] + 0.3, l[1] + 1.8, l[2] + 0.3);
+         tb = new AABB(l[0] - 0.3, l[1], l[2] - 0.3, l[0] + 0.3, l[1] + 1.8, l[2] + 0.3);
       } else {
-         float border = this.target.getCollisionBorderSize();
-         tb = this.leadBox(this.target, pt).expand(border, border, border);
+         float border = this.target.getPickRadius();
+         tb = this.leadBox(this.target, pt).inflate(border);
       }
 
       float[] aim;
@@ -314,7 +316,7 @@ public class AimAssist extends Module {
       if (this.pearlLanding == null && this.tickAim != null) {
          aim = this.tickAim;
          conf = this.tickAimConfidence;
-         double err = Math.hypot(MathHelper.wrapAngleTo180_float(aim[0] - mc.thePlayer.rotationYaw), aim[1] - mc.thePlayer.rotationPitch);
+         double err = Math.hypot(Mth.wrapDegrees(aim[0] - mc.player.getYRot()), aim[1] - mc.player.getXRot());
          fade = err > this.tickAimTolerance ? 1.0 : 0.0;
       } else {
          double[] g = this.boxGuide(tb, pt);
@@ -324,21 +326,21 @@ public class AimAssist extends Module {
       }
 
       // 目标相对自己眼睛的角速度（含自己走位），用来跟住移动的人
-      Vec3 eye = mc.thePlayer.getPositionEyes(pt);
-      float[] c = RotationUtil.getRotations((tb.minX + tb.maxX) * 0.5, (tb.minY + tb.maxY) * 0.5, (tb.minZ + tb.maxZ) * 0.5, eye.xCoord, eye.yCoord, eye.zCoord);
+      Vec3 eye = mc.player.getEyePosition(pt);
+      float[] c = RotationUtil.getRotations((tb.minX + tb.maxX) * 0.5, (tb.minY + tb.maxY) * 0.5, (tb.minZ + tb.maxZ) * 0.5, eye.x, eye.y, eye.z);
       if (!Float.isNaN(this.lastCenterYaw)) {
-         double wy = MathHelper.wrapAngleTo180_float(c[0] - this.lastCenterYaw) / dt;
+         double wy = Mth.wrapDegrees(c[0] - this.lastCenterYaw) / dt;
          double wp = (c[1] - this.lastCenterPitch) / dt;
          double a = 1.0 - Math.exp(-dt * 12.0);
-         this.ffYaw += (MathHelper.clamp_double(wy, -720.0, 720.0) - this.ffYaw) * a;
-         this.ffPitch += (MathHelper.clamp_double(wp, -360.0, 360.0) - this.ffPitch) * a;
+         this.ffYaw += (Mth.clamp(wy, -720.0, 720.0) - this.ffYaw) * a;
+         this.ffPitch += (Mth.clamp(wp, -360.0, 360.0) - this.ffPitch) * a;
       }
 
       this.lastCenterYaw = c[0];
       this.lastCenterPitch = c[1];
       double vs = this.vertical.get() ? this.verticalStrength.getValue() : 0.0;
-      double eYaw = MathHelper.wrapAngleTo180_float(aim[0] - mc.thePlayer.rotationYaw);
-      double ePitch = (aim[1] - mc.thePlayer.rotationPitch) * vs;
+      double eYaw = Mth.wrapDegrees(aim[0] - mc.player.getYRot());
+      double ePitch = (aim[1] - mc.player.getXRot()) * vs;
       double err = Math.hypot(eYaw, ePitch);
       // 鼠标输入只看"远离目标"的那个分量：朝目标拉、横向跟枪、来回微调都照常吸附。
       // 只有持续快速往外甩（EMA 平滑掉单帧抖动）超过 Flick Release 才放手 0.25 秒，方便主动换目标。
@@ -363,7 +365,7 @@ public class AimAssist extends Module {
       // 往外拉但没到甩的程度：吸附最多减到一半，不断开
       double yield = 1.0 - 0.5 * Math.min(1.0, this.awaySpeed / release);
       double[] out = this.control(dt, eYaw, ePitch, this.ffYaw, this.ffPitch * vs, fade, conf * yield);
-      float sens = mc.gameSettings.mouseSensitivity * 0.6F + 0.2F;
+      float sens = mc.options.sensitivity().get().floatValue() * 0.6F + 0.2F;
       float f1 = sens * sens * sens * 8.0F;
       double unit = f1 * 0.15;
       // 不足一个步长的部分留到下一帧，输出始终是整数个鼠标计数
@@ -378,7 +380,8 @@ public class AimAssist extends Module {
       }
 
       // 与 EntityRenderer 的鼠标处理同一条路径：setAngles(计数 × f1, 计数 × f1)，prevRotation 跟着平移，画面不跳
-      mc.thePlayer.setAngles(cy * f1, -cp * f1);
+      // 26.2: MouseHandler.turnPlayer -> Entity.turn(dx, dy)（同样 x0.15，prevRotation 跟着平移）
+      mc.player.turn(cy * f1, -cp * f1);
    }
 
    /**
@@ -464,13 +467,19 @@ public class AimAssist extends Module {
       return (Math.sin(t * w + p) + 0.5 * Math.sin(t * w * 1.618 + p * 2.3)) / 1.5;
    }
 
+   /** 1.8 EntityRenderer.isZoomed()：Zoom 模块的缩放还没回到 1。 */
+   private boolean isZoomed() {
+      wtf.moonlight.module.impl.visual.Zoom zoom = this.getModule(wtf.moonlight.module.impl.visual.Zoom.class);
+      return zoom != null && zoom.getZoomScale() < 1.0;
+   }
+
    private boolean canAssist() {
-      if (mc.currentScreen != null || !mc.inGameHasFocus) {
+      if (mc.gui.screen() != null || !mc.mouseHandler.isMouseGrabbed()) {
          return false;
       }
 
       // 灵敏度被缩放 / 镜头不跟随玩家视角时让出
-      if (mc.gameSettings.smoothCamera || mc.entityRenderer.isZoomed() || FreeLookComponent.freelooking || mc.entityRenderer.getCameraAnimation().isFreeLookMouse()) {
+      if (mc.options.smoothCamera || this.isZoomed() || FreeLookComponent.freelooking || wtf.moonlight.component.CameraAnimationComponent.INSTANCE.isFreeLookMouse()) {
          return false;
       }
 
@@ -478,16 +487,16 @@ public class AimAssist extends Module {
          return false;
       }
 
-      ItemStack held = mc.thePlayer.getHeldItem();
+      ItemStack held = mc.player.getMainHandItem();
       Item item = held == null ? null : held.getItem();
-      boolean projectile = this.projectileAim.get() && (item instanceof ItemSnowball || item instanceof ItemEgg || item instanceof ItemBow);
-      if (this.onlyWeapon.get() && !(item instanceof ItemSword) && !(item instanceof ItemAxe) && !projectile) {
+      boolean projectile = this.projectileAim.get() && (item instanceof SnowballItem || item instanceof EggItem || item instanceof BowItem);
+      if (this.onlyWeapon.get() && !InventoryUtil.isSword(held) && !InventoryUtil.isAxe(held) && !projectile) {
          return false;
       }
 
       if (this.onlyClick.get()) {
-         boolean clicking = mc.gameSettings.keyBindAttack.isKeyDown() || System.currentTimeMillis() - this.lastClickMs < 400L;
-         return clicking || projectile && mc.gameSettings.keyBindUseItem.isKeyDown();
+         boolean clicking = mc.options.keyAttack.isDown() || System.currentTimeMillis() - this.lastClickMs < 400L;
+         return clicking || projectile && mc.options.keyUse.isDown();
       }
 
       return true;
@@ -496,11 +505,11 @@ public class AimAssist extends Module {
    // ---- 目标选择 ----
 
    private void selectTarget() {
-      EntityLivingBase best = null;
+      LivingEntity best = null;
       double bestScore = Double.MAX_VALUE;
       boolean bestCovered = false;
-      for (Entity e : mc.theWorld.loadedEntityList) {
-         if (!(e instanceof EntityLivingBase l) || !this.isCandidate(l)) {
+      for (Entity e : mc.level.entitiesForRendering()) {
+         if (!(e instanceof LivingEntity l) || !this.isCandidate(l)) {
             continue;
          }
 
@@ -535,12 +544,12 @@ public class AimAssist extends Module {
       }
    }
 
-   private boolean isCandidate(EntityLivingBase e) {
-      if (e == mc.thePlayer || !e.isEntityAlive() || e.isInvisible() && !this.targetOption.isEnabled("Invisible")) {
+   private boolean isCandidate(LivingEntity e) {
+      if (e == mc.player || !e.isAlive() || e.isInvisible() && !this.targetOption.isEnabled("Invisible")) {
          return false;
       }
 
-      if (e instanceof EntityPlayer p) {
+      if (e instanceof Player p) {
          if (!this.targetOption.isEnabled("Players") || !this.isEnemy(p)) {
             return false;
          }
@@ -556,22 +565,22 @@ public class AimAssist extends Module {
          return false;
       }
 
-      return this.throughWalls.get() || mc.thePlayer.canEntityBeSeen(e);
+      return this.throughWalls.get() || mc.player.hasLineOfSight(e);
    }
 
-   private boolean isEnemy(EntityPlayer p) {
+   private boolean isEnemy(Player p) {
       return !(this.filter.isEnabled("Teams") && PlayerUtil.isInTeam(p))
          && !(this.filter.isEnabled("Friends") && Client.INSTANCE.getFriendManager().isFriend(p))
          && !(this.isEnabled(AntiBot.class) && this.getModule(AntiBot.class).isBot(p));
    }
 
-   private boolean crosshairCovers(EntityLivingBase e) {
-      Vec3 eye = mc.thePlayer.getPositionEyes(1.0F);
-      Vec3 look = mc.thePlayer.getLook(1.0F);
+   private boolean crosshairCovers(LivingEntity e) {
+      Vec3 eye = mc.player.getEyePosition(1.0F);
+      Vec3 look = mc.player.getViewVector(1.0F);
       double r = this.range.getValue() + 2.0;
-      float b = e.getCollisionBorderSize();
-      AxisAlignedBB box = e.getEntityBoundingBox().expand(b, b, b);
-      return box.isVecInside(eye) || box.calculateIntercept(eye, eye.addVector(look.xCoord * r, look.yCoord * r, look.zCoord * r)) != null;
+      float b = e.getPickRadius();
+      AABB box = e.getBoundingBox().inflate(b);
+      return box.contains(eye) || box.clip(eye, eye.add(look.x * r, look.y * r, look.z * r)).isPresent();
    }
 
    // ---- 引导点 ----
@@ -580,10 +589,10 @@ public class AimAssist extends Module {
     * 渲染插值位置的碰撞箱 + 短提前量。提前量 = 速度 × Predict Ticks，水平最多偏半个身宽：
     * 客户端点击判定用的是渲染出来的箱子，偏太多准星就落在箱子外，点了也不出刀。
     */
-   private AxisAlignedBB leadBox(Entity t, float pt) {
-      double ix = t.lastTickPosX + (t.posX - t.lastTickPosX) * pt;
-      double iy = t.lastTickPosY + (t.posY - t.lastTickPosY) * pt;
-      double iz = t.lastTickPosZ + (t.posZ - t.lastTickPosZ) * pt;
+   private AABB leadBox(Entity t, float pt) {
+      double ix = t.xOld + (t.getX() - t.xOld) * pt;
+      double iy = t.yOld + (t.getY() - t.yOld) * pt;
+      double iz = t.zOld + (t.getZ() - t.zOld) * pt;
       double lead = this.predictTicks.getValue();
       double ox = 0.0;
       double oz = 0.0;
@@ -591,40 +600,40 @@ public class AimAssist extends Module {
          ox = this.velX * lead;
          oz = this.velZ * lead;
          double m = Math.hypot(ox, oz);
-         double lim = t.width * 0.5;
+         double lim = t.getBbWidth() * 0.5;
          if (m > lim) {
             ox *= lim / m;
             oz *= lim / m;
          }
       }
 
-      return t.getEntityBoundingBox().offset(ix - t.posX + ox, iy - t.posY, iz - t.posZ + oz);
+      return t.getBoundingBox().move(ix - t.getX() + ox, iy - t.getY(), iz - t.getZ() + oz);
    }
 
    /**
     * 返回 {yaw, pitch, outside}。准星射线只要还穿过完整碰撞箱（含原版 0.1 判定边）就是 0，不拉、不回正；
     * 出了箱子是 1，没有越靠近越软的过渡。拉向的落点在箱子中间 Aim Zone 比例的区域里慢慢漂。
     */
-   private double[] boxGuide(AxisAlignedBB box, float pt) {
-      Vec3 eye = mc.thePlayer.getPositionEyes(pt);
-      Vec3 look = mc.thePlayer.getLook(pt);
+   private double[] boxGuide(AABB box, float pt) {
+      Vec3 eye = mc.player.getEyePosition(pt);
+      Vec3 look = mc.player.getViewVector(pt);
       double r = this.range.getValue() + 4.0;
-      boolean inside = box.isVecInside(eye) || box.calculateIntercept(eye, eye.addVector(look.xCoord * r, look.yCoord * r, look.zCoord * r)) != null;
+      boolean inside = box.contains(eye) || box.clip(eye, eye.add(look.x * r, look.y * r, look.z * r)).isPresent();
       double shrink = (1.0 - this.freeZone.getValue()) * 0.5;
       double sx = (box.maxX - box.minX) * shrink;
       double sy = (box.maxY - box.minY) * shrink;
       double sz = (box.maxZ - box.minZ) * shrink;
       double cx = (box.minX + box.maxX) * 0.5;
       double cz = (box.minZ + box.maxZ) * 0.5;
-      double dx = cx - eye.xCoord;
-      double dz = cz - eye.zCoord;
+      double dx = cx - eye.x;
+      double dz = cz - eye.z;
       double dl = Math.max(1.0E-4, Math.hypot(dx, dz));
       double half = Math.max(box.maxX - box.minX - 2.0 * sx, box.maxZ - box.minZ - 2.0 * sz) * 0.5;
       double side = (this.aimU - 0.5) * 2.0 * half;
       double ax = cx - dz / dl * side;
       double az = cz + dx / dl * side;
       double ay = box.minY + sy + (box.maxY - box.minY - 2.0 * sy) * this.aimV;
-      float[] rot = RotationUtil.getRotations(ax, ay, az, eye.xCoord, eye.yCoord, eye.zCoord);
+      float[] rot = RotationUtil.getRotations(ax, ay, az, eye.x, eye.y, eye.z);
       return new double[]{rot[0], rot[1], inside ? 0.0 : 1.0};
    }
 
@@ -636,16 +645,16 @@ public class AimAssist extends Module {
          return;
       }
 
-      for (Entity e : mc.theWorld.loadedEntityList) {
-         if (e instanceof EntityEnderPearl && !this.pearls.containsKey(e.getEntityId())) {
-            EntityPlayer owner = this.pearlOwner(e);
-            this.pearls.put(e.getEntityId(), owner == null || owner == mc.thePlayer || !this.isEnemy(owner) ? null : this.simulateLanding(e));
+      for (Entity e : mc.level.entitiesForRendering()) {
+         if (e instanceof ThrownEnderpearl && !this.pearls.containsKey(e.getId())) {
+            Player owner = this.pearlOwner(e);
+            this.pearls.put(e.getId(), owner == null || owner == mc.player || !this.isEnemy(owner) ? null : this.simulateLanding(e));
          }
       }
 
       this.pearls.keySet().removeIf(id -> {
-         Entity e = mc.theWorld.getEntityByID(id);
-         return e == null || e.isDead;
+         Entity e = mc.level.getEntity(id);
+         return e == null || e.isRemoved();
       });
    }
 
@@ -658,7 +667,7 @@ public class AimAssist extends Module {
       double bestAngle = Double.MAX_VALUE;
       double r2 = this.pearlRange.getValue() * this.pearlRange.getValue();
       for (double[] land : this.pearls.values()) {
-         if (land == null || mc.thePlayer.getDistanceSq(land[0], land[1], land[2]) > r2) {
+         if (land == null || mc.player.distanceToSqr(land[0], land[1], land[2]) > r2) {
             continue;
          }
 
@@ -673,11 +682,11 @@ public class AimAssist extends Module {
    }
 
    /** 客户端的珍珠没有 thrower：第一次看到时眼睛离它最近的玩家（3 格内）。 */
-   private EntityPlayer pearlOwner(Entity pearl) {
-      EntityPlayer best = null;
+   private Player pearlOwner(Entity pearl) {
+      Player best = null;
       double bestD = 9.0;
-      for (EntityPlayer p : mc.theWorld.playerEntities) {
-         double d = p.getDistanceSq(pearl.posX, pearl.posY - p.getEyeHeight(), pearl.posZ);
+      for (AbstractClientPlayer p : mc.level.players()) {
+         double d = p.distanceToSqr(pearl.getX(), pearl.getY() - p.getEyeHeight(), pearl.getZ());
          if (d < bestD) {
             bestD = d;
             best = p;
@@ -688,16 +697,18 @@ public class AimAssist extends Module {
    }
 
    private double[] simulateLanding(Entity e) {
-      double x = e.posX;
-      double y = e.posY;
-      double z = e.posZ;
-      double mx = e.motionX;
-      double my = e.motionY;
-      double mz = e.motionZ;
-      for (int i = 0; i < 120 && y > 0.0; i++) {
-         MovingObjectPosition hit = mc.theWorld.rayTraceBlocks(new Vec3(x, y, z), new Vec3(x + mx, y + my, z + mz), false, true, false);
-         if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
-            return new double[]{hit.hitVec.xCoord, hit.hitVec.yCoord, hit.hitVec.zCoord};
+      double x = e.getX();
+      double y = e.getY();
+      double z = e.getZ();
+      Vec3 motion = e.getDeltaMovement();
+      double mx = motion.x;
+      double my = motion.y;
+      double mz = motion.z;
+      // 1.8 "y > 0" = above the world bottom; 26.2 worlds go down to the level's min Y
+      for (int i = 0; i < 120 && y > mc.level.getMinY(); i++) {
+         BlockHitResult hit = WorldUtil.rayTraceBlocks(mc.level, new Vec3(x, y, z), new Vec3(x + mx, y + my, z + mz), false, true, false);
+         if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
+            return new double[]{hit.getLocation().x, hit.getLocation().y, hit.getLocation().z};
          }
 
          x += mx;

@@ -96,7 +96,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
 
       boolean wo2 = this.grimSpeedFastFall();
       if (flushingPackets
-         || mc.player.ticksSinceTeleport < 3
+         || mc.player.ed().ticksSinceTeleport < 3
          || mc.player.isInWeb()
          || !this.delayTillGround.get() && !this.delayPlus.get()
          || wo2) {
@@ -104,7 +104,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
       }
 
       Packet<?> packet = event.getPacket();
-      if (packet instanceof ClientboundSetEntityMotionPacket s12PacketEntityVelocity && s12PacketEntityVelocity.getId() == mc.player.getId()) {
+      if (packet instanceof ClientboundSetEntityMotionPacket s12PacketEntityVelocity && s12PacketEntityVelocity.id() == mc.player.getId()) {
          this.pendingJumpReset = true;
          this.delayedPackets.add(s12PacketEntityVelocity);
          dj = true;
@@ -136,7 +136,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          return;
       }
 
-      if (mc.player.ticksSinceVelocity < 7 && this.rotations.get() && !this.getModule(Scaffold.class).isEnabled()) {
+      if (mc.player.ed().ticksSinceVelocity < 7 && this.rotations.get() && !this.getModule(Scaffold.class).isEnabled()) {
          this.lookAt(entityLivingBase2);
       }
 
@@ -160,10 +160,10 @@ public class GrimReduceVelocity extends Mode<Velocity> {
       }
 
       LivingEntity entityLivingBase = killAura.isEnabled() && killAura.target != null ? killAura.target : this.getClosest(list2);
-      if (mc.player.ticksSinceVelocity <= this.reduceTicks.getValue().intValue()
+      if (mc.player.ed().ticksSinceVelocity <= this.reduceTicks.getValue().intValue()
          && !BadPacketsComponent.bad(false, false, false, true, false)
          && !this.getModule(Scaffold.class).isEnabled()
-         && mc.player.ticksSinceTeleport > this.teleportDisableTicks.getValue().intValue()) {
+         && mc.player.ed().ticksSinceTeleport > this.teleportDisableTicks.getValue().intValue()) {
          this.shouldReduce = true;
       }
 
@@ -200,7 +200,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          Vec3 vec33 = vec3.add(vec.x * 3.0, vec.y * 3.0, vec.z * 3.0);
          java.util.Optional<Vec3> hit = axisAlignedBB.clip(vec3, vec33);
          if (!((hit.isPresent() ? vec3.distanceTo(hit.get()) : vec3.distanceTo(closestPointOnBox(vec3, axisAlignedBB))) <= 3.0)
-            && mc.player.ticksSinceVelocity <= this.reduceTicks.getValue().intValue()
+            && mc.player.ed().ticksSinceVelocity <= this.reduceTicks.getValue().intValue()
             && !BadPacketsComponent.bad(false, false, false, true, false)) {
             // 同上：去掉 pitch ~90 转头
          }
@@ -215,7 +215,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          return;
       }
 
-      if (mc.player.ticksSinceVelocity > this.reduceTicks.getValue().intValue() + 1) {
+      if (mc.player.ed().ticksSinceVelocity > this.reduceTicks.getValue().intValue() + 1) {
          return;
       }
 
@@ -227,7 +227,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          return;
       }
 
-      if (mc.player.ticksSinceTeleport <= this.teleportDisableTicks.getValue().intValue()) {
+      if (mc.player.ed().ticksSinceTeleport <= this.teleportDisableTicks.getValue().intValue()) {
          return;
       }
 
@@ -247,7 +247,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
 
       KillAura killAura = this.getModule(KillAura.class);
       if (mc.player.onGround() && dj && !this.delayPlus.get()
-         || mc.player.ticksSinceTeleport < 3 && dj
+         || mc.player.ed().ticksSinceTeleport < 3 && dj
          || this.delayPlus.get()
             && (mc.player.onGround() || !this.delayTillGround.get())
             && dj
@@ -267,7 +267,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          this.holdTicks = 0;
       }
 
-      if ((mc.player.offGroundTicks > 25 || this.holdTicks > 40) && dj) {
+      if ((mc.player.ed().offGroundTicks > 25 || this.holdTicks > 40) && dj) {
          this.holdTicks = 0;
          dj = false;
          flushingPackets = true;
@@ -291,7 +291,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          event.setJumping(true);
       }
 
-      if (mc.player.ticksSinceVelocity < 7 && this.rotations.get() && !this.getModule(Scaffold.class).isEnabled()) {
+      if (mc.player.ed().ticksSinceVelocity < 7 && this.rotations.get() && !this.getModule(Scaffold.class).isEnabled()) {
          event.setForward(1.0F);
          event.setStrafe(0.0F);
       }

@@ -26,7 +26,7 @@ public final class RavenHooks {
    }
 
    public static void entityJoined(Entity entity) {
-      if (entity == net.minecraft.client.Minecraft.getMinecraft().thePlayer) {
+      if (entity == net.minecraft.client.Minecraft.getInstance().thePlayer) {
          Raven.Access.resetCache(false);
       }
 

@@ -105,7 +105,7 @@ public class StringComponent extends Component {
       }
 
       String text = this.setting.getValue();
-      if (keyCode == 14) {
+      if (keyCode == wtf.moonlight.util.input.Keyboard.KEY_BACK) {
          if (!text.isEmpty()) {
             this.setting.setText(text.substring(0, text.length() - 1));
          }
@@ -113,7 +113,7 @@ public class StringComponent extends Component {
          return;
       }
 
-      if (keyCode == 28) {
+      if (keyCode == wtf.moonlight.util.input.Keyboard.KEY_RETURN) {
          this.inputting = false;
          return;
       }

@@ -110,7 +110,7 @@ public class Speed extends Module {
 
          this.slab = false;
          this.disable3 = false;
-         if (mc.player.offGroundTicks > 2) {
+         if (mc.player.ed().offGroundTicks > 2) {
             this.disable = true;
          }
 
@@ -141,7 +141,7 @@ public class Speed extends Module {
          && (!this.guiCheck.get() || !(mc.gui.screen() instanceof AbstractContainerScreen))
          && (!this.isEnabled(Scaffold.class) || !this.getModule(Scaffold.class).towerMoveNoSpeed.get() || !this.getModule(Scaffold.class).towerMoving())) {
          if (this.printOffGroundTicks.get()) {
-            DebugUtil.sendMessage(mc.player.offGroundTicks + "Tick");
+            DebugUtil.sendMessage(mc.player.ed().offGroundTicks + "Tick");
          }
 
          String var2 = this.mode.getValue();
@@ -151,7 +151,7 @@ public class Speed extends Module {
                   mc.player.jumpFromGround();
                }
 
-               switch (mc.player.offGroundTicks) {
+               switch (mc.player.ed().offGroundTicks) {
                   case 1:
                      switch (this.mTicks.getValue().intValue()) {
                         case 1:
@@ -182,7 +182,7 @@ public class Speed extends Module {
                      return;
                }
             case "NCP":
-               if (mc.player.offGroundTicks == this.onTick.getValue() && this.pullDown.get()) {
+               if (mc.player.ed().offGroundTicks == this.onTick.getValue() && this.pullDown.get()) {
                   MovementUtil.strafe();
                   mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.1523351824467155), mc.player.getDeltaMovement().z);
                }
@@ -408,7 +408,7 @@ public class Speed extends Module {
                      int[] allowedAirTicks = new int[]{10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29};
                      if (!(mc.level.getBlockState(mc.player.blockPosition().add(0.0, -0.25, 0.0)).getBlock() instanceof AirBlock)) {
                         for (int allowedAirTick : allowedAirTicks) {
-                           if (mc.player.offGroundTicks == allowedAirTick && allowedAirTick <= 11) {
+                           if (mc.player.ed().offGroundTicks == allowedAirTick && allowedAirTick <= 11) {
                               mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.0, mc.player.getDeltaMovement().z);
                               MovementUtil.strafe(MovementUtil.getAllowedHorizontalDistance() * this.speed);
                               this.couldStrafe = true;
@@ -426,7 +426,7 @@ public class Speed extends Module {
                         switch (speed2) {
                            case "7 Tick":
                            case "8 Tick Strafe":
-                              switch (mc.player.offGroundTicks) {
+                              switch (mc.player.ed().offGroundTicks) {
                                  case 1:
                                     mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y + (0.057F), mc.player.getDeltaMovement().z);
                                  case 2:
@@ -440,7 +440,7 @@ public class Speed extends Module {
                                     break label146;
                               }
                            case "8 Tick Fast":
-                              switch (mc.player.offGroundTicks) {
+                              switch (mc.player.ed().offGroundTicks) {
                                  case 3:
                                     mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.02483), mc.player.getDeltaMovement().z);
                                     break label146;
@@ -450,7 +450,7 @@ public class Speed extends Module {
                                     break label146;
                               }
                            case "9 Tick":
-                              switch (mc.player.offGroundTicks) {
+                              switch (mc.player.ed().offGroundTicks) {
                                  case 3:
                                     mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.02483), mc.player.getDeltaMovement().z);
                                     break;
@@ -460,7 +460,7 @@ public class Speed extends Module {
                         }
                      }
 
-                     if (mc.player.offGroundTicks == 1 && !this.disable) {
+                     if (mc.player.ed().offGroundTicks == 1 && !this.disable) {
                         if (this.isEnabled(Scaffold.class)) {
                            if (this.getModule(Scaffold.class).towerMoving()) {
                               MovementUtil.strafe(0.3);
@@ -471,14 +471,14 @@ public class Speed extends Module {
                         }
                      }
 
-                     if (mc.player.offGroundTicks == 2 && !this.disable && this.extraStrafe.get()) {
+                     if (mc.player.ed().offGroundTicks == 2 && !this.disable && this.extraStrafe.get()) {
                         double motionX3 = mc.player.getDeltaMovement().x;
                         double motionZ3 = mc.player.getDeltaMovement().z;
                         mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y, (mc.player.getDeltaMovement().z * 1.0 + motionZ3 * 2.0) / 3.0);
                         mc.player.setDeltaMovement((mc.player.getDeltaMovement().x * 1.0 + motionX3 * 2.0) / 3.0, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z);
                      }
 
-                     if (mc.player.offGroundTicks == 6
+                     if (mc.player.ed().offGroundTicks == 6
                         && this.wdFastFallMode.is("8 Tick Strafe")
                         && !this.disable
                         && PlayerUtil.blockRelativeToPlayer(0.0, mc.player.getDeltaMovement().y * 3.0, 0.0) != Blocks.AIR
@@ -498,7 +498,7 @@ public class Speed extends Module {
                         this.couldStrafe = true;
                      }
 
-                     if (mc.player.offGroundTicks < 7
+                     if (mc.player.ed().offGroundTicks < 7
                         && PlayerUtil.blockRelativeToPlayer(0.0, mc.player.getDeltaMovement().y, 0.0) != Blocks.AIR
                         && mc.player.hasEffect(MobEffects.SPEED)
                         && !this.slab) {
@@ -506,7 +506,7 @@ public class Speed extends Module {
                         this.recentlyCollided = true;
                      }
 
-                     if (mc.player.offGroundTicks == 7
+                     if (mc.player.ed().offGroundTicks == 7
                         && !this.disable
                         && PlayerUtil.blockRelativeToPlayer(0.0, mc.player.getDeltaMovement().y * 2.0, 0.0) != Blocks.AIR
                         && !this.getModule(Scaffold.class).isEnabled()) {
@@ -514,15 +514,15 @@ public class Speed extends Module {
                         this.couldStrafe = true;
                      }
 
-                     if (PlayerUtil.blockRelativeToPlayer(0.0, mc.player.getDeltaMovement().y, 0.0) != Blocks.AIR && mc.player.offGroundTicks > 5 && !this.disable3) {
+                     if (PlayerUtil.blockRelativeToPlayer(0.0, mc.player.getDeltaMovement().y, 0.0) != Blocks.AIR && mc.player.ed().offGroundTicks > 5 && !this.disable3) {
                         MovementUtil.strafe();
                         this.couldStrafe = true;
                         this.disable3 = true;
                      }
 
                      double speed2 = Math.hypot(
-                        mc.player.getDeltaMovement().x - (mc.player.xOld - mc.player.lastLastTickPosX),
-                        mc.player.getDeltaMovement().z - (mc.player.zOld - mc.player.lastLastTickPosZ)
+                        mc.player.getDeltaMovement().x - (mc.player.xOld - mc.player.ed().lastLastTickPosX),
+                        mc.player.getDeltaMovement().z - (mc.player.zOld - mc.player.ed().lastLastTickPosZ)
                      );
                      if (speed2 < 0.0125 && this.frictionOverride.get()) {
                         MovementUtil.strafe();

@@ -113,7 +113,7 @@ public class Animations extends Module {
       try {
          mc.gameRenderer.lighting().setupFor(com.mojang.blaze3d.platform.Lighting.Entry.ITEMS_3D);
          wtf.moonlight.util.render.engine.Offscreen.renderFeatures(c -> this.renderFirstPerson(player, stack, 0.0F, 0.0F, 1.0F, swing, pose, c,
-            net.minecraft.client.renderer.LightTexture.FULL_BRIGHT));
+            net.minecraft.util.LightCoordsUtil.FULL_BRIGHT));
       } finally {
          FirstPersonAnimations.previewBlocking = null;
       }
@@ -149,8 +149,8 @@ public class Animations extends Module {
       }
 
       // undo the 1.21 first-person display transform that submit() applies (translate, rotate XYZ, scale)
-      net.minecraft.client.renderer.block.model.ItemTransform vanilla = state.edTransform();
-      if (vanilla != net.minecraft.client.renderer.block.model.ItemTransform.NO_TRANSFORM) {
+      net.minecraft.client.resources.model.cuboid.ItemTransform vanilla = RenderStates.firstTransform(state);
+      if (vanilla != net.minecraft.client.resources.model.cuboid.ItemTransform.NO_TRANSFORM) {
          pose.scale(1.0F / vanilla.scale().x(), 1.0F / vanilla.scale().y(), 1.0F / vanilla.scale().z());
          pose.mulPose(new org.joml.Quaternionf().rotationXYZ(
             (float)Math.toRadians(vanilla.rotation().x()), (float)Math.toRadians(vanilla.rotation().y()), (float)Math.toRadians(vanilla.rotation().z())).invert());

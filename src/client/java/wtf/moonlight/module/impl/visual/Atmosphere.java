@@ -69,9 +69,9 @@ public class Atmosphere extends Module {
       }
 
       if (this.xyTimeMode.is("Static")) {
-         mc.level.getLevelData().setDayTime(this.xyTime.getValue().longValue());
+         setWorldTime(this.xyTime.getValue().longValue());
       } else {
-         mc.level.getLevelData().setDayTime(this.timeCycle);
+         setWorldTime(this.timeCycle);
          this.timeCycle = this.timeCycle + (int)((this.xyReverseCycle.get() ? -this.xyCycleSpeed.getValue() : this.xyCycleSpeed.getValue()) * 10.0);
          if (this.timeCycle > 24000) {
             this.timeCycle = 0;
@@ -95,7 +95,7 @@ public class Atmosphere extends Module {
       }
 
       if (this.time.get()) {
-         mc.level.getLevelData().setDayTime(this.timeValue.getValue().longValue());
+         setWorldTime(this.timeValue.getValue().longValue());
       }
 
       if (this.weather.get()) {
@@ -122,6 +122,22 @@ public class Atmosphere extends Module {
       if ((this.isXylitol() || this.time.get()) && event.getPacket() instanceof ClientboundSetTimePacket) {
          event.setCancelled(true);
       }
+   }
+
+   /**
+    * 1.8 World.setWorldTime. 26.2 has no day time in the level data: the sky follows the dimension's default
+    * {@code WorldClock}, so the client clock is set the way a server time packet sets it.
+    */
+   private static void setWorldTime(long time) {
+      if (mc.level == null) {
+         return;
+      }
+
+      mc.level.dimensionType().defaultClock().ifPresent(clock -> {
+         mc.level.clockManager().handleUpdates(mc.level.getGameTime(),
+            java.util.Map.of(clock, new net.minecraft.world.clock.ClockNetworkState(time, 0.0F, 1.0F)));
+         mc.level.environmentAttributes().invalidateTickCache();
+      });
    }
 
    // ------------------------------------------------------------------

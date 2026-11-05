@@ -7,7 +7,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.util.ProtocolUtil;
 
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 
 /**
  * 复刻 Grim Reach（grim-src checks/impl/combat/Reach.java）对每个 C02 的处理，按真正写出的包推，判断这一刀会不会被 Grim 取消。
@@ -57,23 +56,23 @@ final class ArmorBreakerGrimReach {
    }
 
    private static boolean modern() {
-      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_9);
+      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_9);
    }
 
    /** 写出的飞行包：Grim 先更新转头（lastXRot = xRot），再跑排队攻击的 post 检查，位置随后更新。 */
    static void onFlying(ServerboundMovePlayerPacket f) {
-      boolean look = f.getRotating();
+      boolean look = f.hasRot;
       if (look) {
          if (hasRot) {
             lastYaw = yaw;
             lastPitch = pitch;
          } else {
-            lastYaw = f.getYaw();
-            lastPitch = f.getPitch();
+            lastYaw = f.yRot;
+            lastPitch = f.xRot;
          }
 
-         yaw = f.getYaw();
-         pitch = f.getPitch();
+         yaw = f.yRot;
+         pitch = f.xRot;
          hasRot = true;
       }
 
@@ -90,10 +89,10 @@ final class ArmorBreakerGrimReach {
          pending = null;
       }
 
-      if (f.isMoving()) {
-         x = f.getPositionX();
-         y = f.getPositionY();
-         z = f.getPositionZ();
+      if (f.hasPos) {
+         x = f.x;
+         y = f.y;
+         z = f.z;
          hasPos = true;
       }
    }

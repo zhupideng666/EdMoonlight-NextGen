@@ -8,7 +8,6 @@ import wtf.moonlight.util.ProtocolUtil;
 import net.minecraft.world.item.BowItem;
 
 import com.cubk.EventTarget;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 // EdMoonlight-PORT: 1.8 import net.minecraft.item.ItemFood
 // EdMoonlight-PORT: 1.8 import net.minecraft.item.ItemPotion
 // EdMoonlight-PORT: 1.8 import net.minecraft.item.ItemSword
@@ -34,7 +33,7 @@ public class Grim19NoSlow extends Mode<NoSlowdown> {
 
       // Grim 2.3.65 PacketPlayerDigging:39-71：副手为空时只有 1.15+ 客户端版本才会把 slowedByUsingItem 置 false，
       // 1.9-1.14 下该包无效、仍会被 NoSlowA 判定，因此只在 1.15+ 发
-      if (mc.player.isUsingItem() && ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_15)) {
+      if (mc.player.isUsingItem() && ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_15)) {
          // EdMoonlight: 1.8 客户端经 ViaRewind 直接发 1.9+ 的包；NextGen 客户端本身就是 1.21，直接发原生包
          // 1.19+ 带 sequence 的 USE_ITEM、1.9~1.18 不带：1.21 包由 ViaFabricPlus 按服务器版本翻译
          PacketUtils.sendPacketNoEvent(PacketUtils.useItemPacket(net.minecraft.world.InteractionHand.OFF_HAND));
@@ -50,7 +49,7 @@ public class Grim19NoSlow extends Mode<NoSlowdown> {
    @EventTarget
    public void onSlowDown(SlowDownEvent event) {
       // 版本不满足时上面的绕过包没发，去减速只会被 NoSlowA 抓，保持原版减速
-      if (!ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolVersion.v1_15)) {
+      if (!ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_15)) {
          return;
       }
 

@@ -185,7 +185,7 @@ public final class XylitolESP implements InstanceAccess {
       double x = rx - entity.getX();
       double y = ry - entity.getY();
       double z = rz - entity.getZ();
-      double height = entity instanceof ItemEntity ? 0.5 : entity.getBbHeight() + 0.1;
+      double height = entity instanceof ItemEntity ? 0.5 : entity.getBbHeight() + 0.1 + wtf.moonlight.accessory.AccessoryHooks.extraTop(entity);
       double width = entity instanceof ItemEntity ? 0.25 : width2d;
       AABB aabb = new AABB(
          entity.getX() - width + x, entity.getY() + y, entity.getZ() - width + z, entity.getX() + width + x, entity.getY() + height + y, entity.getZ() + width + z

@@ -48,7 +48,7 @@ public class Grim30NoSlow extends Mode<NoSlowdown> {
          RotationUtil.setRotation(new float[]{mc.player.yRot + 45.0F, mc.player.xRot}, MovementCorrection.SILENT);
       }
 
-      if (mc.player.isUsingItem() && mc.player.onGroundTicks > 1 && !mc.options.keyJump.isDown()) {
+      if (mc.player.isUsingItem() && mc.player.ed().onGroundTicks > 1 && !mc.options.keyJump.isDown()) {
          if (!mc.options.keyRight.isDown()
             && !mc.options.keyLeft.isDown()
             && !(mc.player.getMainHandItem().getItem() instanceof BowItem)) {
@@ -68,7 +68,7 @@ public class Grim30NoSlow extends Mode<NoSlowdown> {
 
    @EventTarget
    public void onRightClick(RightClickEvent event) {
-      if (mc.player.offGroundTicks % 2 == 1 && !mc.player.onGround()) {
+      if (mc.player.ed().offGroundTicks % 2 == 1 && !mc.player.onGround()) {
          event.setCancelled(true);
       }
    }

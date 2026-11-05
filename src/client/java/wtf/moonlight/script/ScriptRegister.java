@@ -2,7 +2,7 @@ package wtf.moonlight.script;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.ScaledResolution;
+import wtf.moonlight.util.render.ScaledResolution;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;

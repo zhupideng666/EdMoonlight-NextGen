@@ -14,6 +14,7 @@ import wtf.moonlight.module.impl.visual.Chams;
 import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.entity.EntityFx;
+import wtf.moonlight.module.impl.visual.RenderStates;
 import wtf.moonlight.util.render.entity.RemappingCollector;
 
 /**
@@ -39,7 +40,8 @@ public final class XylitolChams implements InstanceAccess {
 
    /** Normal：整个实体（模型 + 层）走深度偏移的渲染类型。 */
    public static SubmitNodeCollector collector(LivingEntityRenderState state, SubmitNodeCollector collector) {
-      if (state.edEntity == null || !active(state.edEntity) || chams().getModeValue().is("Colored (Xylitol)")) {
+      Entity entity = RenderStates.entity(state);
+      if (entity == null || !active(entity) || chams().getModeValue().is("Colored (Xylitol)")) {
          return collector;
       }
 
@@ -47,10 +49,10 @@ public final class XylitolChams implements InstanceAccess {
    }
 
    /** Colored：两遍纯色模型（先无深度、后有深度）。返回 true 表示已提交，原版不再提交模型；层照常。 */
-   @SuppressWarnings({"rawtypes", "unchecked"})
    public static boolean submitModel(EntityModel model, LivingEntityRenderState state, PoseStack pose, SubmitNodeCollector collector, int light, int overlay,
                                      net.minecraft.client.renderer.rendertype.RenderType vanilla) {
-      if (state.edEntity == null || !active(state.edEntity) || !chams().getModeValue().is("Colored (Xylitol)")) {
+      Entity entity = RenderStates.entity(state);
+      if (entity == null || !active(entity) || !chams().getModeValue().is("Colored (Xylitol)")) {
          return false;
       }
 
@@ -61,7 +63,7 @@ public final class XylitolChams implements InstanceAccess {
       int first;
       if (c.xyTeamColor.get()) {
          first = new Color(255, 0, 0, alpha).getRGB();
-         String text = RenderUtil.legacyText(((LivingEntity)state.edEntity).getDisplayName());
+         String text = RenderUtil.legacyText(((LivingEntity)entity).getDisplayName());
 
          for (int i = 0; i < text.length(); i++) {
             if (text.charAt(i) == '§' && i + 1 < text.length()) {
@@ -70,7 +72,7 @@ public final class XylitolChams implements InstanceAccess {
                if (colorCode < 16) {
                   if (colorCode >= 0) {
                      ChatFormatting formatting = ChatFormatting.getByCode(oneMore);
-                     Color newCol = teamColor = new Color(formatting != null && formatting.getColor() != null ? formatting.getColor() : 0xFFFFFF);
+                     Color newCol = teamColor = new Color(fontColor(formatting));
                      first = new Color(newCol.getRed(), newCol.getGreen(), newCol.getBlue(), alpha).getRGB();
                   } else {
                      // 原版 colorCode[-1] 抛 ArrayIndexOutOfBounds → 红色
@@ -96,5 +98,11 @@ public final class XylitolChams implements InstanceAccess {
       collector.submitModel(model, state, pose, lit ? EntityFx.CHAMS_LIT : EntityFx.CHAMS_FLAT, light, overlay, second, null, 0, null);
       EntityFx.submitOutline(model, state, pose, collector, vanilla, light, overlay);
       return true;
+   }
+
+   /** 1.8 FontRenderer.getColorCode: RGB of a colour code (formatting codes have none in 1.8 either → white). */
+   private static int fontColor(ChatFormatting formatting) {
+      net.minecraft.network.chat.TextColor color = formatting == null ? null : net.minecraft.network.chat.TextColor.fromLegacyFormat(formatting);
+      return color == null ? 0xFFFFFF : color.getValue();
    }
 }
