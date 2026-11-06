@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.widget.impl;
 
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -20,7 +19,6 @@ import java.util.Map;
 import java.util.Set;
 import wtf.moonlight.util.render.legacy.GlStateManager;
 import wtf.moonlight.util.render.legacy.OpenGlHelper;
-// EdMoonlight-PORT: 1.8 import net.minecraft.entity.player.EnumPlayerModelParts
 import wtf.moonlight.util.render.legacy.GL11;
 import wtf.moonlight.events.misc.WorldEvent;
 import wtf.moonlight.events.render.Shader2DEvent;
@@ -87,6 +85,10 @@ public class PlayerListWidget extends Widget {
    private float focusAlpha;
    private float pixel = 0.5F;
 
+   private wtf.moonlight.module.impl.display.PlayerListHud hud() {
+      return INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.PlayerListHud.class);
+   }
+
    public PlayerListWidget() {
       super("PlayerList");
       this.x = 0.5F;
@@ -102,12 +104,20 @@ public class PlayerListWidget extends Widget {
 
    @Override
    public void render() {
+      if (wtf.moonlight.script.HudStyles.drawWidget("playerlist", this, wtf.moonlight.script.HudStyleData::playerlist)) {
+         return;
+      }
+
       this.layout();
       this.draw(false);
    }
 
    @Override
    public void onShader(Shader2DEvent event) {
+      if (wtf.moonlight.script.HudStyles.active("playerlist")) {
+         return;
+      }
+
       this.draw(true);
    }
 
@@ -122,7 +132,7 @@ public class PlayerListWidget extends Widget {
 
    @Override
    public boolean shouldRender() {
-      return this.setting.isEnabled() && this.setting.elements.isEnabled("PlayerList");
+      return this.hud().isEnabled();
    }
 
    /** 聊天栏打开时，鼠标悬停在列表上滚轮按行滚动；返回 true 表示已消费，聊天记录不再滚。 */
@@ -145,7 +155,7 @@ public class PlayerListWidget extends Widget {
       float dt = this.lastFrame == 0L ? 0.0F : Math.min(0.1F, (now - this.lastFrame) / 1.0E9F);
       this.lastFrame = now;
       // 关闭动画时直接到位
-      return this.setting.playerListAnimations.get() ? 1.0F - (float)Math.exp(-SPEED * dt) : 1.0F;
+      return this.hud().animations.get() ? 1.0F - (float)Math.exp(-SPEED * dt) : 1.0F;
    }
 
    private static float approach(float current, float target, float k) {
@@ -160,7 +170,7 @@ public class PlayerListWidget extends Widget {
    private void layout() {
       float k = this.frameFactor();
       float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-      boolean byName = this.setting.playerListSort.is("Name");
+      boolean byName = this.hud().sort.is("Name");
       this.pixel = 1.0F / Math.max(1, this.sr != null ? this.sr.getScaleFactor() : 2);
       double selfX = mc.player.xOld + (mc.player.getX() - mc.player.xOld) * pt;
       double selfZ = mc.player.zOld + (mc.player.getZ() - mc.player.zOld) * pt;
@@ -238,7 +248,7 @@ public class PlayerListWidget extends Widget {
       float anchorY = this.sr != null ? this.y * this.sr.getScaledHeight() : this.renderY;
       float screenH = this.sr != null ? this.sr.getScaledHeight() : 1000.0F;
       int fit = (int)((screenH / scale - anchorY / scale - HEADER_H - BOTTOM_PAD - 4.0F) / ROW_H);
-      this.visibleRows = Math.max(1, Math.min(this.setting.playerListRows.getValue().intValue(), fit));
+      this.visibleRows = Math.max(1, Math.min(this.hud().rows.getValue().intValue(), fit));
       this.maxScroll = Math.max(0, (int)Math.ceil(acc - 0.001F) - this.visibleRows);
       // 聊天栏关闭后回到最上面（最近的玩家）
       if (!(mc.gui.screen() instanceof ChatScreen)) {
@@ -271,7 +281,7 @@ public class PlayerListWidget extends Widget {
    }
 
    private float leadWidth() {
-      return this.setting.playerListAvatars.get() ? LEAD_W : 0.0F;
+      return this.hud().avatars.get() ? LEAD_W : 0.0F;
    }
 
    private float countPillWidth() {
@@ -350,7 +360,7 @@ public class PlayerListWidget extends Widget {
       float a = row.weight;
       float cy = rowY + ROW_H / 2.0F;
       float textX = x + PAD;
-      if (this.setting.playerListAvatars.get()) {
+      if (this.hud().avatars.get()) {
          float cx = x + PAD + LEAD_W / 2.0F - 2.0F;
          drawArc(cx, cy, RING_R, RING_STROKE, 1.0F, new Color(255, 255, 255, (int)(40 * a)), this.pixel);
          if (row.health > 0.005F) {

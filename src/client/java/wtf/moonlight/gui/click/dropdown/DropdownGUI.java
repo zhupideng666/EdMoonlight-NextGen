@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown;
 import wtf.moonlight.util.render.legacy.LegacyScreen;
 import net.minecraft.client.Minecraft;
@@ -8,7 +7,6 @@ import wtf.moonlight.util.render.ScaledResolution;
 
 import java.awt.Color;
 import wtf.moonlight.util.render.legacy.GlStateManager;
-// EdMoonlight-PORT: 1.8 import net.minecraft.util.ChatAllowedCharacters
 import wtf.moonlight.util.input.Keyboard;
 import wtf.moonlight.util.input.Mouse;
 import wtf.moonlight.gui.click.dropdown.component.impl.MessageListComponent;
@@ -47,6 +45,13 @@ public class DropdownGUI extends LegacyScreen {
 
    public DropdownGUI() {
       this.openingAnimation.setDirection(Direction.BACKWARDS);
+   }
+
+   /** 运行时模块变了（Lua 脚本加载 / 卸载）：模块页重新取各分类的模块列表。 */
+   public void refreshModules() {
+      if (this.modulesPage != null) {
+         this.modulesPage.refresh();
+      }
    }
 
    private ModulesPage modules() {
@@ -165,6 +170,13 @@ public class DropdownGUI extends LegacyScreen {
 
    public String configLabel() {
       return this.configPage.currentLabel();
+   }
+
+   /** 打开 ClickGUI 并切到某一页。 */
+   public void openTab(int tab) {
+      // 从未显示过时 this.mc 还是 null（GuiScreen.setWorldAndResolution 才赋值）
+      Minecraft.getInstance().gui.setScreen(this);
+      this.setTab(tab);
    }
 
    private void setTab(int tab) {
@@ -457,6 +469,7 @@ public class DropdownGUI extends LegacyScreen {
          || this.musicPage.isTyping()
          || this.hudInspector.isTyping()
          || MessageListComponent.isTyping()
+         || wtf.moonlight.gui.click.dropdown.component.impl.CatalogComponent.isTyping()
          || this.modules().isTyping()
          || this.modules().isBinding();
    }
@@ -930,6 +943,9 @@ public class DropdownGUI extends LegacyScreen {
          if (MessageListComponent.isTyping()) {
             // 消息列表正在输入：Esc 只放弃这次输入
             MessageListComponent.cancelTyping();
+         } else if (wtf.moonlight.gui.click.dropdown.component.impl.CatalogComponent.isTyping()) {
+            // 饰品搜索框：Esc 只退出输入
+            wtf.moonlight.gui.click.dropdown.component.impl.CatalogComponent.cancelTyping();
          } else if (this.configPage.isTyping()) {
             this.configPage.blur();
          } else if (this.tab == TAB_MUSIC && this.musicPage.escape()) {

@@ -1,87 +1,56 @@
 package wtf.moonlight.script;
 
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ActiveRenderInfo;
-import net.minecraft.client.renderer.GLAllocation;
-import wtf.moonlight.util.render.legacy.GlStateManager;
-import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
-import org.lwjgl.opengl.GL11;
-import org.lwjglx.util.glu.GLU;
 import wtf.moonlight.util.render.RenderUtil;
+import wtf.moonlight.util.render.engine.Draw3D;
+import wtf.moonlight.util.render.engine.Projection;
 
-/** render.*：世界坐标绘制（在 render3D 事件里用）和世界坐标 → 屏幕坐标投影（任何时候都能用）。 */
+/**
+ * render.*：世界坐标绘制（在 render3D 事件里用）和世界坐标 → 屏幕坐标投影（任何时候都能用）。
+ * 26.2：画在 Draw3D（世界坐标，透墙，和 1.8 关深度测试一样），投影用上一帧的相机矩阵（Projection）。
+ */
 final class ScriptRenderLib {
    private static final Minecraft mc = Minecraft.getInstance();
-   private static final FloatBuffer MODEL = GLAllocation.createDirectFloatBuffer(16);
-   private static final FloatBuffer PROJ = GLAllocation.createDirectFloatBuffer(16);
-   private static final IntBuffer VIEW = GLAllocation.createDirectIntBuffer(16);
-   private static final FloatBuffer OUT = GLAllocation.createDirectFloatBuffer(3);
    static float partialTicks;
 
    private ScriptRenderLib() {
    }
 
-   private static RenderManager rm() {
-      return mc.getRenderManager();
-   }
-
    /** 实体插值后的位置 {x, y, z}。 */
    static double[] lerp(Entity e, float pt) {
-      return new double[]{
-         e.lastTickPosX + (e.posX - e.lastTickPosX) * pt, e.lastTickPosY + (e.posY - e.lastTickPosY) * pt, e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * pt
-      };
+      return new double[]{e.xo + (e.getX() - e.xo) * pt, e.yo + (e.getY() - e.yo) * pt, e.zo + (e.getZ() - e.zo) * pt};
    }
 
    private static void box(double x1, double y1, double z1, double x2, double y2, double z2, int color, boolean outline, boolean fill) {
-      RenderManager r = rm();
-      AxisAlignedBB bb = new AxisAlignedBB(x1 - r.viewerPosX, y1 - r.viewerPosY, z1 - r.viewerPosZ, x2 - r.viewerPosX, y2 - r.viewerPosY, z2 - r.viewerPosZ);
-      RenderUtil.drawSelectionBoundingBox(bb, outline, fill, color);
+      RenderUtil.drawSelectionBoundingBox(new AABB(x1, y1, z1, x2, y2, z2), outline, fill, color);
    }
 
    private static void line3(double x1, double y1, double z1, double x2, double y2, double z2, float width, int color) {
-      RenderManager r = rm();
-      GlStateManager.pushMatrix();
-      ScriptDraw.beginShape(color);
-      GL11.glDisable(GL11.GL_DEPTH_TEST);
-      GlStateManager.depthMask(false);
-      GL11.glLineWidth(width);
-      GL11.glBegin(GL11.GL_LINES);
-      GL11.glVertex3d(x1 - r.viewerPosX, y1 - r.viewerPosY, z1 - r.viewerPosZ);
-      GL11.glVertex3d(x2 - r.viewerPosX, y2 - r.viewerPosY, z2 - r.viewerPosZ);
-      GL11.glEnd();
-      GlStateManager.depthMask(true);
-      GL11.glEnable(GL11.GL_DEPTH_TEST);
-      ScriptDraw.endShape();
-      GlStateManager.popMatrix();
+      // 1.8：关深度测试画线（透墙）
+      boolean depth = Draw3D.isDepthTest();
+      Draw3D.depthTest(false);
+      Draw3D.line(x1, y1, z1, x2, y2, z2, width, color);
+      Draw3D.depthTest(depth);
    }
 
    /** 世界坐标 → 屏幕坐标（缩放后的 GUI 像素）；在屏幕后面返回 null。用上一帧相机矩阵，2D/3D 都能调。 */
    static float[] project(double x, double y, double z) {
-      for (int i = 0; i < 16; i++) {
-         MODEL.put(i, ActiveRenderInfo.MODELVIEW.get(i));
-         PROJ.put(i, ActiveRenderInfo.PROJECTION.get(i));
-         VIEW.put(i, ActiveRenderInfo.VIEWPORT.get(i));
-      }
-
-      RenderManager r = rm();
-      if (!GLU.gluProject((float)(x - r.viewerPosX), (float)(y - r.viewerPosY), (float)(z - r.viewerPosZ), MODEL, PROJ, VIEW, OUT)) {
+      float[] out = Projection.project2D(x, y, z);
+      if (out == null || out[2] < 0.0F || out[2] > 1.0F) {
          return null;
       }
 
-      float depth = OUT.get(2);
-      if (depth < 0.0F || depth > 1.0F) {
-         return null;
-      }
+      return out;
+   }
 
-      float f = ScriptDraw.res().getScaleFactor();
-      return new float[]{OUT.get(0) / f, (mc.displayHeight - OUT.get(1)) / f, depth};
+   private static Vec3 camera() {
+      return Projection.cameraPos();
    }
 
    static LuaTable create(Script script) {
@@ -99,8 +68,8 @@ final class ScriptRenderLib {
       t.set("entity", Lua.proc("entity", a -> {
          Entity e = Lua.userdata(a.arg1(), Entity.class, "entity");
          double[] p = lerp(e, partialTicks);
-         double ex = Lua.d(a, 5, 0.1), w = e.width / 2.0 + ex;
-         box(p[0] - w, p[1] - ex, p[2] - w, p[0] + w, p[1] + e.height + ex, p[2] + w, Lua.color(a, 2, -1), Lua.b(a, 3, true), Lua.b(a, 4, false));
+         double ex = Lua.d(a, 5, 0.1), w = e.getBbWidth() / 2.0 + ex;
+         box(p[0] - w, p[1] - ex, p[2] - w, p[0] + w, p[1] + e.getBbHeight() + ex, p[2] + w, Lua.color(a, 2, -1), Lua.b(a, 3, true), Lua.b(a, 4, false));
       }));
       // line(x1, y1, z1, x2, y2, z2, width, color)
       t.set("line", Lua.proc("line", a -> line3(
@@ -114,7 +83,7 @@ final class ScriptRenderLib {
             Entity e = Lua.userdata(a.arg1(), Entity.class, "entity");
             double[] p = lerp(e, partialTicks);
             x = p[0];
-            y = p[1] + e.height / 2.0;
+            y = p[1] + e.getBbHeight() / 2.0;
             z = p[2];
             ci = 2;
          } else {
@@ -124,11 +93,11 @@ final class ScriptRenderLib {
             ci = 4;
          }
 
-         RenderManager r = rm();
-         Entity view = mc.getRenderViewEntity();
-         double eye = view == null ? 1.62 : view.getEyeHeight();
-         net.minecraft.util.Vec3 look = view == null ? new net.minecraft.util.Vec3(0, 0, 1) : view.getLook(partialTicks);
-         line3(r.viewerPosX + look.xCoord * 0.2, r.viewerPosY + eye + look.yCoord * 0.2, r.viewerPosZ + look.zCoord * 0.2, x, y, z, Lua.f(a, ci + 1, 1.5F), Lua.color(a, ci, -1));
+         // 1.8：从视点（viewerPos + 眼高）往前 0.2 格画起；26.2 的相机位置已经是眼睛位置
+         Entity view = mc.getCameraEntity();
+         Vec3 cam = camera();
+         Vec3 look = view == null ? new Vec3(0, 0, 1) : view.getViewVector(partialTicks);
+         line3(cam.x + look.x * 0.2, cam.y + look.y * 0.2, cam.z + look.z * 0.2, x, y, z, Lua.f(a, ci + 1, 1.5F), Lua.color(a, ci, -1));
       }));
       // project(x, y, z) / project(entity, [yOffset]) -> sx, sy 或 nil
       t.set("project", Lua.fn("project", a -> {
@@ -136,7 +105,7 @@ final class ScriptRenderLib {
          if (a.arg1().isuserdata()) {
             Entity e = Lua.userdata(a.arg1(), Entity.class, "entity");
             double[] p = lerp(e, partialTicks);
-            s = project(p[0], p[1] + Lua.d(a, 2, e.height + 0.3), p[2]);
+            s = project(p[0], p[1] + Lua.d(a, 2, e.getBbHeight() + 0.3), p[2]);
          } else {
             s = project(Lua.d(a, 1, 0), Lua.d(a, 2, 0), Lua.d(a, 3, 0));
          }
@@ -150,8 +119,15 @@ final class ScriptRenderLib {
       }));
       t.set("partialTicks", Lua.fn("partialTicks", a -> LuaValue.valueOf(partialTicks)));
       t.set("camera", Lua.fn("camera", a -> {
-         RenderManager r = rm();
-         return LuaValue.varargsOf(new LuaValue[]{LuaValue.valueOf(r.viewerPosX), LuaValue.valueOf(r.viewerPosY), LuaValue.valueOf(r.viewerPosZ)});
+         // 1.8 RenderManager.viewerPos* 是视点实体的脚底位置（插值后），不是眼睛
+         Entity view = mc.getCameraEntity();
+         if (view == null) {
+            Vec3 cam = camera();
+            return LuaValue.varargsOf(new LuaValue[]{LuaValue.valueOf(cam.x), LuaValue.valueOf(cam.y), LuaValue.valueOf(cam.z)});
+         }
+
+         double[] p = lerp(view, partialTicks);
+         return LuaValue.varargsOf(new LuaValue[]{LuaValue.valueOf(p[0]), LuaValue.valueOf(p[1]), LuaValue.valueOf(p[2])});
       }));
       return t;
    }

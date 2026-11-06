@@ -9,9 +9,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
-import wtf.moonlight.util.render.legacy.GlStateManager;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -71,7 +68,8 @@ final class ScriptImages {
             e.failed = true;
          }
       } else {
-         e.location = new Identifier(path);
+         e.location = Identifier.tryParse(path);
+         e.failed = e.location == null;
       }
 
       return e;
@@ -84,10 +82,9 @@ final class ScriptImages {
       }
 
       Runnable r = () -> {
-         DynamicTexture tex = new DynamicTexture(img);
          e.width = img.getWidth();
          e.height = img.getHeight();
-         e.location = Minecraft.getInstance().getTextureManager().getDynamicTextureLocation("lua_image", tex);
+         e.location = Legacy18.registerDynamic("lua_image", img);
       };
       if (Minecraft.getInstance().isSameThread()) {
          r.run();
@@ -103,13 +100,7 @@ final class ScriptImages {
          return false;
       }
 
-      GlStateManager.enableBlend();
-      GlStateManager.enableTexture2D();
-      GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-      GlStateManager.color((tint >> 16 & 0xFF) / 255.0F, (tint >> 8 & 0xFF) / 255.0F, (tint & 0xFF) / 255.0F, (tint >>> 24) / 255.0F);
-      Minecraft.getInstance().getTextureManager().bindTexture(e.location);
-      Gui.drawModalRectWithCustomSizedTexture(x, y, 0.0F, 0.0F, w, h, w, h);
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+      wtf.moonlight.util.render.engine.Draw2D.texture(wtf.moonlight.util.render.RenderUtil.texture(e.location), x, y, w, h, 0.0F, 0.0F, 1.0F, 1.0F, tint);
       return true;
    }
 
@@ -124,7 +115,9 @@ final class ScriptImages {
          if (en.getValue().owner == script && en.getKey().startsWith(script.name + "|")) {
             Identifier loc = en.getValue().location;
             if (loc != null) {
-               Minecraft.getInstance().getTextureManager().deleteTexture(loc);
+               if (loc.getNamespace().equals(wtf.moonlight.Client.RESOURCE_ID) && loc.getPath().startsWith("dynamic/")) {
+                  Minecraft.getInstance().getTextureManager().release(loc);
+               }
             }
 
             return true;

@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.ResourceLocation;
+import wtf.moonlight.util.render.ScaledResolution;
+import wtf.moonlight.util.render.legacy.GlStateManager;
+import net.minecraft.ChatFormatting;
+import net.minecraft.resources.Identifier;
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
@@ -47,8 +47,8 @@ final class SouthsideNotification implements InstanceAccess {
 
    /** 1 个 OneConfig 单位 = 多少 GUI 单位：getNotificationScaleFactor / MC 的 GUI 缩放。 */
    private static float unit(ScaledResolution sr) {
-      float w = mc.displayWidth;
-      float h = mc.displayHeight;
+      float w = mc.getWindow().getWidth();
+      float h = mc.getWindow().getHeight();
       float scale = Math.min(w / 1920.0F, h / 1080.0F);
       if (scale < 1.0F) {
          scale = Math.min(Math.min(1.0F, w / 1280.0F), Math.min(1.0F, h / 800.0F));
@@ -68,7 +68,7 @@ final class SouthsideNotification implements InstanceAccess {
    }
 
    private static String title(Notification n) {
-      return n.isToggle() ? "Module" : EnumChatFormatting.getTextWithoutFormattingCodes(n.getTitle());
+      return n.isToggle() ? "Module" : ChatFormatting.stripFormatting(n.getTitle());
    }
 
    private static String message(Notification n) {
@@ -76,10 +76,10 @@ final class SouthsideNotification implements InstanceAccess {
          return "Toggled " + n.getToggleModule() + (n.getToggleState() ? " on." : " off.");
       }
 
-      return EnumChatFormatting.getTextWithoutFormattingCodes(n.getDescription());
+      return ChatFormatting.stripFormatting(n.getDescription());
    }
 
-   private static ResourceLocation icon(Notification n) {
+   private static Identifier icon(Notification n) {
       String name;
       if (n.isToggle()) {
          name = n.getToggleState() ? "enabled" : "disabled";
@@ -92,7 +92,7 @@ final class SouthsideNotification implements InstanceAccess {
          };
       }
 
-      return new ResourceLocation(Client.RESOURCE_ID + "/texture/southside/" + name + ".png");
+      return Client.id("texture/southside/" + name + ".png");
    }
 
    /** nvgTextBox 按单词换行。 */

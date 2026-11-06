@@ -5,7 +5,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import wtf.moonlight.util.render.ScaledResolution;
 import wtf.moonlight.util.render.legacy.GlStateManager;
-import org.lwjgl.opengl.GL11;
+import wtf.moonlight.util.render.legacy.GL11;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.util.render.RoundedUtil;
@@ -143,7 +143,7 @@ final class ScriptDraw {
    static void scissor(float x, float y, float w, float h) {
       float f = res().getScaleFactor();
       int px = Math.round((ox + x * scale) * f);
-      int py = Math.round(mc.displayHeight - (oy + (y + h) * scale) * f);
+      int py = Math.round(mc.getWindow().getHeight() - (oy + (y + h) * scale) * f);
       wtf.moonlight.util.render.RenderUtil.startGlScissorPhysical(px, py, Math.max(0, Math.round(w * scale * f)), Math.max(0, Math.round(h * scale * f)));
       scissors++;
    }
@@ -197,7 +197,8 @@ final class ScriptDraw {
    static float[] mouseScreen() {
       ScaledResolution r = res();
       float f = r.getScaleFactor();
-      return new float[]{org.lwjglx.input.Mouse.getX() / f, (mc.displayHeight - org.lwjglx.input.Mouse.getY() - 1) / f};
+      // 26.2：MouseHandler 给的是窗口坐标（原点左上），直接换成 GUI 坐标
+      return new float[]{(float)mc.mouseHandler.getScaledXPos(mc.getWindow()), (float)mc.mouseHandler.getScaledYPos(mc.getWindow())};
    }
 
    /** 原始 GL 画线 / 多边形之前（关纹理、开混合）。 */

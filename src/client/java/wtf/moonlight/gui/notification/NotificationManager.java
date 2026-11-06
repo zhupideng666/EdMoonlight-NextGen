@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.notification;
 import wtf.moonlight.Client;
 
@@ -43,16 +42,20 @@ public class NotificationManager implements InstanceAccess {
       post(new Notification(enabled ? NotificationType.OKAY : NotificationType.WARNING, "Module", description).asToggle(module, enabled));
    }
 
+   private static wtf.moonlight.module.impl.display.NotificationHud hud() {
+      return INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.NotificationHud.class);
+   }
+
    private static void post(Notification notification) {
-      if (INSTANCE.getModuleManager().getModule(Interface.class).isEnabled()) {
+      if (hud().isEnabled()) {
          notifications.add(notification);
       }
    }
 
    // 同屏上限：超出时从最旧的开始提前收起（只在正常渲染阶段做，shader 阶段沿用结果）
-   private static void enforceLimit(Interface setting, ScaledResolution sr) {
-      int limit = setting.maxNotifications.getValue().intValue();
-      if (setting.notificationMode.is("Default")) {
+   private static void enforceLimit(ScaledResolution sr) {
+      int limit = hud().max.getValue().intValue();
+      if (hud().mode.is("Default")) {
          // Default 从准星下方 55px 往下堆叠，额外保证不压到物品栏（底部约 40px）
          int fit = (int)((sr.getScaledHeight() / 2.0F - 55.0F - 40.0F) / 19.0F);
          limit = Math.min(limit, Math.max(1, fit));
@@ -99,10 +102,40 @@ public class NotificationManager implements InstanceAccess {
    }
 
    public static void publish(ScaledResolution sr, boolean shader, boolean blurPass) {
+      // Lua 脚本样式（hud.style("notifications", ...)）：脚本自己画，模糊遮罩阶段跳过
+      if (wtf.moonlight.script.HudStyles.active("notifications")) {
+         if (!shader) {
+            enforceLimit(sr);
+            wtf.moonlight.script.HudStyles.draw("notifications", wtf.moonlight.script.HudStyleData::notifications);
+         }
+
+         return;
+      }
+
+      // Naven：宽高各自平滑、到期收回宽度后才移除，和下面按 Animation 方向的流程不同
+      if (hud().mode.is(NavenNotification.MODE)) {
+         if (!shader) {
+            enforceLimit(sr);
+         }
+
+         NavenNotification.publish(sr, shader, blurPass);
+         return;
+      }
+
+      // Southside（OneConfig 通知）：自己的进出/位置动画，没有阴影/模糊阶段
+      if (hud().mode.is(SouthsideNotification.MODE)) {
+         if (!shader) {
+            enforceLimit(sr);
+         }
+
+         SouthsideNotification.publish(sr, shader);
+         return;
+      }
+
       float yOffset = 0.0F;
       Interface setting = INSTANCE.getModuleManager().getModule(Interface.class);
       if (!shader) {
-         enforceLimit(setting, sr);
+         enforceLimit(sr);
       }
 
       for (Notification notification : notifications) {
@@ -119,7 +152,7 @@ public class NotificationManager implements InstanceAccess {
             float x = 0.0F;
             float y = 0.0F;
             float actualOffset = 0.0F;
-            String var12 = INSTANCE.getModuleManager().getModule(Interface.class).notificationMode.getValue();
+            String var12 = hud().mode.getValue();
             switch (var12) {
                case "Augustus":
                   animation.setDuration(500);
@@ -174,7 +207,7 @@ public class NotificationManager implements InstanceAccess {
                      float iconY = yVal + (height - 2.0F) / 2.0F;
                      // 字体渲染器把 alpha=0 当作不透明，淡出最后几帧会闪一下，低透明度时直接跳过文字
                      if (fade > 0.15F) {
-                        int iconColor = ColorUtil.applyOpacity(setting.typedNotifIcon.get() ? typeTint(notification.getNotificationType()) : -1, fade);
+                        int iconColor = ColorUtil.applyOpacity(hud().typedIcon.get() ? typeTint(notification.getNotificationType()) : -1, fade);
                         if (notification.getNotificationType() == NotificationType.INFO) {
                            Fonts.noti.get(20.0F).drawStringNoFormat("B", iconX + 2.0F, iconY, iconColor);
                         } else if (notification.getNotificationType() == NotificationType.NOTIFY) {
@@ -275,7 +308,7 @@ public class NotificationManager implements InstanceAccess {
                   break;
                case "Exhi":
                   Translate translate = notification.getTranslate();
-                  boolean middlePos = INSTANCE.getModuleManager().getModule(Interface.class).centerNotif.get()
+                  boolean middlePos = hud().center.get()
                      && mc.player != null
                      && (mc.gui.screen() instanceof ChatScreen || mc.gui.screen() == null);
                   int scaledHeight = sr.getScaledHeight();

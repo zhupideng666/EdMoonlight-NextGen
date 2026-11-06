@@ -1,7 +1,6 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.display;
 
-import net.minecraft.client.GuiMessage;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.util.Mth;
 import wtf.moonlight.util.render.ScaledResolution;
@@ -103,7 +102,7 @@ public class Chat extends Module {
          : Mth.clamp((float)(now - this.lastFrameMs) / 50.0F, 0.05F, 5.0F);
       this.lastFrameMs = now;
 
-      List<GuiMessage.Line> lines = gui.edLines();
+      List<GuiMessage.Line> lines = gui.trimmedMessages;
       if (this.background.getIndex() < 0) {
          // 旧配置里可能是 Gradient；新模式只有 Default / None，回退到原版黑底。
          this.background.setValue("Default");
@@ -116,15 +115,15 @@ public class Chat extends Module {
       }
 
       int lineCount = Math.max(1, gui.getLinesPerPage());
-      float chatScale = Math.max(0.1F, (float)gui.edScale());
-      int width = Mth.ceil((float)gui.edWidth() / chatScale);
+      float chatScale = Math.max(0.1F, (float)gui.getScale());
+      int width = Mth.ceil((float)gui.getWidth() / chatScale);
       float opacity = this.mc.options.chatOpacity().get().floatValue() * 0.9F + 0.1F;
       float scrollSmoothness = this.smoothness.getValue() / 100.0F;
       float openingSmoothness = this.openingSmoothness.getValue() / 100.0F;
 
       // 滚动缓动：和 Smooth-Scrolling 一样用 pow(percent, deltaTicks)，按 tick 而不是帧计算。
       int maxScroll = Math.max(0, lines.size() - lineCount);
-      int targetScroll = Mth.clamp(gui.edScrollPos(), 0, maxScroll);
+      int targetScroll = Mth.clamp(gui.chatScrollbarPos, 0, maxScroll);
       if (this.visualScroll < 0.0F || scrollSmoothness <= 0.001F) {
          this.visualScroll = (float)targetScroll;
       } else {

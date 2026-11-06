@@ -286,7 +286,7 @@ public final class GL11 {
     }
 
     public static String glGetString(int name) {
-        return com.mojang.blaze3d.systems.RenderSystem.getDevice().getRenderer();
+        return com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().name();
     }
 
     // raw textures: the 1.21 renderer has no int texture names; see LegacyTextures

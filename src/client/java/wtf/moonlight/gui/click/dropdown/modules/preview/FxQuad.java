@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules.preview;
 
 import net.minecraft.client.Minecraft;
@@ -18,10 +17,9 @@ final class FxQuad {
    }
 
    /** 模块的设置大多是 private 字段：按设置名取（Module.getValue 忽略大小写），找不到返回 null，调用方给默认值。 */
-   @SuppressWarnings("unchecked")
    static <V extends Value> V setting(Module m, String name, Class<V> type) {
       Value v = m.getValue(name);
-      return type.isInstance(v) ? (V)v : null;
+      return type.isInstance(v) ? type.cast(v) : null;
    }
 
    /**

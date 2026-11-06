@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.component.impl;
 import net.minecraft.client.Minecraft;
 
@@ -10,7 +9,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.TreeMap;
 import wtf.moonlight.util.render.legacy.GlStateManager;
-// EdMoonlight-PORT: 1.8 import net.minecraft.util.ChatAllowedCharacters
 import wtf.moonlight.util.input.Keyboard;
 import wtf.moonlight.gui.click.Component;
 import wtf.moonlight.gui.click.dropdown.DropdownFont;

@@ -5,27 +5,31 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
-/** Forwards every submission, replacing the render types of geometry (models, parts, items, custom geometry). */
+/**
+ * Forwards every submission, replacing the render types of geometry (models, model parts, block models, custom geometry).
+ * 26.2 item submissions carry no render type (the quads own their material), so items are forwarded unchanged.
+ */
 public class RemappingCollector implements SubmitNodeCollector {
     private final OrderedSubmitNodeCollector delegate;
     private final UnaryOperator<RenderType> map;
@@ -49,8 +53,8 @@ public class RemappingCollector implements SubmitNodeCollector {
     }
 
     @Override
-    public void submitNameTag(PoseStack pose, @Nullable Vec3 pos, int y, Component text, boolean seeThrough, int light, double distance, CameraRenderState camera) {
-        this.delegate.submitNameTag(pose, pos, y, text, seeThrough, light, distance, camera);
+    public void submitNameTag(PoseStack pose, @Nullable Vec3 pos, int offset, Component name, boolean seeThrough, int light, CameraRenderState camera) {
+        this.delegate.submitNameTag(pose, pos, offset, name, seeThrough, light, camera);
     }
 
     @Override
@@ -75,30 +79,29 @@ public class RemappingCollector implements SubmitNodeCollector {
     }
 
     @Override
-    public void submitModelPart(ModelPart part, PoseStack pose, RenderType type, int light, int overlay, @Nullable TextureAtlasSprite sprite,
-                                boolean sheeted, boolean hasFoil, int tint, ModelFeatureRenderer.@Nullable CrumblingOverlay crumbling, int outline) {
-        this.delegate.submitModelPart(part, pose, this.map.apply(type), light, overlay, sprite, sheeted, hasFoil, tint, crumbling, outline);
+    public void submitMovingBlock(PoseStack pose, MovingBlockRenderState state, int outline) {
+        this.delegate.submitMovingBlock(pose, state, outline);
     }
 
     @Override
-    public void submitBlock(PoseStack pose, BlockState state, int light, int overlay, int outline) {
-        this.delegate.submitBlock(pose, state, light, overlay, outline);
+    public void submitBlockModel(PoseStack pose, RenderType type, List<BlockStateModelPart> parts, int[] tints, int light, int overlay, int outline) {
+        this.delegate.submitBlockModel(pose, this.map.apply(type), parts, tints, light, overlay, outline);
     }
 
     @Override
-    public void submitMovingBlock(PoseStack pose, MovingBlockRenderState state) {
-        this.delegate.submitMovingBlock(pose, state);
+    public void submitBreakingBlockModel(PoseStack pose, List<BlockStateModelPart> parts, int progress) {
+        this.delegate.submitBreakingBlockModel(pose, parts, progress);
     }
 
     @Override
-    public void submitBlockModel(PoseStack pose, RenderType type, BlockStateModel model, float r, float g, float b, int light, int overlay, int outline) {
-        this.delegate.submitBlockModel(pose, this.map.apply(type), model, r, g, b, light, overlay, outline);
+    public void submitShapeOutline(PoseStack pose, VoxelShape shape, RenderType type, int color, float width, boolean afterTerrain) {
+        this.delegate.submitShapeOutline(pose, shape, this.map.apply(type), color, width, afterTerrain);
     }
 
     @Override
     public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline, int[] tints, List<BakedQuad> quads,
-                           RenderType type, ItemStackRenderState.FoilType foil) {
-        this.delegate.submitItem(pose, context, light, overlay, outline, tints, quads, this.map.apply(type), foil);
+                           ItemStackRenderState.FoilType foil) {
+        this.delegate.submitItem(pose, context, light, overlay, outline, tints, quads, foil);
     }
 
     @Override
@@ -107,7 +110,12 @@ public class RemappingCollector implements SubmitNodeCollector {
     }
 
     @Override
-    public void submitParticleGroup(SubmitNodeCollector.ParticleGroupRenderer renderer) {
-        this.delegate.submitParticleGroup(renderer);
+    public void submitQuadParticleGroup(QuadParticleRenderState particles) {
+        this.delegate.submitQuadParticleGroup(particles);
+    }
+
+    @Override
+    public void submitGizmoPrimitives(DrawableGizmoPrimitives.Group group, CameraRenderState camera, boolean onTop) {
+        this.delegate.submitGizmoPrimitives(group, camera, onTop);
     }
 }

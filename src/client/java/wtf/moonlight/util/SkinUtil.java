@@ -17,11 +17,15 @@ public class SkinUtil implements InstanceAccess {
       if (SKIN_CACHE.containsKey(uuid)) {
          return SKIN_CACHE.get(uuid);
       } else {
-         String imageUrl = "http://crafatar.com/avatars/" + uuid + "?overlay=true";
+         String imageUrl = "http://crafatar.com/avatars/" + uuid;
+         // 1.8: new ResourceLocation("skins/" + uuid + "?overlay=true")；'?' / '=' 不是合法的 Identifier 字符
          Identifier resourceLocation = Identifier.fromNamespaceAndPath(Client.RESOURCE_ID, "skins/" + uuid);
          SKIN_CACHE.put(uuid, resourceLocation);
+         // 1.8 ThreadDownloadImageData：后台下载，下完再上传成纹理
          Workers.IO.execute(() -> {
-            try (InputStream input = URI.create(imageUrl).toURL().openStream(); NativeImage image = NativeImage.read(input)) {
+            try (InputStream input = URI.create(imageUrl).toURL().openStream()) {
+               // DynamicTexture 接管 image（不能在这里 close）
+               NativeImage image = NativeImage.read(input);
                mc.execute(() -> mc.getTextureManager().register(resourceLocation, new DynamicTexture(() -> "Crafatar avatar " + uuid, image)));
             } catch (Exception e) {
                Client.LOGGER.warn("Failed to download skin {}", uuid, e);

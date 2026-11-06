@@ -81,7 +81,7 @@ public class FakeLag extends Module {
    public void onPacket(PacketEvent event) {
       Packet<?> packet = event.getPacket();
       if (this.combat.get()) {
-         if (packet instanceof ServerboundInteractPacket) {
+         if (wtf.moonlight.util.packet.PacketUtils.isUseEntity(packet)) {
             this.shouldBlockPackets = false;
             this.resetPackets();
          } else if (packet instanceof ServerboundMovePlayerPacket

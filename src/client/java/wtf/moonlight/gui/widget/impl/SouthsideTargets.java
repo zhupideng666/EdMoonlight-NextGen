@@ -4,10 +4,10 @@ import java.awt.Color;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.entity.AbstractClientPlayer;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.client.player.AbstractClientPlayer;
+import wtf.moonlight.util.render.legacy.Gui;
+import wtf.moonlight.util.render.legacy.GlStateManager;
+import net.minecraft.world.entity.player.Player;
 import wtf.moonlight.component.TargetBlockRate;
 import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
@@ -29,19 +29,19 @@ final class SouthsideTargets implements InstanceAccess {
    static final String MODE = "Southside";
    static final float WIDTH = 110.0F;
    static final float HEIGHT = 30.0F;
-   private static final Map<EntityPlayer, State> STATES = new HashMap<>();
+   private static final Map<Player, State> STATES = new HashMap<>();
 
    private SouthsideTargets() {
    }
 
-   private static String extra(EntityPlayer t) {
+   private static String extra(Player t) {
       float block = TargetBlockRate.rate(t);
       return "Health: " + Math.round(t.getHealth() * 10.0F) / 10.0F + " Block Rate: " + (block < 0.0F ? 0.0F : Math.round(block * 1000.0F) / 10.0F) + "%";
    }
 
    /** 头像占 30，文字右边留 8。 */
-   static float width(EntityPlayer t) {
-      float text = Math.max(wqy(10.0F).getStringWidth(t.getDisplayName().getFormattedText()), wqy(4.0F).getStringWidth(extra(t)) + 0.5F);
+   static float width(Player t) {
+      float text = Math.max(wqy(10.0F).getStringWidth(RenderUtil.legacyText(t.getDisplayName())), wqy(4.0F).getStringWidth(extra(t)) + 0.5F);
       return Math.max(WIDTH, 30.0F + text + 8.0F);
    }
 
@@ -49,7 +49,7 @@ final class SouthsideTargets implements InstanceAccess {
       return MODE.equals(mode);
    }
 
-   static void cleanup(Set<EntityPlayer> active) {
+   static void cleanup(Set<Player> active) {
       STATES.keySet().removeIf(p -> !active.contains(p));
    }
 
@@ -104,7 +104,7 @@ final class SouthsideTargets implements InstanceAccess {
       }
    }
 
-   static void render(float x, float y, EntityPlayer t, float open, boolean shader) {
+   static void render(float x, float y, Player t, float open, boolean shader) {
       float rate = t.getHealth() / Math.max(1.0F, t.getMaxHealth());
       State s = STATES.computeIfAbsent(t, k -> new State(rate));
       KillAura aura = INSTANCE.getModuleManager().getModule(KillAura.class);
@@ -149,7 +149,7 @@ final class SouthsideTargets implements InstanceAccess {
          FontRenderer name = wqy(10.0F);
          FontRenderer small = wqy(4.0F);
          String extra = extra(t);
-         name.drawString(t.getDisplayName().getFormattedText(), 30.0F, 11.0F - name.getHeight() / 2.0F, ColorUtil.applyOpacity(-1, a));
+         name.drawString(RenderUtil.legacyText(t.getDisplayName()), 30.0F, 11.0F - name.getHeight() / 2.0F, ColorUtil.applyOpacity(-1, a));
          small.drawString(extra, 30.5F, 22.0F - small.getHeight() / 2.0F, ColorUtil.applyOpacity(-1, a));
       }
 
@@ -166,7 +166,7 @@ final class SouthsideTargets implements InstanceAccess {
          GlStateManager.enableBlend();
          GlStateManager.blendFunc(770, 771);
          GlStateManager.color(1.0F, 1.0F, 1.0F, a);
-         mc.getTextureManager().bindTexture(acp.getLocationSkin());
+         RenderUtil.bindTexture(acp.getSkin().body().texturePath());
          Gui.drawScaledCustomSizeModalRect(hx, hy, 8.0F, 8.0F, 8, 8, hs, hs, 64.0F, 64.0F);
          StencilUtil.uninitStencilBuffer();
          GlStateManager.resetColor();

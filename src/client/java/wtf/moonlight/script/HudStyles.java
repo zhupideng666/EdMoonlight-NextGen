@@ -41,7 +41,6 @@ public final class HudStyles {
       return TARGETS.keySet();
    }
 
-   @SuppressWarnings("unchecked")
    static ScriptModes.Slot slot(String target) {
       String t = target.toLowerCase(java.util.Locale.ROOT).replace(" ", "").replace("_", "");
       Object[] def = TARGETS.get(t);
@@ -50,7 +49,7 @@ public final class HudStyles {
       }
 
       return SLOTS.computeIfAbsent(t, k -> {
-         Module m = Client.INSTANCE.getModuleManager().getModule((Class<? extends Module>)def[0]);
+         Module m = Client.INSTANCE.getModuleManager().getModule(((Class<?>)def[0]).asSubclass(Module.class));
          try {
             return new ScriptModes.Slot(m, (ListValue)m.getClass().getField((String)def[1]).get(m));
          } catch (ReflectiveOperationException e) {

@@ -5,13 +5,13 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.entity.AbstractClientPlayer;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiChat;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EnumPlayerModelParts;
-import net.minecraft.item.ItemSword;
+import net.minecraft.client.player.AbstractClientPlayer;
+import wtf.moonlight.util.render.legacy.Gui;
+import net.minecraft.client.gui.screens.ChatScreen;
+import wtf.moonlight.util.render.legacy.GlStateManager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import wtf.moonlight.util.player.InventoryUtil;
 import wtf.moonlight.component.TargetBlockRate;
 import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
@@ -49,11 +49,11 @@ final class OnyxNavenTargets implements InstanceAccess {
    private static final Color OUTLINE_VARIANT = new Color(0x49, 0x45, 0x4F);
    private static final Color ERROR = new Color(0xF2, 0xB8, 0xB5);
    private static final Color TERTIARY = new Color(0xEF, 0xB8, 0xC8);
-   private static final Map<EntityPlayer, OnyxState> ONYX_STATES = new HashMap<>();
+   private static final Map<Player, OnyxState> ONYX_STATES = new HashMap<>();
    // ---- Naven ----
    private static final int NAVEN_BG = new Color(23, 22, 38, 200).getRGB();
    private static final Color NAVEN_BAR = new Color(148, 42, 43);
-   private static final Map<EntityPlayer, float[]> NAVEN_HEALTH = new HashMap<>();
+   private static final Map<Player, float[]> NAVEN_HEALTH = new HashMap<>();
 
    private OnyxNavenTargets() {
    }
@@ -62,12 +62,12 @@ final class OnyxNavenTargets implements InstanceAccess {
       return ONYX.equals(mode) || NAVEN.equals(mode);
    }
 
-   static void cleanup(Set<EntityPlayer> active) {
+   static void cleanup(Set<Player> active) {
       ONYX_STATES.keySet().removeIf(p -> !active.contains(p));
       NAVEN_HEALTH.keySet().removeIf(p -> !active.contains(p));
    }
 
-   static float width(String mode, EntityPlayer t) {
+   static float width(String mode, Player t) {
       if (NAVEN.equals(mode)) {
          return navenWidth(t);
       } else {
@@ -81,7 +81,7 @@ final class OnyxNavenTargets implements InstanceAccess {
       return NAVEN.equals(mode) ? 56.0F : onyxHeight() * ONYX_SCALE;
    }
 
-   static void render(String mode, float x, float y, EntityPlayer target, float open, boolean shader, Interface setting) {
+   static void render(String mode, float x, float y, Player target, float open, boolean shader, Interface setting) {
       if (NAVEN.equals(mode)) {
          naven(x, y, target, open, shader);
       } else {
@@ -116,44 +116,44 @@ final class OnyxNavenTargets implements InstanceAccess {
       return PAD + Math.max(AVATAR, text) + 6.0F + BAR + PAD;
    }
 
-   private static float total(EntityPlayer t) {
+   private static float total(Player t) {
       return t.getHealth() + Math.max(0.0F, t.getAbsorptionAmount());
    }
 
-   private static String onyxHealth(EntityPlayer t) {
+   private static String onyxHealth(Player t) {
       return String.format(Locale.ROOT, "%.1f", total(t));
    }
 
-   private static String onyxDistance(EntityPlayer t) {
-      return t == mc.thePlayer ? "" : String.format(Locale.ROOT, "%.1fm", mc.thePlayer.getDistanceToEntity(t));
+   private static String onyxDistance(Player t) {
+      return t == mc.player ? "" : String.format(Locale.ROOT, "%.1fm", mc.player.distanceTo(t));
    }
 
    /** 自己的血量 + 吸收 与对方之差：>1 Winning，<-1 Losing。 */
-   private static float lead(EntityPlayer t) {
-      if (t == mc.thePlayer || !mc.thePlayer.isEntityAlive() || !t.isEntityAlive()) {
+   private static float lead(Player t) {
+      if (t == mc.player || !mc.player.isAlive() || !t.isAlive()) {
          return 0.0F;
       }
 
-      return total(mc.thePlayer) - total(t);
+      return total(mc.player) - total(t);
    }
 
-   private static String onyxStatus(EntityPlayer t) {
-      if (t == mc.thePlayer) {
-         return mc.currentScreen instanceof GuiChat ? "Drag to move" : "Even";
+   private static String onyxStatus(Player t) {
+      if (t == mc.player) {
+         return mc.gui.screen() instanceof ChatScreen ? "Drag to move" : "Even";
       }
 
       float lead = lead(t);
       return lead > 1.0F ? "Winning" : lead < -1.0F ? "Losing" : "Even";
    }
 
-   private static String onyxLower(EntityPlayer t) {
+   private static String onyxLower(Player t) {
       String distance = onyxDistance(t);
       String status = onyxStatus(t);
       return distance.isEmpty() ? status : distance + DOT + status;
    }
 
-   private static float onyxTextWidth(EntityPlayer t) {
-      String name = trim(nameFont(), t.getName(), 80.0F);
+   private static float onyxTextWidth(Player t) {
+      String name = trim(nameFont(), t.getName().getString(), 80.0F);
       float top = nameFont().getStringWidth(name) + 8.0F + nameFont().getStringWidth(onyxHealth(t));
       float bottom = smallFont().getStringWidth(onyxLower(t));
       return Math.max(MIN_TEXT, Math.max(top, bottom));
@@ -193,7 +193,7 @@ final class OnyxNavenTargets implements InstanceAccess {
       RoundedUtil.drawRound(x, y, w, h, Math.min(h, w) / 2.0F - 0.01F, c);
    }
 
-   private static void onyx(float x, float y, EntityPlayer t, float open, boolean shader, Interface setting) {
+   private static void onyx(float x, float y, Player t, float open, boolean shader, Interface setting) {
       OnyxState s = ONYX_STATES.computeIfAbsent(t, k -> new OnyxState());
       float max = Math.max(1.0F, t.getMaxHealth());
       float hp = Math.max(0.0F, Math.min(t.getHealth(), max)) / max;
@@ -238,7 +238,7 @@ final class OnyxNavenTargets implements InstanceAccess {
       }
 
       Color primary = new Color(setting.color(0));
-      boolean editing = mc.currentScreen instanceof GuiChat;
+      boolean editing = mc.gui.screen() instanceof ChatScreen;
       Color border = editing ? mix(OUTLINE_VARIANT, primary, 0.6F) : OUTLINE_VARIANT;
       RoundedUtil.drawRoundOutline(0.0F, 0.0F, w, h, RADIUS, 0.5F, alpha(SURFACE_HIGH, a), alpha(border, a));
       // 头像
@@ -249,13 +249,13 @@ final class OnyxNavenTargets implements InstanceAccess {
          // RenderUtil.drawRoundedRect 的半径是半单位（内部先缩放 0.5）
          RenderUtil.drawRoundedRect(SIDE, avY, AVATAR, AVATAR, 8.0F, -1);
          StencilUtil.readStencilBuffer(1);
-         float hurt = t.hurtTime == 0 ? 0.0F : Math.max(0.0F, (t.hurtTime - mc.timer.renderPartialTicks) / 10.0F);
+         float hurt = t.hurtTime == 0 ? 0.0F : Math.max(0.0F, (t.hurtTime - mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)) / 10.0F);
          GlStateManager.enableBlend();
          GlStateManager.blendFunc(770, 771);
          GlStateManager.color(1.0F, 1.0F - hurt * 0.5F, 1.0F - hurt * 0.5F, a);
-         mc.getTextureManager().bindTexture(acp.getLocationSkin());
+         RenderUtil.bindTexture(acp.getSkin().body().texturePath());
          Gui.drawScaledCustomSizeModalRect(SIDE, avY, 8.0F, 8.0F, 8, 8, AVATAR, AVATAR, 64.0F, 64.0F);
-         if (t.isWearing(EnumPlayerModelParts.HAT)) {
+         if (t.isModelPartShown(PlayerModelPart.HAT)) {
             Gui.drawScaledCustomSizeModalRect(SIDE, avY, 40.0F, 8.0F, 8, 8, AVATAR, AVATAR, 64.0F, 64.0F);
          }
 
@@ -270,7 +270,7 @@ final class OnyxNavenTargets implements InstanceAccess {
          float row2 = row1 + 14.0F + 4.0F;
          FontRenderer nf = nameFont();
          FontRenderer sf = smallFont();
-         String name = trim(nf, t.getName(), 80.0F);
+         String name = trim(nf, t.getName().getString(), 80.0F);
          nf.drawString(name, tx, row1 + nf.getMiddleOfBox(14.0F), ColorUtil.applyOpacity(ON_SURFACE.getRGB(), a));
          String health = onyxHealth(t);
          Color healthColor = hp <= 0.3F ? ERROR : primary;
@@ -278,7 +278,7 @@ final class OnyxNavenTargets implements InstanceAccess {
          String distance = onyxDistance(t);
          String status = onyxStatus(t);
          float lead = lead(t);
-         Color statusColor = t == mc.thePlayer ? ON_SURFACE_VARIANT : lead > 1.0F ? primary : lead < -1.0F ? ERROR : ON_SURFACE_VARIANT;
+         Color statusColor = t == mc.player ? ON_SURFACE_VARIANT : lead > 1.0F ? primary : lead < -1.0F ? ERROR : ON_SURFACE_VARIANT;
          float sx = tx;
          if (!distance.isEmpty()) {
             String d = distance + DOT;
@@ -327,12 +327,12 @@ final class OnyxNavenTargets implements InstanceAccess {
       return wtf.moonlight.gui.font.NavenFont.ttf("opensans", 14);
    }
 
-   private static float navenWidth(EntityPlayer t) {
-      return Math.max(120, siyuan18().getStringWidth(t.getDisplayName().getUnformattedText()) + 53);
+   private static float navenWidth(Player t) {
+      return Math.max(120, siyuan18().getStringWidth(t.getDisplayName().getString()) + 53);
    }
 
    /** SmoothAnimationTimer(0, 0.2f)：每秒走 max(10, |差| * 40) * 0.2。 */
-   private static float navenHealth(EntityPlayer t, float target, boolean advance) {
+   private static float navenHealth(Player t, float target, boolean advance) {
       float[] v = NAVEN_HEALTH.computeIfAbsent(t, k -> new float[]{target, System.currentTimeMillis()});
       if (advance) {
          long now = System.currentTimeMillis();
@@ -345,7 +345,7 @@ final class OnyxNavenTargets implements InstanceAccess {
       return v[0];
    }
 
-   private static void naven(float x, float y, EntityPlayer t, float open, boolean shader) {
+   private static void naven(float x, float y, Player t, float open, boolean shader) {
       float width = navenWidth(t);
       float animatedWidth = width * open;
       float animatedHeight = 56.0F * open;
@@ -361,7 +361,7 @@ final class OnyxNavenTargets implements InstanceAccess {
          return;
       }
 
-      String name = t.getDisplayName().getUnformattedText();
+      String name = t.getDisplayName().getString();
       StencilUtil.initStencilToWrite();
       RenderUtil.drawRoundedRect((width - animatedWidth) / 2.0F, (56.0F - animatedHeight) / 2.0F, animatedWidth, animatedHeight, 12.0F, -1);
       StencilUtil.readStencilBuffer(1);
@@ -369,9 +369,9 @@ final class OnyxNavenTargets implements InstanceAccess {
       if (t instanceof AbstractClientPlayer acp) {
          GlStateManager.enableBlend();
          GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-         mc.getTextureManager().bindTexture(acp.getLocationSkin());
+         RenderUtil.bindTexture(acp.getSkin().body().texturePath());
          Gui.drawScaledCustomSizeModalRect(9, 10, 8.0F, 8.0F, 8, 8, 32, 32, 64.0F, 64.0F);
-         if (t.isWearing(EnumPlayerModelParts.HAT)) {
+         if (t.isModelPartShown(PlayerModelPart.HAT)) {
             Gui.drawScaledCustomSizeModalRect(9, 10, 40.0F, 8.0F, 8, 8, 32, 32, 64.0F, 64.0F);
          }
 
@@ -391,13 +391,13 @@ final class OnyxNavenTargets implements InstanceAccess {
       float rate = TargetBlockRate.rate(t);
       String percent = rate < 0.0F ? "--" : Math.round(rate * 100.0F) + "%";
       String blocking;
-      if (t.getHeldItem() != null && t.getHeldItem().getItem() instanceof ItemSword) {
+      if (InventoryUtil.isSword(t.getMainHandItem())) {
          blocking = t.isUsingItem() ? "Blocking (" + percent + ")" : "Not Blocking (" + percent + ")";
       } else {
          blocking = t.isUsingItem() ? "Using" : "Not Using";
       }
 
-      small.drawStringWithShadow("Distance: " + Math.round(mc.thePlayer.getDistanceToEntity(t) * 10.0F) / 10.0F, 46.0F, 27.0F, 0xFFFFFFFF);
+      small.drawStringWithShadow("Distance: " + Math.round(mc.player.distanceTo(t) * 10.0F) / 10.0F, 46.0F, 27.0F, 0xFFFFFFFF);
       small.drawStringWithShadow(blocking, 46.0F, 35.0F, 0xFFFFFFFF);
       float health = navenHealth(t, t.getHealth() / Math.max(1.0F, t.getMaxHealth()), true);
       if ((width - 16.0F) * health > 0.5F) {

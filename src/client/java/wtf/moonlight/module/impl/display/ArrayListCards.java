@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.display;
 import wtf.moonlight.util.render.RenderUtil;
 
@@ -299,6 +298,7 @@ final class ArrayListCards implements InstanceAccess {
          case Misc -> new Color(240, 200, 120).getRGB();
          case Visual -> new Color(200, 160, 255).getRGB();
          case Performance -> new Color(120, 230, 210).getRGB();
+         case Accessories -> new Color(255, 170, 210).getRGB();
          default -> new Color(170, 180, 200).getRGB();
       };
    }

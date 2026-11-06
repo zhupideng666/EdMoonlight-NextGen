@@ -5,9 +5,9 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.util.EnumChatFormatting;
+import wtf.moonlight.util.render.ScaledResolution;
+import wtf.moonlight.util.render.legacy.GlStateManager;
+import net.minecraft.ChatFormatting;
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
@@ -82,7 +82,7 @@ final class ArrayListSouthside implements InstanceAccess {
    /** ModuleManager.format：名字 + 灰色后缀。 */
    private static String format(Module module) {
       String s = suffix(module);
-      return s.isEmpty() ? module.getName() : module.getName() + " " + EnumChatFormatting.GRAY + s;
+      return s.isEmpty() ? module.getName() : module.getName() + " " + ChatFormatting.GRAY + s;
    }
 
    private static String formatRaw(Module module) {

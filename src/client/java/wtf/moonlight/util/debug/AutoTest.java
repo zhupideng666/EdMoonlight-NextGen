@@ -5,11 +5,9 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import wtf.moonlight.Client;
@@ -45,7 +43,7 @@ public final class AutoTest {
         }
         this.steps.add(new Step("menu", 6000L, this::shot));
         // out-of-world sub-screens (1.8 orbit pages)
-        this.steps.add(new Step("options", 500L, () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(new MainMenu(), mc.options))));
+        this.steps.add(new Step("options", 500L, () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(new MainMenu(), mc.options, false))));
         this.steps.add(new Step("options-shot", 2500L, this::shot));
         this.steps.add(new Step("video", 500L, () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.VideoSettingsScreen(mc.gui.screen(), mc, mc.options))));
         this.steps.add(new Step("video-shot", 2500L, this::shot));
@@ -65,10 +63,10 @@ public final class AutoTest {
             if (mc.getLevelSource().levelExists(WORLD)) {
                 mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new MainMenu()));
             } else {
-                LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE, false, Difficulty.NORMAL, true,
-                        new GameRules(FeatureFlags.DEFAULT_FLAGS), WorldDataConfiguration.DEFAULT);
+                LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE,
+                        new LevelSettings.DifficultySettings(Difficulty.NORMAL, false, false), true, WorldDataConfiguration.DEFAULT);
                 mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(20261029L, true, false),
-                        WorldPresets::createFlatWorldDimensions, new MainMenu());
+                        AutoTest::flatWorld, new MainMenu());
             }
         }));
         this.steps.add(new Step("world", 25000L, this::shot));
@@ -193,10 +191,10 @@ public final class AutoTest {
             if (mc.getLevelSource().levelExists(WORLD)) {
                 mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new MainMenu()));
             } else {
-                LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE, false, Difficulty.PEACEFUL, true,
-                        new GameRules(FeatureFlags.DEFAULT_FLAGS), WorldDataConfiguration.DEFAULT);
+                LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE,
+                        new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
                 mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(20261029L, true, false),
-                        WorldPresets::createFlatWorldDimensions, new MainMenu());
+                        AutoTest::flatWorld, new MainMenu());
             }
         }));
         this.steps.add(new Step("world", 25000L, () -> {
@@ -232,7 +230,9 @@ public final class AutoTest {
             mc.options.setCameraType(camera);
             mc.player.setYRot(0.0F);
             mc.player.setXRot(0.0F);
-            mc.options.hideGui = false;
+            if (mc.gui.hud.isHidden()) {
+                mc.gui.hud.toggle();
+            }
             mc.options.keyUse.setDown(use);
         }));
         this.steps.add(new Step("held-" + name, 1500L, this::shot));
@@ -298,7 +298,7 @@ public final class AutoTest {
             note = String.valueOf(f.get(Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.movement.Scaffold.class)));
         } catch (Throwable ignored) {
         }
-        Client.LOGGER.info("[AutoTest] trace note={} head={},{} hit={}", note, mc.player.yHeadRot, mc.player.rotationPitchHead, mc.hitResult == null ? "null" : mc.hitResult.getLocation());
+        Client.LOGGER.info("[AutoTest] trace note={} head={},{} hit={}", note, mc.player.yHeadRot, mc.player.ed().rotationPitchHead, mc.hitResult == null ? "null" : mc.hitResult.getLocation());
         Client.LOGGER.info("[AutoTest] trace t={} pos={} yRot={} rot={} corr={} move={} zza={} xxa={} dm={} ground={} sprint={}",
                 mc.player.tickCount, mc.player.position(), mc.player.getYRot(), rot == null ? "null" : rot[0] + "," + rot[1],
                 wtf.moonlight.util.player.RotationUtil.currentCorrection, mc.player.input.getMoveVector(), mc.player.zza, mc.player.xxa,
@@ -343,5 +343,10 @@ public final class AutoTest {
         } catch (Throwable t) {
             Client.LOGGER.error("[AutoTest] step {} failed", step.name, t);
         }
+    }
+
+    /** 26.2 removed WorldPresets.createFlatWorldDimensions: the flat preset's dimensions. */
+    private static net.minecraft.world.level.levelgen.WorldDimensions flatWorld(net.minecraft.core.HolderLookup.Provider registries) {
+        return registries.lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
     }
 }

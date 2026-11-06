@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.widget.impl;
 import wtf.moonlight.util.render.EffectUtil;
 
@@ -31,39 +30,51 @@ public class PotionHUDWidget extends Widget {
    private final ContinualAnimation widthAnimation = new ContinualAnimation();
    private final ContinualAnimation heightAnimation = new ContinualAnimation();
 
+   private wtf.moonlight.module.impl.display.PotionHud hud() {
+      return INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.PotionHud.class);
+   }
+
    public PotionHUDWidget() {
       super("Potion HUD");
       this.x = 10.0F;
       this.y = 20.0F;
-      // Xylitol 样式追加到 Interface 的 MobEffects Mode 末尾（WidgetManager 先于 ConfigManager 创建，读配置时已包含）
-      java.util.List<String> modes = new ArrayList<>(java.util.Arrays.asList(this.setting.potionHudMode.modes));
+      // Xylitol 样式追加到 Potion HUD 的 Mode 末尾（WidgetManager 先于 ConfigManager 创建，读配置时已包含）
+      java.util.List<String> modes = new ArrayList<>(java.util.Arrays.asList(this.hud().mode.modes));
       for (String mode : XylitolPotions.MODES) {
          if (!modes.contains(mode)) {
             modes.add(mode);
          }
       }
 
-      this.setting.potionHudMode.modes = modes.toArray(new String[0]);
+      this.hud().mode.modes = modes.toArray(new String[0]);
    }
 
    @Override
    public void render() {
+      if (wtf.moonlight.script.HudStyles.drawWidget("potion", this, wtf.moonlight.script.HudStyleData::potion)) {
+         return;
+      }
+
       this.PotionDisplay(false);
    }
 
    @Override
    public void onShader(Shader2DEvent event) {
+      if (wtf.moonlight.script.HudStyles.active("potion")) {
+         return;
+      }
+
       this.PotionDisplay(true);
    }
 
    @Override
    public boolean shouldRender() {
-      return this.setting.isEnabled() && this.setting.elements.isEnabled("Potion HUD") && !this.setting.potionHudMode.is("Exhi");
+      return this.hud().isEnabled() && !this.hud().mode.is("Exhi");
    }
 
    public void PotionDisplay(boolean shadow) {
       ArrayList<MobEffectInstance> potions = new ArrayList<>(mc.player.getActiveEffects());
-      String var3 = this.setting.potionHudMode.getValue();
+      String var3 = this.hud().mode.getValue();
       if (XylitolPotions.is(var3)) {
          if (shadow) {
             XylitolPotions.shader(this.renderX, this.renderY);

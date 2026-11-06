@@ -34,7 +34,41 @@ accessible field net/minecraft/network/protocol/game/ServerboundMovePlayerPacket
 mutable field net/minecraft/network/protocol/game/ServerboundMovePlayerPacket onGround Z
 accessible field net/minecraft/network/protocol/game/ServerboundMovePlayerPacket hasPos Z
 accessible field net/minecraft/network/protocol/game/ServerboundMovePlayerPacket hasRot Z
+# gui: LanguagePage selects entries of the private language list
+accessible class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList
+accessible class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList$Entry
+accessible field net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList$Entry code Ljava/lang/String;
+accessible class net/minecraft/client/gui/components/AbstractSelectionList$Entry
+# worker render: engine (custom vertex attributes, GUI split points)
+# BufferBuilder: write the client's extra shape attributes (LocalPos, ShapeA ...) right after the vanilla elements of a vertex
+accessible field com/mojang/blaze3d/vertex/BufferBuilder vertexPointer J
+# GuiRenderState: client split points (blur / shadow sources that must see the GUI drawn so far)
+accessible class net/minecraft/client/renderer/state/gui/GuiRenderState$Node
+# EntityFx: render-type variants with another pipeline (NextGen RenderSetup.edWithPipeline / RenderType.state)
+accessible field net/minecraft/client/renderer/rendertype/RenderType state Lnet/minecraft/client/renderer/rendertype/RenderSetup;
+accessible field net/minecraft/client/renderer/rendertype/RenderType name Ljava/lang/String;
+accessible method net/minecraft/client/renderer/rendertype/RenderSetup <init> (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Ljava/util/Map;ZZLnet/minecraft/client/renderer/rendertype/LayeringTransform;Lnet/minecraft/client/renderer/rendertype/OutputTarget;Lnet/minecraft/client/renderer/rendertype/TextureTransform;Lnet/minecraft/client/renderer/rendertype/RenderSetup$OutlineProperty;ZZ)V
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup textures Ljava/util/Map;
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup useLightmap Z
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup useOverlay Z
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup layeringTransform Lnet/minecraft/client/renderer/rendertype/LayeringTransform;
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup outputTarget Lnet/minecraft/client/renderer/rendertype/OutputTarget;
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup textureTransform Lnet/minecraft/client/renderer/rendertype/TextureTransform;
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup outlineProperty Lnet/minecraft/client/renderer/rendertype/RenderSetup$OutlineProperty;
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup affectsCrumbling Z
+accessible field net/minecraft/client/renderer/rendertype/RenderSetup sortOnUpload Z
+accessible class net/minecraft/client/renderer/rendertype/RenderSetup$TextureBinding
 # visual modules (RenderStates.firstTransform: Animations / ItemPhysic undo the 26.2 item display transform)
 accessible field net/minecraft/client/renderer/item/ItemStackRenderState activeLayerCount I
 accessible field net/minecraft/client/renderer/item/ItemStackRenderState layers [Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
 accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState itemTransform Lnet/minecraft/client/resources/model/cuboid/ItemTransform;
+# Chat (display): smooth chat reads the trimmed lines, scale, width and scroll of the vanilla chat
+accessible field net/minecraft/client/gui/components/ChatComponent trimmedMessages Ljava/util/List;
+accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbarPos I
+accessible method net/minecraft/client/gui/components/ChatComponent getScale ()D
+accessible method net/minecraft/client/gui/components/ChatComponent getWidth ()I
+# IslandRenderer (display): boss bar presence and the tab list contents (1.8 BossStatus / GuiPlayerTabOverlay)
+accessible field net/minecraft/client/gui/components/BossHealthOverlay events Ljava/util/Map;
+accessible field net/minecraft/client/gui/components/PlayerTabOverlay header Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/components/PlayerTabOverlay footer Lnet/minecraft/network/chat/Component;
+accessible method net/minecraft/client/gui/components/PlayerTabOverlay getPlayerInfos ()Ljava/util/List;

@@ -15,7 +15,7 @@ import net.minecraft.network.protocol.game.ServerboundChatPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
@@ -632,7 +632,7 @@ public class AutoGapple extends Module {
          Packet<?> packet = this.packets.poll();
          if (!(packet instanceof ServerboundChatPacket)
             && !(packet instanceof ServerboundMovePlayerPacket)
-            && !(packet instanceof ServerboundInteractPacket)
+            && !PacketUtils.isUseEntity(packet)
             && !(packet instanceof ServerboundSwingPacket)
             && !(packet instanceof ServerboundUseItemPacket)) {
             this.sendPacketNoEvent(packet);
@@ -697,7 +697,7 @@ public class AutoGapple extends Module {
          while (!this.packets.isEmpty()) {
             Packet<?> packet = this.packets.poll();
             if (burst) {
-               if (packet instanceof ServerboundInteractPacket c02 && isAttack(c02)
+               if (packet instanceof ServerboundAttackPacket
                   || packet instanceof ServerboundSwingPacket) {
                   deferred.add(packet);
                   continue;
@@ -745,56 +745,22 @@ public class AutoGapple extends Module {
       return deferred;
    }
 
-   private static boolean isAttack(ServerboundInteractPacket packet) {
-      boolean[] attack = {false};
-      packet.dispatch(new ServerboundInteractPacket.Handler() {
-         @Override
-         public void onInteraction(InteractionHand hand) {
-         }
-
-         @Override
-         public void onInteraction(InteractionHand hand, Vec3 location) {
-         }
-
-         @Override
-         public void onAttack() {
-            attack[0] = true;
-         }
-      });
-      return attack[0];
-   }
-
-   private static java.lang.reflect.Field interactEntityId;
-
-   private static int interactEntityId(ServerboundInteractPacket packet) {
-      try {
-         if (interactEntityId == null) {
-            interactEntityId = ServerboundInteractPacket.class.getDeclaredField("entityId");
-            interactEntityId.setAccessible(true);
-         }
-
-         return interactEntityId.getInt(packet);
-      } catch (ReflectiveOperationException e) {
-         return -1;
-      }
-   }
-
    /**
     * 补发爆发期间缓存的攻击：服务器受击无敌帧内同一目标只会结算一次，所以每个目标只保留最后一次攻击，
     * 挥手顺序与 AttackOrder 一致（1.8 先挥手后攻击，高版本反之）。
     */
    private void sendDeferredAttacks(List<Packet<?>> deferred) {
-      LinkedHashMap<Integer, ServerboundInteractPacket> lastAttack = new LinkedHashMap<>();
+      LinkedHashMap<Integer, ServerboundAttackPacket> lastAttack = new LinkedHashMap<>();
       for (Packet<?> packet : deferred) {
-         if (packet instanceof ServerboundInteractPacket c02) {
-            int id = interactEntityId(c02);
+         if (packet instanceof ServerboundAttackPacket c02) {
+            int id = c02.entityId();
             lastAttack.remove(id);
             lastAttack.put(id, c02);
          }
       }
 
       boolean swingFirst = ProtocolUtil.isOlderThanOrEqual1_8();
-      for (ServerboundInteractPacket attack : lastAttack.values()) {
+      for (ServerboundAttackPacket attack : lastAttack.values()) {
          if (swingFirst) {
             this.sendPacketNoEvent(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             this.sendPacketNoEvent(attack);

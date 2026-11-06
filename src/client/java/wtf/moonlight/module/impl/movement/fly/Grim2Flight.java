@@ -68,7 +68,7 @@ public class Grim2Flight extends Mode<Fly> {
             heldPackets.add(packet);
          }
 
-         if (packet instanceof ServerboundInteractPacket && this.blinking && !heldPackets.isEmpty()) {
+         if (wtf.moonlight.util.packet.PacketUtils.isUseEntity(packet) && this.blinking && !heldPackets.isEmpty()) {
             while (!heldPackets.isEmpty()) {
                PacketUtils.sendPacketNoEvent(heldPackets.poll());
             }

@@ -40,7 +40,7 @@ public final class SingleplayerPage extends OrbitWidgetPage {
    }
 
    private List<WorldSelectionList.Entry> entries() {
-      WorldSelectionList list = this.select.edList();
+      WorldSelectionList list = wtf.moonlight.gui.ext.SelectWorldScreenExt.of(this.select).ed$list();
       return list == null ? List.of() : list.children();
    }
 
@@ -68,7 +68,7 @@ public final class SingleplayerPage extends OrbitWidgetPage {
          int k = -1;
          String text = w.getMessage().getString();
          for (int i = 0; i < keys.length; i++) {
-            if (right[i] == null && (i == 0 ? w == this.select.edSelectButton() : text.equals(Component.translatable(keys[i]).getString()))) {
+            if (right[i] == null && (i == 0 ? w == wtf.moonlight.gui.ext.SelectWorldScreenExt.of(this.select).ed$selectButton() : text.equals(Component.translatable(keys[i]).getString()))) {
                k = i;
                break;
             }
@@ -102,16 +102,16 @@ public final class SingleplayerPage extends OrbitWidgetPage {
 
    @Override
    protected int selectedRow() {
-      WorldSelectionList list = this.select.edList();
+      WorldSelectionList list = wtf.moonlight.gui.ext.SelectWorldScreenExt.of(this.select).ed$list();
       return list == null ? -1 : this.entries().indexOf(list.getSelected());
    }
 
    @Override
    protected void drawOrbit(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-      WorldSelectionList list = this.select.edList();
+      WorldSelectionList list = wtf.moonlight.gui.ext.SelectWorldScreenExt.of(this.select).ed$list();
       if (list != null) {
          // vanilla renderWidget polls the level summaries that load in the background
-         list.edPoll();
+         wtf.moonlight.gui.ext.WorldListExt.of(list).ed$poll();
       }
 
       List<WorldSelectionList.Entry> entries = this.entries();
@@ -204,7 +204,7 @@ public final class SingleplayerPage extends OrbitWidgetPage {
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
       AbstractWidget w = this.hit(event.x(), event.y());
       if (w != null) {
-         if (event.button() == 0 && w == this.select.edSelectButton() && w.active) {
+         if (event.button() == 0 && w == wtf.moonlight.gui.ext.SelectWorldScreenExt.of(this.select).ed$selectButton() && w.active) {
             boolean[] r = new boolean[1];
             this.join(() -> r[0] = super.mouseClicked(event, doubleClick));
             return r[0];
@@ -215,7 +215,7 @@ public final class SingleplayerPage extends OrbitWidgetPage {
 
       int i = this.orbit.hovered();
       List<WorldSelectionList.Entry> entries = this.entries();
-      WorldSelectionList list = this.select.edList();
+      WorldSelectionList list = wtf.moonlight.gui.ext.SelectWorldScreenExt.of(this.select).ed$list();
       if (event.button() == 0 && list != null && this.orbit.interactive(i) && i < entries.size()) {
          WorldSelectionList.Entry e = entries.get(i);
          if (!(e instanceof WorldSelectionList.WorldListEntry world)) {

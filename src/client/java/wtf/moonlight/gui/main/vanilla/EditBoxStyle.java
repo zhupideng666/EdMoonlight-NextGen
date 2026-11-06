@@ -26,8 +26,8 @@ final class EditBoxStyle {
    static void draw(EditBox box, float x, float y, float w, float h, float focusAnim, float alpha) {
       MenuStyle.textField(x, y, w, h, box.isFocused(), focusAnim, alpha);
       String d = box.getValue();
-      int cursor = Math.min(box.edCursorPos(), d.length());
-      int highlight = Math.min(box.edHighlightPos(), d.length());
+      int cursor = Math.min(wtf.moonlight.gui.ext.EditBoxExt.of(box).ed$cursorPos(), d.length());
+      int highlight = Math.min(wtf.moonlight.gui.ext.EditBoxExt.of(box).ed$highlightPos(), d.length());
       int[] st = SCROLL.computeIfAbsent(box, k -> new int[3]);
       long[] blink = BLINK.computeIfAbsent(box, k -> new long[1]);
       long now = System.nanoTime();
@@ -67,11 +67,11 @@ final class EditBoxStyle {
          RenderUtil.drawRect(sx0, cy - 6.0F, sx1 - sx0, 12.0F, new Color(c.getRed(), c.getGreen(), c.getBlue(), (int)(80.0F * alpha)));
       }
 
-      Component hint = box.edHint();
+      Component hint = wtf.moonlight.gui.ext.EditBoxExt.of(box).ed$hint();
       if (d.isEmpty() && hint != null && !box.isFocused()) {
          MenuStyle.text(hint.getString(), tx, cy, MenuStyle.FIELD_TEXT, false, 0.35F * alpha);
       } else {
-         MenuStyle.text(d.substring(start, end), tx, cy, MenuStyle.FIELD_TEXT, true, (box.isActive() && box.edEditable() ? 0.92F : 0.4F) * alpha);
+         MenuStyle.text(d.substring(start, end), tx, cy, MenuStyle.FIELD_TEXT, true, (box.isActive() && wtf.moonlight.gui.ext.EditBoxExt.of(box).ed$editable() ? 0.92F : 0.4F) * alpha);
       }
 
       if (box.isFocused() && cursor >= start && cursor <= end) {

@@ -249,7 +249,7 @@ public final class ArmorBreakerTrace {
    }
 
    /** 出站 C02 ATTACK（ServerModel 已算好预测值）。 */
-   static void onWireAttack(ServerboundInteractPacket c02, int entityId, float attr, boolean crit, float bonus, float amount, int grimCancel, boolean aim,
+   static void onWireAttack(net.minecraft.network.protocol.game.ServerboundAttackPacket c02, int entityId, float attr, boolean crit, float bonus, float amount, int grimCancel, boolean aim,
       double grimBuffer) {
       String label = nextLabel;
       nextLabel = null;

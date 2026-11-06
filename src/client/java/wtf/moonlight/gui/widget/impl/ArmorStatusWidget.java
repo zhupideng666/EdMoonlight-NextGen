@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.widget.impl;
 import wtf.moonlight.util.player.InventoryUtil;
 
@@ -23,17 +22,25 @@ public class ArmorStatusWidget extends Widget {
 
    @Override
    public void render() {
+      if (wtf.moonlight.script.HudStyles.drawWidget("armor", this, wtf.moonlight.script.HudStyleData::armor)) {
+         return;
+      }
+
       this.ArmorDisplay(false);
    }
 
    @Override
    public void onShader(Shader2DEvent event) {
+      if (wtf.moonlight.script.HudStyles.active("armor")) {
+         return;
+      }
+
       this.ArmorDisplay(true);
    }
 
    @Override
    public boolean shouldRender() {
-      return this.setting.isEnabled() && this.setting.elements.isEnabled("Armor HUD");
+      return INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.ArmorHud.class).isEnabled();
    }
 
    public void ArmorDisplay(boolean shadow) {

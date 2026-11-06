@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules.preview;
 
 
@@ -30,6 +29,11 @@ import wtf.moonlight.module.impl.visual.Trajectories;
  */
 public final class Previews {
    private Previews() {
+   }
+
+   /** 当前是否在画预览场景里的自己（饰品层据此区分预览与世界）。 */
+   public static boolean rendering() {
+      return ScenePose.rendering;
    }
 
    static Preview create(Module m) {

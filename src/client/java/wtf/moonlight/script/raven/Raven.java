@@ -55,9 +55,9 @@ import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.inventory.ContainerChest;
 import net.minecraft.item.Item;
@@ -92,10 +92,10 @@ import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.tileentity.TileEntitySkull;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.BlockPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.EnumFacing;
+import net.minecraft.core.Direction;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
@@ -117,7 +117,7 @@ implements Defaults {
             Iterator iterator = Entity.access$100().entrySet().iterator();
             while (iterator.hasNext()) {
                 Map.Entry entry = (Map.Entry) iterator.next();
-                if (Raven.mc.theWorld.getEntityByID(((Entity)entry.getValue()).entityId) != null) continue;
+                if (Raven.mc.level.getEntityByID(((Entity)entry.getValue()).entityId) != null) continue;
                 iterator.remove();
             }
         } else {
@@ -140,7 +140,7 @@ implements Defaults {
 
     public static void protected_setupCache() {
         if (keybinds.access$000().isEmpty()) {
-            for (KeyBinding keyBinding : Raven.mc.gameSettings.keyBindings) {
+            for (KeyBinding keyBinding : Raven.mc.options.keyBindings) {
                 String string = keyBinding.getKeyDescription().replaceFirst("key\\.", "");
                 keybinds.access$000().put(string, keyBinding);
             }
@@ -176,42 +176,42 @@ implements Defaults {
     public static class inventory {
 
         public static int getSlot() {
-            return Defaults.mc.thePlayer.inventory.currentItem;
+            return Defaults.mc.player.getInventory().SELECTED_PLACEHOLDER;
         }
 
         public static void setSlot(int n) {
-            Defaults.mc.thePlayer.inventory.currentItem = n;
+            Defaults.mc.player.getInventory().SELECTED_PLACEHOLDER = n;
         }
 
         public static String getChest() {
-            if (!(Defaults.mc.thePlayer.openContainer instanceof ContainerChest)) {
+            if (!(Defaults.mc.player.openContainer instanceof ContainerChest)) {
                 return "";
             }
-            return ((ContainerChest)Defaults.mc.thePlayer.openContainer).getLowerChestInventory().getName();
+            return ((ContainerChest)Defaults.mc.player.openContainer).getLowerChestInventory().getName();
         }
 
         public static ItemStack getStackInSlot(int n) {
-            return ItemStack.of(Defaults.mc.thePlayer.inventory.getStackInSlot(n));
+            return ItemStack.of(Defaults.mc.player.inventory.getStackInSlot(n));
         }
 
         public static int getSize() {
-            return Defaults.mc.thePlayer.inventory.getSizeInventory();
+            return Defaults.mc.player.inventory.getSizeInventory();
         }
 
         public static void open() {
             int n;
-            int n2 = n = Defaults.mc.gameSettings.keyBindInventory.getKeyCode();
+            int n2 = n = Defaults.mc.options.keyBindInventory.getKeyCode();
             if (n == 0) {
                 n2 = n;
                 n = 13;
-                Defaults.mc.gameSettings.keyBindInventory.setKeyCode(13);
+                Defaults.mc.options.keyBindInventory.setKeyCode(13);
                 KeyBinding.resetKeyBindingArrayAndHash();
             }
             KeyBinding.setKeyBindState((int)n, (boolean)true);
             KeyBinding.onTick((int)n);
             KeyBinding.setKeyBindState((int)n, (boolean)false);
             if (n2 != n) {
-                Defaults.mc.gameSettings.keyBindInventory.setKeyCode(n2);
+                Defaults.mc.options.keyBindInventory.setKeyCode(n2);
                 KeyBinding.resetKeyBindingArrayAndHash();
             }
         }
@@ -221,17 +221,17 @@ implements Defaults {
         }
 
         public static int getChestSize() {
-            if (!(Defaults.mc.thePlayer.openContainer instanceof ContainerChest)) {
+            if (!(Defaults.mc.player.openContainer instanceof ContainerChest)) {
                 return 0;
             }
-            return ((ContainerChest)Defaults.mc.thePlayer.openContainer).getLowerChestInventory().getSizeInventory();
+            return ((ContainerChest)Defaults.mc.player.openContainer).getLowerChestInventory().getSizeInventory();
         }
 
         public static String getContainer() {
-            if (Defaults.mc.thePlayer.openContainer == null) {
+            if (Defaults.mc.player.openContainer == null) {
                 return "";
             }
-            return Defaults.mc.thePlayer.openContainer.getClass().getSimpleName();
+            return Defaults.mc.player.openContainer.getClass().getSimpleName();
         }
 
         public static void click(int n, int n2, int n3) {
@@ -239,10 +239,10 @@ implements Defaults {
         }
 
         public static ItemStack getStackInChestSlot(int n) {
-            if (!(Defaults.mc.thePlayer.openContainer instanceof ContainerChest)) {
+            if (!(Defaults.mc.player.openContainer instanceof ContainerChest)) {
                 return null;
             }
-            return ItemStack.of(((ContainerChest)Defaults.mc.thePlayer.openContainer).getLowerChestInventory().getStackInSlot(n));
+            return ItemStack.of(((ContainerChest)Defaults.mc.player.openContainer).getLowerChestInventory().getStackInSlot(n));
         }
     }
 
@@ -722,7 +722,7 @@ implements Defaults {
         private static HashMap<Integer, Entity> cacheMap;
         public boolean isPlayer;
         public int entityId;
-        net.minecraft.entity.Entity entity;
+        net.minecraft.world.entity.Entity entity;
         public String type;
         public boolean isUser;
         private static int f116751;
@@ -805,7 +805,7 @@ implements Defaults {
         }
 
         public int getStackSize() {
-            return this.entity instanceof EntityItem ? ((EntityItem)this.entity).getEntityItem().stackSize : -1;
+            return this.entity instanceof EntityItem ? ((EntityItem)this.entity).getEntityItem().getCount() : -1;
         }
 
         public boolean isSleeping() {
@@ -844,7 +844,7 @@ implements Defaults {
         }
 
         public String getUUID() {
-            return this.entity.getUniqueID().toString();
+            return this.entity.getUUID().toString();
         }
 
         public float getPrevPitch() {
@@ -867,20 +867,20 @@ implements Defaults {
         }
 
         public NetworkPlayer getNetworkPlayer() {
-            return NetworkPlayer.of(Defaults.mc.getNetHandler().getPlayerInfo(this.entity.getUniqueID()));
+            return NetworkPlayer.of(Defaults.mc.getConnection().getPlayerInfo(this.entity.getUUID()));
         }
 
         public boolean isCollidedHorizontally() {
-            return this.entity.isCollidedHorizontally;
+            return this.entity.horizontalCollision;
         }
 
-        protected Entity(net.minecraft.entity.Entity entity) {
+        protected Entity(net.minecraft.world.entity.Entity entity) {
             this.entity = entity;
             this.type = entity.getClass().getSimpleName();
-            this.entityId = entity.getEntityId();
+            this.entityId = entity.getId();
             this.isLiving = entity instanceof EntityLivingBase;
             if (this.isLiving && (this.isPlayer = entity instanceof EntityPlayer)) {
-                this.isUser = entity.getUniqueID().equals(Defaults.mc.thePlayer.getUniqueID());
+                this.isUser = entity.getUUID().equals(Defaults.mc.player.getUUID());
             }
         }
 
@@ -889,7 +889,7 @@ implements Defaults {
         }
 
         public Vec3 getPosition() {
-            return new Vec3(this.entity.posX, this.entity.posY, this.entity.posZ);
+            return new Vec3(this.entity.getX(), this.entity.getY(), this.entity.getZ());
         }
 
         public float getPitch() {
@@ -897,7 +897,7 @@ implements Defaults {
         }
 
         public int getTicksExisted() {
-            return this.entity.ticksExisted;
+            return this.entity.tickCount;
         }
 
         public boolean isInLiquid() {
@@ -920,8 +920,8 @@ implements Defaults {
             if (!this.isLiving) {
                 return 0.0;
             }
-            double d = this.entity.posX - this.entity.prevPosX;
-            double d2 = this.entity.posZ - this.entity.prevPosZ;
+            double d = this.entity.getX() - this.entity.xo;
+            double d2 = this.entity.getZ() - this.entity.zo;
             return Math.sqrt(d * d + d2 * d2) * 20.0;
         }
 
@@ -939,7 +939,7 @@ implements Defaults {
 
         public Vec3 getBlockPosition() {
             Vec3 vec3 = this.getPosition();
-            return new Vec3(MathHelper.floor_double((double)vec3.x), MathHelper.floor_double((double)(vec3.y + 0.5)), MathHelper.floor_double((double)vec3.z));
+            return new Vec3(Mth.floor((double)vec3.x), Mth.floor((double)(vec3.y + 0.5)), Mth.floor((double)vec3.z));
         }
 
         public String toString() {
@@ -947,7 +947,7 @@ implements Defaults {
         }
 
         public boolean isOnLadder() {
-            return (this.isLiving && ((EntityLivingBase)this.entity).isOnLadder() ? 1 : 0) != 0;
+            return (this.isLiving && ((EntityLivingBase)this.entity).onClimbable() ? 1 : 0) != 0;
         }
 
         public String getName() {
@@ -1039,7 +1039,7 @@ implements Defaults {
             return this.entity.getEyeHeight();
         }
 
-        static net.minecraft.entity.Entity access$300(Entity entity) {
+        static net.minecraft.world.entity.Entity access$300(Entity entity) {
             return entity.entity;
         }
 
@@ -1056,15 +1056,15 @@ implements Defaults {
         }
 
         public Vec3 getLastPosition() {
-            return new Vec3(this.entity.lastTickPosX, this.entity.lastTickPosY, this.entity.lastTickPosZ);
+            return new Vec3(this.entity.xOld, this.entity.yOld, this.entity.zOld);
         }
 
         public boolean isHoldingBlock() {
-            return (this.isLiving && ((EntityLivingBase)this.entity).getHeldItem() != null && ((EntityLivingBase)this.entity).getHeldItem().getItem() instanceof ItemBlock ? 1 : 0) != 0;
+            return (this.isLiving && ((EntityLivingBase)this.entity).getMainHandItem() != null && ((EntityLivingBase)this.entity).getMainHandItem().getItem() instanceof ItemBlock ? 1 : 0) != 0;
         }
 
         public boolean isHoldingSword() {
-            return (this.isLiving && ((EntityLivingBase)this.entity).getHeldItem() != null && ((EntityLivingBase)this.entity).getHeldItem().getItem() instanceof ItemSword ? 1 : 0) != 0;
+            return (this.isLiving && ((EntityLivingBase)this.entity).getMainHandItem() != null && ((EntityLivingBase)this.entity).getMainHandItem().getItem() instanceof ItemSword ? 1 : 0) != 0;
         }
 
         public boolean isUsingItem() {
@@ -1088,7 +1088,7 @@ implements Defaults {
         }
 
         public boolean isCollidedVertically() {
-            return this.entity.isCollidedVertically;
+            return this.entity.verticalCollision;
         }
 
         public float getYaw() {
@@ -1096,7 +1096,7 @@ implements Defaults {
         }
 
         public boolean isSneaking() {
-            return this.entity.isSneaking();
+            return this.entity.isShiftKeyDown();
         }
 
         public boolean onGround() {
@@ -1107,11 +1107,11 @@ implements Defaults {
             return RavenBridge.distanceToGround(this.entity);
         }
 
-        protected static Entity of(net.minecraft.entity.Entity entity) {
+        protected static Entity of(net.minecraft.world.entity.Entity entity) {
             if (entity == null) {
                 return null;
             }
-            int n = entity.getEntityId() + System.identityHashCode(entity);
+            int n = entity.getId() + System.identityHashCode(entity);
             Entity entity2 = cacheMap.get(n);
             if (entity2 == null) {
                 entity2 = new Entity(entity);
@@ -1124,7 +1124,7 @@ implements Defaults {
             return this.isPlayer && n >= 0 && n <= 3 ? ItemStack.of(((EntityPlayer)this.entity).inventory.armorInventory[n]) : null;
         }
 
-        public static Entity protected_of(net.minecraft.entity.Entity entity) {
+        public static Entity protected_of(net.minecraft.world.entity.Entity entity) {
             return Entity.of(entity);
         }
 
@@ -1173,11 +1173,11 @@ implements Defaults {
         }
 
         public int getHunger() {
-            return this.isPlayer ? ((EntityPlayer)this.entity).getFoodStats().getFoodLevel() : 0;
+            return this.isPlayer ? ((EntityPlayer)this.entity).getFoodData().getFoodLevel() : 0;
         }
 
         public float getSaturation() {
-            return this.isPlayer ? ((EntityPlayer)this.entity).getFoodStats().getSaturationLevel() : 0.0f;
+            return this.isPlayer ? ((EntityPlayer)this.entity).getFoodData().getSaturationLevel() : 0.0f;
         }
 
         public Entity getRiddenByEntity() {
@@ -1204,12 +1204,12 @@ implements Defaults {
             return other == null ? -1.0 : this.getPosition().distanceToSq(other.getPosition());
         }
 
-        public net.minecraft.entity.Entity raw() {
+        public net.minecraft.world.entity.Entity raw() {
             return this.entity;
         }
 
         public ItemStack getHeldItem() {
-            return this.isLiving ? ItemStack.of(((EntityLivingBase)this.entity).getHeldItem()) : null;
+            return this.isLiving ? ItemStack.of(((EntityLivingBase)this.entity).getMainHandItem()) : null;
         }
     }
 
@@ -1561,7 +1561,7 @@ implements Defaults {
         private static int f117304;
 
         public static int getFontWidth(String string) {
-            return Defaults.mc.fontRendererObj.getStringWidth(string);
+            return Defaults.mc.font.getStringWidth(string);
         }
 
         public static void block(int n, int n2, int n3, int n4, boolean bl, boolean bl2) {
@@ -1921,16 +1921,16 @@ implements Defaults {
         }
 
         public static void entity(Entity entity, int n, float f, boolean bl, boolean bl2) {
-            net.minecraft.entity.Entity entity2 = Entity.access$300(entity);
+            net.minecraft.world.entity.Entity entity2 = Entity.access$300(entity);
             RenderManager renderManager = Defaults.mc.getRenderManager();
-            double d = entity2.lastTickPosX;
-            double d2 = entity2.lastTickPosY;
-            double d3 = entity2.lastTickPosZ;
-            double d4 = d + (entity2.posX - d) * (double)f - renderManager.viewerPosX;
-            double d5 = d2 + (entity2.posY - d2) * (double)f - renderManager.viewerPosY;
-            double d6 = d3 + (entity2.posZ - d3) * (double)f - renderManager.viewerPosZ;
-            AxisAlignedBB axisAlignedBB = entity2.getEntityBoundingBox().expand(f116973, f116974, f116975);
-            AxisAlignedBB axisAlignedBB2 = new AxisAlignedBB(axisAlignedBB.minX - entity2.posX + d4, axisAlignedBB.minY - entity2.posY + d5, axisAlignedBB.minZ - entity2.posZ + d6, axisAlignedBB.maxX - entity2.posX + d4, axisAlignedBB.maxY - entity2.posY + d5, axisAlignedBB.maxZ - entity2.posZ + d6);
+            double d = entity2.xOld;
+            double d2 = entity2.yOld;
+            double d3 = entity2.zOld;
+            double d4 = d + (entity2.getX() - d) * (double)f - renderManager.viewerPosX;
+            double d5 = d2 + (entity2.getY() - d2) * (double)f - renderManager.viewerPosY;
+            double d6 = d3 + (entity2.getZ() - d3) * (double)f - renderManager.viewerPosZ;
+            AxisAlignedBB axisAlignedBB = entity2.getBoundingBox().expand(f116973, f116974, f116975);
+            AxisAlignedBB axisAlignedBB2 = new AxisAlignedBB(axisAlignedBB.minX - entity2.getX() + d4, axisAlignedBB.minY - entity2.getY() + d5, axisAlignedBB.minZ - entity2.getZ() + d6, axisAlignedBB.maxX - entity2.getX() + d4, axisAlignedBB.maxY - entity2.getY() + d5, axisAlignedBB.maxZ - entity2.getZ() + d6);
             GL11.glBlendFunc((int)770, (int)771);
             GL11.glEnable((int)3042);
             GL11.glDisable((int)3553);
@@ -2023,13 +2023,13 @@ implements Defaults {
         }
 
         public static boolean isInView(double d, double d2, double d3, double d4, double d5, double d6) {
-            net.minecraft.entity.Entity entity = Defaults.mc.getRenderViewEntity();
-            FRUSTUM.setPosition(entity.posX, entity.posY, entity.posZ);
+            net.minecraft.world.entity.Entity entity = Defaults.mc.getRenderViewEntity();
+            FRUSTUM.setPosition(entity.getX(), entity.getY(), entity.getZ());
             return FRUSTUM.isBoxInFrustum(d, d2, d3, d4, d5, d6);
         }
 
         public static int getFontHeight() {
-            return Defaults.mc.fontRendererObj.FONT_HEIGHT;
+            return Defaults.mc.font.FONT_HEIGHT;
         }
 
         public static void item(ItemStack itemStack, float f, float f2, float f3) {
@@ -2125,7 +2125,7 @@ implements Defaults {
         }
 
         public static void block(Vec3 vec3, int n, boolean bl, boolean bl2) {
-            render.block(MathHelper.floor_double((double)vec3.x), MathHelper.floor_double((double)vec3.y), MathHelper.floor_double((double)vec3.z), n, bl, bl2);
+            render.block(Mth.floor((double)vec3.x), Mth.floor((double)vec3.y), Mth.floor((double)vec3.z), n, bl, bl2);
         }
 
         public static Vec3 worldToScreen(double d, double d2, double d3, int n, float f) {
@@ -2139,9 +2139,9 @@ implements Defaults {
                     GL11.glGetFloatv(2982, MODELVIEW);
                     GL11.glGetFloatv(2983, PROJECTION);
                     GL11.glGetIntegerv(2978, VIEWPORT);
-                    net.minecraft.util.Vec3 vec3 = null;
+                    net.minecraft.world.phys.Vec3 vec3 = null;
                     if (Project.gluProject((float)((float)d), (float)((float)d2), (float)((float)d3), (FloatBuffer)MODELVIEW, (FloatBuffer)PROJECTION, (IntBuffer)VIEWPORT, (FloatBuffer)OBJECTCOORDS)) {
-                        vec3 = new net.minecraft.util.Vec3((double)(OBJECTCOORDS.get(0) / (float)n), (double)(((float)Display.getHeight() - OBJECTCOORDS.get(1)) / (float)n), (double)OBJECTCOORDS.get(2));
+                        vec3 = new net.minecraft.world.phys.Vec3((double)(OBJECTCOORDS.get(0) / (float)n), (double)(((float)Display.getHeight() - OBJECTCOORDS.get(1)) / (float)n), (double)OBJECTCOORDS.get(2));
                     }
                     Defaults.mc.entityRenderer.setupOverlayRendering();
                     if (vec3 != null) {
@@ -2155,9 +2155,9 @@ implements Defaults {
         }
 
         public static boolean isInView(Entity entity) {
-            net.minecraft.entity.Entity entity2 = Defaults.mc.getRenderViewEntity();
-            FRUSTUM.setPosition(entity2.posX, entity2.posY, entity2.posZ);
-            return FRUSTUM.isBoundingBoxInFrustum(Entity.access$300(entity).getEntityBoundingBox());
+            net.minecraft.world.entity.Entity entity2 = Defaults.mc.getRenderViewEntity();
+            FRUSTUM.setPosition(entity2.getX(), entity2.getY(), entity2.getZ());
+            return FRUSTUM.isBoundingBoxInFrustum(Entity.access$300(entity).getBoundingBox());
         }
 
         public static void rect(float f, float f2, float f3, float f4, int n) {
@@ -2198,7 +2198,7 @@ implements Defaults {
         }
 
         public static void tracer(double d, double d2, double d3, float f, int n, float f2) {
-            render.line3D(Defaults.mc.thePlayer.posX, Defaults.mc.thePlayer.posY + (double)Defaults.mc.thePlayer.getEyeHeight(), Defaults.mc.thePlayer.posZ, d, d2, d3, f, n);
+            render.line3D(Defaults.mc.player.getX(), Defaults.mc.player.getY() + (double)Defaults.mc.player.getEyeHeight(), Defaults.mc.player.getZ(), d, d2, d3, f, n);
         }
 
         public static Vec3 getPosition() {
@@ -2222,7 +2222,7 @@ implements Defaults {
             GL11.glLineWidth((float)f);
             GlStateManager.color((float)f3, (float)f4, (float)f5, (float)f2);
             GL11.glBegin((int)2);
-            GL11.glVertex3d((double)(d - Defaults.mc.thePlayer.posX), (double)(d2 - Defaults.mc.thePlayer.posY), (double)(d3 - Defaults.mc.thePlayer.posZ));
+            GL11.glVertex3d((double)(d - Defaults.mc.player.getX()), (double)(d2 - Defaults.mc.player.getY()), (double)(d3 - Defaults.mc.player.getZ()));
             GL11.glVertex3d((double)d4, (double)d5, (double)d6);
             GL11.glEnd();
             gl.resetColor();
@@ -2274,10 +2274,10 @@ implements Defaults {
         }
 
         public static void tracer(Entity entity, float f, int n, float f2) {
-            net.minecraft.entity.Entity entity2 = Entity.access$300(entity);
-            double d = entity2.lastTickPosX + (entity2.posX - entity2.lastTickPosX) * (double)f2;
-            double d2 = (double)entity2.getEyeHeight() - f117250 + entity2.lastTickPosY + (entity2.posY - entity2.lastTickPosY) * (double)f2;
-            double d3 = entity2.lastTickPosZ + (entity2.posZ - entity2.lastTickPosZ) * (double)f2;
+            net.minecraft.world.entity.Entity entity2 = Entity.access$300(entity);
+            double d = entity2.xOld + (entity2.getX() - entity2.xOld) * (double)f2;
+            double d2 = (double)entity2.getEyeHeight() - f117250 + entity2.yOld + (entity2.getY() - entity2.yOld) * (double)f2;
+            double d3 = entity2.zOld + (entity2.getZ() - entity2.zOld) * (double)f2;
             render.tracer(d, d2, d3, f, n, f2);
         }
 
@@ -2295,7 +2295,7 @@ implements Defaults {
             GlStateManager.translate(vec3.x - rm.viewerPosX, vec3.y - rm.viewerPosY, vec3.z - rm.viewerPosZ);
             GL11.glNormal3f(0.0f, 1.0f, 0.0f);
             GlStateManager.rotate(-rm.playerViewY, 0.0f, 1.0f, 0.0f);
-            GlStateManager.rotate((Defaults.mc.gameSettings.thirdPersonView == 2 ? -1.0f : 1.0f) * rm.playerViewX, 1.0f, 0.0f, 0.0f);
+            GlStateManager.rotate((Defaults.mc.options.thirdPersonView == 2 ? -1.0f : 1.0f) * rm.playerViewX, 1.0f, 0.0f, 0.0f);
             float k = 0.02666667f * f;
             GlStateManager.scale(-k, -k, k);
             GlStateManager.disableLighting();
@@ -2305,7 +2305,7 @@ implements Defaults {
             }
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-            Defaults.mc.fontRendererObj.drawString(string, -Defaults.mc.fontRendererObj.getStringWidth(string) / 2.0f, 0.0f, n, bl);
+            Defaults.mc.font.drawString(string, -Defaults.mc.font.getStringWidth(string) / 2.0f, 0.0f, n, bl);
             if (!bl2) {
                 GlStateManager.enableDepth();
                 GlStateManager.depthMask(true);
@@ -2316,7 +2316,7 @@ implements Defaults {
         }
 
         public static double[] getCameraRotations() {
-            net.minecraft.entity.Entity e = Defaults.mc.getRenderViewEntity();
+            net.minecraft.world.entity.Entity e = Defaults.mc.getRenderViewEntity();
             if (e == null) {
                 return new double[]{0.0, 0.0};
             }
@@ -2335,7 +2335,7 @@ implements Defaults {
             }
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate((int)770, (int)771, (int)1, (int)0);
-            Defaults.mc.fontRendererObj.drawString(string, f / f3, f2 / f3, n, bl);
+            Defaults.mc.font.drawString(string, f / f3, f2 / f3, n, bl);
             GlStateManager.disableBlend();
             if (f3 != 1.0f) {
                 GlStateManager.scale((float)1.0f, (float)1.0f, (float)1.0f);
@@ -2459,10 +2459,10 @@ implements Defaults {
 
         public C02(byte by, C02PacketUseEntity c02PacketUseEntity) {
             super((Packet)c02PacketUseEntity);
-            this.entity = Entity.of(c02PacketUseEntity.getEntityFromWorld((World)Defaults.mc.theWorld));
+            this.entity = Entity.of(c02PacketUseEntity.getEntityFromWorld((World)Defaults.mc.level));
             this.action = c02PacketUseEntity.getAction().name();
             if (c02PacketUseEntity.getHitVec() != null) {
-                this.hitVec = new Vec3(c02PacketUseEntity.getHitVec().xCoord, c02PacketUseEntity.getHitVec().yCoord, c02PacketUseEntity.getHitVec().zCoord);
+                this.hitVec = new Vec3(c02PacketUseEntity.getHitVec().x, c02PacketUseEntity.getHitVec().y, c02PacketUseEntity.getHitVec().z);
             }
         }
 
@@ -2495,7 +2495,7 @@ implements Defaults {
     public static class client {
 
         public static void setSneak(boolean bl) {
-            Defaults.mc.thePlayer.movementInput.sneak = bl;
+            Defaults.mc.player.movementInput.sneak = bl;
         }
 
         public static void attack(Entity entity) {
@@ -2503,7 +2503,7 @@ implements Defaults {
         }
 
         public static void setForward(float f) {
-            Defaults.mc.thePlayer.movementInput.moveForward = f;
+            Defaults.mc.player.movementInput.moveForward = f;
         }
 
         public static int getFPS() {
@@ -2515,7 +2515,7 @@ implements Defaults {
         }
 
         public static void setStrafe(float f) {
-            Defaults.mc.thePlayer.movementInput.moveStrafe = f;
+            Defaults.mc.player.movementInput.moveStrafe = f;
         }
 
         public static void removeFriend(String string) {
@@ -2523,7 +2523,7 @@ implements Defaults {
         }
 
         public static boolean isFlying() {
-            return Defaults.mc.thePlayer.capabilities.isFlying;
+            return Defaults.mc.player.capabilities.isFlying;
         }
 
         public static boolean isMoving() {
@@ -2531,20 +2531,20 @@ implements Defaults {
         }
 
         public static Object[] raycastEntity(double d, float f, float f2) {
-            net.minecraft.entity.Entity entity = null;
-            MovingObjectPosition movingObjectPosition = Defaults.mc.thePlayer.rayTrace(d, 1.0f);
-            net.minecraft.util.Vec3 vec3 = Defaults.mc.thePlayer.getPositionEyes(1.0f);
-            net.minecraft.util.Vec3 vec32 = RavenUtil.lookVec(f, f2);
-            net.minecraft.util.Vec3 vec33 = vec3.addVector(vec32.xCoord * d, vec32.yCoord * d, vec32.zCoord * d);
-            net.minecraft.util.Vec3 vec34 = null;
-            List list = Defaults.mc.theWorld.getEntitiesWithinAABBExcludingEntity(Defaults.mc.getRenderViewEntity(), Defaults.mc.getRenderViewEntity().getEntityBoundingBox().addCoord(vec32.xCoord * d, vec32.yCoord * d, vec32.zCoord * d).expand(1.0, 1.0, 1.0));
+            net.minecraft.world.entity.Entity entity = null;
+            MovingObjectPosition movingObjectPosition = Defaults.mc.player.rayTrace(d, 1.0f);
+            net.minecraft.world.phys.Vec3 vec3 = Defaults.mc.player.getEyePosition(1.0f);
+            net.minecraft.world.phys.Vec3 vec32 = RavenUtil.lookVec(f, f2);
+            net.minecraft.world.phys.Vec3 vec33 = vec3.addVector(vec32.x * d, vec32.y * d, vec32.z * d);
+            net.minecraft.world.phys.Vec3 vec34 = null;
+            List list = Defaults.mc.level.getEntitiesWithinAABBExcludingEntity(Defaults.mc.getRenderViewEntity(), Defaults.mc.getRenderViewEntity().getBoundingBox().addCoord(vec32.x * d, vec32.y * d, vec32.z * d).expand(1.0, 1.0, 1.0));
             double d2 = d;
             for (int i = 0; i < list.size(); ++i) {
                 double d3;
-                net.minecraft.entity.Entity entity2 = (net.minecraft.entity.Entity)list.get(i);
+                net.minecraft.world.entity.Entity entity2 = (net.minecraft.world.entity.Entity)list.get(i);
                 if (!(entity2 instanceof EntityLivingBase) || !entity2.canBeCollidedWith() || ((EntityLivingBase)entity2).deathTime != 0) continue;
                 float f3 = entity2.getCollisionBorderSize();
-                AxisAlignedBB axisAlignedBB = entity2.getEntityBoundingBox().expand((double)f3, (double)f3, (double)f3);
+                AxisAlignedBB axisAlignedBB = entity2.getBoundingBox().expand((double)f3, (double)f3, (double)f3);
                 MovingObjectPosition movingObjectPosition2 = axisAlignedBB.calculateIntercept(vec3, vec33);
                 if (axisAlignedBB.isVecInside(vec3)) {
                     if (!(0.0 < d2) && d2 != 0.0) continue;
@@ -2566,7 +2566,7 @@ implements Defaults {
             }
             if (entity != null && (d2 < d || movingObjectPosition == null)) {
                 movingObjectPosition = new MovingObjectPosition(entity, vec34);
-                Vec3 vec35 = new Vec3(movingObjectPosition.hitVec.xCoord - entity.posX, movingObjectPosition.hitVec.yCoord - entity.posY, movingObjectPosition.hitVec.zCoord - entity.posZ);
+                Vec3 vec35 = new Vec3(movingObjectPosition.hitVec.x - entity.getX(), movingObjectPosition.hitVec.y - entity.getY(), movingObjectPosition.hitVec.z - entity.getZ());
                 return new Object[]{new Entity(movingObjectPosition.entityHit), vec35, vec3.squareDistanceTo(movingObjectPosition.hitVec)};
             }
             return null;
@@ -2605,7 +2605,7 @@ implements Defaults {
         }
 
         public static boolean isJump() {
-            return Defaults.mc.thePlayer.movementInput.jump;
+            return Defaults.mc.player.movementInput.jump;
         }
 
         public static int[] getDisplaySize() {
@@ -2614,19 +2614,19 @@ implements Defaults {
         }
 
         public static float getForward() {
-            return Defaults.mc.thePlayer.movementInput.moveForward;
+            return Defaults.mc.player.movementInput.moveForward;
         }
 
         public static void setRenderArmPitch(float f) {
-            Defaults.mc.thePlayer.renderArmPitch = Defaults.mc.thePlayer.prevRenderArmPitch = f;
+            Defaults.mc.player.renderArmPitch = Defaults.mc.player.prevRenderArmPitch = f;
         }
 
         public static Object[] raycastEntity(double d) {
-            return client.raycastEntity(d, Defaults.mc.thePlayer.rotationYaw, Defaults.mc.thePlayer.rotationPitch);
+            return client.raycastEntity(d, Defaults.mc.player.rotationYaw, Defaults.mc.player.rotationPitch);
         }
 
         public static void jump() {
-            Defaults.mc.thePlayer.jump();
+            Defaults.mc.player.jump();
         }
 
         public static void swingReset() {
@@ -2649,11 +2649,11 @@ implements Defaults {
         }
 
         public static float getRenderArmYaw() {
-            return Defaults.mc.thePlayer.renderArmYaw;
+            return Defaults.mc.player.renderArmYaw;
         }
 
         public static void setRenderArmYaw(float f) {
-            Defaults.mc.thePlayer.renderArmYaw = f;
+            Defaults.mc.player.renderArmYaw = f;
         }
 
         public static List<String[]> getResourcePacks() {
@@ -2706,7 +2706,7 @@ implements Defaults {
         }
 
         public static boolean isRiding() {
-            return Defaults.mc.thePlayer != null && Defaults.mc.thePlayer.isRiding();
+            return Defaults.mc.player != null && Defaults.mc.player.isRiding();
         }
 
         public static boolean isSinglePlayer() {
@@ -2714,7 +2714,7 @@ implements Defaults {
         }
 
         public static boolean isSpectator() {
-            return Defaults.mc.thePlayer != null && Defaults.mc.thePlayer.isSpectator();
+            return Defaults.mc.player != null && Defaults.mc.player.isSpectator();
         }
 
         public static void ping() {
@@ -2723,24 +2723,24 @@ implements Defaults {
 
         public static void processPacketNoEvent(SPacket sPacket) {
             try {
-                sPacket.packet.processPacket(Defaults.mc.getNetHandler().getNetworkManager().getNetHandler());
+                sPacket.packet.processPacket(Defaults.mc.getConnection().getNetworkManager().getConnection());
             }
             catch (Exception exception) {
             }
         }
 
         public static void setItemInUse(int count) {
-            if (Defaults.mc.thePlayer != null && Defaults.mc.thePlayer.getHeldItem() != null) {
-                Defaults.mc.thePlayer.setItemInUse(Defaults.mc.thePlayer.getHeldItem(), count);
+            if (Defaults.mc.player != null && Defaults.mc.player.getMainHandItem() != null) {
+                Defaults.mc.player.setItemInUse(Defaults.mc.player.getMainHandItem(), count);
             }
         }
 
         public static float getRenderArmPitch() {
-            return Defaults.mc.thePlayer.renderArmPitch;
+            return Defaults.mc.player.renderArmPitch;
         }
 
         public static boolean allowFlying() {
-            return Defaults.mc.thePlayer.capabilities.allowFlying;
+            return Defaults.mc.player.capabilities.allowFlying;
         }
 
         public static void removeEnemy(String string) {
@@ -2748,9 +2748,9 @@ implements Defaults {
         }
 
         public static void setMotion(double d, double d2, double d3) {
-            Defaults.mc.thePlayer.motionX = d;
-            Defaults.mc.thePlayer.motionY = d2;
-            Defaults.mc.thePlayer.motionZ = d3;
+            Defaults.mc.player.motionX = d;
+            Defaults.mc.player.motionY = d2;
+            Defaults.mc.player.motionZ = d3;
         }
 
         public static int getUID() {
@@ -2758,11 +2758,11 @@ implements Defaults {
         }
 
         public static void playSound(String string, float f, float f2) {
-            Defaults.mc.thePlayer.playSound(string, f, f2);
+            Defaults.mc.player.playSound(string, f, f2);
         }
 
         public static boolean allowEditing() {
-            return Defaults.mc.thePlayer.capabilities.allowEdit;
+            return Defaults.mc.player.capabilities.allowEdit;
         }
 
         public static void setMotion(Vec3 vec3) {
@@ -2774,7 +2774,7 @@ implements Defaults {
         }
 
         public static Entity getPlayer() {
-            return Entity.of((net.minecraft.entity.Entity)Defaults.mc.thePlayer);
+            return Entity.of((net.minecraft.world.entity.Entity)Defaults.mc.player);
         }
 
         public static boolean isSingleplayer() {
@@ -2794,14 +2794,14 @@ implements Defaults {
         }
 
         public static void setTabName(String string, String string2) {
-            NetworkPlayerInfo networkPlayerInfo = Defaults.mc.getNetHandler().getPlayerInfo(string);
+            NetworkPlayerInfo networkPlayerInfo = Defaults.mc.getConnection().getPlayerInfo(string);
             if (networkPlayerInfo != null) {
                 networkPlayerInfo.setDisplayName((IChatComponent)(string2 == null ? null : new ChatComponentText(util.color(string2))));
             }
         }
 
         public static void setFlying(boolean bl) {
-            Defaults.mc.thePlayer.capabilities.isFlying = bl;
+            Defaults.mc.player.capabilities.isFlying = bl;
         }
 
         public static void sendPacket(CPacket cPacket) {
@@ -2813,15 +2813,15 @@ implements Defaults {
         }
 
         public static boolean isSneak() {
-            return Defaults.mc.thePlayer.movementInput.sneak;
+            return Defaults.mc.player.movementInput.sneak;
         }
 
         public static Object[] raycastBlock(double d) {
-            return client.raycastBlock(d, Defaults.mc.thePlayer.rotationYaw, Defaults.mc.thePlayer.rotationPitch);
+            return client.raycastBlock(d, Defaults.mc.player.rotationYaw, Defaults.mc.player.rotationPitch);
         }
 
         public static void setJump(boolean bl) {
-            Defaults.mc.thePlayer.movementInput.jump = bl;
+            Defaults.mc.player.movementInput.jump = bl;
         }
 
         public static boolean canSeeEntity(Entity entity) {
@@ -2845,13 +2845,13 @@ implements Defaults {
         }
 
         public static void multiplyMotion(double d) {
-            Defaults.mc.thePlayer.motionX *= d;
-            Defaults.mc.thePlayer.motionZ *= d;
+            Defaults.mc.player.motionX *= d;
+            Defaults.mc.player.motionZ *= d;
         }
 
         public static boolean runForgeCommand(String string) {
             return Defaults.mc.hasSingleplayerServer() && net.minecraft.server.MinecraftServer.getServer() != null
-                && net.minecraft.server.MinecraftServer.getServer().getCommandManager().executeCommand((ICommandSender)Defaults.mc.thePlayer, "/" + string) != 0;
+                && net.minecraft.server.MinecraftServer.getServer().getCommandManager().executeCommand((ICommandSender)Defaults.mc.player, "/" + string) != 0;
         }
 
         public static String getServerDirection(PlayerState playerState) {
@@ -2863,41 +2863,41 @@ implements Defaults {
         }
 
         public static void swing() {
-            Defaults.mc.thePlayer.swingItem();
+            Defaults.mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         }
 
         public static void dropItem(boolean bl) {
-            Defaults.mc.thePlayer.dropOneItem(bl);
+            Defaults.mc.player.dropOneItem(bl);
         }
 
         public static Object[] raycastBlock(double d, float f, float f2) {
-            net.minecraft.util.Vec3 vec3 = Defaults.mc.thePlayer.getPositionEyes(1.0f);
-            net.minecraft.util.Vec3 vec32 = RavenUtil.lookVec(f, f2);
-            net.minecraft.util.Vec3 vec33 = vec3.addVector(vec32.xCoord * d, vec32.yCoord * d, vec32.zCoord * d);
-            MovingObjectPosition movingObjectPosition = Defaults.mc.theWorld.rayTraceBlocks(vec3, vec33, false, false, false);
+            net.minecraft.world.phys.Vec3 vec3 = Defaults.mc.player.getEyePosition(1.0f);
+            net.minecraft.world.phys.Vec3 vec32 = RavenUtil.lookVec(f, f2);
+            net.minecraft.world.phys.Vec3 vec33 = vec3.addVector(vec32.x * d, vec32.y * d, vec32.z * d);
+            MovingObjectPosition movingObjectPosition = Defaults.mc.level.rayTraceBlocks(vec3, vec33, false, false, false);
             if (movingObjectPosition == null || movingObjectPosition.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
                 return null;
             }
             Vec3 vec34 = new Vec3(movingObjectPosition.getBlockPos());
-            Vec3 vec35 = new Vec3(movingObjectPosition.hitVec.xCoord - vec34.x, movingObjectPosition.hitVec.yCoord - vec34.y, movingObjectPosition.hitVec.zCoord - vec34.z);
+            Vec3 vec35 = new Vec3(movingObjectPosition.hitVec.x - vec34.x, movingObjectPosition.hitVec.y - vec34.y, movingObjectPosition.hitVec.z - vec34.z);
             return new Object[]{vec34, vec35, movingObjectPosition.sideHit.name()};
         }
 
         public static boolean placeBlock(Vec3 vec3, String string, Vec3 vec32) {
-            return Defaults.mc.playerController.onPlayerRightClick(Defaults.mc.thePlayer, Defaults.mc.theWorld, Defaults.mc.thePlayer.getHeldItem(), Vec3.getBlockPos(vec3), RavenUtil.enumByName(EnumFacing.class, string), Vec3.getVec3(vec32));
+            return Defaults.mc.gameMode.onPlayerRightClick(Defaults.mc.player, Defaults.mc.level, Defaults.mc.player.getMainHandItem(), Vec3.getBlockPos(vec3), RavenUtil.enumByName(EnumFacing.class, string), Vec3.getVec3(vec32));
         }
 
         public static void closeScreen() {
             String string = client.getScreen();
             if (string.contains("GuiRaven")) {
-                Defaults.mc.displayGuiScreen(null);
+                Defaults.mc.gui.setScreen(null);
             } else {
-                Defaults.mc.thePlayer.closeScreen();
+                Defaults.mc.player.closeScreen();
             }
         }
 
         public static float getStrafe() {
-            return Defaults.mc.thePlayer.movementInput.moveStrafe;
+            return Defaults.mc.player.movementInput.moveStrafe;
         }
 
         public static float[] getRotationsToEntity(Entity entity) {
@@ -2905,7 +2905,7 @@ implements Defaults {
         }
 
         public static Vec3 getMotion() {
-            return new Vec3(Defaults.mc.thePlayer.motionX, Defaults.mc.thePlayer.motionY, Defaults.mc.thePlayer.motionZ);
+            return new Vec3(Defaults.mc.player.motionX, Defaults.mc.player.motionY, Defaults.mc.player.motionZ);
         }
 
         public static String getUser() {
@@ -2925,7 +2925,7 @@ implements Defaults {
         }
 
         public static boolean isCreative() {
-            return Defaults.mc.thePlayer.capabilities.isCreativeMode;
+            return Defaults.mc.player.capabilities.isCreativeMode;
         }
 
         public static String debug(String string) {
@@ -2962,7 +2962,7 @@ implements Defaults {
 
         public static void chat(String string) {
             if (RavenUtil.inGame()) {
-                Defaults.mc.thePlayer.sendChatMessage(string);
+                Defaults.mc.player.sendChatMessage(string);
             }
         }
 
@@ -2979,11 +2979,11 @@ implements Defaults {
         }
 
         public static void removePotionEffect(int n) {
-            Defaults.mc.thePlayer.removePotionEffect(n);
+            Defaults.mc.player.removePotionEffect(n);
         }
 
         public static void setSprinting(boolean bl) {
-            Defaults.mc.thePlayer.setSprinting(bl);
+            Defaults.mc.player.setSprinting(bl);
         }
     }
 
@@ -3079,7 +3079,7 @@ implements Defaults {
         }
 
         private static C0BPacketEntityAction create(String string, int n) {
-            return new C0BPacketEntityAction((net.minecraft.entity.Entity)Defaults.mc.thePlayer, RavenUtil.enumByName(C0BPacketEntityAction.Action.class, string), n);
+            return new C0BPacketEntityAction((net.minecraft.world.entity.Entity)Defaults.mc.player, RavenUtil.enumByName(C0BPacketEntityAction.Action.class, string), n);
         }
     }
 
@@ -3098,7 +3098,7 @@ implements Defaults {
         }
 
         public Block(IBlockState iBlockState) {
-            net.minecraft.block.Block block = iBlockState.getBlock();
+            net.minecraft.world.level.block.Block block = iBlockState.getBlock();
             this.type = block.getClass().getSimpleName();
             this.name = RavenUtil.blockName(block);
             this.variant = block.getMetaFromState(iBlockState);
@@ -3109,7 +3109,7 @@ implements Defaults {
         }
 
         public Block(int n, int n2, int n3) {
-            this(Defaults.mc.theWorld.getBlockState(new BlockPos(n, n2, n3)));
+            this(Defaults.mc.level.getBlockState(new BlockPos(n, n2, n3)));
         }
     }
 
@@ -3190,7 +3190,7 @@ implements Defaults {
         public ItemStack itemStack;
 
         private static C0EPacketClickWindow create(int n, int n2, int n3, int n4, ItemStack itemStack) {
-            short s2 = Defaults.mc.thePlayer.openContainer.getNextTransactionID(Defaults.mc.thePlayer.inventory);
+            short s2 = Defaults.mc.player.openContainer.getNextTransactionID(Defaults.mc.player.inventory);
             return new C0EPacketClickWindow(n, n2, n3, n4, itemStack == null ? null : itemStack.itemStack, s2);
         }
 
@@ -3295,7 +3295,7 @@ implements Defaults {
         }
 
         public String getDisplayName() {
-            return this.playerInfo.getGameProfile() == Defaults.mc.thePlayer.getGameProfile() ? Defaults.mc.thePlayer.getDisplayName().getUnformattedText() : ScorePlayerTeam.formatPlayerName((Team)this.playerInfo.getPlayerTeam(), (String)this.getName());
+            return this.playerInfo.getGameProfile() == Defaults.mc.player.getGameProfile() ? Defaults.mc.player.getDisplayName().getUnformattedText() : ScorePlayerTeam.formatPlayerName((Team)this.playerInfo.getPlayerTeam(), (String)this.getName());
         }
 
         public String getName() {
@@ -3724,7 +3724,7 @@ implements Defaults {
     public static class world {
 
         public static boolean isValidEntity(Entity entity) {
-            return (world.exists() && entity != null && Defaults.mc.theWorld.getEntityByID(entity.entityId) != null ? 1 : 0) != 0;
+            return (world.exists() && entity != null && Defaults.mc.level.getEntityByID(entity.entityId) != null ? 1 : 0) != 0;
         }
 
         public static String getSubtitleText() {
@@ -3745,7 +3745,7 @@ implements Defaults {
         }
 
         public static Map<String, List<String>> getTeams() {
-            Scoreboard scoreboard = Defaults.mc.theWorld.getScoreboard();
+            Scoreboard scoreboard = Defaults.mc.level.getScoreboard();
             if (scoreboard == null) {
                 return null;
             }
@@ -3759,7 +3759,7 @@ implements Defaults {
 
         public static List<Entity> getEntities() {
             ArrayList<Entity> arrayList = new ArrayList<Entity>();
-            for (net.minecraft.entity.Entity entity : Defaults.mc.theWorld.loadedEntityList) {
+            for (net.minecraft.world.entity.Entity entity : Defaults.mc.level.loadedEntityList) {
                 arrayList.add(Entity.of(entity));
             }
             return arrayList;
@@ -3767,14 +3767,14 @@ implements Defaults {
 
         public static List<TileEntity> getTileEntities() {
             ArrayList<TileEntity> arrayList = new ArrayList<TileEntity>();
-            for (net.minecraft.tileentity.TileEntity tileEntity : Defaults.mc.theWorld.loadedTileEntityList) {
+            for (net.minecraft.world.level.block.entity.BlockEntity tileEntity : Defaults.mc.level.loadedTileEntityList) {
                 arrayList.add(TileEntity.of(tileEntity));
             }
             return arrayList;
         }
 
         public static Block getBlockAt(Vec3 vec3) {
-            return world.getBlockAt(MathHelper.floor_double((double)vec3.x), MathHelper.floor_double((double)vec3.y), MathHelper.floor_double((double)vec3.z));
+            return world.getBlockAt(Mth.floor((double)vec3.x), Mth.floor((double)vec3.y), Mth.floor((double)vec3.z));
         }
 
         public static void clearTitleText() {
@@ -3799,8 +3799,8 @@ implements Defaults {
 
         public static List<Entity> getPlayerEntities() {
             ArrayList<Entity> arrayList = new ArrayList<Entity>();
-            for (EntityPlayer entityPlayer : Defaults.mc.theWorld.playerEntities) {
-                arrayList.add(Entity.of((net.minecraft.entity.Entity)entityPlayer));
+            for (EntityPlayer entityPlayer : Defaults.mc.level.playerEntities) {
+                arrayList.add(Entity.of((net.minecraft.world.entity.Entity)entityPlayer));
             }
             return arrayList;
         }
@@ -3820,11 +3820,11 @@ implements Defaults {
         }
 
         public static Entity getEntityById(int n) {
-            return world.exists() ? Entity.of(Defaults.mc.theWorld.getEntityByID(n)) : null;
+            return world.exists() ? Entity.of(Defaults.mc.level.getEntityByID(n)) : null;
         }
 
         public static boolean exists() {
-            return Defaults.mc.theWorld != null;
+            return Defaults.mc.level != null;
         }
 
         public static String getTitleText() {
@@ -3842,7 +3842,7 @@ implements Defaults {
 
         public static List<NetworkPlayer> getNetworkPlayers() {
             ArrayList<NetworkPlayer> arrayList = new ArrayList<NetworkPlayer>();
-            ArrayList<NetworkPlayerInfo> arrayList2 = new ArrayList<NetworkPlayerInfo>(Defaults.mc.getNetHandler().getPlayerInfoMap());
+            ArrayList<NetworkPlayerInfo> arrayList2 = new ArrayList<NetworkPlayerInfo>(Defaults.mc.getConnection().getPlayerInfoMap());
             RavenUtil.dedupe(arrayList2);
             for (NetworkPlayerInfo networkPlayerInfo : arrayList2) {
                 arrayList.add(NetworkPlayer.of(networkPlayerInfo));
@@ -3863,7 +3863,7 @@ implements Defaults {
         }
 
         public static String getDimension() {
-            return world.exists() ? Defaults.mc.theWorld.provider.getDimensionName() : null;
+            return world.exists() ? Defaults.mc.level.provider.getDimensionName() : null;
         }
     }
 
@@ -4001,16 +4001,16 @@ implements Defaults {
             return this.translate(vec3.x, vec3.y, vec3.z);
         }
 
-        protected Vec3(net.minecraft.util.Vec3 vec3) {
-            this(vec3.xCoord, vec3.yCoord, vec3.zCoord);
+        protected Vec3(net.minecraft.world.phys.Vec3 vec3) {
+            this(vec3.x, vec3.y, vec3.z);
         }
 
         public double distanceTo(Vec3 vec3) {
-            return MathHelper.sqrt_double((double)this.distanceToSq(vec3));
+            return Mth.sqrt((float)(double)this.distanceToSq(vec3));
         }
 
         public Vec3 floor() {
-            return new Vec3(MathHelper.floor_double((double)this.x), MathHelper.floor_double((double)this.y), MathHelper.floor_double((double)this.z));
+            return new Vec3(Mth.floor((double)this.x), Mth.floor((double)this.y), Mth.floor((double)this.z));
         }
 
         public Vec3(double d, double d2, double d3) {
@@ -4020,7 +4020,7 @@ implements Defaults {
         }
 
         public Vec3 ceil() {
-            return new Vec3(MathHelper.ceiling_double_int((double)this.x), MathHelper.ceiling_double_int((double)this.y), MathHelper.ceiling_double_int((double)this.z));
+            return new Vec3(Mth.ceiling_double_int((double)this.x), Mth.ceiling_double_int((double)this.y), Mth.ceiling_double_int((double)this.z));
         }
 
         public Vec3 offset(Vec3 vec3) {
@@ -4075,8 +4075,8 @@ implements Defaults {
             return Objects.hash(this.x, this.y, this.z);
         }
 
-        protected static net.minecraft.util.Vec3 getVec3(Vec3 vec3) {
-            return new net.minecraft.util.Vec3(vec3.x, vec3.y, vec3.z);
+        protected static net.minecraft.world.phys.Vec3 getVec3(Vec3 vec3) {
+            return new net.minecraft.world.phys.Vec3(vec3.x, vec3.y, vec3.z);
         }
 
         public Vec3 inverse() {
@@ -4087,7 +4087,7 @@ implements Defaults {
     public static class TileEntity {
         public String name;
         public String type;
-        private net.minecraft.tileentity.TileEntity tileEntity;
+        private net.minecraft.world.level.block.entity.BlockEntity tileEntity;
 
         public Object[] getSkullData() {
             if (this.tileEntity instanceof TileEntitySkull) {
@@ -4107,14 +4107,14 @@ implements Defaults {
             return null;
         }
 
-        protected static TileEntity of(net.minecraft.tileentity.TileEntity tileEntity) {
+        protected static TileEntity of(net.minecraft.world.level.block.entity.BlockEntity tileEntity) {
             if (tileEntity == null) {
                 return null;
             }
             return new TileEntity(tileEntity);
         }
 
-        protected TileEntity(net.minecraft.tileentity.TileEntity tileEntity) {
+        protected TileEntity(net.minecraft.world.level.block.entity.BlockEntity tileEntity) {
             this.tileEntity = tileEntity;
             this.type = tileEntity.getBlockType().getClass().getSimpleName();
             this.name = RavenUtil.blockName(tileEntity.getBlockType());
@@ -4132,7 +4132,7 @@ implements Defaults {
 
     public static class ItemStack {
         public int maxStackSize;
-        protected net.minecraft.item.ItemStack itemStack;
+        protected net.minecraft.world.item.ItemStack itemStack;
         public int durability;
         public boolean isBlock;
         public String name;
@@ -4143,10 +4143,10 @@ implements Defaults {
         public int stackSize;
 
         public ItemStack(String string) {
-            this((byte) 0, new net.minecraft.item.ItemStack((Item)Item.itemRegistry.getObject(new Identifier("minecraft:" + string))));
+            this((byte) 0, new net.minecraft.world.item.ItemStack((Item)Item.itemRegistry.getObject(new Identifier("minecraft:" + string))));
         }
 
-        protected ItemStack(byte by, net.minecraft.item.ItemStack itemStack) {
+        protected ItemStack(byte by, net.minecraft.world.item.ItemStack itemStack) {
             if (itemStack == null) {
                 return;
             }
@@ -4156,15 +4156,15 @@ implements Defaults {
             this.name = RavenUtil.itemName(item);
             this.meta = itemStack.getMetadata();
             this.displayName = itemStack.getDisplayName();
-            this.stackSize = itemStack.stackSize;
+            this.getCount() = itemStack.getCount();
             this.maxStackSize = itemStack.getMaxStackSize();
             this.maxDurability = itemStack.getMaxDamage();
-            this.durability = this.maxDurability - itemStack.getItemDamage();
+            this.durability = this.maxDurability - itemStack.getDamageValue();
             this.isBlock = item instanceof ItemBlock;
         }
 
         public List<Object[]> getEnchantments() {
-            Map<Integer, Integer> map = EnchantmentHelper.getEnchantments((net.minecraft.item.ItemStack)this.itemStack);
+            Map<Integer, Integer> map = EnchantmentHelper.getEnchantments((net.minecraft.world.item.ItemStack)this.itemStack);
             if (map.isEmpty()) {
                 return null;
             }
@@ -4177,7 +4177,7 @@ implements Defaults {
             return arrayList;
         }
 
-        protected static ItemStack of(net.minecraft.item.ItemStack itemStack) {
+        protected static ItemStack of(net.minecraft.world.item.ItemStack itemStack) {
             if (itemStack == null) {
                 return null;
             }
@@ -4185,7 +4185,7 @@ implements Defaults {
         }
 
         public List<String> getTooltip() {
-            return this.itemStack.getTooltip((EntityPlayer)Defaults.mc.thePlayer, true);
+            return this.itemStack.getTooltip((EntityPlayer)Defaults.mc.player, true);
         }
 
         public String toString() {
@@ -4402,7 +4402,7 @@ implements Defaults {
                 return s.itemStack;
             }
             if (o instanceof Vec3 v) {
-                return new net.minecraft.util.Vec3(v.x, v.y, v.z);
+                return new net.minecraft.world.phys.Vec3(v.x, v.y, v.z);
             }
             if (o instanceof CPacket p) {
                 return p.packet;
@@ -4414,14 +4414,14 @@ implements Defaults {
         }
 
         public static Object wrap(Object o) {
-            if (o instanceof net.minecraft.entity.Entity e) {
+            if (o instanceof net.minecraft.world.entity.Entity e) {
                 return Entity.of(e);
             }
-            if (o instanceof net.minecraft.item.ItemStack s) {
+            if (o instanceof net.minecraft.world.item.ItemStack s) {
                 return ItemStack.of(s);
             }
-            if (o instanceof net.minecraft.util.Vec3 v) {
-                return new Vec3(v.xCoord, v.yCoord, v.zCoord);
+            if (o instanceof net.minecraft.world.phys.Vec3 v) {
+                return new Vec3(v.x, v.y, v.z);
             }
             if (o instanceof BlockPos p) {
                 return new Vec3(p);
@@ -4516,7 +4516,7 @@ implements Defaults {
 
         private Simulation() {
             this.input = new net.minecraft.util.MovementInput();
-            net.minecraft.util.MovementInput cur = Defaults.mc.thePlayer.movementInput;
+            net.minecraft.util.MovementInput cur = Defaults.mc.player.movementInput;
             this.input.moveForward = cur.moveForward;
             this.input.moveStrafe = cur.moveStrafe;
             this.input.jump = cur.jump;

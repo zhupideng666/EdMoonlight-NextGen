@@ -2,15 +2,15 @@ package wtf.moonlight.script;
 
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.AbstractClientPlayer;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.inventory.GuiInventory;
-import net.minecraft.client.network.NetworkPlayerInfo;
-import wtf.moonlight.util.render.legacy.GlStateManager;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import wtf.moonlight.util.render.engine.RenderContext;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import net.minecraft.resources.Identifier;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
@@ -36,7 +36,7 @@ final class ScriptDrawLib2 {
       }
 
       Object o = v.isuserdata() ? wtf.moonlight.script.raven.Raven.Access.unwrap(v.touserdata()) : null;
-      return o instanceof ItemStack s ? s : null;
+      return o instanceof ItemStack s && !s.isEmpty() ? s : null;
    }
 
    static void install(Script script, LuaTable d) {
@@ -76,15 +76,16 @@ final class ScriptDrawLib2 {
          if (s != null) {
             float size = Lua.f(a, 4, 16);
             RenderUtil.renderItemStack(s, Lua.f(a, 2, 0), Lua.f(a, 3, 0), size / 16.0F);
-            if (Lua.b(a, 5, true)) {
-               GlStateManager.pushMatrix();
-               GlStateManager.translate(Lua.f(a, 2, 0), Lua.f(a, 3, 0), 200.0F);
-               GlStateManager.scale(size / 16.0F, size / 16.0F, 1.0F);
-               mc.getRenderItem().renderItemOverlays(mc.fontRendererObj, s, 0, 0);
-               GlStateManager.popMatrix();
+            GuiGraphicsExtractor g = RenderContext.graphics();
+            if (Lua.b(a, 5, true) && g != null) {
+               // 1.8 RenderItem.renderItemOverlays：数量 / 耐久条
+               g.pose().pushMatrix();
+               g.pose().translate(Lua.f(a, 2, 0), Lua.f(a, 3, 0));
+               g.pose().scale(size / 16.0F, size / 16.0F);
+               g.itemDecorations(mc.font, s, 0, 0);
+               g.pose().popMatrix();
             }
 
-            GlStateManager.enableBlend();
             GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
          }
       }));
@@ -92,28 +93,20 @@ final class ScriptDrawLib2 {
       d.set("head", Lua.proc("head", a -> {
          Identifier skin = skin(a.arg1());
          float x = Lua.f(a, 2, 0), y = Lua.f(a, 3, 0), s = Lua.f(a, 4, 16);
-         GlStateManager.enableBlend();
-         GlStateManager.enableTexture2D();
-         GlStateManager.color(1.0F, 1.0F, 1.0F, Lua.f(a, 6, 1));
-         mc.getTextureManager().bindTexture(skin);
-         Gui.drawScaledCustomSizeModalRect(x, y, 8.0F, 8.0F, 8, 8, s, s, 64.0F, 64.0F);
+         int color = Math.round(Math.max(0.0F, Math.min(1.0F, Lua.f(a, 6, 1))) * 255.0F) << 24 | 0xFFFFFF;
+         RenderUtil.drawHead(skin, x, y, s, s, 0.0F, color, false);
          if (Lua.b(a, 5, true)) {
-            Gui.drawScaledCustomSizeModalRect(x, y, 40.0F, 8.0F, 8, 8, s, s, 64.0F, 64.0F);
+            RenderUtil.drawHead(skin, x, y, s, s, 0.0F, color, true);
          }
-
-         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
       }));
       // entity(entity, x, y, size=30, lookX, lookY)：x,y 是脚底中心；look 为相对位置，不给时看向鼠标
       d.set("entity", Lua.proc("entity", a -> {
-         EntityLivingBase e = Lua.userdata(a.arg1(), EntityLivingBase.class, "living entity");
+         LivingEntity e = Lua.userdata(a.arg1(), LivingEntity.class, "living entity");
          float x = Lua.f(a, 2, 0), y = Lua.f(a, 3, 0), size = Lua.f(a, 4, 30);
          float[] m = ScriptDraw.mouseLocal();
          float lx = a.arg(5).isnumber() ? Lua.f(a, 5, 0) : x - m[0];
          float ly = a.arg(6).isnumber() ? Lua.f(a, 6, 0) : y - size * 1.6F - m[1];
-         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-         GuiInventory.drawEntityOnScreen(x, y, size, lx, ly, e);
-         GlStateManager.enableBlend();
-         GlStateManager.disableLighting();
+         RenderUtil.drawEntityOnScreen(x, y, size, lx, ly, e);
       }));
       // image(path|url|resource, x, y, w, h, tint=white) -> 是否画出来了
       d.set("image", Lua.fn("image", a -> LuaValue.valueOf(
@@ -129,17 +122,17 @@ final class ScriptDrawLib2 {
    static Identifier skin(LuaValue v) {
       Object raw = v.isuserdata() ? wtf.moonlight.script.raven.Raven.Access.unwrap(v.touserdata()) : null;
       if (raw instanceof AbstractClientPlayer p) {
-         return p.getLocationSkin();
+         return p.getSkin().body().texturePath();
       }
 
-      String name = raw instanceof Entity e ? e.getName() : v.optjstring(null);
-      if (name != null && mc.getNetHandler() != null) {
-         NetworkPlayerInfo info = mc.getNetHandler().getPlayerInfo(name);
+      String name = raw instanceof Entity e ? e.getName().getString() : v.optjstring(null);
+      if (name != null && mc.getConnection() != null) {
+         PlayerInfo info = mc.getConnection().getPlayerInfo(name);
          if (info != null) {
-            return info.getLocationSkin();
+            return info.getSkin().body().texturePath();
          }
       }
 
-      return DefaultPlayerSkin.getDefaultSkinLegacy();
+      return DefaultPlayerSkin.getDefaultTexture();
    }
 }

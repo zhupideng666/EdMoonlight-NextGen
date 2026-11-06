@@ -117,7 +117,7 @@ public class InventoryUtil implements InstanceAccess {
    }
 
    public static void click(int containerId, int slot, int button, ContainerInput type) {
-      mc.gameMode.handleInventoryMouseClick(containerId, slot, button, type, mc.player);
+      mc.gameMode.handleContainerInput(containerId, slot, button, type, mc.player);
    }
 
    public static boolean isValid(ItemStack var0) {
@@ -197,9 +197,9 @@ public class InventoryUtil implements InstanceAccess {
       Item var1 = var0.getItem();
       if (var1 instanceof BlockItem blockItem) {
          BlockState state = blockItem.getBlock().defaultBlockState();
-         return state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES) || state.is(BlockTags.GOLD_ORES)
-            || state.is(BlockTags.DIAMOND_ORES) || state.is(BlockTags.EMERALD_ORES) || state.is(BlockTags.LAPIS_ORES)
-            || state.is(BlockTags.REDSTONE_ORES) || state.is(net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE);
+         return state.is(net.minecraft.tags.BlockItemTags.COAL_ORES.block()) || state.is(net.minecraft.tags.BlockItemTags.IRON_ORES.block()) || state.is(net.minecraft.tags.BlockItemTags.GOLD_ORES.block())
+            || state.is(net.minecraft.tags.BlockItemTags.DIAMOND_ORES.block()) || state.is(net.minecraft.tags.BlockItemTags.EMERALD_ORES.block()) || state.is(net.minecraft.tags.BlockItemTags.LAPIS_ORES.block())
+            || state.is(net.minecraft.tags.BlockItemTags.REDSTONE_ORES.block()) || state.is(net.minecraft.world.level.block.Blocks.NETHER_QUARTZ_ORE);
       }
       return var0.is(Items.COAL) || var0.is(Items.LAPIS_LAZULI) || var0.is(Items.DIAMOND) || var0.is(Items.IRON_INGOT)
          || var0.is(Items.GOLD_INGOT) || var0.is(Items.REDSTONE) || var0.is(Items.GLOWSTONE_DUST)
@@ -349,7 +349,7 @@ public class InventoryUtil implements InstanceAccess {
          for (int i = 36; i < 45; i++) {
             ItemStack stack = mc.player.inventoryMenu.getSlot(i).getItem();
             if (isBlock(stack) && stack.getCount() > count && ((BlockItem)stack.getItem()).getBlock().defaultBlockState().isSolidRender()
-               && !ScaffoldUtil.blacklistedBlocks.contains(((BlockItem)stack.getItem()).getBlock())) {
+               && !ScaffoldUtil.isBlacklisted(((BlockItem)stack.getItem()).getBlock())) {
                count = stack.getCount();
                selected = i;
             }
@@ -359,7 +359,7 @@ public class InventoryUtil implements InstanceAccess {
          for (int i = 36; i < 45; i++) {
             ItemStack stack = mc.player.inventoryMenu.getSlot(i).getItem();
             if (isBlock(stack) && !stack.isEmpty() && ((BlockItem)stack.getItem()).getBlock().defaultBlockState().isSolidRender()
-               && !ScaffoldUtil.blacklistedBlocks.contains(((BlockItem)stack.getItem()).getBlock())) return i - 36;
+               && !ScaffoldUtil.isBlacklisted(((BlockItem)stack.getItem()).getBlock())) return i - 36;
          }
          return -1;
       }

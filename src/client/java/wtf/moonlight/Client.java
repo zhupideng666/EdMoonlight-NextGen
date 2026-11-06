@@ -57,6 +57,8 @@ public class Client {
    private DiscordInfo discordRP;
    private boolean loaded;
    private Path dataFolder;
+   /** Window title set by {@link #init} (1.8 Display.setTitle); null until then. */
+   private volatile String windowTitle;
 
    /** Identifier in the client's resource namespace, e.g. {@code id("texture/logo.png")}. */
    public static Identifier id(String path) {
@@ -93,13 +95,23 @@ public class Client {
       this.friendManager = new FriendManager();
       this.islandManager = new IslandManager();
       this.dropdownGUI = new DropdownGUI();
+      // Lua 脚本（EdMoonlight-NextGen/scripts）；脚本出错只影响脚本本身
+      try {
+         wtf.moonlight.script.ScriptManager.get().init();
+      } catch (Throwable t) {
+         LOGGER.error("Lua script system failed to start", t);
+      }
       // 网易云音乐核心：EdMoonlight-NextGen/music；失败只禁用音乐功能，不影响启动
       wtf.moonlight.music.core.MusicCore.init(new File(this.mainDir, "music").toPath().toAbsolutePath());
       this.registerEventHandlers();
       this.setupDiscordRPC();
+      // 1.8 handleFastRender turned OptiFine's Fast Render off; 26.2 has no OptiFine (Sodium/Iris are separate mods)
+      // 原来在这里解出 background.mp4 并在后台一直解码播放（旧主菜单的背景视频）；
+      // 现在世界外的界面都是 MenuSky 的着色器夜空，视频没人用了，不再启动
       this.loaded = true;
       this.dataFolder = this.mainDir.toPath().toAbsolutePath();
-      Minecraft.getInstance().getWindow().setTitle(getCustomClientName());
+      this.windowTitle = getCustomClientName();
+      Minecraft.getInstance().updateTitle();
       LOGGER.info("Finished loading in {} seconds.", (float)(System.currentTimeMillis() - start) / 1000.0F);
    }
 
@@ -145,9 +157,53 @@ public class Client {
       // 首次启动：导入 1.8 EdMoonlight 的配置、HUD 布局、账号、KillSay 等（只做一次）
       wtf.moonlight.config.LegacyImport.run(gameDir, this.mainDir);
       this.dataFolder = this.mainDir.toPath().toAbsolutePath();
-      for (File dir : new File[]{this.configDir, this.killSayDir, this.spammerDir, this.autoPlayDir}) {
-         if (!dir.exists() && !dir.mkdirs()) {
-            LOGGER.warn("Failed to create directory at {}", dir.getAbsolutePath());
+      this.setupSubDirectories();
+      this.migrateLegacyConfigs();
+   }
+
+   private void setupSubDirectories() {
+      String[] names = {"config", "killsay", "spammer", "autoplay"};
+      File[] dirs = {this.configDir, this.killSayDir, this.spammerDir, this.autoPlayDir};
+      for (int i = 0; i < dirs.length; i++) {
+         if (!dirs[i].exists()) {
+            if (dirs[i].mkdir()) {
+               LOGGER.info("Created {} directory at {}", names[i], dirs[i].getAbsolutePath());
+            } else {
+               LOGGER.warn("Failed to create {} directory at {}", names[i], dirs[i].getAbsolutePath());
+            }
+         }
+      }
+   }
+
+   /** Configs saved in the data folder root (older versions) move into configs/; an existing one is backed up as *.bak. */
+   private void migrateLegacyConfigs() {
+      File[] legacyConfigs = this.mainDir.listFiles(file -> file.isFile() && file.getName().toLowerCase().endsWith(".json"));
+      if (legacyConfigs == null) {
+         return;
+      }
+
+      for (File legacyFile : legacyConfigs) {
+         File target = new File(this.configDir, legacyFile.getName());
+         if (target.exists()) {
+            File backup = new File(this.configDir, legacyFile.getName() + ".bak");
+            int suffix = 1;
+            while (backup.exists()) {
+               backup = new File(this.configDir, legacyFile.getName() + ".bak" + suffix++);
+            }
+
+            if (legacyFile.renameTo(backup)) {
+               LOGGER.warn(
+                  "Config '{}' already exists in the configs directory; the old file was backed up as '{}'.",
+                  legacyFile.getName(),
+                  backup.getName()
+               );
+            } else {
+               LOGGER.warn("Failed to back up legacy config '{}'; it was left in the " + DATA_DIR + " root directory.", legacyFile.getName());
+            }
+         } else if (legacyFile.renameTo(target)) {
+            LOGGER.info("Migrated config '{}' to the configs directory.", legacyFile.getName());
+         } else {
+            LOGGER.warn("Failed to migrate legacy config '{}' to the configs directory.", legacyFile.getName());
          }
       }
    }
@@ -168,6 +224,13 @@ public class Client {
          LOGGER.info("Discord Rich Presence stopped.");
       }
 
+      try {
+         wtf.moonlight.script.ScriptManager.shutdownIfLoaded();
+      } catch (Throwable t) {
+         LOGGER.warn("Lua script shutdown failed", t);
+      }
+
+      // Null when startup failed before the config manager was created (crash report path)
       if (this.configManager != null) {
          this.configManager.saveConfigs();
          LOGGER.info("All configurations saved.");
@@ -246,6 +309,10 @@ public class Client {
 
    public boolean isLoaded() {
       return this.loaded;
+   }
+
+   public String getWindowTitle() {
+      return this.windowTitle;
    }
 
    public Path getDataFolder() {

@@ -13,13 +13,13 @@ public class DebugUtil {
 
    public static void print(String message) {
       if (InstanceAccess.mc.player != null) {
-         InstanceAccess.mc.player.displayClientMessage(Component.literal(message), false);
+         InstanceAccess.mc.player.sendSystemMessage(Component.literal(message));
       }
    }
 
    public static void sendMessage(String message) {
       if (InstanceAccess.mc.gui != null) {
-         InstanceAccess.mc.gui.getChat().addMessage(
+         InstanceAccess.mc.gui.hud.getChat().addClientSystemMessage(
             Component.literal(
                ChatFormatting.LIGHT_PURPLE + "EdMoonlight" + ChatFormatting.WHITE + ChatFormatting.GRAY + ">> " + ChatFormatting.WHITE + message
             )

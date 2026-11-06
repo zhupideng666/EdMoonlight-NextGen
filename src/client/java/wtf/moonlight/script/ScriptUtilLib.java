@@ -110,7 +110,7 @@ final class ScriptUtilLib {
       }));
       t.set("random", Lua.fn("random", a -> LuaValue.valueOf(Lua.d(a, 1, 0) + ThreadLocalRandom.current().nextDouble() * (Lua.d(a, 2, 1) - Lua.d(a, 1, 0)))));
       t.set("randomInt", Lua.fn("randomInt", a -> LuaValue.valueOf(ThreadLocalRandom.current().nextInt(Lua.i(a, 1, 0), Lua.i(a, 2, 1) + 1))));
-      t.set("wrapDegrees", Lua.fn("wrapDegrees", a -> LuaValue.valueOf(net.minecraft.util.MathHelper.wrapAngleTo180_double(Lua.d(a, 1, 0)))));
+      t.set("wrapDegrees", Lua.fn("wrapDegrees", a -> LuaValue.valueOf(net.minecraft.util.Mth.wrapDegrees(Lua.d(a, 1, 0)))));
       t.set("stripColor", Lua.fn("stripColor", a -> LuaValue.valueOf(a.checkjstring(1).replaceAll("(?i)§[0-9A-FK-OR]", ""))));
       // formatTime(ms) -> "m:ss"（超过一小时 "h:mm:ss"）
       t.set("formatTime", Lua.fn("formatTime", a -> {

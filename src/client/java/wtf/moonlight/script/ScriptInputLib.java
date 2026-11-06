@@ -80,50 +80,18 @@ final class ScriptInputLib {
       return t;
    }
 
+   /** 1.8 包名（"C04PacketPlayerPosition"、"S12PacketEntityVelocity"），没有 1.8 对应的用 26.2 类名。 */
    static String packetName(Object p) {
-      String n = p.getClass().getSimpleName();
-      // C03PacketPlayer$C04PacketPlayerPosition 的简单名就是 C04PacketPlayerPosition
-      return n;
+      return PacketNames.name(p);
    }
 
    static Class<?> packetClass(String name) {
-      if (name.contains(".")) {
-         try {
-            return Class.forName(name);
-         } catch (ClassNotFoundException e) {
-            throw new LuaError("no class " + name);
-         }
-      }
-
-      for (String pkg : PACKET_PACKAGES) {
-         try {
-            return Class.forName(pkg + name);
-         } catch (ClassNotFoundException ignored) {
-         }
-      }
-
-      for (String outer : new String[]{"C03PacketPlayer", "S14PacketEntity"}) {
-         for (String pkg : PACKET_PACKAGES) {
-            try {
-               return Class.forName(pkg + outer + "$" + name);
-            } catch (ClassNotFoundException ignored) {
-            }
-         }
-      }
-
-      throw new LuaError("unknown packet '" + name + "'");
+      return PacketNames.forName(name);
    }
 
-   /** 包名匹配：完整简单名（"C03PacketPlayer"）或前缀（"C03"、"S12"）；C03 也匹配 C04/C05/C06（它们是 C03 的子类）。 */
+   /** 包名匹配：完整名字（"C03PacketPlayer"）或前缀（"C03"、"S12"）；C03 也匹配 C04/C05/C06；26.2 类名也可以。 */
    static boolean matches(Object p, String q) {
-      for (Class<?> c = p.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-         String n = c.getSimpleName();
-         if (n.equalsIgnoreCase(q) || n.length() > q.length() && n.regionMatches(true, 0, q, 0, q.length()) && !Character.isDigit(n.charAt(q.length()))) {
-            return true;
-         }
-      }
-
-      return false;
+      return PacketNames.matches(p, q);
    }
 
    static LuaTable packet() {
@@ -141,7 +109,7 @@ final class ScriptInputLib {
 
          return LuaValue.FALSE;
       }));
-      t.set("outgoing", Lua.fn("outgoing", a -> LuaValue.valueOf(packetName(Lua.userdata(a.arg1(), Packet.class, "packet")).startsWith("C"))));
+      t.set("outgoing", Lua.fn("outgoing", a -> LuaValue.valueOf(PacketNames.outgoing(Lua.userdata(a.arg1(), Packet.class, "packet")))));
       // get / set：按字段名读写（包括 private 字段），例：packet.get(p, "motionY")
       t.set("get", Lua.fn("get", a -> Lua.of(ScriptJavaLib.getField(Lua.java(a.arg1()), a.checkjstring(2)))));
       t.set("set", Lua.proc("set", a -> ScriptJavaLib.setField(Lua.java(a.arg1()), a.checkjstring(2), a.arg(3))));

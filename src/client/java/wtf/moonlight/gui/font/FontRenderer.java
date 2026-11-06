@@ -594,7 +594,7 @@ public class FontRenderer {
             char chr = (char)(y << 4 | x | offset);
             Font drawFont = this.font.canDisplay(chr) ? this.font : this.fallbackFont;
             g.setFont(drawFont);
-            g.text(String.valueOf(chr), x * this.fontWidth, y * this.fontHeight + this.cellPad + baseline);
+            g.drawString(String.valueOf(chr), x * this.fontWidth, y * this.fontHeight + this.cellPad + baseline);
          }
       }
 

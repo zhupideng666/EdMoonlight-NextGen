@@ -1,35 +1,34 @@
 package wtf.moonlight.util.render.engine;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.platform.DestFactor;
-import com.mojang.blaze3d.platform.SourceFactor;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.platform.BlendFactor;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.Projection;
+import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -41,7 +40,8 @@ import wtf.moonlight.Client;
  * Offscreen render targets for the 1.8 code that drew into framebuffers immediately (ClickGUI previews).
  * While a target is bound ({@link #begin}), legacy immediate-mode geometry is drawn into it at once with the GUI
  * orthographic projection of 1.8 ({@code ortho(0, w, h, 0, 1000, 3000)}, model view starting at z = -2000), and
- * entities / item models can be rendered into it through the vanilla feature dispatcher ({@link #renderEntity}).
+ * entities / item models can be rendered into it through the vanilla feature dispatcher ({@link #renderEntity}),
+ * the way 26.2's PictureInPictureRenderer does it (output texture override + own SubmitNodeStorage).
  */
 public final class Offscreen {
     /** A window-sized colour + depth target (1.8 {@code Framebuffer}). */
@@ -77,8 +77,9 @@ public final class Offscreen {
         }
 
         public void clear() {
-            int argb = Math.round(this.clearA * 255) << 24 | Math.round(this.clearR * 255) << 16 | Math.round(this.clearG * 255) << 8 | Math.round(this.clearB * 255);
-            RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(this.target.getColorTexture(), argb, this.target.getDepthTexture(), 1.0);
+            // 26.2 depth is reversed: 0 = far plane (1.8 cleared to 1.0)
+            RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(this.target.getColorTexture(),
+                    new Vector4f(this.clearR, this.clearG, this.clearB, this.clearA), this.target.getDepthTexture(), 0.0);
         }
 
         public void destroy() {
@@ -89,7 +90,10 @@ public final class Offscreen {
         }
     }
 
-    private static final CachedOrthoProjectionMatrixBuffer PROJECTION = new CachedOrthoProjectionMatrixBuffer("EdMoonlight offscreen", 1000.0F, 3000.0F, true);
+    private static final Projection ORTHO = new Projection();
+    private static @Nullable ProjectionMatrixBuffer orthoBuffer;
+    private static @Nullable ProjectionMatrixBuffer perspectiveBuffer;
+    private static final SubmitNodeStorage SUBMITS = new SubmitNodeStorage();
     private static final ByteBufferBuilder BYTES = new ByteBufferBuilder(1 << 16);
     private static final Map<Long, RenderPipeline> PIPELINES = new HashMap<>();
     private static @Nullable Target current;
@@ -106,7 +110,7 @@ public final class Offscreen {
         int w = Math.max(1, mc.getWindow().getWidth());
         int h = Math.max(1, mc.getWindow().getHeight());
         if (t.target == null) {
-            t.target = new TextureTarget("EdMoonlight offscreen", w, h, true);
+            t.target = new TextureTarget("EdMoonlight offscreen", w, h, true, GpuFormat.RGBA8_UNORM);
         } else if (t.target.width != w || t.target.height != h) {
             t.target.resize(w, h);
         }
@@ -117,12 +121,13 @@ public final class Offscreen {
         return current;
     }
 
-    private static final net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer PERSPECTIVE = new net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer("EdMoonlight offscreen perspective");
-
     /** Like {@link #begin(Target)} but with a perspective projection (first-person hand previews). */
     public static void beginPerspective(Target target, Matrix4f projection) {
         begin(target);
-        RenderSystem.setProjectionMatrix(PERSPECTIVE.getBuffer(projection), ProjectionType.PERSPECTIVE);
+        if (perspectiveBuffer == null) {
+            perspectiveBuffer = new ProjectionMatrixBuffer("EdMoonlight offscreen perspective");
+        }
+        RenderSystem.setProjectionMatrix(perspectiveBuffer.getBuffer(projection), ProjectionType.PERSPECTIVE);
     }
 
     /** 1.8 bindFramebuffer: following legacy draws go into {@code target}. */
@@ -135,7 +140,13 @@ public final class Offscreen {
         Minecraft mc = Minecraft.getInstance();
         RenderSystem.outputColorTextureOverride = target.target.getColorTextureView();
         RenderSystem.outputDepthTextureOverride = target.target.getDepthTextureView();
-        RenderSystem.setProjectionMatrix(PROJECTION.getBuffer(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()), ProjectionType.ORTHOGRAPHIC);
+        if (orthoBuffer == null) {
+            orthoBuffer = new ProjectionMatrixBuffer("EdMoonlight offscreen");
+        }
+        // 1.8 GUI projection: ortho(0, w, h, 0, 1000, 3000)
+        ORTHO.setupOrtho(1000.0F, 3000.0F, (float) mc.getWindow().getWidth() / mc.getWindow().getGuiScale(),
+                (float) mc.getWindow().getHeight() / mc.getWindow().getGuiScale(), true);
+        RenderSystem.setProjectionMatrix(orthoBuffer.getBuffer(ORTHO), ProjectionType.ORTHOGRAPHIC);
         wtf.moonlight.util.render.legacy.LegacyGL.beginOffscreen();
     }
 
@@ -165,7 +176,7 @@ public final class Offscreen {
         }
         boolean textured = texture != null;
         RenderPipeline pipeline = pipeline(textured, depthTest, depthWrite, blend, blendSrc, blendDst, blendSrcA, blendDstA, cull);
-        BufferBuilder builder = new BufferBuilder(BYTES, VertexFormat.Mode.QUADS, textured ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder builder = new BufferBuilder(BYTES, PrimitiveTopology.QUADS, textured ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR);
         for (int i = 0; i < count; i++) {
             float[] p = quads[i];
             if (textured) {
@@ -174,84 +185,57 @@ public final class Offscreen {
                 builder.addVertex(p[0], p[1], p[2]).setColor(Float.floatToRawIntBits(p[5]));
             }
         }
-        MeshData mesh = builder.build();
-        if (mesh == null) {
-            return;
-        }
-        try (mesh) {
-            GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
-                    .writeTransform(matrix, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-            GpuBuffer vertices = pipeline.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
-            RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
-            GpuBuffer indexBuffer = indices.getBuffer(mesh.drawState().indexCount());
-            try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                    () -> "EdMoonlight offscreen draw", target.target.getColorTextureView(), OptionalInt.empty(),
-                    target.target.getDepthTextureView(), OptionalDouble.empty())) {
-                pass.setPipeline(pipeline);
-                RenderSystem.bindDefaultUniforms(pass);
-                pass.setUniform("DynamicTransforms", transforms);
-                if (textured) {
-                    TextureSetup t = texture;
-                    pass.bindTexture("Sampler0", t.texure0(), t.sampler0());
-                }
-                pass.setVertexBuffer(0, vertices);
-                pass.setIndexBuffer(indexBuffer, indices.type());
-                pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1);
-            }
-        }
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
+                .writeTransform(matrix, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
+        ImmediateDraw.draw("EdMoonlight offscreen draw", pipeline, builder.build(), target.target.getColorTextureView(),
+                target.target.getDepthTextureView(), transforms, texture, null);
     }
 
     private static RenderPipeline pipeline(boolean textured, boolean depthTest, boolean depthWrite, boolean blend, int src, int dst, int srcA, int dstA, boolean cull) {
         long key = (textured ? 1L : 0L) | (depthTest ? 2L : 0L) | (depthWrite ? 4L : 0L) | (blend ? 8L : 0L) | (cull ? 16L : 0L)
                 | ((long) (src & 0xFFFF) << 5) | ((long) (dst & 0xFFFF) << 21) | ((long) (srcA & 0xFFFF) << 37) | ((long) (dstA & 0xFFFF) << 53);
         return PIPELINES.computeIfAbsent(key, k -> {
-            RenderPipeline.Builder b = RenderPipeline.builder()
+            RenderPipeline.Builder b = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                     .withLocation(Client.id("pipeline/offscreen_" + Long.toHexString(k)))
-                    .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-                    .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                    .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
                     .withVertexShader(textured ? "core/position_tex_color" : "core/position_color")
                     .withFragmentShader(textured ? "core/position_tex_color" : "core/position_color")
-                    .withVertexFormat(textured ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
-                    .withDepthTestFunction(depthTest ? DepthTestFunction.LEQUAL_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST)
-                    .withDepthWrite(depthWrite)
+                    .withVertexBinding(0, textured ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR)
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
                     .withCull(cull);
-            if (textured) {
-                b = b.withSampler("Sampler0");
+            if (depthTest || depthWrite) {
+                // 1.8 GL_LEQUAL; 26.2 depth is reversed
+                b.withDepthStencilState(new DepthStencilState(depthTest ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, depthWrite));
             }
-            b = blend ? b.withBlend(new BlendFunction(source(src), dest(dst), source(srcA), dest(dstA))) : b.withoutBlend();
+            if (textured) {
+                b.withBindGroupLayout(BindGroupLayouts.SAMPLER0);
+            }
+            b.withColorTargetState(blend
+                    ? new ColorTargetState(new BlendFunction(factor(src, true), factor(dst, false), factor(srcA, true), factor(dstA, false)))
+                    : ColorTargetState.DEFAULT);
             return RenderPipelines.register(b.build());
         });
     }
 
-    private static SourceFactor source(int gl) {
+    /** GL blend factor constant (1.8 glBlendFunc argument) to the 26.2 enum. */
+    public static BlendFactor factor(int gl, boolean source) {
         return switch (gl) {
-            case 0 -> SourceFactor.ZERO;
-            case 1 -> SourceFactor.ONE;
-            case 0x0300 -> SourceFactor.SRC_COLOR;
-            case 0x0301 -> SourceFactor.ONE_MINUS_SRC_COLOR;
-            case 0x0302 -> SourceFactor.SRC_ALPHA;
-            case 0x0303 -> SourceFactor.ONE_MINUS_SRC_ALPHA;
-            case 0x0304 -> SourceFactor.DST_ALPHA;
-            case 0x0305 -> SourceFactor.ONE_MINUS_DST_ALPHA;
-            case 0x0306 -> SourceFactor.DST_COLOR;
-            case 0x0307 -> SourceFactor.ONE_MINUS_DST_COLOR;
-            default -> SourceFactor.SRC_ALPHA;
-        };
-    }
-
-    private static DestFactor dest(int gl) {
-        return switch (gl) {
-            case 0 -> DestFactor.ZERO;
-            case 1 -> DestFactor.ONE;
-            case 0x0300 -> DestFactor.SRC_COLOR;
-            case 0x0301 -> DestFactor.ONE_MINUS_SRC_COLOR;
-            case 0x0302 -> DestFactor.SRC_ALPHA;
-            case 0x0303 -> DestFactor.ONE_MINUS_SRC_ALPHA;
-            case 0x0304 -> DestFactor.DST_ALPHA;
-            case 0x0305 -> DestFactor.ONE_MINUS_DST_ALPHA;
-            case 0x0306 -> DestFactor.DST_COLOR;
-            case 0x0307 -> DestFactor.ONE_MINUS_DST_COLOR;
-            default -> DestFactor.ONE_MINUS_SRC_ALPHA;
+            case 0 -> BlendFactor.ZERO;
+            case 1 -> BlendFactor.ONE;
+            case 0x0300 -> BlendFactor.SRC_COLOR;
+            case 0x0301 -> BlendFactor.ONE_MINUS_SRC_COLOR;
+            case 0x0302 -> BlendFactor.SRC_ALPHA;
+            case 0x0303 -> BlendFactor.ONE_MINUS_SRC_ALPHA;
+            case 0x0304 -> BlendFactor.DST_ALPHA;
+            case 0x0305 -> BlendFactor.ONE_MINUS_DST_ALPHA;
+            case 0x0306 -> BlendFactor.DST_COLOR;
+            case 0x0307 -> BlendFactor.ONE_MINUS_DST_COLOR;
+            case 0x0308 -> BlendFactor.SRC_ALPHA_SATURATE;
+            case 0x8001 -> BlendFactor.CONSTANT_COLOR;
+            case 0x8002 -> BlendFactor.ONE_MINUS_CONSTANT_COLOR;
+            case 0x8003 -> BlendFactor.CONSTANT_ALPHA;
+            case 0x8004 -> BlendFactor.ONE_MINUS_CONSTANT_ALPHA;
+            default -> source ? BlendFactor.SRC_ALPHA : BlendFactor.ONE_MINUS_SRC_ALPHA;
         };
     }
 
@@ -272,11 +256,10 @@ public final class Offscreen {
         mc.gameRenderer.lighting().setupFor(com.mojang.blaze3d.platform.Lighting.Entry.ENTITY_IN_UI);
         FeatureRenderDispatcher features = mc.gameRenderer.featureRenderDispatcher();
         net.minecraft.client.renderer.SubmitNodeCollector collector = remap == null
-                ? features.getSubmitNodeStorage()
-                : new wtf.moonlight.util.render.entity.RemappingCollector(features.getSubmitNodeStorage(), remap);
+                ? SUBMITS
+                : new wtf.moonlight.util.render.entity.RemappingCollector(SUBMITS, remap);
         mc.getEntityRenderDispatcher().submit(state, new CameraRenderState(), 0.0, 0.0, 0.0, pose, collector);
-        features.renderAllFeatures();
-        mc.gameRenderer.renderBuffers().bufferSource().endBatch();
+        features.renderAllFeatures(SUBMITS);
     }
 
     /** Submits arbitrary geometry (items, block models …) through the feature dispatcher into the bound target. */
@@ -285,10 +268,8 @@ public final class Offscreen {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        FeatureRenderDispatcher features = mc.gameRenderer.featureRenderDispatcher();
-        submit.accept(features.getSubmitNodeStorage());
-        features.renderAllFeatures();
-        mc.gameRenderer.renderBuffers().bufferSource().endBatch();
+        submit.accept(SUBMITS);
+        mc.gameRenderer.featureRenderDispatcher().renderAllFeatures(SUBMITS);
     }
 
     /** Extracted render state of {@code entity} for this frame (to edit pose fields before {@link #renderEntity}). */

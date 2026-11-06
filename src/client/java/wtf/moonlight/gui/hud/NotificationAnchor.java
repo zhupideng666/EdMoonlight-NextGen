@@ -1,9 +1,7 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.hud;
 
 import wtf.moonlight.util.render.ScaledResolution;
-
-import wtf.moonlight.module.impl.display.Interface;
+import wtf.moonlight.module.impl.display.NotificationHud;
 
 /**
  * 通知区域的锚点与代表框（原坐标系）：各样式原本的出现位置不同（右下角 / 屏幕中部），
@@ -16,15 +14,15 @@ public final class NotificationAnchor {
    private NotificationAnchor() {
    }
 
-   private static boolean centered(Interface ui) {
-      return ui.notificationMode.is("Default") || ui.notificationMode.is("Exhi") && ui.centerNotif.get();
+   private static boolean centered(NotificationHud ui) {
+      return ui.mode.is("Default") || ui.mode.is("Exhi") && ui.center.get();
    }
 
    /** {ax, ay} */
-   public static float[] anchor(Interface ui, ScaledResolution sr) {
+   public static float[] anchor(NotificationHud ui, ScaledResolution sr) {
       float sw = sr.getScaledWidth();
       float sh = sr.getScaledHeight();
-      if (ui.notificationMode.is("Default")) {
+      if (ui.mode.is("Default")) {
          return new float[]{sw / 2.0F, sh / 2.0F + 55.0F};
       }
 
@@ -36,7 +34,7 @@ public final class NotificationAnchor {
    }
 
    /** 代表框 {x, y, w, h}（原坐标系）。 */
-   public static float[] box(Interface ui, ScaledResolution sr) {
+   public static float[] box(NotificationHud ui, ScaledResolution sr) {
       float[] a = anchor(ui, sr);
       if (centered(ui)) {
          return new float[]{a[0] - W / 2.0F, a[1] - H / 2.0F, W, H};

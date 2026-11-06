@@ -174,7 +174,7 @@ public class OrbitWidgetPage implements MenuPage {
       b.setY(Math.round(y));
       b.setWidth(Math.max(1, Math.round(w)));
       b.setHeight(Math.max(1, Math.round(h)));
-      b.edOrbitAlpha = alpha;
+      wtf.moonlight.gui.ext.OrbitWidgetExt.of(b).ed$setOrbitAlpha(alpha);
       if (alpha > 0.3F) {
          this.targets.add(b);
       }
@@ -185,9 +185,9 @@ public class OrbitWidgetPage implements MenuPage {
          boolean over = mouseX >= x && mouseY >= y && mouseX < x + w && mouseY < y + h;
          MenuScreens.draw(b, x, y, w, h, style, alpha, over || b.isFocused());
       } else {
-         b.edOrbitStyle = style;
-         b.render(g, mouseX, mouseY, partialTick);
-         b.edOrbitStyle = -1;
+         wtf.moonlight.gui.ext.OrbitWidgetExt.of(b).ed$setOrbitStyle(style);
+         b.extractRenderState(g, mouseX, mouseY, partialTick);
+         wtf.moonlight.gui.ext.OrbitWidgetExt.of(b).ed$setOrbitStyle(-1);
       }
    }
 

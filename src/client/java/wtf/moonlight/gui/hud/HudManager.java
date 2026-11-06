@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.hud;
 
 import net.minecraft.client.Minecraft;
@@ -106,6 +105,7 @@ public final class HudManager {
    /** 编辑器里的全部元素：自定义实例在前，内置元素在后。 */
    public List<HudItem> items() {
       List<HudItem> list = new ArrayList<>(this.instances);
+      list.addAll(wtf.moonlight.script.ScriptManager.hudItems());
       list.addAll(BuiltinHuds.items(this));
       return list;
    }

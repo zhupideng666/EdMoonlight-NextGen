@@ -219,10 +219,6 @@ final class ArmorBreakerBurst {
 
    /** @param refresh ArmorBreakerCalib.POSITION / FLYING / NONE（NONE = 计划由 fixedAttr 生成，不发 C03） */
    void execute(Minecraft mc, LivingEntity target, int refresh) {
-      if (ProtocolUtil.isNewerThanOrEqual1_9()) {
-         // EdMoonlight-TODO: 1.9+ 的同 tick 多击需要按新冷却与伤害结算重新设计，不发送 1.8 Burst 序列。
-         return;
-      }
 
       java.util.List<ItemStack> inv = mc.player.getInventory().getNonEquipmentItems();
       ItemStack[] attrStack = new ItemStack[this.pathLen];
@@ -254,7 +250,7 @@ final class ArmorBreakerBurst {
 
          hold(mc, bonusStack[k]);
          if (k < this.pathLen - 1) {
-            PacketUtils.sendPacketNoEvent(ServerboundInteractPacket.createAttackPacket(target, mc.player.isShiftKeyDown()));
+            PacketUtils.sendPacketNoEvent(PacketUtils.attackPacket(target));
          }
       }
 

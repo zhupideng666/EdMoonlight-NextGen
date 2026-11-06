@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules.preview;
 import wtf.moonlight.util.render.RenderUtil;
 
@@ -7,7 +6,6 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 
 import wtf.moonlight.util.render.legacy.GlStateManager;
-// EdMoonlight-PORT: 1.8 import net.minecraft.client.renderer.texture.TextureMap
 import wtf.moonlight.util.render.legacy.GL11;
 import wtf.moonlight.gui.click.dropdown.DropdownGUI;
 

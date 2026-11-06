@@ -1,5 +1,6 @@
 // EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.movement;
+import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.InventoryUtil;
 import net.minecraft.world.InteractionHand;
 import wtf.moonlight.util.input.Keys;
@@ -95,6 +96,21 @@ public class Scaffold extends Module {
    private static final int STUCK_CHAIN_MAX = 8;
    /** 一次下落（落地前）最多靠定身放几块。 */
    private static final int STUCK_BUDGET = 16;
+   /**
+    * 向下自救：掉离搭路层、附近找不到能直接贴的面（fallSearch 只看脚下 3 层、只放一步），下面也没有近处的地面时，
+    * 定身后从够得着的实心方块开始一块接一块往下/往旁边接，接到脚下那一层为止。必然会被标记（悬空定身），
+    * 但每一块都过 Grim 的放置检查（FarPlace/PositionPlace/RotationPlace），setback 待处理时不放，尽量不吞方块。
+    */
+   private final BoolValue downRescue = new BoolValue("Down Rescue", true, this);
+   /** 脚下这么多格内有地面就不救（自己会落地，短落差不值得定身）。 */
+   private final SliderValue downMinFall = new SliderValue("Down Min Fall", 2.0F, 1.0F, 10.0F, 1.0F, this, this.downRescue::get);
+   /**
+    * Grim PositionPlace 预测 VL 的上限（默认 cancelVL=5，第 5 次起被标记的放置全被取消）。
+    * 一次向下自救需要的标记步数加上已有的 VL 超过它就不救，避免方块被吞。服务器 cancelVL 改过的话跟着改。
+    */
+   private final SliderValue downFlagLimit = new SliderValue("Down Flag Limit", 4.0F, 0.0F, 20.0F, 1.0F, this, this.downRescue::get);
+   /** 向下自救一条链最多放几块（≈ 冻结 tick 数）。 */
+   private static final int DOWN_CHAIN_MAX = 12;
    private final BoolValue blink = new BoolValue("Blink", false, this);
    private final SliderValue limitTick = new SliderValue("Limit Tick", 20.0F, 1.0F, 200.0F, 1.0F, this, this.blink::get);
    private final SliderValue minTellyTicks = new SliderValue("Min Telly Ticks", 1.0F, 1.0F, 5.0F, this, () -> this.mode.is("Telly"));
@@ -126,6 +142,8 @@ public class Scaffold extends Module {
       this,
       () -> !this.mode.is("Telly") || !this.smoothRotations.get()
    );
+   /** OnTick 下服务端转头 = 视角：玩家切到珍珠（数字键）右键时，Scaffold 让出一 tick 让珍珠按视角扔出去。 */
+   private final BoolValue pearlThrow = new BoolValue("Pearl Throw", true, this, () -> this.rotations.is("OnTick"));
    private final BoolValue applyGCD = new BoolValue("Rotation Apply GCD", false, this);
    private final SliderValue customYaw = new SliderValue("Custom Yaw", 180.0F, 0.0F, 180.0F, 1.0F, this, () -> this.rotations.is("Custom"));
    private final SliderValue minPitch = new SliderValue(
@@ -446,6 +464,7 @@ public class Scaffold extends Module {
       }
 
       this.rescuePending = false;
+      this.pearlPause = 0;
       this.bigVelocityTicks = 0;
 
       this.previousRotation = this.rotation = null;
@@ -469,6 +488,12 @@ public class Scaffold extends Module {
       this.data = null;
       // 上一 tick 排的右键在这之前的 runTick 里已经处理（或被吞掉）了，剩下的不再算自己的
       this.ownClicks = 0;
+      if (this.pearlPause > 0) {
+         // 刚扔完珍珠：这一 tick 不换回方块、不放块，避免同 tick C09-C08-C09；下一 tick 再切回来
+         this.pearlPause--;
+         this.placeNote = "pearl pause";
+         return;
+      }
       if (this.bigVelocityTicks > 0) {
          this.bigVelocityTicks--;
       }
@@ -615,21 +640,29 @@ public class Scaffold extends Module {
                || this.mode.is("Snap") && this.data != null && (mc.player.hasEffect(MobEffects.SPEED) || this.doesNotContainBlock(1))
                || !this.mode.is("Telly") && !this.mode.is("Snap");
             if (this.placeMode.is("Simulate")) {
-               mc.player.setPos(mc.player.getX() + mc.player.getDeltaMovement().x, mc.player.getY(), mc.player.getZ());
-               mc.player.setPos(mc.player.getX(), mc.player.getY() + mc.player.getDeltaMovement().y, mc.player.getZ());
-               mc.player.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ() + mc.player.getDeltaMovement().z);
+               // 1.8 posX/posY/posZ = ...: moves the position only, not the bounding box
+               mc.player.setPosRaw(mc.player.getX() + mc.player.getDeltaMovement().x, mc.player.getY() + mc.player.getDeltaMovement().y, mc.player.getZ() + mc.player.getDeltaMovement().z);
             }
 
             if (this.data == null) {
                this.placeNote = "no data";
             }
 
+            // 向下自救：上面的搜索都找不到可贴的面（已经掉离桥了），下面又没有近处的地面
+            if (this.data == null && this.tryDownRescue(true)) {
+               this.placeNote = "down rescue start";
+               if (this.placeMode.is("Simulate")) {
+                  mc.player.setPosRaw(mc.player.getX() - mc.player.getDeltaMovement().x, mc.player.getY() - mc.player.getDeltaMovement().y, mc.player.getZ() - mc.player.getDeltaMovement().z);
+               }
+
+               return;
+            }
+
             if (this.fallFix.get() && this.data == null) {
                // old.jar 这里 data 为 null 时 place() 空指针，跳过下面的还原，Simulate 下客户端位置被平白推前一个 motion
                if (this.placeMode.is("Simulate")) {
-                  mc.player.setPos(mc.player.getX() - mc.player.getDeltaMovement().x, mc.player.getY(), mc.player.getZ());
-                  mc.player.setPos(mc.player.getX(), mc.player.getY() - mc.player.getDeltaMovement().y, mc.player.getZ());
-                  mc.player.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ() - mc.player.getDeltaMovement().z);
+                  // 1.8 posX/posY/posZ = ...: moves the position only, not the bounding box
+                  mc.player.setPosRaw(mc.player.getX() - mc.player.getDeltaMovement().x, mc.player.getY() - mc.player.getDeltaMovement().y, mc.player.getZ() - mc.player.getDeltaMovement().z);
                }
 
                return;
@@ -647,9 +680,13 @@ public class Scaffold extends Module {
             }
 
             if (this.placeMode.is("Simulate")) {
-               mc.player.setPos(mc.player.getX() - mc.player.getDeltaMovement().x, mc.player.getY(), mc.player.getZ());
-               mc.player.setPos(mc.player.getX(), mc.player.getY() - mc.player.getDeltaMovement().y, mc.player.getZ());
-               mc.player.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ() - mc.player.getDeltaMovement().z);
+               // 1.8 posX/posY/posZ = ...: moves the position only, not the bounding box
+               mc.player.setPosRaw(mc.player.getX() - mc.player.getDeltaMovement().x, mc.player.getY() - mc.player.getDeltaMovement().y, mc.player.getZ() - mc.player.getDeltaMovement().z);
+            }
+
+            // 有可贴的面但正常放置接不住（日志里掉落时 OnTick 每 tick REJECTED：目标格和碰撞箱重叠），连续 2 tick 还在往下掉就向下自救
+            if (!this.rescuing && this.tryDownRescue(false)) {
+               this.placeNote = this.placeNote + " | down rescue start";
             }
          }
       }
@@ -1015,11 +1052,62 @@ public class Scaffold extends Module {
          return;
       }
 
+      if (this.tryPearlThrow()) {
+         event.setCancelled(true);
+         return;
+      }
+
       ItemStack held = mc.player.getMainHandItem();
       if (held != null && InventoryUtil.isBlock(held)) {
          event.setCancelled(true);
          this.placeNote = this.placeNote + " manual-rclick-blocked";
       }
+   }
+
+   /** 扔完珍珠后让出的 tick 数：这期间 onUpdate 不换回方块、不放块。 */
+   private int pearlPause;
+
+   /**
+    * OnTick 扔珍珠：玩家看到的手持槽（Spoof 下是 prevSlot，Silent/Switch 下是 currentItem）是珍珠时右键，
+    * 本 tick 发 C09(珍珠) → C08(-1 使用)，然后让出一 tick 再切回方块。OnTick 平时服务端转头 = 视角，
+    * 所以珍珠就按准星方向飞；自救/定身/Clutch 扔珍珠期间不让。
+    */
+   private boolean tryPearlThrow() {
+      if (!this.pearlThrow.get()
+         || !this.rotations.is("OnTick")
+         || this.mode.is("Telly") && this.smoothRotations.get()
+         || this.rescuing
+         || this.rescuePending
+         || Clutch.isWorking()
+         || mc.player.isUsingItem()) {
+         return false;
+      }
+
+      String switchMode = this.switchBlock.getValue();
+      int slot = switchMode.equals("Spoof") && SpoofSlotComponent.isSpoofing() ? SpoofSlotComponent.getSpoofedSlot() : mc.player.getInventory().getSelectedSlot();
+      ItemStack stack = mc.player.getInventory().getItem(slot);
+      if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof net.minecraft.world.item.EnderpearlItem)) {
+         return false;
+      }
+
+      int real = mc.player.getInventory().getSelectedSlot();
+      if (switchMode.equals("Silent")) {
+         // Silent 绕过了 PlayerControllerMP 的槽位记录（它以为服务端还是 currentItem），只能自己发
+         this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(slot));
+      } else {
+         // Spoof/Switch：走原版同步，记录跟着变成珍珠槽，下一 tick 切回方块时原版会补发 C09
+         mc.player.getInventory().setSelectedSlot(slot);
+         mc.gameMode.ensureHasSentCarriedItem();
+      }
+
+      // 1.8 C08(stack) + Item.useItemRightClick: 26.2 use-item packet, then the local item use (cooldown, stack shrink)
+      this.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
+      stack.use(mc.level, mc.player, InteractionHand.MAIN_HAND);
+      mc.player.getInventory().setSelectedSlot(real);
+      mc.rightClickDelay = 4;
+      this.pearlPause = 1;
+      this.placeNote = this.placeNote + " pearl thrown slot=" + slot;
+      return true;
    }
 
    @EventTarget
@@ -1331,6 +1419,213 @@ public class Scaffold extends Module {
       return best;
    }
 
+   /**
+    * 向下自救的路径搜索：从够得着的真实实心方块出发，一块接一块往下/往旁边接（每一步点前一块朝新格子那一面），
+    * 直到脚下那一层（碰撞箱底面下面一格、脚的投影范围内）有方块。返回最优路径的第一步，fallAim 设为它的瞄准点。
+    * 每一步按 Grim 的规则判（从服务端位置的眼睛）：FarPlace 超距 / RotationPlace 射线打不中的不走；
+    * PositionPlace（眼睛不在被点面外侧）在悬空时躲不掉——点底面要求眼睛在方块底面以下，脚下的格子永远不满足——
+    * 所以算作"代价"：Dijkstra 先让被标记的步数最少，再让方块数最少。
+    * Grim PositionPlace 的 VL 不衰减，到 5 以后标记的放置全被取消（吞方块），
+    * 所以整条路径的标记步数 + 本连接已有的估计 VL 不能超过 Down Flag Limit，超了就不救（不白扔方块）。
+    * 虚拟方块按整格算；路径上的格子不能和玩家/其他实体重叠（原版和服务端都会拒绝）。
+    * 每个 tick 冻结后重新搜一次：已经放下的方块成了真实方块，下一步自然从它开始。
+    */
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData downSearch() {
+      return this.downSearch(mc.player.getBoundingBox(), null, Math.max(0, this.downFlagLimit.getValue().intValue() - GrimPlaceComponent.positionVL()));
+   }
+
+   /**
+    * @param player 玩家碰撞箱（可以是预测的下一 tick 位置）
+    * @param feet   Grim 判定用的服务端脚下位置；null = 最近一次真实发出的位置
+    * @param budget 路径最多允许几步被 PositionPlace 标记
+    */
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData downSearch(AABB player, Vec3 feet, int budget) {
+      this.downFeet = feet;
+      try {
+         return this.downSearch0(player, budget);
+      } finally {
+         this.downFeet = null;
+      }
+   }
+
+   /** downSearch 判定时假设的服务端位置（null = 真实的最近位置）。 */
+   private Vec3 downFeet;
+   /** 最近一次 downSearch 成功时，路径里被标记的步数。 */
+   private int downFlagged;
+
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData downSearch0(AABB player, int budget) {
+      int goalY = Mth.floor(player.minY + 1.0E-4) - 1;
+      int gx0 = Mth.floor(player.minX + 1.0E-4);
+      int gx1 = Mth.floor(player.maxX - 1.0E-4);
+      int gz0 = Mth.floor(player.minZ + 1.0E-4);
+      int gz1 = Mth.floor(player.maxZ - 1.0E-4);
+      double fx = (player.minX + player.maxX) / 2.0;
+      double fz = (player.minZ + player.maxZ) / 2.0;
+      int cx = Mth.floor(fx);
+      int cz = Mth.floor(fz);
+      final int radius = 4;
+      int minY = goalY - 1;
+      int maxY = goalY + 6;
+      // 每个格子：到它的最优代价（标记步数 * FLAG_COST + 方块数）、上一块、方块数、标记步数
+      java.util.HashMap<BlockPos, int[]> best = new java.util.HashMap<>();
+      java.util.HashMap<BlockPos, BlockPos> parent = new java.util.HashMap<>();
+      java.util.PriorityQueue<Object[]> queue = new java.util.PriorityQueue<>(Comparator.comparingInt(o -> (Integer)o[1]));
+
+      // 第一步：贴着真实方块放的格子（一个格子取它最好的那个支撑面）
+      for (int y = minY; y <= maxY; y++) {
+         for (int x = cx - radius; x <= cx + radius; x++) {
+            for (int z = cz - radius; z <= cz + radius; z++) {
+               BlockPos cell = new BlockPos(x, y, z);
+               if (!this.downFree(cell, player)) {
+                  continue;
+               }
+
+               BlockPos bestSupport = null;
+               int bestFlag = 2;
+               for (Direction face : Direction.values()) {
+                  BlockPos support = cell.offset(face);
+                  if (!ScaffoldUtil.canBePlacedOn(support) || ScaffoldUtil.isContainer(support.getBlock())) {
+                     continue;
+                  }
+
+                  int v = this.downVerdict(support, face.getOpposite());
+                  if (v >= 0 && v < bestFlag) {
+                     bestFlag = v;
+                     bestSupport = support;
+                     if (v == 0) {
+                        break;
+                     }
+                  }
+               }
+
+               if (bestSupport != null && bestFlag <= budget) {
+                  int cost = bestFlag * FLAG_COST + 1;
+                  best.put(cell, new int[]{cost, 1, bestFlag});
+                  parent.put(cell, bestSupport);
+                  queue.add(new Object[]{cell, cost});
+               }
+            }
+         }
+      }
+
+      BlockPos goal = null;
+      int goalCost = Integer.MAX_VALUE;
+      double goalDist = Double.MAX_VALUE;
+      while (!queue.isEmpty()) {
+         Object[] top = queue.poll();
+         BlockPos cell = (BlockPos)top[0];
+         int cost = (Integer)top[1];
+         int[] state = best.get(cell);
+         if (cost != state[0]) {
+            continue; // 过期的队列项
+         }
+
+         if (cost > goalCost) {
+            break;
+         }
+
+         if (cell.getY() == goalY && cell.getX() >= gx0 && cell.getX() <= gx1 && cell.getZ() >= gz0 && cell.getZ() <= gz1) {
+            double ddx = cell.getX() + 0.5 - fx;
+            double ddz = cell.getZ() + 0.5 - fz;
+            double dist = ddx * ddx + ddz * ddz;
+            if (cost < goalCost || dist < goalDist) {
+               goal = cell;
+               goalCost = cost;
+               goalDist = dist;
+            }
+
+            continue;
+         }
+
+         if (state[1] >= DOWN_CHAIN_MAX) {
+            continue;
+         }
+
+         for (Direction face : Direction.values()) {
+            BlockPos next = cell.offset(face);
+            if (next.getY() < minY
+               || next.getY() > maxY
+               || Math.abs(next.getX() - cx) > radius
+               || Math.abs(next.getZ() - cz) > radius
+               || !this.downFree(next, player)) {
+               continue;
+            }
+
+            int v = this.downVerdict(cell, face);
+            if (v < 0 || state[2] + v > budget) {
+               continue;
+            }
+
+            int nextCost = cost + v * FLAG_COST + 1;
+            int[] old = best.get(next);
+            if (old != null && old[0] <= nextCost) {
+               continue;
+            }
+
+            best.put(next, new int[]{nextCost, state[1] + 1, state[2] + v});
+            parent.put(next, cell);
+            queue.add(new Object[]{next, nextCost});
+         }
+      }
+
+      if (goal == null) {
+         return null;
+      }
+
+      BlockPos first = goal;
+      while (best.get(first)[1] > 1) {
+         first = parent.get(first);
+      }
+
+      int[] g = best.get(goal);
+      this.downFlagged = g[2];
+      this.downPlan = "path " + g[1] + " blocks, " + g[2] + " flagged, vl~" + GrimPlaceComponent.positionVL();
+
+      BlockPos support = parent.get(first);
+      for (Direction face : Direction.values()) {
+         if (support.offset(face).equals(first)) {
+            this.fallAim = this.downAim(support, face);
+            return new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(support, face);
+         }
+      }
+
+      return null;
+   }
+
+   /** 这个格子能放方块：可替换（空气/水/草…）、不与玩家碰撞箱重叠、没有别的实体挡着。 */
+   private boolean downFree(BlockPos cell, AABB player) {
+      if (!mc.level.getBlockState(cell).canBeReplaced()) {
+         return false;
+      }
+
+      AABB box = new AABB(cell);
+      return !player.intersects(box) && mc.level.isUnobstructed(null, net.minecraft.world.phys.shapes.Shapes.create(box));
+   }
+
+   /** 点 support 的 clicked 面（被点方块按整格）：-1 不能放 / 0 干净 / 1 只会被 PositionPlace 标记。 */
+   private int downVerdict(BlockPos support, Direction clicked) {
+      AABB box = new AABB(support);
+      Vec3 aim = this.downAim(support, clicked);
+      Vec3 f = this.downFeet;
+      return f == null
+         ? GrimPlaceComponent.placeVerdict(support, clicked, box, aim)
+         : GrimPlaceComponent.placeVerdictAt(f.x, f.y, f.z, support, clicked, box, aim);
+   }
+
+   /** 被标记一步的代价：远大于路径长度，先保证标记最少。 */
+   private static final int FLAG_COST = 1000;
+   /** 最近一次 downSearch 选中路径的摘要（写进 trace）。 */
+   private String downPlan = "";
+
+   /** 被点面中心往方块里收 0.1（与 fallSearch 一样，射线不会擦边）。 */
+   private Vec3 downAim(BlockPos support, Direction clicked) {
+      return new Vec3(
+         support.getX() + 0.5 + clicked.getStepX() * 0.4,
+         support.getY() + 0.5 + clicked.getStepY() * 0.4,
+         support.getZ() + 0.5 + clicked.getStepZ() * 0.4
+      );
+   }
+
    private int stuckBudget = STUCK_BUDGET;
    /** Flux bigVelocityTick：收到大击退后的剩余 tick 数（落地且 ≤30 时清零）。 */
    private int bigVelocityTicks;
@@ -1492,7 +1787,7 @@ public class Scaffold extends Module {
     * 一次最多 STUCK_CHAIN_MAX 块、一次下落最多 STUCK_BUDGET 块。
     */
    private boolean startRescue() {
-      wtf.moonlight.module.impl.movement.Scaffold.PlaceData first = this.fallSearch();
+      wtf.moonlight.module.impl.movement.Scaffold.PlaceData first = this.rescueTarget();
       if (first == null) {
          return false;
       }
@@ -1524,6 +1819,17 @@ public class Scaffold extends Module {
 
    @EventTarget
    public void onRescueTick(TickEvent event) {
+      if (!this.rescuing && this.legalLimitDue()) {
+         // 定在合法放置的极限：这一 tick 再动一下，路径就只剩会被 PositionPlace 标记的了
+         this.rescueDown = true;
+         this.rescuing = true;
+         this.rescuePending = false;
+         this.rescueBlocks = 0;
+         this.downArmTicks = 0;
+         this.rescueNote = this.rescueNote + " down legal-limit (" + this.downPlan + ")";
+         wtf.moonlight.Client.LOGGER.info("[ScaffoldDown] legal-limit freeze {} at {}", this.downPlan, mc.player.getBoundingBox().minY);
+      }
+
       if (!this.rescuing) {
          return;
       }
@@ -1543,9 +1849,24 @@ public class Scaffold extends Module {
          return;
       }
 
-      if (this.rescueBlocks >= STUCK_CHAIN_MAX || this.stuckBudget <= 0) {
+      if (this.rescueBlocks >= (this.rescueDown ? DOWN_CHAIN_MAX : STUCK_CHAIN_MAX) || this.stuckBudget <= 0) {
          this.finishRescue("cap");
          return;
+      }
+
+      if (this.rescueDown) {
+         // setback 还没处理完时 Grim 一律取消放置（吞方块），等它拉回去再说
+         if (GrimPlaceComponent.setbackPending()) {
+            this.finishRescue("setback");
+            return;
+         }
+
+         // 冻结时不走 onUpdate 的换槽，手上的方块用完了就别再点
+         ItemStack held = mc.player.getMainHandItem();
+         if (held == null || held.getCount() <= 0 || !InventoryUtil.isBlock(held)) {
+            this.finishRescue("no blocks");
+            return;
+         }
       }
 
       this.canPlace = true;
@@ -1558,7 +1879,7 @@ public class Scaffold extends Module {
 
       if (!placedOk) {
          this.rescuePending = false;
-         wtf.moonlight.module.impl.movement.Scaffold.PlaceData next = this.fallSearch();
+         wtf.moonlight.module.impl.movement.Scaffold.PlaceData next = this.rescueTarget();
          if (next == null) {
             this.finishRescue("no target");
             return;
@@ -1604,7 +1925,172 @@ public class Scaffold extends Module {
       playerStuckTicks = 0;
       this.rescuing = false;
       this.rescuePending = false;
-      this.rescueNote = this.rescueNote + " end(" + reason + ", " + this.rescueBlocks + ")";
+      this.rescueNote = this.rescueNote + " end(" + reason + ", " + this.rescueBlocks + (this.rescueDown ? ", down" : "") + ")";
+      this.rescueDown = false;
+   }
+
+   /** 当前这条自救链用哪种搜索：向下自救按路径找，Stuck 维持原来的 fallSearch。 */
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData rescueTarget() {
+      return this.rescueDown ? this.downSearch() : this.fallSearch();
+   }
+
+   /** 这条自救链是向下自救（{@link #downRescue}）触发的。 */
+   private boolean rescueDown;
+
+   /**
+    * 合法极限定身：runTick 开头（玩家这一 tick 还没动）判断。现在从服务端位置还有一条 0 标记的路径能接到脚下，
+    * 但按当前速度再动一 tick 之后就没有了（只能靠被 PositionPlace 标记的放置）→ 现在就定住，先用合法放置接住。
+    * 现在就已经没有 0 标记路径的话这里不管，交给后面的 needsDownRescue（会叠 VL 的放置）。
+    */
+   private boolean legalLimitDue() {
+      if (!this.downRescue.get()
+         || !this.isEnabled()
+         || mc.player == null
+         || mc.level == null
+         || mc.player.onGround()
+         || mc.player.getDeltaMovement().y >= 0.0
+         || this.stuckBudget <= 0
+         || mc.player.getAbilities().flying
+         || mc.player.isPassenger()
+         || mc.player.isInWater()
+         || mc.player.isInLava()
+         || mc.player.onClimbable()
+         || GrimPlaceComponent.setbackPending()
+         || ScaffoldUtil.getBlockSlot() == -1) {
+         return false;
+      }
+
+      ItemStack held = mc.player.getMainHandItem();
+      if (held == null || held.getCount() <= 0 || !InventoryUtil.isBlock(held)) {
+         return false;
+      }
+
+      AABB bb = mc.player.getBoundingBox();
+      // 下一 tick 自己就落地/被接住，或者落差很小，不救
+      if (this.landsWithin(1)) {
+         return false;
+      }
+
+      double depth = this.downMinFall.getValue().doubleValue();
+      AABB below = new AABB(bb.minX, bb.minY - depth, bb.minZ, bb.maxX, bb.minY, bb.maxZ);
+      if (!wtf.moonlight.util.player.WorldUtil.getCollidingBoundingBoxes(mc.level, mc.player, below).isEmpty() || mc.level.containsAnyLiquid(below)) {
+         return false;
+      }
+
+      // 现在定住：服务端位置 = 最近一个 C06，有 0 标记路径吗
+      if (this.downSearch(bb, null, 0) == null) {
+         return false;
+      }
+
+      String plan = this.downPlan;
+      // 再动一 tick：位置 = 碰撞后的碰撞箱，这一 tick 的 C06 会把服务端位置带到那里
+      AABB next = this.nextTickBox();
+      Vec3 nextFeet = new Vec3((next.minX + next.maxX) / 2.0, next.minY, (next.minZ + next.maxZ) / 2.0);
+      if (this.downSearch(next, nextFeet, 0) != null) {
+         return false;
+      }
+
+      this.downPlan = plan;
+      return true;
+   }
+
+   /** 照原版 moveEntity 的 Y→X→Z 碰撞裁剪，推这一 tick 的移动后的碰撞箱。 */
+   private AABB nextTickBox() {
+      AABB bb = mc.player.getBoundingBox();
+      double dx = mc.player.getDeltaMovement().x;
+      double dy = mc.player.getDeltaMovement().y;
+      double dz = mc.player.getDeltaMovement().z;
+      java.util.List<net.minecraft.world.phys.shapes.VoxelShape> boxes = new java.util.ArrayList<>();
+      for (AABB box : wtf.moonlight.util.player.WorldUtil.getCollidingBoundingBoxes(mc.level, mc.player, bb.expandTowards(dx, dy, dz))) {
+         boxes.add(net.minecraft.world.phys.shapes.Shapes.create(box));
+      }
+
+      dy = net.minecraft.world.phys.shapes.Shapes.collide(Direction.Axis.Y, bb, boxes, dy);
+      bb = bb.move(0.0, dy, 0.0);
+      dx = net.minecraft.world.phys.shapes.Shapes.collide(Direction.Axis.X, bb, boxes, dx);
+      bb = bb.move(dx, 0.0, 0.0);
+      dz = net.minecraft.world.phys.shapes.Shapes.collide(Direction.Axis.Z, bb, boxes, dz);
+      return bb.move(0.0, 0.0, dz);
+   }
+
+   /** 连续多少 tick 满足向下自救条件（有可贴面时要连续 2 tick 正常放置都没接住才救）。 */
+   private int downArmTicks;
+
+   private boolean tryDownRescue(boolean noData) {
+      if (!this.downRescue.get() || this.rescuing) {
+         return false;
+      }
+
+      if (!this.needsDownRescue()) {
+         this.downArmTicks = 0;
+         return false;
+      }
+
+      this.downArmTicks++;
+      if (!noData && this.downArmTicks < 2) {
+         return false;
+      }
+
+      return this.startDownRescue();
+   }
+
+   /**
+    * 只确认有路径、进入自救状态，这一 tick 不放：第一块在下一 tick 开头的 onRescueTick 里放，紧跟对准它的 C05。
+    * 之前触发 tick 就放，OnTick/Grim 转头模式下这一 tick 的 C06 是视角（onRotationUpdate 不转），post-flying 打不中。
+    */
+   private boolean startDownRescue() {
+      if (this.downSearch() == null) {
+         return false;
+      }
+
+      this.rescueDown = true;
+      this.rescuing = true;
+      this.rescuePending = false;
+      this.rescueBlocks = 0;
+      this.downArmTicks = 0;
+      this.rescueNote = this.rescueNote + " down start (" + this.downPlan + ")";
+      wtf.moonlight.Client.LOGGER.info("[ScaffoldDown] start {} at {}", this.downPlan, mc.player.getBoundingBox().minY);
+      return true;
+   }
+
+   /**
+    * 要不要向下自救：在往下掉、已经低于起跳那一层、手上有方块、setback 不在处理中，
+    * 且脚下 Down Min Fall 格内没有地面/水（短落差自己落地就行，不值得悬空定身）。
+    */
+   private boolean needsDownRescue() {
+      if (mc.player.onGround()
+         || mc.player.getDeltaMovement().y >= -0.1
+         || this.stuckBudget <= 0
+         || mc.player.getAbilities().flying
+         || mc.player.isPassenger()
+         || mc.player.isInWater()
+         || mc.player.isInLava()
+         || mc.player.onClimbable()
+         || GrimPlaceComponent.setbackPending()) {
+         return false;
+      }
+
+      AABB bb = mc.player.getBoundingBox();
+      if (bb.minY >= this.onGroundY - 0.2) {
+         return false;
+      }
+
+      ItemStack held = mc.player.getMainHandItem();
+      if (held == null || held.getCount() <= 0 || !InventoryUtil.isBlock(held)) {
+         return false;
+      }
+
+      if (this.landsWithin(2)) {
+         return false;
+      }
+
+      double depth = this.downMinFall.getValue().doubleValue();
+      AABB below = new AABB(bb.minX, bb.minY - depth, bb.minZ, bb.maxX, bb.minY, bb.maxZ);
+      if (!wtf.moonlight.util.player.WorldUtil.getCollidingBoundingBoxes(mc.level, mc.player, below).isEmpty() || mc.level.containsAnyLiquid(below)) {
+         return false;
+      }
+
+      return true;
    }
 
    /** 解冻后会不会落在方块上：碰撞箱底面往下一格（脚所在格的下一层）有任何碰撞箱。只看中心那一格会漏掉站在边角的情况。 */

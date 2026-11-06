@@ -3,14 +3,19 @@ package wtf.moonlight.script;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.I18n;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
-import net.minecraft.potion.Potion;
-import net.minecraft.potion.PotionEffect;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
-import org.lwjglx.input.Keyboard;
+import wtf.moonlight.util.input.Keyboard;
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.notification.Notification;
 import wtf.moonlight.gui.notification.NotificationManager;
@@ -27,17 +32,17 @@ public final class HudStyleData {
       return ScriptInventoryLib.stack(s);
    }
 
-   private static LuaTable player(EntityPlayer p) {
+   private static LuaTable player(Player p) {
       LuaTable t = new LuaTable();
-      t.set("name", p.getName());
-      t.set("display", p.getDisplayName().getFormattedText());
+      t.set("name", p.getPlainTextName());
+      t.set("display", Legacy18.formatted(p.getDisplayName()));
       t.set("health", LuaValue.valueOf(p.getHealth()));
       t.set("maxHealth", LuaValue.valueOf(p.getMaxHealth()));
       t.set("absorption", LuaValue.valueOf(p.getAbsorptionAmount()));
       t.set("hurtTime", LuaValue.valueOf(p.hurtTime));
-      t.set("armor", LuaValue.valueOf(p.getTotalArmorValue()));
-      t.set("distance", LuaValue.valueOf(mc.thePlayer == null ? 0.0 : mc.thePlayer.getDistanceToEntity(p)));
-      t.set("held", p.getHeldItem() == null ? LuaValue.NIL : ScriptInventoryLib.stack(p.getHeldItem()));
+      t.set("armor", LuaValue.valueOf(p.getArmorValue()));
+      t.set("distance", LuaValue.valueOf(mc.player == null ? 0.0 : mc.player.distanceTo(p)));
+      t.set("held", ScriptInventoryLib.stack(p.getMainHandItem()));
       t.set("friend", LuaValue.valueOf(Client.INSTANCE.getFriendManager().isFriend(p)));
       t.set("raw", Lua.of(p));
       return t;
@@ -64,10 +69,10 @@ public final class HudStyleData {
 
    /** playerlist：players = 附近的玩家（近的在前）。 */
    public static void playerlist(LuaTable ctx) {
-      List<EntityPlayer> ps = mc.theWorld == null ? new ArrayList<>() : new ArrayList<>(mc.theWorld.playerEntities);
-      ps.remove(mc.thePlayer);
-      if (mc.thePlayer != null) {
-         ps.sort((a, b) -> Float.compare(mc.thePlayer.getDistanceToEntity(a), mc.thePlayer.getDistanceToEntity(b)));
+      List<Player> ps = mc.level == null ? new ArrayList<>() : new ArrayList<>(mc.level.players());
+      ps.remove(mc.player);
+      if (mc.player != null) {
+         ps.sort((a, b) -> Float.compare(mc.player.distanceTo(a), mc.player.distanceTo(b)));
       }
 
       LuaTable list = new LuaTable();
@@ -79,10 +84,10 @@ public final class HudStyleData {
    }
 
    /** targethud：targets = 正在显示的目标 {..., anim 0..1}（第一个是主目标），target = 第一个或 nil。 */
-   public static void targethud(LuaTable ctx, java.util.Map<EntityPlayer, ? extends wtf.moonlight.util.render.animations.advanced.Animation> map) {
+   public static void targethud(LuaTable ctx, java.util.Map<Player, ? extends wtf.moonlight.util.render.animations.advanced.Animation> map) {
       LuaTable list = new LuaTable();
       int i = 1;
-      for (java.util.Map.Entry<EntityPlayer, ? extends wtf.moonlight.util.render.animations.advanced.Animation> en : map.entrySet()) {
+      for (java.util.Map.Entry<Player, ? extends wtf.moonlight.util.render.animations.advanced.Animation> en : map.entrySet()) {
          float a = (float)en.getValue().getOutput();
          if (a > 0.01F) {
             LuaTable t = player(en.getKey());
@@ -98,18 +103,20 @@ public final class HudStyleData {
    /** potion：effects = {name, level, duration (tick), time ("1:23"), id, good}。 */
    public static void potion(LuaTable ctx) {
       LuaTable list = new LuaTable();
-      if (mc.thePlayer != null) {
+      if (mc.player != null) {
          int i = 1;
-         for (PotionEffect e : new ArrayList<>(mc.thePlayer.getActivePotionEffects())) {
-            Potion p = Potion.potionTypes[e.getPotionID()];
+         float tickrate = mc.level == null ? 20.0F : mc.level.tickRateManager().tickrate();
+         for (MobEffectInstance e : new ArrayList<>(mc.player.getActiveEffects())) {
+            MobEffect p = e.getEffect().value();
             LuaTable t = new LuaTable();
-            t.set("name", I18n.format(e.getEffectName()));
+            t.set("name", p.getDisplayName().getString());
             t.set("level", e.getAmplifier() + 1);
             t.set("duration", e.getDuration());
-            t.set("time", Potion.getDurationString(e));
-            t.set("id", e.getPotionID());
-            t.set("good", LuaValue.valueOf(p != null && !p.isBadEffect()));
-            t.set("color", LuaValue.valueOf(p == null ? -1 : 0xFF000000 | p.getLiquidColor()));
+            t.set("time", MobEffectUtil.formatDuration(e, 1.0F, tickrate).getString());
+            // id：1.8 的药水编号（1 速度 ... 23 饱和；26.2 新加的效果接着往后编）
+            t.set("id", Legacy18.potionId(e.getEffect()));
+            t.set("good", LuaValue.valueOf(p.isBeneficial()));
+            t.set("color", LuaValue.valueOf(0xFF000000 | p.getColor()));
             list.set(i++, t);
          }
       }
@@ -120,13 +127,13 @@ public final class HudStyleData {
    /** armor：armor[1..4] = 头盔 .. 靴子（空为 nil），held = 手持物品。 */
    public static void armor(LuaTable ctx) {
       LuaTable list = new LuaTable();
-      if (mc.thePlayer != null) {
-         ItemStack[] inv = mc.thePlayer.inventory.armorInventory;
+      if (mc.player != null) {
+         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
          for (int i = 0; i < 4; i++) {
-            list.set(i + 1, ScriptInventoryLib.stack(inv[3 - i]));
+            list.set(i + 1, ScriptInventoryLib.stack(mc.player.getItemBySlot(slots[i])));
          }
 
-         ctx.rawset("held", ScriptInventoryLib.stack(mc.thePlayer.getHeldItem()));
+         ctx.rawset("held", ScriptInventoryLib.stack(mc.player.getMainHandItem()));
       }
 
       ctx.rawset("armor", list);
@@ -185,7 +192,7 @@ public final class HudStyleData {
          }
       }
 
-      mods.sort((a, b) -> Integer.compare(mc.fontRendererObj.getStringWidth(b.getName() + b.getTag()), mc.fontRendererObj.getStringWidth(a.getName() + a.getTag())));
+      mods.sort((a, b) -> Integer.compare(mc.font.width(b.getName() + b.getTag()), mc.font.width(a.getName() + a.getTag())));
       LuaTable list = new LuaTable();
       for (int i = 0; i < mods.size(); i++) {
          Module m = mods.get(i);
@@ -207,22 +214,26 @@ public final class HudStyleData {
    }
 
    /** scoreboard：title、lines（从上到下，已带队伍前后缀和 § 颜色）。 */
-   public static void scoreboard(LuaTable ctx, net.minecraft.scoreboard.ScoreObjective obj) {
-      net.minecraft.scoreboard.Scoreboard sb = obj.getScoreboard();
-      List<net.minecraft.scoreboard.Score> scores = new ArrayList<>(sb.getSortedScores(obj));
+   public static void scoreboard(LuaTable ctx, Objective obj) {
+      Scoreboard sb = obj.getScoreboard();
+      // 原版侧边栏的顺序：分数从大到小，同分按名字；隐藏的分数（1.8 的 "#" 开头）不显示
+      List<PlayerScoreEntry> scores = new ArrayList<>(sb.listPlayerScores(obj));
+      scores.removeIf(PlayerScoreEntry::isHidden);
+      scores.sort(java.util.Comparator.comparingInt(PlayerScoreEntry::value).reversed().thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER));
       LuaTable lines = new LuaTable();
       int n = 1;
-      for (int i = scores.size() - 1; i >= 0 && n <= 15; i--) {
-         net.minecraft.scoreboard.Score s = scores.get(i);
-         if (s.getPlayerName() != null && !s.getPlayerName().startsWith("#")) {
-            LuaTable l = new LuaTable();
-            l.set("text", net.minecraft.scoreboard.ScorePlayerTeam.formatPlayerName(sb.getPlayersTeam(s.getPlayerName()), s.getPlayerName()));
-            l.set("score", s.getScorePoints());
-            lines.set(n++, l);
+      for (PlayerScoreEntry s : scores) {
+         if (n > 15) {
+            break;
          }
+
+         LuaTable l = new LuaTable();
+         l.set("text", Legacy18.formatted(PlayerTeam.formatNameForTeam(sb.getPlayersTeam(s.owner()), s.ownerName())));
+         l.set("score", s.value());
+         lines.set(n++, l);
       }
 
-      ctx.rawset("title", LuaValue.valueOf(obj.getDisplayName()));
+      ctx.rawset("title", LuaValue.valueOf(Legacy18.formatted(obj.getDisplayName())));
       ctx.rawset("lines", lines);
    }
 }

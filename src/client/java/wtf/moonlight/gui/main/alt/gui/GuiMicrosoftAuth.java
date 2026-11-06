@@ -89,6 +89,7 @@ public class GuiMicrosoftAuth extends LegacyScreen {
                   );
                   SessionManager.setSession(session);
                   this.mc
+                     .gui
                      .setScreen(
                         new GuiAccountManager(this.previousScreen, new Notification(String.format("§aSuccessful login! (%s)§r", session.getName()), 5000L))
                      );

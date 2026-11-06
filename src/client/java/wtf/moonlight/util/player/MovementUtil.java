@@ -336,16 +336,17 @@ public class MovementUtil implements InstanceAccess {
    }
 
    public static double[] moveFlying(float strafe, float forward, boolean onGround, float yaw, boolean sprinting) {
-      float friction;
+      float friction = 0.02F;
+      // 1.8 EntityLivingBase.getAIMoveSpeed = movement speed attribute
       float playerWalkSpeed = (float)mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED);
       if (onGround) {
-         BlockPos below = BlockPos.containing(mc.player.getX(), mc.player.getBoundingBox().minY - 1, mc.player.getZ());
-         float blockFriction = mc.level.getBlockState(below).getBlock().getFriction();
-         friction = playerWalkSpeed * (0.21600002F / (blockFriction * blockFriction * blockFriction));
-      } else {
-         friction = 0.02F;
+         friction = playerWalkSpeed / 2.0F * 0.9999998F;
       }
-      if (sprinting) friction = (float)(friction + (onGround ? playerWalkSpeed * 0.21600002F : 0.02F) * 0.3);
+
+      if (sprinting) {
+         friction = (float)(friction + (onGround ? playerWalkSpeed / 2.0F : 0.02F) * 0.3);
+      }
+
       float f = strafe * strafe + forward * forward;
       if (f >= 1.0E-4F) {
          f = Mth.sqrt(f);

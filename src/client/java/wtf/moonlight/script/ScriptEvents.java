@@ -5,10 +5,9 @@ import com.cubk.impl.Cancellable;
 import com.cubk.impl.Event;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.play.server.S02PacketChat;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
-import org.lwjglx.input.Mouse;
+import wtf.moonlight.util.input.Mouse;
 import wtf.moonlight.events.misc.KeyPressEvent;
 import wtf.moonlight.events.misc.SendMessageEvent;
 import wtf.moonlight.events.misc.TickEvent;
@@ -92,7 +91,8 @@ final class ScriptEvents {
          this.manager.state.save();
       }
 
-      String screen = mc.currentScreen == null ? null : mc.currentScreen.getClass().getSimpleName();
+      // 1.8 脚本按 1.8 的界面类名判断（"GuiChat"、"GuiInventory"...）
+      String screen = mc.gui.screen() == null ? null : ScreenNames.name(mc.gui.screen());
       if (!java.util.Objects.equals(screen, this.lastScreen)) {
          String old = this.lastScreen;
          this.lastScreen = screen;
@@ -106,7 +106,7 @@ final class ScriptEvents {
          }
       }
 
-      if (this.ticks % 800 == 0 && mc.theWorld != null) {
+      if (this.ticks % 800 == 0 && mc.level != null) {
          wtf.moonlight.script.raven.Raven.Access.resetCache(true);
       }
 
@@ -132,10 +132,10 @@ final class ScriptEvents {
       this.simple(e.isPre() ? "preMotion" : "postMotion", e);
       if (e.isPost()) {
          RavenRuntime.fire0("onPostMotion");
-      } else if (RavenRuntime.any("onPreMotion") && mc.thePlayer != null) {
+      } else if (RavenRuntime.any("onPreMotion") && mc.player != null) {
          wtf.moonlight.script.raven.Raven.PlayerState st = new wtf.moonlight.script.raven.Raven.PlayerState(
             e.getX(), e.getY(), e.getZ(), e.getYaw(), e.getPitch(), e.isOnGround(),
-            e.sprinting != null ? e.sprinting : mc.thePlayer.isSprinting(), e.sneaking != null ? e.sneaking : mc.thePlayer.isSneaking()
+            e.sprinting != null ? e.sprinting : mc.player.isSprinting(), e.sneaking != null ? e.sneaking : mc.player.isShiftKeyDown()
          );
          boolean sprint = st.isSprinting;
          boolean sneak = st.isSneaking;
@@ -197,7 +197,7 @@ final class ScriptEvents {
          e.setCancelled(true);
       }
 
-      if (!RavenRuntime.fire("onAttackEntity", () -> LuaValue.varargsOf(RavenRuntime.wrap(e.getTargetEntity()), RavenRuntime.wrap(mc.thePlayer)))) {
+      if (!RavenRuntime.fire("onAttackEntity", () -> LuaValue.varargsOf(RavenRuntime.wrap(e.getTargetEntity()), RavenRuntime.wrap(mc.player)))) {
          e.setCancelled(true);
       }
    }
@@ -227,9 +227,10 @@ final class ScriptEvents {
    @EventTarget
    public void onPacket(PacketEvent e) {
       boolean in = e.getState() == PacketEvent.State.INCOMING;
-      if (in && e.getPacket() instanceof S02PacketChat chat && chat.getChatComponent() != null) {
+      net.minecraft.network.chat.Component chat = in ? Legacy18.chatComponent(e.getPacket()) : null;
+      if (chat != null) {
          if (!this.fire("chat", () -> LuaValue.varargsOf(
-            LuaValue.valueOf(chat.getChatComponent().getUnformattedText()), LuaValue.valueOf(chat.getChatComponent().getFormattedText()), Lua.of(e)
+            LuaValue.valueOf(Legacy18.plain(chat)), LuaValue.valueOf(Legacy18.formatted(chat)), Lua.of(e)
          ))) {
             e.setCancelled(true);
          }
@@ -257,13 +258,15 @@ final class ScriptEvents {
 
    @EventTarget
    public void onKey(KeyPressEvent e) {
-      if (!this.fire("key", () -> LuaValue.varargsOf(LuaValue.valueOf(e.getKey()), Lua.of(e)))) {
+      // 脚本拿到的是 1.8 LWJGL 键码（和 input.keyCode("R") 一样）
+      int key = Legacy18.toLwjgl(e.getKey());
+      if (!this.fire("key", () -> LuaValue.varargsOf(LuaValue.valueOf(key), Lua.of(e)))) {
          e.setCancelled(true);
       }
 
       if (RavenRuntime.any("onKeyPress")) {
-         char c = org.lwjglx.input.Keyboard.getEventCharacter();
-         if (!RavenRuntime.fire("onKeyPress", () -> LuaValue.varargsOf(LuaValue.valueOf(String.valueOf(c)), LuaValue.valueOf(e.getKey())))) {
+         char c = Legacy18.keyChar(e.getKey());
+         if (!RavenRuntime.fire("onKeyPress", () -> LuaValue.varargsOf(LuaValue.valueOf(String.valueOf(c)), LuaValue.valueOf(key)))) {
             e.setCancelled(true);
          }
       }
@@ -283,7 +286,7 @@ final class ScriptEvents {
          s.scheduler.run();
       }
 
-      if (mc.currentScreen == null) {
+      if (mc.gui.screen() == null) {
          for (int b = 0; b < 3; b++) {
             boolean down = Mouse.isButtonDown(b);
             if (down != this.mouse[b]) {
@@ -294,7 +297,7 @@ final class ScriptEvents {
          }
       }
 
-      if (mc.gameSettings.showDebugInfo) {
+      if (mc.getDebugOverlay().showDebugScreen()) {
          return;
       }
 

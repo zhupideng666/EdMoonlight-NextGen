@@ -1,7 +1,4 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.widget.impl;
-
-
 
 import java.awt.Color;
 import wtf.moonlight.util.input.Keyboard;
@@ -14,6 +11,10 @@ import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RoundedUtil;
 
 public class KeyBindWidget extends Widget {
+   private wtf.moonlight.module.impl.display.KeyBindHud hud() {
+      return INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.KeyBindHud.class);
+   }
+
    public KeyBindWidget() {
       super("Key Bind");
       this.x = 0.0F;
@@ -22,14 +23,23 @@ public class KeyBindWidget extends Widget {
 
    @Override
    public void onShader(Shader2DEvent event) {
-      if (this.setting.keyBindMode.is("Type 1")) {
+      if (wtf.moonlight.script.HudStyles.active("keybind")) {
+         return;
+      }
+
+      if (this.hud().mode.is("Type 1")) {
          RoundedUtil.drawRound(this.renderX, this.renderY, this.width, this.height, 4.0F, new Color(this.setting.bgColor(), true));
       }
    }
 
    @Override
    public void render() {
-      if (this.setting.keyBindMode.is("Type 1")) {
+      // Lua 脚本样式（hud.style("keybind", ...)）
+      if (wtf.moonlight.script.HudStyles.drawWidget("keybind", this, wtf.moonlight.script.HudStyleData::keybind)) {
+         return;
+      }
+
+      if (this.hud().mode.is("Type 1")) {
          float posX = this.renderX;
          float posY = this.renderY;
          float fontSize = 13.0F;
@@ -82,6 +92,6 @@ public class KeyBindWidget extends Widget {
 
    @Override
    public boolean shouldRender() {
-      return this.setting.isEnabled() && this.setting.elements.isEnabled("Key Bind");
+      return this.hud().isEnabled();
    }
 }

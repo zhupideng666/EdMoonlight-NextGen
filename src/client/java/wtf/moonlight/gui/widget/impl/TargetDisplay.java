@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.widget.impl;
 import wtf.moonlight.util.player.InventoryUtil;
 
@@ -209,6 +208,16 @@ class TargetDisplay implements InstanceAccess {
          return;
       }
 
+      if (SouthsideTargets.is(var1)) {
+         SouthsideTargets.render(this.x, this.y, this.target, getRhythmProgress(this.animation), this.shader);
+         return;
+      }
+
+      if (OnyxNavenTargets.is(var1)) {
+         OnyxNavenTargets.render(var1, this.x, this.y, this.target, getRhythmProgress(this.animation), this.shader, this.setting);
+         return;
+      }
+
       switch (var1) {
          case "Duel":
          case "Armor":
@@ -236,7 +245,7 @@ class TargetDisplay implements InstanceAccess {
                   );
                GlStateManager.popMatrix();
                float healthWidth = this.width - 54.0F;
-               this.target.healthAnimation.animate(healthWidth * Mth.clamp(this.target.getHealth() / this.target.getMaxHealth(), 0.0F, 1.0F), 30);
+               this.target.ed().healthAnimation().animate(healthWidth * Mth.clamp(this.target.getHealth() / this.target.getMaxHealth(), 0.0F, 1.0F), 30);
                RoundedUtil.drawRound(
                   this.x + 48.0F,
                   this.y + 42.0F,
@@ -248,7 +257,7 @@ class TargetDisplay implements InstanceAccess {
                RoundedUtil.drawRound(
                   this.x + 48.0F,
                   this.y + 42.0F,
-                  this.target.healthAnimation.getOutput(),
+                  this.target.ed().healthAnimation().getOutput(),
                   7.0F,
                   0.0F,
                   ColorUtil.applyOpacity(new Color(this.setting.color(1)), (float)(1.0 * this.animation.getOutput()))
@@ -264,7 +273,7 @@ class TargetDisplay implements InstanceAccess {
                float switchFactor2 = this.switchFactor();
                float contentAlpha2 = this.contentAlpha();
                this.target
-                  .healthAnimation
+                  .ed().healthAnimation()
                   .animate(
                      (this.width - 46.5F) * Mth.clamp(this.target.getHealth() / this.target.getMaxHealth(), 0.0F, 1.0F) * switchFactor2, 30
                   );
@@ -301,7 +310,7 @@ class TargetDisplay implements InstanceAccess {
                RoundedUtil.drawGradientHorizontal(
                   this.x + 15.0F + 26.5F,
                   this.y + 26.5F,
-                  this.target.healthAnimation.getOutput(),
+                  this.target.ed().healthAnimation().getOutput(),
                   3.8F,
                   2.0F,
                   ColorUtil.applyOpacity(new Color(this.setting.color(0)), contentAlpha2),
@@ -406,13 +415,13 @@ class TargetDisplay implements InstanceAccess {
             float healthX = this.x + padding;
             float healthPercentagexxxxxxxxxx = this.target.getHealth() / this.target.getMaxHealth();
             float healthWidth = (this.width - padding * 2.0F) * healthPercentagexxxxxxxxxx;
-            this.target.healthAnimation.animate(healthWidth, 25);
+            this.target.ed().healthAnimation().animate(healthWidth, 25);
             String sheesh = this.decimalFormat.format(Math.abs(mc.player.getHealth() - this.target.getHealth()));
             String healthDiff = mc.player.getHealth() < this.target.getHealth() ? "-" + sheesh : "+" + sheesh;
             if (!this.shader) {
                RenderUtil.drawRect(this.x, this.y, this.width, this.height, new Color(0, 0, 0, 150).getRGB());
                RenderUtil.drawRect(healthX, this.y + this.height - 5.0F, this.width - padding * 2.0F, 4.0F, ColorUtil.darker(this.setting.color(0), 0.3F));
-               RenderUtil.drawRect(healthX, this.y + this.height - 5.0F, this.target.healthAnimation.getOutput(), 4.0F, this.setting.color(0));
+               RenderUtil.drawRect(healthX, this.y + this.height - 5.0F, this.target.ed().healthAnimation().getOutput(), 4.0F, this.setting.color(0));
                RenderUtil.renderPlayer2D(this.target, this.x + padding, this.y + padding, 28.0F - padding, 0.0F, -1);
                Fonts.Regular.get(15.0F).drawStringWithShadow(this.target.getName(), this.x + padding + 30.0F, this.y + 3.0F + padding, -1);
                Fonts.interRegular
@@ -446,12 +455,12 @@ class TargetDisplay implements InstanceAccess {
          case "Moon":
             float healthPercentagexxxxxxxxx = this.target.getHealth() / this.target.getMaxHealth();
             float spacexxxxxxxxx = (this.width - 48.0F) / 100.0F;
-            this.target.healthAnimation.animate(100.0F * spacexxxxxxxxx * Mth.clamp(healthPercentagexxxxxxxxx, 0.0F, 1.0F), 30);
+            this.target.ed().healthAnimation().animate(100.0F * spacexxxxxxxxx * Mth.clamp(healthPercentagexxxxxxxxx, 0.0F, 1.0F), 30);
             if (!this.shader) {
                RoundedUtil.drawRound(this.x, this.y, this.width, this.height, 8.0F, new Color(this.setting.bgColor(), true));
                RoundedUtil.drawRound(this.x + 42.0F, this.y + 26.5F, 100.0F * spacexxxxxxxxx, 8.0F, 4.0F, new Color(0, 0, 0, 150));
                String textx = String.format("%.1f", this.target.getHealth());
-               RoundedUtil.drawRound(this.x + 42.0F, this.y + 26.5F, this.target.healthAnimation.getOutput(), 8.5F, 4.0F, new Color(this.setting.color(0)));
+               RoundedUtil.drawRound(this.x + 42.0F, this.y + 26.5F, this.target.ed().healthAnimation().getOutput(), 8.5F, 4.0F, new Color(this.setting.color(0)));
                RenderUtil.renderPlayer2D(this.target, this.x + 2.5F, this.y + 2.5F, 35.0F, 10.0F, -1);
                Fonts.interSemiBold.get(13.0F).drawStringWithShadow(textx + "HP", this.x + 40.0F, this.y + 17.0F, -1);
                Fonts.Regular.get(18.0F).drawStringWithShadow(this.target.getName(), this.x + 40.0F, this.y + 6.0F, -1);
@@ -466,7 +475,7 @@ class TargetDisplay implements InstanceAccess {
             float switchFactor3 = this.switchFactor();
             float contentAlpha3 = this.contentAlpha();
             this.target
-               .healthAnimation
+               .ed().healthAnimation()
                .animate(110.0F * spacexxxxxxxx * Mth.clamp(healthPercentagexxxxxxxx, 0.0F, 1.0F) * switchFactor3, 30);
             if (!this.shader) {
                this.updateHurtParticles(16.5F, 16.5F);
@@ -476,7 +485,7 @@ class TargetDisplay implements InstanceAccess {
                RoundedUtil.drawRound(this.x + 35.0F, this.y + 20.5F, 110.0F * spacexxxxxxxx, 8.0F, 1.0F, ColorUtil.applyOpacity(new Color(0, 0, 0, 150), contentAlpha3));
                String textx = String.format("%.1f", this.target.getHealth());
                RoundedUtil.drawRound(
-                  this.x + 35.0F, this.y + 20.5F, this.target.healthAnimation.getOutput(), 8.0F, 1.0F, ColorUtil.applyOpacity(new Color(this.setting.color(0)), contentAlpha3)
+                  this.x + 35.0F, this.y + 20.5F, this.target.ed().healthAnimation().getOutput(), 8.0F, 1.0F, ColorUtil.applyOpacity(new Color(this.setting.color(0)), contentAlpha3)
                );
                RenderUtil.renderPlayer2D(
                   this.target,
@@ -554,16 +563,16 @@ class TargetDisplay implements InstanceAccess {
             break;
          case "Augustus":
             this.target
-               .healthAnimation
+               .ed().healthAnimation()
                .animate((this.width - 52.0F) * Mth.clamp(this.target.getHealth() / this.target.getMaxHealth(), 0.0F, 1.0F), 30);
             float hurtTime = (this.target.hurtTime == 0 ? 0.0F : this.target.hurtTime - mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)) * 0.5F;
             float healthPercentagexxxxxxx = this.target.getHealth() / this.target.getMaxHealth();
             float spacexxxxxxx = (this.width - 51.0F) / 100.0F;
-            this.target.healthAnimation.animate(100.0F * spacexxxxxxx * Mth.clamp(healthPercentagexxxxxxx, 0.0F, 1.0F), 30);
+            this.target.ed().healthAnimation().animate(100.0F * spacexxxxxxx * Mth.clamp(healthPercentagexxxxxxx, 0.0F, 1.0F), 30);
             if (!this.shader) {
                RoundedUtil.drawRound(this.x, this.y, this.width, this.height, 8.0F, new Color(0, 0, 0, 100));
                RoundedUtil.drawRound(this.x + 45.0F, this.y + 23.0F, 100.0F * spacexxxxxxx, 10.0F, 5.0F, new Color(0, 0, 0, 255));
-               RoundedUtil.drawRound(this.x + 45.0F, this.y + 23.0F, this.target.healthAnimation.getOutput(), 10.0F, 4.0F, new Color(this.setting.color()));
+               RoundedUtil.drawRound(this.x + 45.0F, this.y + 23.0F, this.target.ed().healthAnimation().getOutput(), 10.0F, 4.0F, new Color(this.setting.color()));
                RenderUtil.renderPlayer2D(
                   this.target,
                   this.x + 2.5F + hurtTime / 2.0F,
@@ -580,12 +589,12 @@ class TargetDisplay implements InstanceAccess {
          case "Rise":
             float healthPercentagexxxxxx = this.target.getHealth() / this.target.getMaxHealth();
             float spacexxxxxx = (this.width - 48.0F) / 100.0F;
-            this.target.healthAnimation.animate(100.0F * spacexxxxxx * Mth.clamp(healthPercentagexxxxxx, 0.0F, 1.0F), 30);
+            this.target.ed().healthAnimation().animate(100.0F * spacexxxxxx * Mth.clamp(healthPercentagexxxxxx, 0.0F, 1.0F), 30);
             if (!this.shader) {
                RoundedUtil.drawRound(this.x, this.y, this.width, this.height, 8.0F, new Color(this.setting.bgColor(), true));
                RoundedUtil.drawRound(this.x + 42.0F, this.y + 22.0F, 100.0F * spacexxxxxx, 6.0F, 3.0F, new Color(0, 0, 0, 120));
                String textRise = String.format("%.1f", this.target.getHealth());
-               RoundedUtil.drawRound(this.x + 42.0F, this.y + 22.0F, this.target.healthAnimation.getOutput(), 6.0F, 3.0F, new Color(this.setting.color(0)));
+               RoundedUtil.drawRound(this.x + 42.0F, this.y + 22.0F, this.target.ed().healthAnimation().getOutput(), 6.0F, 3.0F, new Color(this.setting.color(0)));
                RoundedUtil.drawRoundOutline(this.x, this.y, this.width, this.height, 5.0F, 0.1F, new Color(0, 0, 0, 0), new Color(this.setting.color(0)));
                RenderUtil.renderPlayer2D(this.target, this.x + 4.0F, this.y + 3.3F, 33.0F, 12.0F, -1);
                Fonts.interSemiBold.get(19.0F).drawString(textRise + "  ", this.x + 134.0F, this.y + 9.0F, this.setting.color());
@@ -598,13 +607,13 @@ class TargetDisplay implements InstanceAccess {
          case "Novo 1":
             float healthPercentagexxxxx = this.target.getHealth() / this.target.getMaxHealth();
             float spacexxxxx = (this.width - 50.0F) / 100.0F;
-            this.target.healthAnimation.animate(100.0F * spacexxxxx * Mth.clamp(healthPercentagexxxxx, 0.0F, 1.0F), 30);
+            this.target.ed().healthAnimation().animate(100.0F * spacexxxxx * Mth.clamp(healthPercentagexxxxx, 0.0F, 1.0F), 30);
             if (!this.shader) {
                RenderUtil.drawEntityOnScreen(this.x + 18.0F, this.y + 32.0F, 15.0F, this.target);
                RenderUtil.drawBorderedRect(this.x, this.y, this.width, this.height, 1.0F, new Color(0, 0, 0, 50).getRGB(), new Color(40, 40, 40, 178).getRGB());
                RenderUtil.drawRect(this.x, this.y, this.width, this.height, new Color(40, 40, 40, 178).getRGB());
                RenderUtil.drawRect(this.x + 40.0F, this.y + 14.0F, 100.0F * spacexxxxx, 10.0F, new Color(30, 30, 30, 203).getRGB());
-               RenderUtil.drawRect(this.x + 40.0F, this.y + 15.5F, this.target.healthAnimation.getOutput(), 8.5F, new Color(0, 255, 0, 255).getRGB());
+               RenderUtil.drawRect(this.x + 40.0F, this.y + 15.5F, this.target.ed().healthAnimation().getOutput(), 8.5F, new Color(0, 255, 0, 255).getRGB());
                String textNovo1 = String.format("%.1f", this.target.getHealth() / 2.0F);
                RenderUtil.drawVanillaShadow(mc.font, textNovo1, this.x + 40.0F, this.y + 27.0F, -1);
                RenderUtil.drawVanillaShadow(mc.font, this.target.getName().getString(), this.x + 40.0F, this.y + 4.0F, -1);
@@ -614,14 +623,14 @@ class TargetDisplay implements InstanceAccess {
          case "Novo 2":
             float healthPercentagexxxx = this.target.getHealth() / this.target.getMaxHealth();
             float spacexxxx = (this.width - 50.0F) / 100.0F;
-            this.target.healthAnimation.animate(100.0F * spacexxxx * Mth.clamp(healthPercentagexxxx, 0.0F, 1.0F), 30);
+            this.target.ed().healthAnimation().animate(100.0F * spacexxxx * Mth.clamp(healthPercentagexxxx, 0.0F, 1.0F), 30);
             if (!this.shader) {
                RenderUtil.drawBorderedRect(this.x, this.y, this.width, this.height, 1.0F, new Color(0, 0, 0, 50).getRGB(), new Color(29, 29, 29, 180).getRGB());
                RenderUtil.drawRect(this.x, this.y, this.width, this.height, new Color(40, 40, 40, 180).getRGB());
                RenderUtil.renderPlayer2D(this.target, this.x + 1.5F + 1.0F, (float)(this.y + 0.4), 35.0F, 0.0F, -1);
                String textNovo2 = String.format("%.1f", this.target.getHealth());
                RenderUtil.drawVanillaShadow(mc.font, "❤", this.x + 62.0F + 1.0F, this.y + 26.6F, this.setting.color(0));
-               RenderUtil.drawRect(this.x + 40.0F + 1.0F, this.y + 16.5F, this.target.healthAnimation.getOutput(), 8.8F, this.setting.color(0));
+               RenderUtil.drawRect(this.x + 40.0F + 1.0F, this.y + 16.5F, this.target.ed().healthAnimation().getOutput(), 8.8F, this.setting.color(0));
                RenderUtil.drawVanillaShadow(mc.font, textNovo2, this.x + 40.0F + 1.0F, this.y + 28.0F, -1);
                RenderUtil.drawVanillaShadow(mc.font, this.target.getName().getString(), this.x + 40.0F, this.y + 4.0F, -1);
             }
@@ -629,12 +638,12 @@ class TargetDisplay implements InstanceAccess {
          case "Novo 3":
             float healthPercentagexxx = this.target.getHealth() / this.target.getMaxHealth();
             float spacexxx = (this.width - 50.0F) / 100.0F;
-            this.target.healthAnimation.animate(100.0F * spacexxx * Mth.clamp(healthPercentagexxx, 0.0F, 1.0F), 30);
+            this.target.ed().healthAnimation().animate(100.0F * spacexxx * Mth.clamp(healthPercentagexxx, 0.0F, 1.0F), 30);
             if (!this.shader) {
                RenderUtil.drawBorderedRect(this.x, this.y, this.width, this.height, 1.0F, new Color(0, 0, 0, 50).getRGB(), new Color(29, 29, 29, 180).getRGB());
                RenderUtil.drawRect(this.x, this.y, this.width, this.height, new Color(40, 40, 40, 130).getRGB());
                RenderUtil.drawRect(this.x + 40.0F + 1.0F, this.y + 16.5F, 100.0F * spacexxx + 1.0F, 10.8F, new Color(0, 0, 0, 50).getRGB());
-               RenderUtil.drawRect(this.x + 40.0F + 1.0F, this.y + 16.5F, this.target.healthAnimation.getOutput(), 10.8F, this.setting.color());
+               RenderUtil.drawRect(this.x + 40.0F + 1.0F, this.y + 16.5F, this.target.ed().healthAnimation().getOutput(), 10.8F, this.setting.color());
                RenderUtil.renderPlayer2D(this.target, this.x + 1.5F + 1.0F, (float)(this.y + 0.4), 35.0F, 0.0F, -1);
                String textNovo3 = String.format("%.1f", healthPercentagexxx * 100.0F) + "%";
                RenderUtil.drawVanillaShadow(mc.font, textNovo3, this.x + 1.0F + 40.0F + 50.0F * spacexxx - mc.font.width(textNovo3) / 2.0F, this.y + 18.0F, -1);
@@ -644,27 +653,27 @@ class TargetDisplay implements InstanceAccess {
          case "Novo 4":
             float healthPercentagexx = this.target.getHealth() / this.target.getMaxHealth();
             float spacexx = this.width;
-            this.target.healthAnimation.animate(spacexx * Mth.clamp(healthPercentagexx, 0.0F, 1.0F), 30);
+            this.target.ed().healthAnimation().animate(spacexx * Mth.clamp(healthPercentagexx, 0.0F, 1.0F), 30);
             if (!this.shader) {
                RenderUtil.drawRect(this.x - 1.0F, this.y + 4.0F, this.width, this.height, new Color(0, 0, 0, 150));
                RenderUtil.drawVanillaShadow(mc.font, this.target.getName().getString(), this.x + 30.0F, this.y + 13.0F, -1);
                RenderUtil.renderItemStack(this.target, this.x + 13.0F, this.y + 25.0F, 1.0F, 0.5F);
                RenderUtil.drawEntityOnScreen(this.x + 15.0F, this.y + 40.0F, 15.0F, this.target.yRot, -this.target.xRot, this.target);
-               RenderUtil.drawRect(this.x - 1.0F, this.y + 47.0F, this.target.healthAnimation.getOutput(), 2.0F, ColorUtil.getHealthColor(this.target));
+               RenderUtil.drawRect(this.x - 1.0F, this.y + 47.0F, this.target.ed().healthAnimation().getOutput(), 2.0F, ColorUtil.getHealthColor(this.target));
             }
             break;
          case "Novo 5":
             float healthPercentagex = this.target.getHealth() / this.target.getMaxHealth();
             float spacex = this.width - Fonts.interRegular.get(17.0F).getStringWidth("20.0") - 3.0F - 3.2F;
-            this.target.healthAnimation.animate(spacex * Mth.clamp(healthPercentagex, 0.0F, 1.0F), 30);
+            this.target.ed().healthAnimation().animate(spacex * Mth.clamp(healthPercentagex, 0.0F, 1.0F), 30);
             if (!this.shader) {
                RenderUtil.drawRect(this.x, this.y, this.width, this.height, this.setting.bgColor());
                Fonts.Regular.get(20.0F).drawStringWithShadow(this.target.getName(), this.x + 40.0F, this.y + 3.2F + 1.0F, -1);
                String textNovo5 = String.format("%.1f", this.target.getHealth());
-               Fonts.interRegular.get(17.0F).drawString(textNovo5, this.x + this.target.healthAnimation.getOutput() + 6.0F, this.y + 39.0F, -1);
+               Fonts.interRegular.get(17.0F).drawString(textNovo5, this.x + this.target.ed().healthAnimation().getOutput() + 6.0F, this.y + 39.0F, -1);
                RenderUtil.renderPlayer2D(this.target, this.x + 3.2F, this.y + 3.2F, 33.0F, 0.0F, -1);
                RenderUtil.drawGradientRect(
-                  this.x + 3.2F, this.y + 40.0F, this.target.healthAnimation.getOutput(), 4.0, true, this.setting.color(0), this.setting.color(90)
+                  this.x + 3.2F, this.y + 40.0F, this.target.ed().healthAnimation().getOutput(), 4.0, true, this.setting.color(0), this.setting.color(90)
                );
                RenderUtil.renderItemStack(this.target, this.x + 40.0F, this.y + 15.0F, 1.0F, false, true);
             } else {
@@ -675,7 +684,7 @@ class TargetDisplay implements InstanceAccess {
             float healthPercentage = this.target.getHealth() / this.target.getMaxHealth();
             float space = this.width - 2.0F;
             if (!this.shader) {
-               this.target.healthAnimation.animate(space * Mth.clamp(healthPercentage, 0.0F, 1.0F), 30);
+               this.target.ed().healthAnimation().animate(space * Mth.clamp(healthPercentage, 0.0F, 1.0F), 30);
                RenderUtil.drawRect(this.x, this.y + 2.0F, this.width, this.height, this.setting.bgColor());
                RenderUtil.drawBorderedRect(
                   this.x + 1.0F, this.y + 34.5F, space, 2.5F, 0.74F, new Color(0, 0, 0, 100).getRGB(), new Color(0, 0, 0, 100).getRGB()
@@ -686,7 +695,7 @@ class TargetDisplay implements InstanceAccess {
                RenderUtil.drawHorizontalGradientSideways(
                   this.x + 1.0F,
                   this.y + 34.5F,
-                  this.target.healthAnimation.getOutput(),
+                  this.target.ed().healthAnimation().getOutput(),
                   2.5,
                   new Color(40, 145, 90).getRGB(),
                   new Color(170, 255, 220).getRGB()
@@ -718,8 +727,8 @@ class TargetDisplay implements InstanceAccess {
             String rhythmHp = this.decimalFormat.format(this.target.getHealth());
             float rhythmHpWidth = Fonts.interBold.get(22.0F).getStringWidth(rhythmHp);
             float rhythmBarMax = this.width - 58.0F - 14.0F;
-            this.target.healthAnimation.animate(rhythmBarMax * rhythmHealthPct, this.targetHUD.rhythmHealthSpeed.getValue().intValue());
-            float rhythmBarWidth = Mth.clamp(this.target.healthAnimation.getOutput() * rhythmProgress, 0.0F, rhythmBarMax);
+            this.target.ed().healthAnimation().animate(rhythmBarMax * rhythmHealthPct, this.targetHUD.rhythmHealthSpeed.getValue().intValue());
+            float rhythmBarWidth = Mth.clamp(this.target.ed().healthAnimation().getOutput() * rhythmProgress, 0.0F, rhythmBarMax);
             float rhythmHurt = (this.target.hurtTime == 0 ? 0.0F : this.target.hurtTime - mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)) * 0.5F;
             Color rhythmPink = new Color(245, 168, 224);
             Color rhythmBlue = new Color(168, 192, 245);

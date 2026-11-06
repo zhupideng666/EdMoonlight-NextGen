@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules.preview;
 
 
@@ -63,7 +62,6 @@ final class FxTicker {
    }
 
    /** 按名字取模块的设置（这些模块的设置字段是 private 的，用 Module.getValue 读，不改模块）。 */
-   @SuppressWarnings("unchecked")
    static <V extends Value> V setting(Module m, String name) {
       Value v = m.getValue(name);
       if (v == null) {

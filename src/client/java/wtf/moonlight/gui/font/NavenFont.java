@@ -15,10 +15,14 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 import javax.imageio.ImageIO;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.texture.TextureUtil;
-import org.lwjgl.opengl.GL11;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import wtf.moonlight.Client;
+import wtf.moonlight.util.render.engine.Draw2D;
+import wtf.moonlight.util.render.engine.RenderContext;
 
 /**
  * Naven 的 GlyphPageFontRenderer + GlyphPage 移植（只保留颜色码，粗/斜/下划线等样式 Naven 的 UI 里没用到）。
@@ -27,6 +31,7 @@ import wtf.moonlight.Client;
  *   按每 256 个字符一页重新打包（字形像素原样），用到哪页才上传哪页；
  * - create(Font)：运行时用 AWT 把 ASCII 0~255 画进一张纹理（regular / opensans）。
  * 字形坐标是 2 倍单位（drawString 里 glScaled 0.5），每个字形宽度含 8px 余量，前进量 = 宽 - 8。
+ * 26.2：页面是 DynamicTexture，字形按页批量提交给 Draw2D.QuadBatch（线性过滤，与 Naven 的 GL_LINEAR 相同）。
  */
 public final class NavenFont {
    private static final Map<String, NavenFont> CACHE = new HashMap<>();
@@ -40,13 +45,17 @@ public final class NavenFont {
    private final short[] gh = new short[65536];
    private int maxFontHeight;
    private int texSize;
-   private int texture = -1;
-   private final int[] pageTex = new int[256];
+   private DynamicTexture texture;
+   private final DynamicTexture[] pageTex = new DynamicTexture[256];
+   private final boolean[] pageTried = new boolean[256];
    private final int[] pageW = new int[256];
    private final int[] pageH = new int[256];
    private final Map<String, Integer> widthCache = new HashMap<>();
    private float posX;
    private float posY;
+   private int curColor = -1;
+   private Draw2D.QuadBatch batch;
+   private DynamicTexture batchTexture;
 
    static {
       for (int i = 0; i < 32; ++i) {
@@ -71,7 +80,6 @@ public final class NavenFont {
    private NavenFont(String name, boolean paged) {
       this.name = name;
       this.paged = paged;
-      java.util.Arrays.fill(this.pageTex, -2);
    }
 
    /** FontManager.siyuan18 等：预渲染字形。 */
@@ -93,7 +101,7 @@ public final class NavenFont {
    }
 
    private static InputStream resource(String path) {
-      return Client.class.getResourceAsStream("/assets/minecraft/" + Client.RESOURCE_ID + "/font/naven/" + path);
+      return Client.class.getResourceAsStream("/assets/" + Client.RESOURCE_ID + "/font/naven/" + path);
    }
 
    private void loadIndex() {
@@ -111,12 +119,12 @@ public final class NavenFont {
       }
    }
 
-   private int page(int block) {
-      if (this.pageTex[block] != -2) {
+   private DynamicTexture page(int block) {
+      if (this.pageTried[block]) {
          return this.pageTex[block];
       }
 
-      this.pageTex[block] = -1;
+      this.pageTried[block] = true;
       try (InputStream in = resource(String.format("%s_%02x.png", this.name, block))) {
          if (in != null) {
             BufferedImage gray = ImageIO.read(in);
@@ -130,7 +138,7 @@ public final class NavenFont {
 
             this.pageW[block] = img.getWidth();
             this.pageH[block] = img.getHeight();
-            this.pageTex[block] = TextureUtil.uploadTextureImageAllocate(TextureUtil.glGenTextures(), img, true, true);
+            this.pageTex[block] = upload(this.name + "_" + block, img);
          }
       } catch (Exception e) {
          e.printStackTrace();
@@ -193,7 +201,7 @@ public final class NavenFont {
          this.gh[ch] = (short)h;
          this.maxFontHeight = Math.max(this.maxFontHeight, h);
          rowHeight = Math.max(rowHeight, h);
-         g.text(Character.toString((char)ch), px + 2, py + fm.getAscent());
+         g.drawString(Character.toString((char)ch), px + 2, py + fm.getAscent());
          px += w;
       }
 
@@ -203,13 +211,45 @@ public final class NavenFont {
 
    private BufferedImage pendingImage;
 
-   private int texture() {
-      if (this.texture == -1 && this.pendingImage != null) {
-         this.texture = TextureUtil.uploadTextureImageAllocate(TextureUtil.glGenTextures(), this.pendingImage, true, true);
+   private DynamicTexture texture() {
+      if (this.texture == null && this.pendingImage != null) {
+         this.texture = upload(this.name, this.pendingImage);
          this.pendingImage = null;
       }
 
       return this.texture;
+   }
+
+   /** 1.8 TextureUtil.uploadTextureImageAllocate(blur = true)：ARGB 图上传为纹理。 */
+   private static DynamicTexture upload(String label, BufferedImage img) {
+      NativeImage image = new NativeImage(img.getWidth(), img.getHeight(), false);
+      for (int y = 0; y < img.getHeight(); y++) {
+         for (int x = 0; x < img.getWidth(); x++) {
+            image.setPixel(x, y, img.getRGB(x, y));
+         }
+      }
+
+      return new DynamicTexture(() -> "EdMoonlight Naven font " + label, image);
+   }
+
+   private Draw2D.QuadBatch batchFor(DynamicTexture texture) {
+      if (this.batch != null && this.batchTexture == texture) {
+         return this.batch;
+      }
+
+      this.flush();
+      this.batch = new Draw2D.QuadBatch(TextureSetup.singleTexture(texture.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)));
+      this.batchTexture = texture;
+      return this.batch;
+   }
+
+   private void flush() {
+      if (this.batch != null) {
+         this.batch.submit();
+         this.batch = null;
+      }
+
+      this.batchTexture = null;
    }
 
    /** ASCII 页里没有的字符退回 '?'（GlyphPage.drawChar）。 */
@@ -233,44 +273,35 @@ public final class NavenFont {
       float v0;
       float u1;
       float v1;
+      DynamicTexture tex;
       if (this.paged) {
          if (this.gy[c] < 0) {
             return w - 8;
          }
 
-         int tex = this.page(c >> 8);
-         if (tex < 0) {
+         tex = this.page(c >> 8);
+         if (tex == null) {
             return w - 8;
          }
 
-         GlStateManager.bindTexture(tex);
          u0 = this.gx[c] / (float)this.pageW[c >> 8];
          v0 = this.gy[c] / (float)this.pageH[c >> 8];
          u1 = (this.gx[c] + w) / (float)this.pageW[c >> 8];
          v1 = (this.gy[c] + h) / (float)this.pageH[c >> 8];
       } else {
-         GlStateManager.bindTexture(this.texture());
+         tex = this.texture();
+         if (tex == null) {
+            return w - 8;
+         }
+
          u0 = this.gx[c] / (float)this.texSize;
          v0 = this.gy[c] / (float)this.texSize;
          u1 = (this.gx[c] + w) / (float)this.texSize;
          v1 = (this.gy[c] + h) / (float)this.texSize;
       }
 
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-      GL11.glBegin(GL11.GL_TRIANGLES);
-      GL11.glTexCoord2f(u1, v0);
-      GL11.glVertex2f(x + w, y);
-      GL11.glTexCoord2f(u0, v0);
-      GL11.glVertex2f(x, y);
-      GL11.glTexCoord2f(u0, v1);
-      GL11.glVertex2f(x, y + h);
-      GL11.glTexCoord2f(u0, v1);
-      GL11.glVertex2f(x, y + h);
-      GL11.glTexCoord2f(u1, v1);
-      GL11.glVertex2f(x + w, y + h);
-      GL11.glTexCoord2f(u1, v0);
-      GL11.glVertex2f(x + w, y);
-      GL11.glEnd();
+      // 两个三角形 = 一个四边形；坐标是 2 倍单位，这里换回 GUI 单位（1.8 glScaled(0.5)）
+      this.batchFor(tex).add(x * 0.5F, y * 0.5F, (x + w) * 0.5F, (y + h) * 0.5F, u0, v0, u1, v1, this.curColor);
       return w - 8;
    }
 
@@ -299,7 +330,10 @@ public final class NavenFont {
    }
 
    public int drawString(String text, float x, float y, int color, boolean shadow) {
-      GlStateManager.enableAlpha();
+      if (RenderContext.graphics() == null) {
+         return this.getStringWidth(text);
+      }
+
       int i;
       if (shadow) {
          i = this.render(text, x + 0.5F, y + 0.5F, color, true);
@@ -308,7 +342,6 @@ public final class NavenFont {
          i = this.render(text, x, y, color, false);
       }
 
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
       return i;
    }
 
@@ -326,14 +359,10 @@ public final class NavenFont {
       float g = (color >> 8 & 255) / 255.0F;
       float b = (color & 255) / 255.0F;
       float a = (color >> 24 & 255) / 255.0F;
-      GlStateManager.color(r, g, b, a);
+      int alpha = color >>> 24 & 255;
+      this.curColor = color;
       this.posX = x * 2.0F;
       this.posY = y * 2.0F;
-      GL11.glPushMatrix();
-      GL11.glScaled(0.5, 0.5, 0.5);
-      GlStateManager.enableBlend();
-      GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-      GlStateManager.enableTexture2D();
       for (int i = 0; i < text.length(); ++i) {
          char c0 = text.charAt(i);
          if (c0 == 167 && i + 1 < text.length()) {
@@ -348,9 +377,9 @@ public final class NavenFont {
                }
 
                int j1 = COLOR_CODE[i1];
-               GlStateManager.color((j1 >> 16) / 255.0F, (j1 >> 8 & 255) / 255.0F, (j1 & 255) / 255.0F, a);
+               this.curColor = alpha << 24 | j1 & 0xFFFFFF;
             } else if (i1 == 21) {
-               GlStateManager.color(r, g, b, a);
+               this.curColor = color;
             }
 
             ++i;
@@ -359,7 +388,7 @@ public final class NavenFont {
          }
       }
 
-      GL11.glPopMatrix();
+      this.flush();
       return (int)(this.posX / 4.0F);
    }
 

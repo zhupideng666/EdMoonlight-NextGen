@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown;
 
 import net.minecraft.client.Minecraft;
@@ -302,6 +301,11 @@ public final class HudInspector {
       this.cardH = animate ? approach(this.cardH, targetH) : targetH;
       // 展开程度 f：0 = 完全收起，1 = 完全展开
       float f = this.progress(now, animate);
+      // 第一帧就处于收起状态（打开编辑器时正好在关闭/拖动）时 dock 还没算过
+      if (this.dock == null) {
+         this.dock = this.dockTarget(gui, item, targetH);
+      }
+
       float cardX = this.dock[0];
       float cardY = this.dock[1];
       float cardH = this.cardH;

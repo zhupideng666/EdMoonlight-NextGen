@@ -353,11 +353,11 @@ public final class Draw2D {
             }
             int x0 = (int) Math.floor(minX), y0 = (int) Math.floor(minY);
             ScreenRectangle rect = new ScreenRectangle(x0, y0, Math.max(1, (int) Math.ceil(maxX) - x0), Math.max(1, (int) Math.ceil(maxY) - y0));
-            ScreenRectangle scissor = g.edScissor();
+            ScreenRectangle scissor = g.scissorStack.peek();
             ScreenRectangle bounds = scissor != null ? scissor.intersection(rect) : rect;
             if (bounds != null) {
                 float[] clip = CLIPS.peek();
-                g.edRenderState().submitGuiElement(new QuadBatchElement(MoonPipelines.SHAPE_TEX, this.texture, pose,
+                g.guiRenderState.addGuiElement(new QuadBatchElement(MoonPipelines.SHAPE_TEX, this.texture, pose,
                         java.util.Arrays.copyOf(this.xy, vertices * 2), java.util.Arrays.copyOf(this.uv, vertices * 2),
                         java.util.Arrays.copyOf(this.colors, vertices), this.quads,
                         clip != null ? clip[0] : 0, clip != null ? clip[1] : 0, clip != null ? clip[2] : 0, clip != null ? clip[3] : 0,
@@ -424,7 +424,7 @@ public final class Draw2D {
             }
         }
         float[] clip = CLIPS.peek();
-        ScreenRectangle scissor = g.edScissor();
+        ScreenRectangle scissor = g.scissorStack.peek();
         ScreenRectangle bounds = bounds(xs, ys, pose, scissor);
         if (bounds == null) return;
         ShapeElement element = new ShapeElement(pipeline, texture, pose, xs, ys, colors, uvs, cx, cy,
@@ -436,7 +436,7 @@ public final class Draw2D {
             ShadowEngine.record(element);
             return;
         }
-        g.edRenderState().submitGuiElement(element);
+        g.guiRenderState.addGuiElement(element);
     }
 
     // ---------------------------------------------------------------- custom shader quads
@@ -455,10 +455,10 @@ public final class Draw2D {
         float[] ys = {y, y + h, y + h, y};
         float[] uv = {u0, v0, u0, v1, u1, v1, u1, v0};
         Matrix3x2f pose = new Matrix3x2f(g.pose());
-        ScreenRectangle scissor = g.edScissor();
+        ScreenRectangle scissor = g.scissorStack.peek();
         ScreenRectangle bounds = bounds(xs, ys, pose, scissor);
         if (bounds == null) return;
-        g.edRenderState().submitGuiElement(new ShapeElement(pipeline, texture, pose, xs, ys, new int[]{color, color, color, color}, uv,
+        g.guiRenderState.addGuiElement(new ShapeElement(pipeline, texture, pose, xs, ys, new int[]{color, color, color, color}, uv,
                 x, y, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15],
                 scissor, bounds));
     }

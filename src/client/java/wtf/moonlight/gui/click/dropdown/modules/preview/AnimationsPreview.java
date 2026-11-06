@@ -1,21 +1,18 @@
 package wtf.moonlight.gui.click.dropdown.modules.preview;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
-import java.lang.reflect.Field;
-import wtf.moonlight.util.render.legacy.GlStateManager;
-// EdMoonlight-PORT: 1.8 import net.minecraft.client.renderer.ItemRenderer
-import wtf.moonlight.util.render.legacy.OpenGlHelper;
-import wtf.moonlight.util.render.legacy.RenderHelper;
-import wtf.moonlight.util.render.legacy.Framebuffer;
-import wtf.moonlight.util.render.legacy.GL11;
-// EdMoonlight-PORT: 1.8 import org.lwjglx.util.glu.Project
+import org.joml.Matrix4f;
 import wtf.moonlight.gui.click.dropdown.DropdownFont;
 import wtf.moonlight.gui.click.dropdown.DropdownStyle;
 import wtf.moonlight.module.impl.visual.Animations;
+import wtf.moonlight.util.render.engine.Offscreen;
+import wtf.moonlight.util.render.legacy.Framebuffer;
+import wtf.moonlight.util.render.legacy.OpenGlHelper;
 
 /**
  * Animations：真·第一人称。用游戏自己的 ItemRenderer.renderItemInFirstPerson 画一把钻石剑（透视 70°，视口 = 舞台），
@@ -68,7 +65,7 @@ final class AnimationsPreview extends Preview {
    public void draw(Stage s) {
       Minecraft mc = Minecraft.getInstance();
       LocalPlayer p = mc.player;
-      if (p == null || mc.level == null) {
+      if (p == null || mc.level == null || !OpenGlHelper.isFramebufferEnabled()) {
          DropdownFont label = DropdownStyle.label();
          String t = "Join a world to preview";
          label.drawString(t, s.cx() - label.getStringWidth(t) / 2.0F, DropdownStyle.textY(label, s.cy()), DropdownStyle.TEXT_FAINT.getRGB());
@@ -102,8 +99,8 @@ final class AnimationsPreview extends Preview {
    }
 
    /**
-    * EdMoonlight 1.21：1.8 临时改写 ItemRenderer / 玩家字段后调 renderItemInFirstPerson；
-    * 1.21 直接用 Animations 的第一人称渲染（同游戏里的那条路径），透视投影只覆盖舞台这一块。
+    * EdMoonlight 26.2：1.8 临时改写 ItemRenderer / 玩家字段后调 renderItemInFirstPerson；
+    * 26.2 直接用 Animations 的第一人称渲染（同游戏里的那条路径），透视投影只覆盖舞台这一块。
     */
    private void renderHand(Stage s, Minecraft mc, LocalPlayer p, boolean blocking, float swing) {
       Framebuffer fb = Scene.fbo();
@@ -115,15 +112,17 @@ final class AnimationsPreview extends Preview {
       int vh = Math.max(1, Math.round(s.h * ps));
       int vy = mc.getWindow().getHeight() - Math.round((s.y + s.gui.getDrawOffsetY()) * ps) - vh;
       // gluPerspective(70, vw / vh, 0.05, 100) into the viewport (vx, vy, vw, vh) of the window-sized target
-      org.joml.Matrix4f projection = new org.joml.Matrix4f()
+      // (26.2 depth is reversed: near / far swapped like Projection.getMatrix)
+      Matrix4f projection = new Matrix4f()
          .translate((2.0F * vx + vw) / fw - 1.0F, (2.0F * vy + vh) / fh - 1.0F, 0.0F)
          .scale((float)vw / fw, (float)vh / fh, 1.0F)
-         .mul(new org.joml.Matrix4f().setPerspective((float)Math.toRadians(70.0), (float)vw / vh, 0.05F, 100.0F));
+         .mul(new Matrix4f().setPerspective((float)Math.toRadians(70.0), (float)vw / vh, 100.0F, 0.05F,
+            RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()));
       fb.framebufferClear();
-      wtf.moonlight.util.render.engine.Offscreen.beginPerspective(fb.target(), projection);
+      Offscreen.beginPerspective(fb.target(), projection);
       try {
-         com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
-         // Item-XYZ / Block-XYZ 在游戏里只在“真的手持物品 / 手持剑防砍”时平移；预览里没拿剑时手动补上
+         PoseStack pose = new PoseStack();
+         // Item-XYZ / Block-XYZ 在游戏里只在“真的手持物品 / 手持剑防砍”时平移；预览里没拿剑时手动补上（前面的旋转都是单位阵，平移可交换）
          if (p.getMainHandItem().isEmpty()) {
             pose.translate(this.anim.itemXValue.getValue(), this.anim.itemYValue.getValue(), this.anim.itemZValue.getValue());
             if (blocking) {
@@ -131,6 +130,7 @@ final class AnimationsPreview extends Preview {
             }
          }
 
+         // 切换动画走完（equipProgress = 0）、正视前方、不开光照图（剑按满亮度画）：都由 renderPreview 的参数给定，不改玩家字段
          this.anim.renderPreview(p, this.sword, swing, blocking, pose);
       } finally {
          Framebuffer.bindMain();

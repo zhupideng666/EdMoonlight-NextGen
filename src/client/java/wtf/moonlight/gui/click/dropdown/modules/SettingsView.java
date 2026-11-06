@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules;
 
 
@@ -13,6 +12,7 @@ import wtf.moonlight.gui.click.dropdown.component.Settings;
 import wtf.moonlight.gui.click.dropdown.modules.preview.PreviewCard;
 import wtf.moonlight.gui.click.dropdown.component.impl.BooleanComponent;
 import wtf.moonlight.gui.click.dropdown.component.impl.ColorPickerComponent;
+import wtf.moonlight.gui.click.dropdown.component.impl.CatalogComponent;
 import wtf.moonlight.gui.click.dropdown.component.impl.MessageListComponent;
 import wtf.moonlight.gui.click.dropdown.component.impl.ModeComponent;
 import wtf.moonlight.gui.click.dropdown.component.impl.MultiBooleanComponent;
@@ -66,8 +66,12 @@ final class SettingsView {
       }
    }
 
+   /** 建立时模块的设置数量（变了就重建）。 */
+   final int valueCount;
+
    SettingsView(Module module) {
       this.module = module;
+      this.valueCount = module.getValues().size();
       for (int i = 0; i < GROUPS.length; i++) {
          this.groups.add(new Section(GROUPS[i]));
       }
@@ -87,7 +91,7 @@ final class SettingsView {
    }
 
    private static int groupOf(Component c) {
-      if (c instanceof ModeComponent || c instanceof MultiBooleanComponent) {
+      if (c instanceof ModeComponent || c instanceof MultiBooleanComponent || c instanceof CatalogComponent) {
          return 0;
       } else if (c instanceof BooleanComponent) {
          return 1;
@@ -284,9 +288,13 @@ final class SettingsView {
          if (c instanceof StringComponent s && s.isInputting()) {
             return true;
          }
+
+         if (c instanceof wtf.moonlight.gui.click.dropdown.component.impl.KeyComponent k && k.isListening()) {
+            return true;
+         }
       }
 
-      return MessageListComponent.isTyping();
+      return MessageListComponent.isTyping() || CatalogComponent.isTyping();
    }
 
    void blurInputs() {
@@ -298,6 +306,10 @@ final class SettingsView {
          s.blur();
       } else if (c instanceof MessageListComponent l) {
          l.blur();
+      } else if (c instanceof CatalogComponent g) {
+         g.blur();
+      } else if (c instanceof wtf.moonlight.gui.click.dropdown.component.impl.KeyComponent k) {
+         k.blur();
       }
    }
 }

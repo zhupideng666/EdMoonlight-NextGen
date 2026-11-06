@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.display;
 
 
@@ -16,6 +15,9 @@ import wtf.moonlight.module.values.impl.SliderValue;
    category = Categor.Display
 )
 public class ScoreboardMod extends Module {
+   /** 样式：Default = 原版记分板；Lua 脚本可以加样式（hud.style("scoreboard", ...)）。 */
+   public final wtf.moonlight.module.values.impl.ListValue style = new wtf.moonlight.module.values.impl.ListValue("Style", new String[]{"Default"}, "Default", this);
+
    public final BoolValue redNumbers = new BoolValue("Red Numbers", false, this);
    public final BoolValue textShadow = new BoolValue("Text Shadow", true, this);
    public final SliderValue yOffset = new SliderValue("Y Offset", 0.0F, 1.0F, 250.0F, 5.0F, this);

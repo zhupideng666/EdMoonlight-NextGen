@@ -9,6 +9,7 @@ base {
 repositories {
 	mavenCentral()
 	maven { url = 'https://repo.viaversion.com' }
+	maven { url = 'https://maven.lenni0451.net/everything' }
 }
 
 loom {
@@ -61,6 +62,7 @@ dependencies {
 	embed 'org.apache.httpcomponents:httpclient:4.5.14'      // alt manager / NetEase API
 	embed 'org.apache.httpcomponents:httpmime:4.5.14'
 	embed 'cn.hutool:hutool-http:5.8.32'
+	embed('net.raphimc:MinecraftAuth:5.0.1-20260217.194827-4') { exclude group: 'com.google.code.gson', module: 'gson' } // alt manager Microsoft login
 	// NetEase music / video playback decode with FFmpeg (same versions as the 1.8 client); Windows natives only
 	embed('org.bytedeco:javacv:1.5.10') { transitive = false }
 	embed 'org.bytedeco:javacpp:1.5.10'

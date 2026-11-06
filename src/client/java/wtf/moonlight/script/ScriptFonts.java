@@ -114,7 +114,7 @@ final class ScriptFonts {
 
    static float width(FontRenderer f, float size, String text) {
       if (f == null) {
-         return Minecraft.getInstance().fontRendererObj.getStringWidth(text) * (size / DEFAULT_SIZE);
+         return Minecraft.getInstance().font.width(text) * (size / DEFAULT_SIZE);
       }
 
       return f.getStringWidth(text);
@@ -136,7 +136,7 @@ final class ScriptFonts {
          GlStateManager.pushMatrix();
          GlStateManager.translate(x + dx, y + dy, 0.0F);
          GlStateManager.scale(k, k, 1.0F);
-         Minecraft.getInstance().fontRendererObj.drawString(text, 0.0F, 0.0F, color, st.shadow);
+         wtf.moonlight.util.render.RenderUtil.drawVanillaString(Minecraft.getInstance().font, text, 0.0F, 0.0F, color, st.shadow);
          GlStateManager.popMatrix();
       } else if (st.shadow) {
          f.drawStringWithShadow(text, x + dx, y + dy, color);

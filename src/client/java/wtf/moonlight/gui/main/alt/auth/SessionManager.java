@@ -13,7 +13,7 @@ public class SessionManager {
 
    /** 1.8 set Minecraft.session by reflection; 1.21 also rebuilds the session-bound services. */
    public static void setSession(User session) {
-      InstanceAccess.mc.edSetUser(session);
+      wtf.moonlight.gui.ext.UserSwitchExt.of(InstanceAccess.mc).ed$setUser(session);
    }
 
    /**

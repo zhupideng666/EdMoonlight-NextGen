@@ -3,20 +3,24 @@ package wtf.moonlight.script;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.network.NetworkPlayerInfo;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.scoreboard.Score;
-import net.minecraft.scoreboard.ScoreObjective;
-import net.minecraft.scoreboard.ScorePlayerTeam;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.util.BlockPos;
-import net.minecraft.util.MovingObjectPosition;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Vec3;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
@@ -29,59 +33,74 @@ final class ScriptWorldLib {
    }
 
    private static BlockPos pos(Varargs a, int i) {
-      return new BlockPos(Math.floor(Lua.d(a, i, 0)), Math.floor(Lua.d(a, i + 1, 0)), Math.floor(Lua.d(a, i + 2, 0)));
+      return BlockPos.containing(Lua.d(a, i, 0), Lua.d(a, i + 1, 0), Lua.d(a, i + 2, 0));
    }
 
    static String blockName(Block b) {
-      Identifier r = Block.blockRegistry.getNameForObject(b);
-      return r == null ? "unknown" : r.getResourcePath();
+      return Legacy18.blockName(b);
    }
 
    /** 射线结果 → 表：{type="block"|"entity"|"miss", x, y, z, side, entity, hitX, hitY, hitZ}。 */
-   static LuaValue hit(MovingObjectPosition m) {
+   static LuaValue hit(HitResult m) {
       if (m == null) {
          return LuaValue.NIL;
       }
 
       LuaTable t = new LuaTable();
-      t.set("type", m.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK ? "block" : m.typeOfHit == MovingObjectPosition.MovingObjectType.ENTITY ? "entity" : "miss");
-      if (m.getBlockPos() != null) {
-         t.set("x", m.getBlockPos().getX());
-         t.set("y", m.getBlockPos().getY());
-         t.set("z", m.getBlockPos().getZ());
-         if (mc.theWorld != null) {
-            t.set("block", blockName(mc.theWorld.getBlockState(m.getBlockPos()).getBlock()));
+      t.set("type", m.getType() == HitResult.Type.BLOCK ? "block" : m.getType() == HitResult.Type.ENTITY ? "entity" : "miss");
+      // 1.8：方块命中和未命中（MISS 也带方块坐标和面）都有 x/y/z/side；实体命中没有
+      if (m instanceof BlockHitResult bh) {
+         t.set("x", bh.getBlockPos().getX());
+         t.set("y", bh.getBlockPos().getY());
+         t.set("z", bh.getBlockPos().getZ());
+         if (mc.level != null) {
+            t.set("block", blockName(mc.level.getBlockState(bh.getBlockPos()).getBlock()));
          }
+
+         t.set("side", bh.getDirection().getName());
       }
 
-      if (m.sideHit != null) {
-         t.set("side", m.sideHit.getName());
+      Vec3 hv = m.getLocation();
+      if (hv != null) {
+         t.set("hitX", LuaValue.valueOf(hv.x));
+         t.set("hitY", LuaValue.valueOf(hv.y));
+         t.set("hitZ", LuaValue.valueOf(hv.z));
       }
 
-      if (m.hitVec != null) {
-         t.set("hitX", LuaValue.valueOf(m.hitVec.xCoord));
-         t.set("hitY", LuaValue.valueOf(m.hitVec.yCoord));
-         t.set("hitZ", LuaValue.valueOf(m.hitVec.zCoord));
-      }
-
-      if (m.entityHit != null) {
-         t.set("entity", Lua.of(m.entityHit));
+      if (m instanceof EntityHitResult eh) {
+         t.set("entity", Lua.of(eh.getEntity()));
       }
 
       t.set("raw", Lua.of(m));
       return t;
    }
 
+   static List<Entity> entities() {
+      List<Entity> out = new ArrayList<>();
+      if (mc.level != null) {
+         for (Entity e : mc.level.entitiesForRendering()) {
+            out.add(e);
+         }
+      }
+
+      return out;
+   }
+
+   /** 1.8 World.rayTraceBlocks(from, to, stopOnLiquid)。 */
+   static BlockHitResult raycast(Vec3 from, Vec3 to, boolean liquids) {
+      return mc.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, liquids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE, CollisionContext.empty()));
+   }
+
    static LuaTable create() {
       LuaTable t = new LuaTable();
-      t.set("raw", Lua.fn("raw", a -> Lua.of(mc.theWorld)));
-      t.set("players", Lua.fn("players", a -> mc.theWorld == null ? new LuaTable() : Lua.list(new ArrayList<>(mc.theWorld.playerEntities))));
-      t.set("entities", Lua.fn("entities", a -> mc.theWorld == null ? new LuaTable() : Lua.list(new ArrayList<>(mc.theWorld.loadedEntityList))));
+      t.set("raw", Lua.fn("raw", a -> Lua.of(mc.level)));
+      t.set("players", Lua.fn("players", a -> mc.level == null ? new LuaTable() : Lua.list(new ArrayList<>(mc.level.players()))));
+      t.set("entities", Lua.fn("entities", a -> mc.level == null ? new LuaTable() : Lua.list(entities())));
       t.set("living", Lua.fn("living", a -> {
          List<Entity> out = new ArrayList<>();
-         if (mc.theWorld != null) {
-            for (Entity e : new ArrayList<>(mc.theWorld.loadedEntityList)) {
-               if (e instanceof EntityLivingBase && e != mc.thePlayer) {
+         if (mc.level != null) {
+            for (Entity e : entities()) {
+               if (e instanceof LivingEntity && e != mc.player) {
                   out.add(e);
                }
             }
@@ -89,11 +108,11 @@ final class ScriptWorldLib {
 
          return Lua.list(out);
       }));
-      t.set("tileEntities", Lua.fn("tileEntities", a -> mc.theWorld == null ? new LuaTable() : Lua.list(new ArrayList<>(mc.theWorld.loadedTileEntityList))));
-      t.set("entity", Lua.fn("entity", a -> mc.theWorld == null ? LuaValue.NIL : Lua.of(mc.theWorld.getEntityByID(Lua.i(a, 1, -1)))));
+      t.set("tileEntities", Lua.fn("tileEntities", a -> mc.level == null ? new LuaTable() : Lua.list(wtf.moonlight.util.player.BlockUtil.blockEntities())));
+      t.set("entity", Lua.fn("entity", a -> mc.level == null ? LuaValue.NIL : Lua.of(mc.level.getEntity(Lua.i(a, 1, -1)))));
       // nearest(range=6, filter="player"|"living"|fn) -> 离自己最近的实体（不含自己）
       t.set("nearest", Lua.fn("nearest", a -> {
-         if (mc.theWorld == null || mc.thePlayer == null) {
+         if (mc.level == null || mc.player == null) {
             return LuaValue.NIL;
          }
 
@@ -101,12 +120,12 @@ final class ScriptWorldLib {
          LuaValue filter = a.arg(2);
          Entity best = null;
          double bestD = range;
-         for (Entity e : new ArrayList<>(mc.theWorld.loadedEntityList)) {
-            if (e == mc.thePlayer || !(e instanceof EntityLivingBase)) {
+         for (Entity e : entities()) {
+            if (e == mc.player || !(e instanceof LivingEntity)) {
                continue;
             }
 
-            if (filter.isstring() && filter.tojstring().equals("player") && !(e instanceof EntityPlayer)) {
+            if (filter.isstring() && filter.tojstring().equals("player") && !(e instanceof Player)) {
                continue;
             }
 
@@ -114,7 +133,7 @@ final class ScriptWorldLib {
                continue;
             }
 
-            double d = mc.thePlayer.getDistanceToEntity(e);
+            double d = mc.player.distanceTo(e);
             if (d <= bestD) {
                bestD = d;
                best = e;
@@ -125,39 +144,39 @@ final class ScriptWorldLib {
       }));
       // block(x, y, z) -> 方块名（"stone"、"air"...）, 方块对象
       t.set("block", Lua.fn("block", a -> {
-         if (mc.theWorld == null) {
+         if (mc.level == null) {
             return LuaValue.NIL;
          }
 
-         Block b = mc.theWorld.getBlockState(pos(a, 1)).getBlock();
+         Block b = mc.level.getBlockState(pos(a, 1)).getBlock();
          return LuaValue.varargsOf(LuaValue.valueOf(blockName(b)), Lua.of(b));
       }));
-      t.set("blockId", Lua.fn("blockId", a -> mc.theWorld == null ? LuaValue.valueOf(0) : LuaValue.valueOf(Block.getIdFromBlock(mc.theWorld.getBlockState(pos(a, 1)).getBlock()))));
-      t.set("isAir", Lua.fn("isAir", a -> LuaValue.valueOf(mc.theWorld == null || mc.theWorld.isAirBlock(pos(a, 1)))));
-      t.set("blockState", Lua.fn("blockState", a -> mc.theWorld == null ? LuaValue.NIL : Lua.of(mc.theWorld.getBlockState(pos(a, 1)))));
+      t.set("blockId", Lua.fn("blockId", a -> mc.level == null ? LuaValue.valueOf(0) : LuaValue.valueOf(Legacy18.blockId(mc.level.getBlockState(pos(a, 1)).getBlock()))));
+      t.set("isAir", Lua.fn("isAir", a -> LuaValue.valueOf(mc.level == null || mc.level.isEmptyBlock(pos(a, 1)))));
+      t.set("blockState", Lua.fn("blockState", a -> mc.level == null ? LuaValue.NIL : Lua.of(mc.level.getBlockState(pos(a, 1)))));
       // mouseOver()：准星指着的东西
-      t.set("mouseOver", Lua.fn("mouseOver", a -> hit(mc.objectMouseOver)));
+      t.set("mouseOver", Lua.fn("mouseOver", a -> hit(mc.hitResult)));
       // raycast(x1, y1, z1, x2, y2, z2, liquids=false)
-      t.set("raycast", Lua.fn("raycast", a -> mc.theWorld == null ? LuaValue.NIL : hit(mc.theWorld.rayTraceBlocks(
+      t.set("raycast", Lua.fn("raycast", a -> mc.level == null ? LuaValue.NIL : hit(raycast(
          new Vec3(Lua.d(a, 1, 0), Lua.d(a, 2, 0), Lua.d(a, 3, 0)), new Vec3(Lua.d(a, 4, 0), Lua.d(a, 5, 0), Lua.d(a, 6, 0)), Lua.b(a, 7, false)
       ))));
-      t.set("time", Lua.fn("time", a -> mc.theWorld == null ? LuaValue.valueOf(0) : LuaValue.valueOf((double)mc.theWorld.getWorldTime())));
-      t.set("raining", Lua.fn("raining", a -> LuaValue.valueOf(mc.theWorld != null && mc.theWorld.isRaining())));
+      t.set("time", Lua.fn("time", a -> mc.level == null ? LuaValue.valueOf(0) : LuaValue.valueOf((double)mc.level.getOverworldClockTime())));
+      t.set("raining", Lua.fn("raining", a -> LuaValue.valueOf(mc.level != null && mc.level.isRaining())));
       // tabList() -> {{name, display, ping, gamemode, raw}, ...}
       t.set("tabList", Lua.fn("tabList", a -> {
          LuaTable out = new LuaTable();
-         if (mc.getNetHandler() == null) {
+         if (mc.getConnection() == null) {
             return out;
          }
 
-         Collection<NetworkPlayerInfo> infos = new ArrayList<>(mc.getNetHandler().getPlayerInfoMap());
+         Collection<PlayerInfo> infos = new ArrayList<>(mc.getConnection().getOnlinePlayers());
          int i = 1;
-         for (NetworkPlayerInfo info : infos) {
+         for (PlayerInfo info : infos) {
             LuaTable e = new LuaTable();
-            e.set("name", info.getGameProfile().getName());
-            e.set("display", mc.ingameGUI.getTabList().getPlayerName(info));
-            e.set("ping", info.getResponseTime());
-            e.set("gamemode", info.getGameType() == null ? "unknown" : info.getGameType().getName());
+            e.set("name", info.getProfile().name());
+            e.set("display", Legacy18.formatted(mc.gui.hud.getTabList().getNameForDisplay(info)));
+            e.set("ping", info.getLatency());
+            e.set("gamemode", info.getGameMode() == null ? "unknown" : info.getGameMode().getName());
             e.set("raw", Lua.of(info));
             out.set(i++, e);
          }
@@ -166,29 +185,31 @@ final class ScriptWorldLib {
       }));
       // sidebar() -> 标题, {行（从上到下，已带队伍前后缀）}
       t.set("sidebar", Lua.fn("sidebar", a -> {
-         if (mc.theWorld == null) {
+         if (mc.level == null) {
             return LuaValue.NIL;
          }
 
-         Scoreboard sb = mc.theWorld.getScoreboard();
-         ScoreObjective obj = sb.getObjectiveInDisplaySlot(1);
+         Scoreboard sb = mc.level.getScoreboard();
+         Objective obj = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
          if (obj == null) {
             return LuaValue.NIL;
          }
 
-         List<Score> scores = new ArrayList<>(sb.getSortedScores(obj));
+         // 和原版侧边栏同样的顺序：分数从大到小，同分按名字
+         List<PlayerScoreEntry> scores = new ArrayList<>(sb.listPlayerScores(obj));
+         scores.removeIf(PlayerScoreEntry::isHidden);
+         scores.sort(java.util.Comparator.comparingInt(PlayerScoreEntry::value).reversed().thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER));
          LuaTable lines = new LuaTable();
          int n = 1;
-         for (int i = scores.size() - 1; i >= 0 && n <= 15; i--) {
-            Score s = scores.get(i);
-            if (s.getPlayerName() == null || s.getPlayerName().startsWith("#")) {
-               continue;
+         for (PlayerScoreEntry s : scores) {
+            if (n > 15) {
+               break;
             }
 
-            lines.set(n++, ScorePlayerTeam.formatPlayerName(sb.getPlayersTeam(s.getPlayerName()), s.getPlayerName()));
+            lines.set(n++, Legacy18.formatted(PlayerTeam.formatNameForTeam(sb.getPlayersTeam(s.owner()), s.ownerName())));
          }
 
-         return LuaValue.varargsOf(LuaValue.valueOf(obj.getDisplayName()), lines);
+         return LuaValue.varargsOf(LuaValue.valueOf(Legacy18.formatted(obj.getDisplayName())), lines);
       }));
       return t;
    }

@@ -286,7 +286,7 @@ public final class ClientHookHandler implements HookHandler {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             // 1.8 displayGuiScreen(MainMenu): debug overlay off, chat cleared
             mc.debugEntries.setOverlayVisible(false);
-            mc.gui.getChat().clearMessages(false);
+            mc.gui.hud.getChat().clearMessages(false);
             return new wtf.moonlight.gui.main.MainMenu();
         }
         return screen;
@@ -424,7 +424,7 @@ public final class ClientHookHandler implements HookHandler {
     public int entityLight(net.minecraft.world.entity.Entity entity, int vanilla) {
         wtf.moonlight.module.impl.visual.Camera camera = module(wtf.moonlight.module.impl.visual.Camera.class);
         return camera != null && entity instanceof net.minecraft.world.entity.player.Player && camera.brightPlayers()
-            ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : vanilla;
+            ? net.minecraft.util.LightCoordsUtil.FULL_BRIGHT : vanilla;
     }
 
     @Override
@@ -455,7 +455,7 @@ public final class ClientHookHandler implements HookHandler {
     public void modelAnimated(net.minecraft.client.renderer.entity.state.LivingEntityRenderState state, net.minecraft.client.model.EntityModel<?> model) {
         wtf.moonlight.module.impl.visual.ESP2D esp = module(wtf.moonlight.module.impl.visual.ESP2D.class);
         if (esp != null && model instanceof net.minecraft.client.model.player.PlayerModel playerModel
-            && state.edEntity instanceof net.minecraft.world.entity.player.Player player && esp.shouldDrawSkeletons()) {
+            && wtf.moonlight.util.render.entity.RenderStates.entity(state) instanceof net.minecraft.world.entity.player.Player player && esp.shouldDrawSkeletons()) {
             esp.addEntity(player, playerModel);
         }
     }

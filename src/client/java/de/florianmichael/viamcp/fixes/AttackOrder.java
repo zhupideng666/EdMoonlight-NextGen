@@ -1,19 +1,19 @@
 package de.florianmichael.viamcp.fixes;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import wtf.moonlight.events.player.AttackEvent;
+import wtf.moonlight.hook.Hooks;
 import wtf.moonlight.util.ProtocolUtil;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
  * ViaMCP's attack order fix: 1.8 servers expect the swing before the attack, newer ones after it.
- * EdMoonlight 1.21: same API; the target version comes from ViaFabricPlus ({@link ProtocolUtil}).
+ * 26.2: the target version comes from ViaFabricPlus ({@link ProtocolUtil}); without it the native order (attack, swing).
  */
 public class AttackOrder {
    private static final Minecraft mc = Minecraft.getInstance();
@@ -44,11 +44,17 @@ public class AttackOrder {
       }
    }
 
-   /** 1.8 PlayerControllerMP.attackEntityNoPacketEvent: MultiPlayerGameMode.attack with the packet sent past PacketEvent. */
-   private static void attackNoPacketEvent(Player player, Entity target) {
+   /**
+    * 1.8 PlayerControllerMP.attackEntityNoPacketEvent: AttackEvent, held item sync, attack packet past PacketEvent,
+    * local attack. 26.2 MultiPlayerGameMode.attack also resets the attack strength ticker; done here too.
+    */
+   public static void attackNoPacketEvent(Player player, Entity target) {
+      if (Hooks.call(new AttackEvent(target)).isCancelled()) {
+         return;
+      }
       mc.gameMode.ensureHasSentCarriedItem();
-      PacketUtils.sendPacketNoEvent(ServerboundInteractPacket.createAttackPacket(target, player.isShiftKeyDown()));
-      if (mc.gameMode.getPlayerMode() != GameType.SPECTATOR) {
+      PacketUtils.sendPacketNoEvent(PacketUtils.attackPacket(target));
+      if (!mc.gameMode.isSpectator()) {
          player.attack(target);
          player.resetAttackStrengthTicker();
       }

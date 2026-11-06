@@ -1,17 +1,14 @@
 package wtf.moonlight.util.render.engine;
 
+import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import org.jspecify.annotations.Nullable;
 import wtf.moonlight.Client;
@@ -41,14 +38,11 @@ public final class BlurEngine {
     }
 
     private static RenderPipeline pass(String fragment) {
-        return RenderPipeline.builder()
+        return RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
                 .withLocation(Client.id("pipeline/" + fragment))
                 .withVertexShader("core/screenquad")
                 .withFragmentShader(Client.id("core/" + fragment))
-                .withSampler("InSampler")
-                .withoutBlend()
-                .withDepthWrite(false)
-                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+                .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
                 .build();
     }
 
@@ -67,7 +61,7 @@ public final class BlurEngine {
     public static void splitHere(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
         splitThisFrame = true;
         graphics.nextStratum();
-        graphics.edRenderState().edSplitBeforeThisStratum(BlurEngine::render);
+        GuiSplits.splitBeforeThisStratum(graphics, BlurEngine::render);
     }
 
     /** Called right before the GUI is drawn: renders the blur only if no split point took care of it this frame. */
@@ -138,7 +132,7 @@ public final class BlurEngine {
             int w = Math.max(1, width >> i);
             int h = Math.max(1, height >> i);
             if (chain[i] == null) {
-                chain[i] = new TextureTarget("EdMoonlight blur " + i, w, h, false);
+                chain[i] = new TextureTarget("EdMoonlight blur " + i, w, h, false, GpuFormat.RGBA8_UNORM);
             } else if (chain[i].width != w || chain[i].height != h) {
                 chain[i].resize(w, h);
             }
@@ -146,12 +140,7 @@ public final class BlurEngine {
     }
 
     private static void draw(RenderPipeline pipeline, RenderTarget from, RenderTarget to) {
-        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "EdMoonlight blur", to.getColorTextureView(), OptionalInt.empty(), null, OptionalDouble.empty())) {
-            pass.setPipeline(pipeline);
-            RenderSystem.bindDefaultUniforms(pass);
-            pass.bindTexture("InSampler", from.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.draw(0, 3);
-        }
+        ImmediateDraw.screenPass("EdMoonlight blur", pipeline, to.getColorTextureView(), pass ->
+                pass.bindTexture("InSampler", from.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)));
     }
 }

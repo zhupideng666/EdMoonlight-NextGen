@@ -73,6 +73,9 @@ public final class GrimPlaceComponent implements InstanceAccess {
    private static boolean lastGround;
    /** RotationPlace.flagBuffer 的估计值（post-flying 没命中 = 1，命中 -0.1）。 */
    private static double rotBuffer;
+   /** 本连接预测到的 PositionPlace / FarPlace 标记次数（Grim 这两个检查的 VL 不衰减）。 */
+   private static int positionVL;
+   private static int farVL;
    /** RotationPlace.ignorePost：pre-flying 标记过的下一次 post 不再检查。 */
    private static boolean ignorePost;
    /** 已发出、等下一个飞行包做 post-flying 检查的放置（被点方块坐标）。 */
@@ -114,6 +117,9 @@ public final class GrimPlaceComponent implements InstanceAccess {
          }
 
          onPlace(place);
+      } else if (packet instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
+         // 1.8 C08 face=255 ("use item")
+         useItemWireCount++;
       } else if (packet instanceof ServerboundSetCarriedItemPacket held) {
          serverSlot = held.getSlot();
       }
@@ -127,7 +133,6 @@ public final class GrimPlaceComponent implements InstanceAccess {
    private static final int WIRE_LOG_SIZE = 48;
    private static final ArrayDeque<String> wireLog = new ArrayDeque<>();
    private static long lastWireDump;
-   private static Field interactEntityId;
 
    private static void trackWire(Packet<?> packet) {
       String s;
@@ -145,8 +150,10 @@ public final class GrimPlaceComponent implements InstanceAccess {
          s = "C09 " + h.getSlot();
       } else if (packet instanceof ServerboundPlayerCommandPacket a) {
          s = "C0B " + a.getAction();
+      } else if (packet instanceof net.minecraft.network.protocol.game.ServerboundAttackPacket u) {
+         s = "C02 ATTACK #" + u.entityId();
       } else if (packet instanceof ServerboundInteractPacket u) {
-         s = "C02 " + interactionAction(u) + " #" + interactionEntityId(u);
+         s = "C02 INTERACT #" + u.entityId();
       } else if (packet instanceof ServerboundContainerClickPacket c) {
          s = "C0E w=" + c.containerId() + " slot=" + c.slotNum() + " b=" + c.buttonNum() + " m=" + c.containerInput();
       } else if (packet instanceof ServerboundPlayerActionPacket d) {
@@ -165,39 +172,6 @@ public final class GrimPlaceComponent implements InstanceAccess {
       }
    }
 
-   private static String interactionAction(ServerboundInteractPacket packet) {
-      String[] action = {"INTERACT"};
-      packet.dispatch(new ServerboundInteractPacket.Handler() {
-         @Override
-         public void onInteraction(InteractionHand hand, Vec3 location) {
-            action[0] = "INTERACT_AT";
-         }
-
-         @Override
-         public void onInteraction(InteractionHand hand) {
-            action[0] = "INTERACT";
-         }
-
-         @Override
-         public void onAttack() {
-            action[0] = "ATTACK";
-         }
-      });
-      return action[0];
-   }
-
-   private static int interactionEntityId(ServerboundInteractPacket packet) {
-      try {
-         if (interactEntityId == null) {
-            interactEntityId = ServerboundInteractPacket.class.getDeclaredField("entityId");
-            interactEntityId.setAccessible(true);
-         }
-
-         return interactEntityId.getInt(packet);
-      } catch (ReflectiveOperationException | RuntimeException e) {
-         return -1;
-      }
-   }
 
    private static void dumpWire(String reason) {
       long now = System.currentTimeMillis();
@@ -228,7 +202,18 @@ public final class GrimPlaceComponent implements InstanceAccess {
 
    /** 服务端认为的手持快捷栏槽（最近一个写出的 C09）。 */
    private static volatile int serverSlot = -1;
+   /** 真正写出的"使用物品" C08（face=255）计数：被 Blink / AutoGapple 等扣住或取消的不算。 */
+   private static volatile int useItemWireCount;
    private static volatile int placedSlot = -1;
+
+   /** 最近一个真正写进网络的 C09 的槽位；还没发过时 -1。 */
+   public static int serverSlot() {
+      return serverSlot;
+   }
+
+   public static int useItemWireCount() {
+      return useItemWireCount;
+   }
    private static volatile long placedAt;
    private static volatile Item placedItem;
    private static volatile long resyncRequestedAt;
@@ -298,6 +283,10 @@ public final class GrimPlaceComponent implements InstanceAccess {
    }
 
    private static void onRawReceiveOther(Packet<?> packet) {
+      if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket held) {
+         serverSlot = held.slot(); // 服务端自己改了手持（进服 / 换子服）
+      }
+
       if (packet instanceof ClientboundPlayerPositionPacket) {
          setbackReceivedAt = System.currentTimeMillis();
          synchronized (recent) {
@@ -321,6 +310,8 @@ public final class GrimPlaceComponent implements InstanceAccess {
             rotBuffer = 0.0;
             ignorePost = false;
             pendingPost.clear();
+            positionVL = 0;
+            farVL = 0;
          }
 
          setbackReceivedAt = 0L;
@@ -421,10 +412,12 @@ public final class GrimPlaceComponent implements InstanceAccess {
       if (hasClaim) {
          if (!withinReach(target)) {
             flags.append(" FarPlace");
+            farVL++;
          }
 
          if (mc.level != null && !faceVisible(face, worldBox(target))) {
             flags.append(" PositionPlace");
+            positionVL++;
          }
       }
 
@@ -602,6 +595,60 @@ public final class GrimPlaceComponent implements InstanceAccess {
          float aimPitch = (float)(-Math.toDegrees(Math.atan2(ey, Math.sqrt(ex * ex + ez * ez))));
          return rayHits(target, aimYaw, aimPitch);
       }
+   }
+
+   /**
+    * 和 {@link #legalPlace} 一样，但把 PositionPlace 单独分出来：
+    * -1 = FarPlace 或射线打不中（不要放）；0 = 干净；1 = 只会被 PositionPlace 标记。
+    * 悬空往脚下接方块时眼睛在被点方块上方、点的却是底面，PositionPlace 无论如何躲不掉。
+    */
+   public static synchronized int placeVerdict(BlockPos target, Direction face, AABB box, Vec3 aim) {
+      if (!hasClaim) {
+         return 0;
+      }
+
+      if (!withinReach(target)) {
+         return -1;
+      }
+
+      double ex = aim.x - claimX;
+      double ey = aim.y - (claimY + EYE_HEIGHTS[1]);
+      double ez = aim.z - claimZ;
+      float aimYaw = (float)(Math.toDegrees(Math.atan2(ez, ex)) - 90.0);
+      float aimPitch = (float)(-Math.toDegrees(Math.atan2(ey, Math.sqrt(ex * ex + ez * ez))));
+      if (!rayHits(target, aimYaw, aimPitch)) {
+         return -1;
+      }
+
+      return faceVisible(face, intersect(box, new AABB(target))) ? 0 : 1;
+   }
+
+   /** 同 {@link #placeVerdict}，但假设服务端位置是 (x, y, z)（预测下一 tick 发出的位置）。 */
+   public static synchronized int placeVerdictAt(double x, double y, double z, BlockPos target, Direction face, AABB box, Vec3 aim) {
+      boolean oldHas = hasClaim;
+      double ox = claimX;
+      double oy = claimY;
+      double oz = claimZ;
+      hasClaim = true;
+      claimX = x;
+      claimY = y;
+      claimZ = z;
+      try {
+         return placeVerdict(target, face, box, aim);
+      } finally {
+         hasClaim = oldHas;
+         claimX = ox;
+         claimY = oy;
+         claimZ = oz;
+      }
+   }
+
+   /**
+    * Grim PositionPlace 的 VL 估计（本连接预测到的标记次数）。这个检查从不 reward()，VL 不会衰减，
+    * 到 cancelVL（默认 5）后每次标记的放置都会被取消 = 吞方块。进新服（S01）清零。
+    */
+   public static synchronized int positionVL() {
+      return positionVL;
    }
 
    /** FarPlace：从服务端位置的眼睛到 target 整格的距离在 Grim 方块交互距离内。 */

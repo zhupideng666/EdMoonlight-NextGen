@@ -2,13 +2,10 @@ package wtf.moonlight.script.raven;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import net.minecraft.client.gui.GuiIngame;
-import net.minecraft.client.gui.GuiPlayerTabOverlay;
-import net.minecraft.client.renderer.EntityRenderer;
-import net.minecraft.network.play.client.C0DPacketCloseWindow;
-import net.minecraft.network.play.client.C13PacketPlayerAbilities;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.components.PlayerTabOverlay;
 
-/** Raven API 用到的私有字段 / 方法（客户端是 MCP 名，第一次用时解析）。 */
+/** Raven API 用到的私有字段 / 方法（26.2 官方名，第一次用时解析）。 */
 final class RavenReflection {
    static boolean failed;
 
@@ -64,17 +61,18 @@ final class RavenReflection {
       }
    }
 
-   static final Ref WINDOW_ID = new Ref(C0DPacketCloseWindow.class, "windowId");
-   static final Ref FLY_SPEED = new Ref(C13PacketPlayerAbilities.class, "flySpeed");
-   static final Ref WALK_SPEED = new Ref(C13PacketPlayerAbilities.class, "walkSpeed");
-   static final Ref TITLE = new Ref(GuiIngame.class, "displayedTitle");
-   static final Ref SUBTITLE = new Ref(GuiIngame.class, "displayedSubTitle");
-   static final Ref TITLE_TIMER = new Ref(GuiIngame.class, "titlesTimer");
-   static final Ref RECORD = new Ref(GuiIngame.class, "recordPlaying");
-   static final Ref RECORD_TIMER = new Ref(GuiIngame.class, "recordPlayingUpFor");
-   static final Ref HEADER = new Ref(GuiPlayerTabOverlay.class, "header");
-   static final Ref FOOTER = new Ref(GuiPlayerTabOverlay.class, "footer");
-   static final MRef SETUP_CAMERA_TRANSFORM = new MRef(EntityRenderer.class, "setupCameraTransform", float.class, int.class);
+   // 26.2 官方名（1.8 MCP 名在注释里）。C0D windowId / C13 速度 / setupCameraTransform 不用反射了：
+   // ServerboundContainerClosePacket.getContainerId() 是公有的；26.2 的能力包只有 isFlying；投影用 Projection。
+   /** GuiIngame.displayedTitle / displayedSubTitle / titlesTimer（26.2 是 Component）。 */
+   static final Ref TITLE = new Ref(Hud.class, "title");
+   static final Ref SUBTITLE = new Ref(Hud.class, "subtitle");
+   static final Ref TITLE_TIMER = new Ref(Hud.class, "titleTime");
+   /** GuiIngame.recordPlaying / recordPlayingUpFor（动作栏消息）。 */
+   static final Ref RECORD = new Ref(Hud.class, "overlayMessageString");
+   static final Ref RECORD_TIMER = new Ref(Hud.class, "overlayMessageTime");
+   /** GuiPlayerTabOverlay.header / footer。 */
+   static final Ref HEADER = new Ref(PlayerTabOverlay.class, "header");
+   static final Ref FOOTER = new Ref(PlayerTabOverlay.class, "footer");
 
    private RavenReflection() {
    }

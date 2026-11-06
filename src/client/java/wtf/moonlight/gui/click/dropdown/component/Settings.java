@@ -1,5 +1,6 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.component;
+import wtf.moonlight.module.values.impl.CatalogValue;
+import wtf.moonlight.gui.click.dropdown.component.impl.CatalogComponent;
 
 
 
@@ -28,7 +29,9 @@ public final class Settings {
    }
 
    public static Component componentFor(Value value) {
-      if (value instanceof BoolValue boolValue) {
+      if (value instanceof CatalogValue catalogValue) {
+         return new CatalogComponent(catalogValue);
+      } else if (value instanceof BoolValue boolValue) {
          return new BooleanComponent(boolValue);
       } else if (value instanceof ColorValue colorValue) {
          return new ColorPickerComponent(colorValue);
@@ -42,6 +45,10 @@ public final class Settings {
          return new MultiBooleanComponent(multiBoolValue);
       } else if (value instanceof MessageListValue messageList) {
          return new MessageListComponent(messageList);
+      } else if (value instanceof wtf.moonlight.module.values.impl.KeyValue keyValue) {
+         return new wtf.moonlight.gui.click.dropdown.component.impl.KeyComponent(keyValue);
+      } else if (value instanceof wtf.moonlight.module.values.impl.LabelValue labelValue) {
+         return new wtf.moonlight.gui.click.dropdown.component.impl.LabelComponent(labelValue);
       } else {
          return value instanceof StringValue textValue ? new StringComponent(textValue) : null;
       }

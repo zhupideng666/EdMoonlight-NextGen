@@ -45,13 +45,13 @@ public final class ScreenshotUtil {
 
       int[] pixels = new int[textureWidth * textureHeight];
       CompletableFuture<Void> ready = new CompletableFuture<>();
-      GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "EdMoonlight screenshot buffer", 9, (long) textureWidth * textureHeight * texture.getFormat().pixelSize());
+      GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "EdMoonlight screenshot buffer", 9, (long) textureWidth * textureHeight * texture.getFormat().blockSize());
       CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
       encoder.copyTextureToBuffer(texture, buffer, 0L, () -> {
-         try (GpuBuffer.MappedView view = encoder.mapBuffer(buffer, true, false)) {
+         try (com.mojang.blaze3d.buffers.GpuBufferSlice.MappedView view = buffer.map(true, false)) {
             for (int y = 0; y < textureHeight; y++) {
                for (int x = 0; x < textureWidth; x++) {
-                  int pixel = view.data().getInt((x + y * textureWidth) * texture.getFormat().pixelSize());
+                  int pixel = view.data().getInt((x + y * textureWidth) * texture.getFormat().blockSize());
                   pixels[x + y * textureWidth] = ARGB.fromABGR(pixel) | 0xFF000000;
                }
             }

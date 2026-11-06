@@ -77,7 +77,7 @@ public class SplashScreen implements InstanceAccess {
       private long start;
 
       @Override
-      public void render(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+      public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
          if (this.start == 0L) {
             this.start = System.currentTimeMillis();
          }
@@ -102,7 +102,7 @@ public class SplashScreen implements InstanceAccess {
 
       /** 和 1.8 一样，播放期间不响应输入 */
       @Override
-      public boolean isPauseScreen() {
+      public boolean isPausing() {
          return true;
       }
    }

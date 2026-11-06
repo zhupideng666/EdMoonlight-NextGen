@@ -89,25 +89,14 @@ public final class ArmorBreakerServerModel {
     * 同 tick 里 KillAura 的第 2 下等没标记的 C02 下一 tick 才被取出，以前按"取出的 tick"记账 → 周期相位晚 1 tick 且 resync 认不出。 */
    static volatile int wireTick;
 
-   private static final java.lang.reflect.Field INTERACT_ENTITY_ID;
    private static final java.lang.reflect.Field JUMP_TRIGGER_TIME;
 
    static {
       try {
-         INTERACT_ENTITY_ID = ServerboundInteractPacket.class.getDeclaredField("entityId");
-         INTERACT_ENTITY_ID.setAccessible(true);
          JUMP_TRIGGER_TIME = net.minecraft.world.entity.player.Player.class.getDeclaredField("jumpTriggerTime");
          JUMP_TRIGGER_TIME.setAccessible(true);
       } catch (NoSuchFieldException e) {
          throw new ExceptionInInitializerError(e);
-      }
-   }
-
-   private static int interactEntityId(ServerboundInteractPacket packet) {
-      try {
-         return INTERACT_ENTITY_ID.getInt(packet);
-      } catch (IllegalAccessException e) {
-         throw new RuntimeException(e);
       }
    }
 
@@ -119,18 +108,14 @@ public final class ArmorBreakerServerModel {
       }
    }
 
-   private static void onWireAttack(ServerboundInteractPacket c02) {
-      if (ProtocolUtil.isNewerThanOrEqual1_9()) {
-         // EdMoonlight-TODO: 1.9+ 需要按攻击冷却、当前属性结算和护甲耐久规则重做，不能沿用 1.8 的 lastDamage 模型。
-         return;
-      }
+   private static void onWireAttack(net.minecraft.network.protocol.game.ServerboundAttackPacket c02) {
 
       LocalPlayer player = Minecraft.getInstance().player;
-      if (player == null || c02.getAction().getType() != ServerboundInteractPacket.ActionType.ATTACK || wireHits.size() > 64) {
+      if (player == null || wireHits.size() > 64) {
          return;
       }
 
-      Entity e = player.level() == null ? null : player.level().getEntity(interactEntityId(c02));
+      Entity e = player.level() == null ? null : player.level().getEntity(c02.entityId());
       LivingEntity target = e instanceof LivingEntity l ? l : null;
       if (target == null) {
          return;
@@ -155,15 +140,19 @@ public final class ArmorBreakerServerModel {
          ArmorBreakerGrimReach.onFlying(flying);
       }
 
-      if (ArmorBreakerTrace.enabled && !(packet instanceof ServerboundInteractPacket) && !queued.contains(packet)) {
+      if (ArmorBreakerTrace.enabled && !PacketUtils.isUseEntity(packet) && !queued.contains(packet)) {
          LocalPlayer p = Minecraft.getInstance().player;
          if (p != null) {
             ArmorBreakerTrace.onWire(packet, wireItemAttr, ArmorBreakerLadder.itemAttr(wireHeld(p)));
          }
       }
 
-      if (packet instanceof ServerboundInteractPacket c02) {
-         onWireAttack(c02);
+      if (PacketUtils.isUseEntity(packet)) {
+         // 1.8 C02 (attack or interact): only the attack is counted
+         if (packet instanceof net.minecraft.network.protocol.game.ServerboundAttackPacket c02) {
+            onWireAttack(c02);
+         }
+
          return;
       }
 
@@ -755,9 +744,6 @@ public final class ArmorBreakerServerModel {
 
    /** 服务端 C02 结算值预测：attr × 暴击 + 附魔加成（锋利/亡灵杀手/节肢杀手，按目标生物类型）。 */
    public static float predictAmount(float attr, boolean crit, ItemStack weapon, LivingEntity target) {
-      if (ProtocolUtil.isNewerThanOrEqual1_9()) {
-         // EdMoonlight-TODO: 1.9+ 需按新版属性、冷却缩放和附魔组件重算；保留此 1.8 公式供旧服及离线模型使用。
-      }
 
       float bonus = InventoryUtil.enchantLevel(InventoryUtil.legacyEnchantment(16), weapon) * 1.25F;
       if (target instanceof Zombie || target instanceof AbstractSkeleton || target instanceof WitherBoss) {

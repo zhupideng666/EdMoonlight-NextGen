@@ -52,7 +52,7 @@ public abstract class LegacyScreen extends Screen {
         for (LegacyButton button : this.buttonList) {
             button.drawButton(this.mc, mouseX, mouseY);
         }
-        super.render(RenderContext.graphics(), mouseX, mouseY, partialTicks);
+        super.extractRenderState(RenderContext.graphics(), mouseX, mouseY, partialTicks);
     }
 
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
@@ -118,7 +118,7 @@ public abstract class LegacyScreen extends Screen {
         if (MenuSky.active()) {
             MenuSky.drawScene(this.width, this.height);
         } else {
-            super.renderBackground(g, 0, 0, 0.0F);
+            super.extractBackground(g, 0, 0, 0.0F);
         }
     }
 

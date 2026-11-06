@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules.preview;
 
 import net.minecraft.client.Minecraft;
@@ -15,8 +14,6 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import wtf.moonlight.util.render.legacy.GlStateManager;
-// EdMoonlight-PORT: 1.8 import net.minecraft.item.ItemExpBottle
-// EdMoonlight-PORT: 1.8 import net.minecraft.item.ItemPotion
 import wtf.moonlight.module.impl.visual.Trajectories;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.util.render.RenderUtil;
@@ -32,7 +29,7 @@ import wtf.moonlight.util.render.RenderUtil;
  * </ul>
  */
 final class TrajectoriesPreview extends PlayerPreview {
-   private static final Identifier PEARL_TEX = Identifier.parse("textures/items/ender_pearl.png");
+   private static final Identifier PEARL_TEX = Identifier.parse("textures/item/ender_pearl.png");
    /** 自己的弹道落点（模型空间，玩家右前方）。 */
    private static final float LAND_X = -1.75F;
    private static final float LAND_Z = 0.55F;

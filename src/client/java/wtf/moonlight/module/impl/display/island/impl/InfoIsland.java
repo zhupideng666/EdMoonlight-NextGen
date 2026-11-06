@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.display.island.impl;
 
 import net.minecraft.client.Minecraft;
@@ -16,7 +15,7 @@ public class InfoIsland extends Island {
 
    @Override
    public boolean shouldRender() {
-      return this.setting.elements.isEnabled("Island");
+      return Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.IslandHud.class).isEnabled();
    }
 
    @Override

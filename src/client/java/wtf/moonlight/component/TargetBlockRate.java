@@ -49,48 +49,11 @@ public final class TargetBlockRate implements InstanceAccess {
    private static final Map<Integer, ArrayDeque<Long>> attacks = new HashMap<>();
    private static final ArrayDeque<long[]> waiting = new ArrayDeque<>();
    private static final Map<Integer, Stats> stats = new HashMap<>();
-   private static Field interactEntityId;
 
    /** NetworkManager.dispatchPacket → BlockRateComponent.onWire 转调：只看真正写进网络的攻击包。 */
    public static void onWire(Packet<?> packet) {
-      if (packet instanceof ServerboundInteractPacket interact && isAttack(interact)) {
-         int entityId = entityId(interact);
-         if (entityId >= 0) {
-            pendingAttacks.add(new long[]{entityId, System.currentTimeMillis()});
-         }
-      }
-   }
-
-   private static boolean isAttack(ServerboundInteractPacket packet) {
-      boolean[] attack = {false};
-      packet.dispatch(new ServerboundInteractPacket.Handler() {
-         @Override
-         public void onInteraction(InteractionHand hand, Vec3 location) {
-         }
-
-         @Override
-         public void onInteraction(InteractionHand hand) {
-         }
-
-         @Override
-         public void onAttack() {
-            attack[0] = true;
-         }
-      });
-      return attack[0];
-   }
-
-   private static int entityId(ServerboundInteractPacket packet) {
-      try {
-         if (interactEntityId == null) {
-            interactEntityId = ServerboundInteractPacket.class.getDeclaredField("entityId");
-            interactEntityId.setAccessible(true);
-         }
-
-         return interactEntityId.getInt(packet);
-      } catch (ReflectiveOperationException | RuntimeException e) {
-         wtf.moonlight.Client.LOGGER.error("Failed to read interaction target id", e);
-         return -1;
+      if (packet instanceof net.minecraft.network.protocol.game.ServerboundAttackPacket attack) {
+         pendingAttacks.add(new long[]{attack.entityId(), System.currentTimeMillis()});
       }
    }
 

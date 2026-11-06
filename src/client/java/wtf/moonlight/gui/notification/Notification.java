@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.notification;
 
 import net.minecraft.client.Minecraft;
@@ -37,7 +36,7 @@ public class Notification implements InstanceAccess {
       this.timerUtil = new TimerUtil();
       this.notificationType = type;
       // Xylitol 通知用 DecelerateAnimation(300)
-      this.animation = INSTANCE.getModuleManager().getModule(Interface.class).notificationMode.is(XylitolNotification.MODE)
+      this.animation = INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.NotificationHud.class).mode.is(XylitolNotification.MODE)
          ? new wtf.moonlight.util.render.animations.advanced.impl.DecelerateAnimation(300, 1.0)
          : new EaseOutSine(250, 1.0);
       ScaledResolution sr = new ScaledResolution(Minecraft.getInstance());
@@ -45,7 +44,7 @@ public class Notification implements InstanceAccess {
    }
 
    public double getWidth() {
-      String var1 = INSTANCE.getModuleManager().getModule(Interface.class).notificationMode.getValue();
+      String var1 = INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.NotificationHud.class).mode.getValue();
 
       return switch (var1) {
          case "Default" -> Fonts.interMedium.get(15.0F).getStringWidth(this.getDescription()) + 5;
@@ -79,13 +78,15 @@ public class Notification implements InstanceAccess {
             Math.max(Fonts.interRegular.get(10.0F).getStringWidth(this.getTitle()), Fonts.interRegular.get(6.0F).getStringWidth(this.getDescription())) + 40
          );
          case XylitolNotification.MODE -> XylitolNotification.width(this);
+         case NavenNotification.MODE -> NavenNotification.width(this);
+         case SouthsideNotification.MODE -> SouthsideNotification.width(this);
          case "Augustus 2" -> Math.max(mc.font.width(this.getTitle()), mc.font.width(this.getDescription())) + 10;
          default -> 0.0;
       };
    }
 
    public double getHeight() {
-      String var1 = INSTANCE.getModuleManager().getModule(Interface.class).notificationMode.getValue();
+      String var1 = INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.NotificationHud.class).mode.getValue();
 
       return switch (var1) {
          case "Default" -> 16.0;
@@ -98,6 +99,8 @@ public class Notification implements InstanceAccess {
          case "Type 4" -> 27.0;
          case "Type 5" -> 24.0;
          case XylitolNotification.MODE -> XylitolNotification.HEIGHT;
+         case NavenNotification.MODE -> NavenNotification.HEIGHT;
+         case SouthsideNotification.MODE -> SouthsideNotification.height(this);
          default -> 0.0;
       };
    }

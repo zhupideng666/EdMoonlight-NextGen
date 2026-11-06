@@ -486,30 +486,33 @@ public class Watermark extends Module {
    }
 
    // ---------------- EdMoonlight 样式 ----------------
-   // [主题色渐变方块 + 白色 logo] EdMoonlight  ·  玩家名  ·  414 fps
-   // 深色实底胶囊（不透明度不跟 Background Alpha 走，亮背景上也看得清），blur pass 里画同形状做毛玻璃
+   // 单行卡片，底色同 Nearby（Interface 背景色实底）：
+   // [呼吸柔光月牙]  E̲d̲Moonlight（大号粗体，前两个字母逐字主题色流动渐变，其余白色）  │  玩家名 · 783 fps · 42 ms（小号暗字）
    private static final float ED_X = 6.0F;
    private static final float ED_Y = 6.0F;
-   private static final float ED_H = 20.0F;
-   private static final float ED_RADIUS = 5.0F;
+   private static final float ED_H = 24.0F;
+   private static final float ED_RADIUS = 7.0F;
+   private static final float ED_PAD = 8.0F;
+   private static final float ED_ICON = 14.0F;
    private static final float ED_GAP = 7.0F;
-   private static final Color ED_BG = new Color(14, 15, 22, 190);
    private static final net.minecraft.resources.Identifier ED_LOGO = Client.id("texture/logo/edmoonlightlogo_256.png");
 
-   private static wtf.moonlight.gui.font.FontRenderer edName() {
-      return Fonts.interBold.get(16.0F);
+   private static wtf.moonlight.gui.font.FontRenderer edTitle() {
+      return Fonts.interBold.get(20.0F);
    }
 
-   private static wtf.moonlight.gui.font.FontRenderer edInfo() {
-      return Fonts.interMedium.get(14.0F);
+   private static wtf.moonlight.gui.font.FontRenderer edText() {
+      return Fonts.interMedium.get(13.0F);
    }
 
-   /** 胶囊内文字按大写字母高度竖直居中时 drawString 的 y（字形顶端 y - 3.01 + 0.131s，基线 y - 3.01 + 0.507s）。 */
-   private static float edTextY(wtf.moonlight.gui.font.FontRenderer font) {
-      return ED_Y + ED_H / 2.0F + 3.01F - 0.319F * font.getSize();
+   /** 同 PlayerListWidget.textOffset：cap 高度在中线上垂直居中时 drawString 的 y 偏移。 */
+   private static float edOffset(float size) {
+      float capTop = -3.01F + 0.131F * size;
+      float baseline = -3.02F + 0.507F * size;
+      return -(baseline - capTop) / 2.0F - capTop;
    }
 
-   private java.util.List<String> edSegments() {
+   private String edInfo() {
       java.util.List<String> parts = new java.util.ArrayList<>();
       if (this.edOptions.isEnabled("User")) {
          parts.add(mc.player.getName().getString());
@@ -524,53 +527,74 @@ public class Watermark extends Module {
          parts.add((info == null ? 0 : info.getLatency()) + " ms");
       }
 
-      return parts;
+      return String.join("  ·  ", parts);
    }
 
-   /** {总宽, 名字起点 x}。 */
+   /** 着色的前缀长度：默认名字 EdMoonlight 只染 "Ed"，自定义名字染首字母。 */
+   private static int edAccentLen(String clientName) {
+      return clientName.startsWith("Ed") ? 2 : Math.min(1, clientName.length());
+   }
+
+   /** {总宽, 标题起点 x, 分隔线 x}。 */
    private float[] edLayout(String clientName) {
-      float nameX = ED_X + ED_H + ED_GAP;
-      float w = nameX - ED_X + edName().getStringWidth(clientName);
-      for (String part : this.edSegments()) {
-         w += ED_GAP * 2.0F + 2.0F + edInfo().getStringWidth(part);
+      float titleX = ED_X + ED_PAD + ED_ICON + 7.0F;
+      float right = titleX + edTitle().getStringWidth(clientName);
+      float divX = right + ED_GAP + 1.0F;
+      String info = this.edInfo();
+      if (!info.isEmpty()) {
+         right = divX + 0.5F + ED_GAP + edText().getStringWidth(info);
       }
 
-      return new float[]{w + 9.0F, nameX};
+      return new float[]{right + ED_PAD + 1.0F - ED_X, titleX, divX};
    }
 
    /** mask = true 时只画底板形状（Shader2D 的 blur / shadow pass）。 */
    private void drawEdMoonlight(String clientName, boolean mask) {
       float[] layout = this.edLayout(clientName);
       float width = layout[0];
+      int bg = this.setting.bgColor();
+      Color base = mask ? Color.BLACK : new Color(bg >>> 24 == 0 ? bg : bg | 0xFF000000, true);
+      RoundedUtil.drawRound(ED_X, ED_Y, width, ED_H, ED_RADIUS, base);
       if (mask) {
-         RoundedUtil.drawRound(ED_X, ED_Y, width, ED_H, ED_RADIUS, new Color(0, 0, 0));
          return;
       }
 
-      RoundedUtil.drawRound(ED_X, ED_Y, width, ED_H, ED_RADIUS, ED_BG);
+      Color accent = new Color(ColorUtil.swapAlpha(this.setting.color(0), 255.0F), true);
+      float midY = ED_Y + ED_H / 2.0F;
 
-      // 左侧方块：主题色斜向渐变，跟 Color Mode 流动
-      Color c1 = new Color(this.setting.color(0));
-      Color c2 = new Color(this.setting.color(8));
-      RoundedUtil.drawGradientCornerLR(ED_X, ED_Y, ED_H, ED_H, ED_RADIUS, c1, c2);
-
-      // 白色 logo；256px 缩到 12px，开线性过滤避免锯齿
-      int logo = 12;
-      drawLogo(ED_LOGO, ED_X + (ED_H - logo) / 2.0F, ED_Y + (ED_H - logo) / 2.0F, logo);
-
-      float x = layout[1];
-      edName().drawString(clientName, x, edTextY(edName()), -1);
-      x += edName().getStringWidth(clientName);
-
-      int dim = new Color(255, 255, 255, 140).getRGB();
-      int dot = new Color(255, 255, 255, 70).getRGB();
-      for (String part : this.edSegments()) {
-         x += ED_GAP;
-         RoundedUtil.drawRound(x, ED_Y + ED_H / 2.0F - 1.0F, 2.0F, 2.0F, 1.0F, new Color(dot, true));
-         x += 2.0F + ED_GAP;
-         edInfo().drawString(part, x, edTextY(edInfo()), dim);
-         x += edInfo().getStringWidth(part);
+      // 月牙：主题色着色，背后两圈柔光随时间呼吸（约 2.4s 一周期）
+      float iconX = ED_X + ED_PAD;
+      float cx = iconX + ED_ICON / 2.0F;
+      float breath = 0.5F + 0.5F * (float)Math.sin(System.currentTimeMillis() % 2400L / 2400.0 * Math.PI * 2.0);
+      for (int i = 2; i >= 1; i--) {
+         float r = ED_ICON / 2.0F + i * 1.8F + breath * 0.8F;
+         int a = (int)((i == 1 ? 34 : 18) * (0.6F + 0.4F * breath));
+         RoundedUtil.drawRound(cx - r, midY - r, r * 2.0F, r * 2.0F, r, new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), a));
       }
+
+      drawLogo(ED_LOGO, iconX, midY - ED_ICON / 2.0F, (int)ED_ICON, accent);
+
+      // 标题：前缀逐字取主题色（不同 counter，Fade/Dynamic 下颜色沿字流动），其余白色
+      wtf.moonlight.gui.font.FontRenderer title = edTitle();
+      float x = layout[1];
+      float ty = midY + edOffset(20.0F);
+      int accentLen = edAccentLen(clientName);
+      for (int i = 0; i < accentLen; i++) {
+         String c = String.valueOf(clientName.charAt(i));
+         title.drawString(c, x, ty, ColorUtil.swapAlpha(this.setting.color(i * 6), 255.0F));
+         x += title.getStringWidth(c);
+      }
+
+      title.drawString(clientName.substring(accentLen), x, ty, -1);
+
+      String info = this.edInfo();
+      if (info.isEmpty()) {
+         return;
+      }
+
+      float divX = layout[2];
+      RenderUtil.drawRect(divX, midY - 5.0F, 0.5F, 10.0F, new Color(255, 255, 255, 40).getRGB());
+      edText().drawString(info, divX + 0.5F + ED_GAP, midY + edOffset(13.0F), new Color(255, 255, 255, 150).getRGB());
    }
 
    /** WatermarkHud.drawMask 调用：EdMoonlight 底板的毛玻璃 / 阴影形状，坐标同 drawStyle。 */
@@ -581,9 +605,9 @@ public class Watermark extends Module {
       }
    }
 
-   private static void drawLogo(net.minecraft.resources.Identifier tex, float x, float y, int size) {
-      // EdMoonlight: 1.21 纹理采样器自带线性过滤设置，直接画
-      wtf.moonlight.util.render.engine.Draw2D.texture(RenderUtil.texture(tex), x, y, size, size, -1);
+   /** 白色 logo 乘上 tint 着色；256px 缩小显示（26.2 的 GUI 纹理采样器是线性过滤）。 */
+   private static void drawLogo(net.minecraft.resources.Identifier tex, float x, float y, int size, Color tint) {
+      wtf.moonlight.util.render.engine.Draw2D.texture(RenderUtil.texture(tex), x, y, size, size, tint.getRGB() | 0xFF000000);
    }
 
    private String oneTapInfo() {

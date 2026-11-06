@@ -1,7 +1,7 @@
 package wtf.moonlight.script;
 
 import java.awt.Color;
-import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.world.entity.LivingEntity;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import wtf.moonlight.util.render.ColorUtil;
@@ -60,8 +60,8 @@ final class ScriptColorLib {
       // health(entity | fraction 0..1)：绿 → 黄 → 红
       t.set("health", Lua.fn("health", a -> {
          float f = a.arg1().isuserdata()
-            ? ((EntityLivingBase)Lua.userdata(a.arg1(), EntityLivingBase.class, "living entity")).getHealth()
-               / Math.max(1.0F, ((EntityLivingBase)a.arg1().touserdata()).getMaxHealth())
+            ? ((LivingEntity)Lua.userdata(a.arg1(), LivingEntity.class, "living entity")).getHealth()
+               / Math.max(1.0F, ((LivingEntity)a.arg1().touserdata()).getMaxHealth())
             : Lua.f(a, 1, 1);
          return LuaValue.valueOf(Color.HSBtoRGB(Math.max(0.0F, Math.min(1.0F, f)) / 3.0F, 0.75F, 1.0F));
       }));

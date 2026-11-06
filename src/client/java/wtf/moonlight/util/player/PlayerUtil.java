@@ -25,7 +25,8 @@ import net.minecraft.world.entity.animal.squid.Squid;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.monster.Slime;
+import net.minecraft.world.entity.monster.cubemob.MagmaCube;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -329,8 +330,12 @@ public class PlayerUtil implements InstanceAccess {
       return mc.level.getBlockState(blockPos).isCollisionShapeFullBlock(mc.level, blockPos);
    }
 
+   /** 1.8: only on 1.9+ servers, C08(stack) (= use main hand) followed by a raw 1.9 USE_ITEM(off hand). */
    public static void sendViaC08(ItemStack itemStack) {
-      PacketUtils.useItem(InteractionHand.MAIN_HAND);
+      if (wtf.moonlight.util.ProtocolUtil.isNewerThanOrEqual1_9()) {
+         PacketUtils.sendPacket(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
+         PacketUtils.sendPacket(PacketUtils.useItemPacket(InteractionHand.OFF_HAND));
+      }
    }
 
    public static boolean isOverAir(double x, double y, double z) {
@@ -346,7 +351,7 @@ public class PlayerUtil implements InstanceAccess {
    }
 
    public static boolean isMob(Entity entity) {
-      return entity instanceof Monster || entity instanceof Villager || entity instanceof Slime || entity instanceof Ghast || entity instanceof EnderDragon;
+      return entity instanceof Monster || entity instanceof Villager || entity instanceof Slime || entity instanceof MagmaCube || entity instanceof Ghast || entity instanceof EnderDragon;
    }
 
    public static boolean isAnimal(Entity entity) {

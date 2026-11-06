@@ -3,8 +3,8 @@ package wtf.moonlight.gui.notification;
 import java.awt.Color;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.client.renderer.GlStateManager;
+import wtf.moonlight.util.render.ScaledResolution;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 import wtf.moonlight.gui.font.NavenFont;
 import wtf.moonlight.util.render.RenderUtil;
 

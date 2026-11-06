@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown;
 import net.minecraft.client.Minecraft;
 
@@ -40,7 +39,7 @@ public final class ConfigPage {
    private static final Color GREEN = new Color(52, 199, 89);
    /** 不是模块配置的文件（HUD 位置、账号）。 */
    private static final List<String> RESERVED = Arrays.asList("elements", "account");
-   private static final Categor[] CATEGORIES = new Categor[]{Categor.Combat, Categor.Movement, Categor.Player, Categor.Misc, Categor.Visual, Categor.Display};
+   private static final Categor[] CATEGORIES = new Categor[]{Categor.Combat, Categor.Movement, Categor.Player, Categor.Misc, Categor.Visual, Categor.Accessories, Categor.Display};
    private List<String> configs = new ArrayList<>();
    private final Map<String, Print> prints = new HashMap<>();
    private long lastScan;
@@ -761,7 +760,7 @@ public final class ConfigPage {
 
    private void openFolder() {
       File dir = Client.INSTANCE.getConfigDir();
-      // EdMoonlight 1.21: AWT 是 headless，没有 Desktop；平台打开器本身就在后台启动资源管理器
+      // EdMoonlight 26.2: AWT 是 headless，没有 Desktop；平台打开器本身就在后台启动资源管理器
       net.minecraft.util.Util.getPlatform().openFile(dir);
    }
 }

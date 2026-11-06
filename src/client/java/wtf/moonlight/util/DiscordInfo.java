@@ -1,5 +1,7 @@
 package wtf.moonlight.util;
 
+import com.google.gson.JsonObject;
+import java.io.IOException;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
@@ -9,7 +11,13 @@ import wtf.moonlight.util.misc.InstanceAccess;
 
 public class DiscordInfo implements InstanceAccess {
    private static final String CLIENT_ID = "1266031153572479107";
+   /** discord-rpc 断线后的重连间隔（毫秒），和原库一样从 0.5 秒翻倍到 60 秒。 */
+   private static final long MIN_RECONNECT_DELAY = 500L;
+   private static final long MAX_RECONNECT_DELAY = 60000L;
+   // EdMoonlight: discord-rpc（native + 旧 JNA，和游戏冲突）换成直接走 IPC 管道的 DiscordIpc
    private volatile DiscordIpc ipc;
+   private long nextConnectAttempt = 0L;
+   private long reconnectDelay = MIN_RECONNECT_DELAY;
    private boolean running = true;
    private long timeElapsed = 0L;
    private String name;
@@ -29,28 +37,10 @@ public class DiscordInfo implements InstanceAccess {
       Workers.IO
          .execute(
             () -> {
-               // EdMoonlight: discord-rpc (native + old JNA) replaced by a direct IPC connection
-               com.google.gson.JsonObject[] user = new com.google.gson.JsonObject[1];
-               try {
-                  this.ipc = DiscordIpc.connect(CLIENT_ID, user);
-               } catch (java.io.IOException e) {
-                  System.out.println("[Discord] Not connected: " + e.getMessage());
-                  return;
-               }
+               // DiscordRPC.discordInitialize：先连一次
+               this.runCallbacks();
 
-               if (user[0] != null) {
-                  String username = user[0].has("username") ? user[0].get("username").getAsString() : "";
-                  String discriminator = user[0].has("discriminator") ? user[0].get("discriminator").getAsString() : "0";
-                  System.out.println("[Discord] Connected to user " + username + "#" + discriminator);
-                  if (user[0].has("id")) {
-                     this.id = user[0].get("id").getAsString();
-                     this.name = username + (discriminator.equals("0") ? "" : discriminator);
-                  } else {
-                     System.exit(0);
-                  }
-               }
-
-               for (; this.running; ) {
+               for (; this.running; this.runCallbacks()) {
                   int killed = BackgroundProcess.killed;
                   int win = BackgroundProcess.won;
                   if (mc.player != null) {
@@ -90,6 +80,36 @@ public class DiscordInfo implements InstanceAccess {
          );
    }
 
+   /** 对应 DiscordRPC.discordRunCallbacks()：没连上时按退避间隔重连，连上时触发 ready 回调。 */
+   private void runCallbacks() {
+      if (!this.running || this.ipc != null || System.currentTimeMillis() < this.nextConnectAttempt) {
+         return;
+      }
+
+      JsonObject[] user = new JsonObject[1];
+      try {
+         this.ipc = DiscordIpc.connect(CLIENT_ID, user);
+         this.reconnectDelay = MIN_RECONNECT_DELAY;
+      } catch (IOException e) {
+         this.nextConnectAttempt = System.currentTimeMillis() + this.reconnectDelay;
+         this.reconnectDelay = Math.min(this.reconnectDelay * 2L, MAX_RECONNECT_DELAY);
+         return;
+      }
+
+      this.onReady(user[0]);
+   }
+
+   private void onReady(JsonObject discordUser) {
+      String username = discordUser != null && discordUser.has("username") ? discordUser.get("username").getAsString() : "";
+      String discriminator = discordUser != null && discordUser.has("discriminator") ? discordUser.get("discriminator").getAsString() : "0";
+      System.out.println("[Discord] Connected to user " + username + "#" + discriminator);
+      if (discordUser != null && discordUser.has("id")) {
+         this.name = username + (discriminator.equals("0") ? "" : discriminator);
+      } else {
+         System.exit(0);
+      }
+   }
+
    public void stop() {
       this.running = false;
       DiscordIpc current = this.ipc;
@@ -109,26 +129,35 @@ public class DiscordInfo implements InstanceAccess {
          return;
       }
 
-      com.google.gson.JsonObject activity = new com.google.gson.JsonObject();
-      activity.addProperty("state", line2);
-      activity.addProperty("details", line1);
-      com.google.gson.JsonObject assets = new com.google.gson.JsonObject();
-      assets.addProperty("large_image", "logo");
-      assets.addProperty("large_text", "EdMoonlight [#" + "Latest" + "]");
+      // 和 discord-rpc 一样：空字符串 / null 的字段不发（Discord 拒收空的 state）
+      JsonObject activity = new JsonObject();
+      putOptional(activity, "state", line2);
+      putOptional(activity, "details", line1);
+      JsonObject assets = new JsonObject();
+      putOptional(assets, "large_image", "logo");
+      putOptional(assets, "large_text", "EdMoonlight [#" + "Latest" + "]");
       if (smallImage) {
-         assets.addProperty("small_image", "closer");
-         assets.addProperty("small_text", this.smallImageText);
+         putOptional(assets, "small_image", "closer");
+         putOptional(assets, "small_text", this.smallImageText);
       }
 
       activity.add("assets", assets);
-      com.google.gson.JsonObject timestamps = new com.google.gson.JsonObject();
+      JsonObject timestamps = new JsonObject();
       timestamps.addProperty("start", this.timeElapsed);
       activity.add("timestamps", timestamps);
       try {
          current.setActivity(activity);
-      } catch (java.io.IOException e) {
+      } catch (IOException e) {
+         // 断线：下一轮 runCallbacks 重连
          this.ipc = null;
          current.close();
+         this.nextConnectAttempt = System.currentTimeMillis() + this.reconnectDelay;
+      }
+   }
+
+   private static void putOptional(JsonObject object, String key, String value) {
+      if (value != null && !value.isEmpty()) {
+         object.addProperty(key, value);
       }
    }
 

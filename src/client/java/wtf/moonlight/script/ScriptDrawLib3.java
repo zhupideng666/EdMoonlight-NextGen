@@ -64,7 +64,7 @@ final class ScriptDrawLib3 {
       // editing()：HUD 编辑器是否打开（编辑时可以画个预览）
       d.set("editing", Lua.fn("editing", a -> {
          DropdownGUI gui = Client.INSTANCE.getDropdownGUI();
-         return LuaValue.valueOf(gui != null && ScriptDraw.mc.currentScreen == gui && gui.isHudEditing());
+         return LuaValue.valueOf(gui != null && ScriptDraw.mc.gui.screen() == gui && gui.isHudEditing());
       }));
       d.set("color", Lua.proc("color", a -> {
          int c = Lua.color(a, 1, -1);

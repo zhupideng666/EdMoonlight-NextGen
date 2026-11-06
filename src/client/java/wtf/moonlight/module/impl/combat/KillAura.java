@@ -232,6 +232,9 @@ public class KillAura extends Module {
    private final SliderValue minAps = new SliderValue("Min Aps", 9.0F, 1.0F, 20.0F, this);
    private final SliderValue maxAps = new SliderValue("Max Aps", 11.0F, 1.0F, 20.0F, this);
    private final ListValue apsMode = new ListValue("Aps Mode", new String[]{"Random", "Secure Random", "Full Random"}, "Random", this);
+   // 1.9+ servers: only click once the attack cooldown is charged (CombatFix)
+   private final BoolValue attackCooldown = new BoolValue("Attack Cooldown", true, this);
+   private final SliderValue cooldownCharge = new SliderValue("Cooldown Charge", 1.0F, 0.5F, 1.0F, 0.05F, this, this.attackCooldown::get);
    public final ListValue rangeMode = new ListValue("Range Mode", new String[]{"Client", "Client 2", "Client 3", "Server Test"}, "Client", this);
    public final SliderValue searchRange = new SliderValue("Search Range", 6.0F, 2.0F, 16.0F, 0.1F, this);
    private final BoolValue pauseRotations = new BoolValue("Pause Rotations", false, this);
@@ -549,7 +552,18 @@ public class KillAura extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      if (this.target != null && (!PlayerUtil.hasCooldown() || PlayerUtil.attackCooldownProgress() >= 1.0F) && this.shouldAttack()) {
+      if (this.attackCooldown.get() && de.florianmichael.viamcp.fixes.CombatFix.cooldown()) {
+         if (de.florianmichael.viamcp.fixes.CombatFix.strength(0.5F) < this.cooldownCharge.getValue().floatValue()) {
+            // Not charged: no click (a swing at air would also reset the charge)
+            return;
+         }
+
+         if (this.clicks > 0) {
+            return;
+         }
+      }
+
+      if (this.shouldAttack()) {
          double min = this.minAps.getValue().floatValue();
          double max = this.maxAps.getValue().floatValue();
          String var6 = this.apsMode.getValue();
@@ -673,7 +687,7 @@ public class KillAura extends Module {
             // 直接发出（不进 AutoGapple 缓存），保证换剑后服务端立刻重新格挡。苹果真正使用时 AutoGapple 会自己切换并在吃完后重新举剑。
             boolean eatBypass = this.getModule(AutoGapple.class).eating && this.autoBlock.is("Vanilla");
             if (interact && !this.isBlocking) {
-               ServerboundInteractPacket interactPacket = ServerboundInteractPacket.createInteractionPacket(
+               ServerboundInteractPacket interactPacket = PacketUtils.interactPacket(
                   this.target, mc.player.isShiftKeyDown(), InteractionHand.MAIN_HAND
                );
                if (eatBypass) {
@@ -781,54 +795,25 @@ public class KillAura extends Module {
          boolean send = !gapple.isEnabled() || gapple.prepareDirectAttack(this.target);
          if (gapple.isEnabled() && gapple.alwaysAttack.get() && gapple.eating) {
             if (send) {
-               this.attackNoPacketEvent();
+               de.florianmichael.viamcp.fixes.AttackOrder.sendFixedAttackNoPacketEvent(mc.player, this.target);
             }
          } else {
-            PlayerUtil.attack(this.target, true);
+            de.florianmichael.viamcp.fixes.AttackOrder.sendFixedAttack(mc.player, this.target);
          }
       }
 
       this.perfectHitTimer.reset();
    }
 
-   private void attackNoPacketEvent() {
-      wtf.moonlight.events.player.AttackEvent event = wtf.moonlight.hook.Hooks.call(new wtf.moonlight.events.player.AttackEvent(this.target));
-      if (event.isCancelled()) {
-         return;
-      }
-
-      try {
-         java.lang.reflect.Method sync = mc.gameMode.getClass().getDeclaredMethod("ensureHasSentCarriedItem");
-         sync.setAccessible(true);
-         sync.invoke(mc.gameMode);
-      } catch (ReflectiveOperationException e) {
-         throw new RuntimeException(e);
-      }
-
-      if (ProtocolUtil.isOlderThanOrEqual1_8()) {
-         mc.player.swing(InteractionHand.MAIN_HAND);
-      }
-
-      PacketUtils.sendPacketNoEvent(ServerboundInteractPacket.createAttackPacket(this.target, mc.player.isShiftKeyDown()));
-      if (!mc.gameMode.isSpectator()) {
-         mc.player.attack(this.target);
-         mc.player.resetAttackStrengthTicker();
-      }
-
-      if (!ProtocolUtil.isOlderThanOrEqual1_8()) {
-         mc.player.swing(InteractionHand.MAIN_HAND);
-      }
-   }
-
    public boolean canAttack(LivingEntity entity) {
       if (this.addons.isEnabled("Hit Select")) {
          if (mc.player.hurtTime >= 5 && !this.autoHitSelect) {
             this.doHitSelect = false;
-         } else if (mc.player.distanceTo(this.target) < this.hitSelectRange.getValue().floatValue()) {
+         } else if (this.getDistanceToEntity(this.target) < this.hitSelectRange.getValue().floatValue()) {
             this.doHitSelect = true;
          }
 
-         if (mc.player.distanceTo(this.target) > this.hitSelectRange.getValue().floatValue()) {
+         if (this.getDistanceToEntity(this.target) > this.hitSelectRange.getValue().floatValue()) {
             this.doHitSelect = false;
          } else if (this.afterHitSelectTimer.hasTimeElapsed(900L)) {
             this.doHitSelect = false;

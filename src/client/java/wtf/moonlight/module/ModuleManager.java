@@ -14,6 +14,7 @@ import org.jetbrains.annotations.Nullable;
 import wtf.moonlight.Client;
 import wtf.moonlight.events.misc.KeyPressEvent;
 import wtf.moonlight.events.misc.KeyReleaseEvent;
+import wtf.moonlight.module.impl.combat.AimAssist;
 import wtf.moonlight.module.impl.combat.AntiBot;
 import wtf.moonlight.module.impl.combat.AutoGapple;
 import wtf.moonlight.module.impl.combat.AutoPotion;
@@ -52,6 +53,7 @@ import wtf.moonlight.module.impl.misc.RawMouseInput;
 import wtf.moonlight.module.impl.misc.SilentView;
 import wtf.moonlight.module.impl.misc.Spammer;
 import wtf.moonlight.module.impl.misc.Timer;
+import wtf.moonlight.module.impl.misc.ViaFix;
 import wtf.moonlight.module.impl.movement.AntiFall;
 import wtf.moonlight.module.impl.movement.Blink;
 import wtf.moonlight.module.impl.movement.FastLadder;
@@ -133,6 +135,7 @@ public final class ModuleManager {
          AutoGapple.class,
          AutoPotion.class,
          AutoProjectile.class,
+         AimAssist.class,
          BackTrack.class,
          BowAimBot.class,
          Critical.class,
@@ -149,6 +152,7 @@ public final class ModuleManager {
          Disabler.class,
          FakeLag.class,
          FlagCheck.class,
+         ViaFix.class,
          NoRotate.class,
          NoWindowClose.class,
          wtf.moonlight.module.impl.misc.IngameIMEModule.class,
@@ -223,6 +227,13 @@ public final class ModuleManager {
          EnchantGlint.class,
          Chat.class,
          Interface.class,
+         wtf.moonlight.module.impl.display.IslandHud.class,
+         wtf.moonlight.module.impl.display.KeyBindHud.class,
+         wtf.moonlight.module.impl.display.PlayerListHud.class,
+         wtf.moonlight.module.impl.display.PotionHud.class,
+         wtf.moonlight.module.impl.display.ArmorHud.class,
+         wtf.moonlight.module.impl.display.NotificationHud.class,
+         wtf.moonlight.module.impl.display.ProgressBarHud.class,
          Watermark.class,
          ArrayListMod.class,
          ScoreboardMod.class,
@@ -230,6 +241,10 @@ public final class ModuleManager {
          RealHandItemOverlay.class,
          NoRender.class,
          Zoom.class,
+         wtf.moonlight.module.impl.accessories.Headwear.class,
+         wtf.moonlight.module.impl.accessories.Wings.class,
+         wtf.moonlight.module.impl.accessories.Cape.class,
+         wtf.moonlight.module.impl.accessories.Pet.class,
          wtf.moonlight.module.impl.performance.FPSReducer.class,
          wtf.moonlight.module.impl.performance.EntityCulling.class
       );
@@ -251,6 +266,22 @@ public final class ModuleManager {
             Client.LOGGER.error("Failed to instantiate module: {}", moduleClass.getSimpleName(), var9);
          }
       }
+   }
+
+   /** 运行时注册（Lua 脚本模块）。同名模块已存在时返回 false。 */
+   public boolean addModule(Module module) {
+      if (this.getModule(module.getName()) != null || !this.modules.add(module)) {
+         return false;
+      }
+
+      this.categories.get(module.getCategory()).add(module);
+      return true;
+   }
+
+   /** 移除运行时注册的模块（调用方负责先关掉它）。 */
+   public void removeModule(Module module) {
+      this.modules.remove(module);
+      this.categories.get(module.getCategory()).remove(module);
    }
 
    @NotNull

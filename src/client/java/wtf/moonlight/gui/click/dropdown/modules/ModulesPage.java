@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules;
 
 
@@ -266,6 +265,27 @@ public final class ModulesPage {
    public void blurInputs() {
       this.pane.blurInputs();
       this.binding = null;
+   }
+
+   /** 模块表变了（Lua 脚本加载 / 卸载 / 重载）：重新取列表，选中的模块没了就换成同名的新实例或分类第一个。 */
+   public void refresh() {
+      for (Categor c : this.categories) {
+         this.modules.put(c, new ArrayList<>(Client.INSTANCE.getModuleManager().getModulesByCategory(c)));
+      }
+
+      this.lastSelected.values().removeIf(m -> !this.modules.getOrDefault(m.getCategory(), List.of()).contains(m));
+      this.binding = null;
+      if (this.selected != null && !this.modules.getOrDefault(this.selected.getCategory(), List.of()).contains(this.selected)) {
+         Module same = Client.INSTANCE.getModuleManager().getModule(this.selected.getName());
+         List<Module> list = this.category == null ? null : this.modules.get(this.category);
+         Module next = same != null ? same : list == null || list.isEmpty() ? null : list.get(0);
+         this.selected = null;
+         if (next != null) {
+            this.select(next);
+         } else {
+            this.pane.onSelect(Float.NaN);
+         }
+      }
    }
 
    // ---------------------------------------------------------------- 选择

@@ -478,10 +478,6 @@ public class NewArmorBreaker extends Module {
 
    @EventTarget
    public void onAttack(AttackEvent event) {
-      if (ProtocolUtil.isNewerThanOrEqual1_9()) {
-         // EdMoonlight-TODO: 1.9+ 应改为按攻击冷却和当前服务器属性选武器，并重写护甲损耗模型；此处只运行 1.8 逻辑。
-         return;
-      }
 
       if (this.thSelfAttack) {
          // Tick Hit 自己补的一击：武器已在 tickHitTick 里换好；不动 lastAttackTick / 间隔 EMA（那是 KillAura 的攻击节奏）
@@ -2191,10 +2187,6 @@ public class NewArmorBreaker extends Module {
     */
    @EventTarget
    public void onMotion(MotionEvent event) {
-      if (ProtocolUtil.isNewerThanOrEqual1_9()) {
-         // EdMoonlight-TODO: 新版服需另写 Pre Switch / Tick Hit 的冷却与击退时序，禁止执行 1.8 的免疫周期规划。
-         return;
-      }
 
       if (!event.isPre()) {
          return;

@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.display;
 
 import wtf.moonlight.util.render.ScaledResolution;
@@ -18,6 +17,7 @@ import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.render.ColorUtil;
@@ -31,19 +31,19 @@ import wtf.moonlight.util.render.animations.advanced.Direction;
    category = Categor.Display
 )
 public class ArrayListMod extends Module {
-   public final ListValue renderMod = new ListValue("Styles", new String[]{"Grouped", "Flow", "Normal", "Hot Key", "Xylitol"}, "Grouped", this);
+   public final ListValue renderMod = new ListValue("Styles", new String[]{"Grouped", "Flow", "Normal", "Hot Key", "Xylitol", "Onyx", "Naven", "Southside"}, "Grouped", this);
    public final ListValue fontMode = new ListValue(
-      "Fonts Mode", new String[]{"Minecraft", "Bold", "SFUI", "Medium", "Tahoma", "Regular", "Semi Bold"}, "Semi Bold", this, () -> !this.xylitol()
+      "Fonts Mode", new String[]{"Minecraft", "Bold", "SFUI", "Medium", "Tahoma", "Regular", "Semi Bold"}, "Semi Bold", this, () -> !this.ownFont()
    );
-   public final SliderValue fontSize = new SliderValue("Font Size", 15.0F, 10.0F, 25.0F, this, () -> !this.xylitol() && !this.fontMode.is("Minecraft"));
+   public final SliderValue fontSize = new SliderValue("Font Size", 15.0F, 10.0F, 25.0F, this, () -> !this.ownFont() && !this.fontMode.is("Minecraft"));
    public final BoolValue importantModules = new BoolValue("Important", false, this);
    public final ListValue iconStyle = new ListValue("Icon Style", new String[]{"Categor", "Toggle"}, "Categor", this, () -> this.renderMod.is("Hot Key"));
    public final ListValue bgColor = new ListValue("Back Ground C", new String[]{"Dark", "Synced"}, "Dark", this, () -> this.renderMod.is("Hot Key"));
    public final BoolValue hotkeysDisplay = new BoolValue("HotKeys Display", false, this, () -> this.renderMod.is("Hot Key"));
    public SliderValue count = new SliderValue("Array Count", 1.4F, 1.4F, 2.5F, 0.1F, this, () -> this.renderMod.is("Hot Key"));
    public SliderValue radius = new SliderValue("Radius", 3.0F, 0.0F, 6.0F, 0.1F, this, () -> this.renderMod.is("Hot Key"));
-   public final SliderValue positionOffset = new SliderValue("Position", 0.0F, 0.0F, 50.0F, this, () -> !this.renderMod.is("Hot Key") && !this.xylitol());
-   public final SliderValue textHeight = new SliderValue("Text Height", 4.0F, 0.0F, 10.0F, this, () -> !this.renderMod.is("Hot Key") && !this.xylitol());
+   public final SliderValue positionOffset = new SliderValue("Position", 0.0F, 0.0F, 50.0F, this, () -> !this.renderMod.is("Hot Key") && !this.ownFont());
+   public final SliderValue textHeight = new SliderValue("Text Height", 4.0F, 0.0F, 10.0F, this, () -> !this.renderMod.is("Hot Key") && !this.ownFont());
    public final ListValue animation = new ListValue(
       "Animation", new String[]{"Scale In", "Move In", "Slide In"}, "Scale In", this, () -> this.renderMod.is("Normal")
    );
@@ -51,7 +51,7 @@ public class ArrayListMod extends Module {
    public final ListValue rectangleValue = new ListValue("Rectangle", new String[]{"None", "Top", "Side"}, "Top", this, () -> this.renderMod.is("Normal"));
    public final BoolValue backgroundValue = new BoolValue("Back Ground", true, this, () -> !this.renderMod.is("Hot Key"));
    public final SliderValue bgAlpha = new SliderValue(
-      "Back Ground Alpha", 100.0F, 1.0F, 255.0F, this, () -> !this.cards() && !this.xylitol() && (this.backgroundValue.get() || this.renderMod.is("Normal") || this.bgColor.is("Dark"))
+      "Back Ground Alpha", 100.0F, 1.0F, 255.0F, this, () -> !this.cards() && !this.ownFont() && (this.backgroundValue.get() || this.renderMod.is("Normal") || this.bgColor.is("Dark"))
    );
 
    // ---- Grouped / Flow 样式设置 ----
@@ -74,6 +74,62 @@ public class ArrayListMod extends Module {
       "Xylitol BG Alpha", 0.35F, 0.01F, 1.0F, 0.01F, this, () -> this.xylitol() && this.backgroundValue.get()
    );
 
+   // ---- Onyx 样式设置（对应 OpenOnyx ArrayListModule 的 Style / Animation / Sort / Colors 等）----
+   public final ListValue onyxStyle = new ListValue("Onyx Style", new String[]{"Accent Bar", "Pills", "Text"}, "Accent Bar", this, this::onyx);
+   public final ListValue onyxAnimation = new ListValue("Onyx Animation", new String[]{"Slide + Fade", "Slide", "Fade", "Scale"}, "Slide + Fade", this, this::onyx);
+   public final ListValue onyxSort = new ListValue("Onyx Sort", new String[]{"Longest", "Shortest", "Alphabetical"}, "Longest", this, this::onyx);
+   public final ListValue onyxColors = new ListValue(
+      "Onyx Colors", new String[]{"Accent", "Static", "Fade", "Gradient", "Rainbow", "Category"}, "Accent", this, this::onyx
+   );
+   public final ColorValue onyxColor = new ColorValue("Onyx Color", new Color(0x7B61FF), this, () -> this.onyx() && this.onyxColors.is("Static"));
+   public final ColorValue onyxFirst = new ColorValue(
+      "Onyx First Color", new Color(0x7B61FF), this, () -> this.onyx() && (this.onyxColors.is("Fade") || this.onyxColors.is("Gradient"))
+   );
+   public final ColorValue onyxSecond = new ColorValue(
+      "Onyx Second Color", new Color(0x3FC1FF), this, () -> this.onyx() && (this.onyxColors.is("Fade") || this.onyxColors.is("Gradient"))
+   );
+   public final SliderValue onyxColorSpeed = new SliderValue(
+      "Onyx Color Speed", 1.0F, 0.1F, 5.0F, 0.1F, this, () -> this.onyx() && (this.onyxColors.is("Fade") || this.onyxColors.is("Rainbow"))
+   );
+   public final SliderValue onyxColorSpread = new SliderValue(
+      "Onyx Color Spread", 12.0F, 0.0F, 60.0F, 1.0F, this, () -> this.onyx() && (this.onyxColors.is("Fade") || this.onyxColors.is("Rainbow"))
+   );
+   public final BoolValue onyxLowercase = new BoolValue("Lowercase", false, this, this::onyx);
+   public final BoolValue onyxOutline = new BoolValue("Pill Outline", false, this, () -> this.onyx() && this.onyxStyle.is("Pills"));
+   public final BoolValue onyxShadow = new BoolValue("Text Shadow", true, this, () -> this.onyx() && this.onyxStyle.is("Text"));
+   public final SliderValue onyxSpacing = new SliderValue("Row Spacing", 0.0F, 0.0F, 6.0F, 0.5F, this, this::onyx);
+   public final SliderValue onyxSpeed = new SliderValue("Onyx Anim Speed", 1.0F, 0.25F, 3.0F, 0.05F, this, this::onyx);
+   // ---- Naven 样式设置（对应 Naven ArrayListMod 的 Rainbow / Rainbow Speed / Rainbow Offset）----
+   public final BoolValue navenRainbow = new BoolValue("Rainbow", true, this, this::naven);
+   public final SliderValue navenRainbowSpeed = new SliderValue("Rainbow Speed", 10.0F, 1.0F, 20.0F, 0.1F, this, () -> this.naven() && this.navenRainbow.get());
+   public final SliderValue navenRainbowOffset = new SliderValue("Rainbow Offset", 10.0F, 1.0F, 20.0F, 0.1F, this, () -> this.naven() && this.navenRainbow.get());
+
+   // ---- Southside 样式设置（对应 Southside ArrayListHud 的 Color / Custom Color A/B / Custom Speed / Scale）----
+   public final ListValue southsideColor = new ListValue(
+      "Southside Color", new String[]{"Custom", "Rainbow", "LightRainbow", "Astolfo", "Weird", "Valentine"}, "Rainbow", this, this::southside
+   );
+   public final ColorValue southsideColorA = new ColorValue("Custom Color A", Color.WHITE, this, () -> this.southside() && this.southsideColor.is("Custom"));
+   public final ColorValue southsideColorB = new ColorValue("Custom Color B", Color.WHITE, this, () -> this.southside() && this.southsideColor.is("Custom"));
+   public final SliderValue southsideSpeed = new SliderValue("Custom Speed", 10.0F, 5.0F, 20.0F, 0.5F, this, this::southside);
+   public final SliderValue southsideScale = new SliderValue("Southside Scale", 1.5F, 0.5F, 3.0F, 0.05F, this, this::southside);
+
+   public boolean southside() {
+      return this.renderMod.is("Southside");
+   }
+
+   public boolean onyx() {
+      return this.renderMod.is("Onyx");
+   }
+
+   public boolean naven() {
+      return this.renderMod.is("Naven");
+   }
+
+   /** 自带字体/布局的移植样式，Fonts Mode / Font Size / Position / Text Height 不适用。 */
+   public boolean ownFont() {
+      return this.xylitol() || this.onyx() || this.naven() || this.southside();
+   }
+
    public boolean xylitol() {
       return this.renderMod.is("Xylitol");
    }
@@ -94,13 +150,18 @@ public class ArrayListMod extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
+      // Lua 脚本样式（hud.style("arraylist", ...)）：屏幕坐标，ctx.offsetX / offsetY / scale 是 HUD 编辑器里的位置
+      if (wtf.moonlight.script.HudStyles.draw("arraylist", wtf.moonlight.script.HudStyleData::arraylist)) {
+         return;
+      }
+
       ScaledResolution sr = new ScaledResolution(mc);
       this.transformed(sr, () -> this.moduleList(false, sr));
    }
 
    @EventTarget
    public void onShader(Shader2DEvent event) {
-      if (this.backgroundValue.get()) {
+      if (this.backgroundValue.get() && !wtf.moonlight.script.HudStyles.active("arraylist")) {
          ScaledResolution sr = new ScaledResolution(mc);
          this.transformed(sr, () -> this.moduleList(true, sr));
       }
@@ -122,6 +183,12 @@ public class ArrayListMod extends Module {
          this.cardStyle.render(this, shadow, sr);
       } else if (this.xylitol()) {
          ArrayListXylitol.render(this, shadow, sr);
+      } else if (this.onyx()) {
+         ArrayListOnyx.render(this, shadow, sr);
+      } else if (this.naven()) {
+         ArrayListNaven.render(this, shadow, sr);
+      } else if (this.southside()) {
+         ArrayListSouthside.render(this, shadow, sr);
       } else if (!this.renderMod.is("Hot Key")) {
          int count = 1;
          float fontHeight = this.textHeight.getValue();

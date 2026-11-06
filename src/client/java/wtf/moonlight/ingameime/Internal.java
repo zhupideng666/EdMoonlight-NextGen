@@ -145,9 +145,8 @@ public class Internal {
                   try {
                      Screen screen = Minecraft.getInstance().gui.screen();
                      if (screen != null) {
-                        for (char c : arg0.toCharArray()) {
-                           screen.charTyped(new CharacterEvent(c, 0));
-                        }
+                        // 26.2 delivers code points (1.21: char + modifiers)
+                        arg0.codePoints().forEach(cp -> screen.charTyped(new CharacterEvent(cp)));
                      }
                   } catch (Throwable var8) {
                      LOG.error("Exception thrown during callback handling", var8);

@@ -50,8 +50,9 @@ public class StringUtil {
          ChatFormatting best = ChatFormatting.WHITE;
          int bestDistance = Integer.MAX_VALUE;
          for (ChatFormatting formatting : ChatFormatting.values()) {
-            if (formatting.isColor()) {
-               int rgb = formatting.getColor();
+            TextColor legacy = TextColor.fromLegacyFormat(formatting);
+            if (legacy != null) {
+               int rgb = legacy.getValue();
                int dr = ((rgb >> 16) & 255) - ((color.getValue() >> 16) & 255);
                int dg = ((rgb >> 8) & 255) - ((color.getValue() >> 8) & 255);
                int db = (rgb & 255) - (color.getValue() & 255);

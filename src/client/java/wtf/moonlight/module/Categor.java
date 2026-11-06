@@ -6,8 +6,10 @@ public enum Categor {
    Player("Player", "D"),
    Misc("Misc", "C"),
    Visual("Visuals", "F"),
+   Accessories("Accessories", "E"),
    Display("Display", "G"),
    Performance("Performance", "C"),
+   Scripts("Scripts", "C"),
    Config("Configs", "A"),
    Search("Search", "A");
 

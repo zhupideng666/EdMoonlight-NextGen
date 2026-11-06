@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.widget.impl;
 
 import net.minecraft.world.entity.Entity;
@@ -22,9 +21,15 @@ public class TargetHUDWidget extends Widget {
 
    @Override
    public void render() {
+      if (wtf.moonlight.script.HudStyles.drawWidget("targethud", this, c -> wtf.moonlight.script.HudStyleData.targethud(c, TargetHUD.animationEntityPlayerMap))) {
+         return;
+      }
+
       TargetDisplay.cleanup(TargetHUD.animationEntityPlayerMap.keySet());
       TargetCards.cleanup(TargetHUD.animationEntityPlayerMap.keySet());
       XylitolTargets.cleanup(TargetHUD.animationEntityPlayerMap.keySet());
+      OnyxNavenTargets.cleanup(TargetHUD.animationEntityPlayerMap.keySet());
+      SouthsideTargets.cleanup(TargetHUD.animationEntityPlayerMap.keySet());
       int count = 0;
       float lastTargetWidth = 0.0F;
 
@@ -61,6 +66,10 @@ public class TargetHUDWidget extends Widget {
 
    @Override
    public void onShader(Shader2DEvent event) {
+      if (wtf.moonlight.script.HudStyles.active("targethud")) {
+         return;
+      }
+
       int count = 0;
       float lastTargetWidth = 0.0F;
 
@@ -101,6 +110,14 @@ public class TargetHUDWidget extends Widget {
          return XylitolTargets.width(var2, (Player)entity);
       }
 
+      if (SouthsideTargets.is(var2)) {
+         return SouthsideTargets.width((Player)entity);
+      }
+
+      if (OnyxNavenTargets.is(var2)) {
+         return OnyxNavenTargets.width(var2, (Player)entity);
+      }
+
       return switch (var2) {
          case "Astolfo" -> Math.max(130, mc.font.width(entity.getName()) + 60);
          case "Type 2" -> Math.max(100, mc.font.width(entity.getDisplayName().getString())) + 11;
@@ -127,6 +144,14 @@ public class TargetHUDWidget extends Widget {
       String var1 = this.targetHUD.targetHudMode.getValue();
       if (XylitolTargets.is(var1)) {
          return XylitolTargets.height(var1);
+      }
+
+      if (SouthsideTargets.is(var1)) {
+         return SouthsideTargets.HEIGHT;
+      }
+
+      if (OnyxNavenTargets.is(var1)) {
+         return OnyxNavenTargets.height(var1);
       }
 
       return switch (var1) {

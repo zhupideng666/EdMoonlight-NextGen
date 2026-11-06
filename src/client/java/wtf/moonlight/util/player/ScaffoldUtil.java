@@ -30,26 +30,90 @@ import wtf.moonlight.util.misc.InstanceAccess;
 public class ScaffoldUtil implements InstanceAccess {
    private static int lastSelectedSlot = -1;
    private static long lastSwitchTime = 0L;
+   /**
+    * 1.8 blacklist. 1.8 blocks with metadata variants (carpet, stained glass pane, skull, banner, wooden/stone slab,
+    * flowers, sapling, tall grass, trapdoors, stairs, fence gates, buttons, pressure plates, rails, walls) are one block
+    * there and a family of blocks on 26.2: those are matched by class in {@link #isBlacklisted}.
+    */
    static final List<Block> blacklistedBlocks = Arrays.asList(
-      Blocks.AIR, Blocks.WATER, Blocks.LAVA, Blocks.OAK_SLAB, Blocks.CHEST, Blocks.ENCHANTING_TABLE, Blocks.WHITE_CARPET,
-      Blocks.GLASS_PANE, Blocks.SKELETON_SKULL, Blocks.IRON_BARS, Blocks.SNOW, Blocks.ICE, Blocks.PACKED_ICE,
-      Blocks.COAL_ORE, Blocks.DIAMOND_ORE, Blocks.EMERALD_ORE, Blocks.TRAPPED_CHEST, Blocks.TORCH, Blocks.ANVIL,
-      Blocks.NOTE_BLOCK, Blocks.JUKEBOX, Blocks.TNT, Blocks.GOLD_ORE, Blocks.IRON_ORE, Blocks.LAPIS_ORE,
-      Blocks.REDSTONE_ORE, Blocks.NETHER_QUARTZ_ORE, Blocks.OAK_PRESSURE_PLATE, Blocks.STONE_PRESSURE_PLATE,
-      Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE, Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE, Blocks.STONE_BUTTON, Blocks.OAK_BUTTON,
-      Blocks.LEVER, Blocks.SHORT_GRASS, Blocks.TRIPWIRE, Blocks.TRIPWIRE_HOOK, Blocks.RAIL, Blocks.LILY_PAD,
-      Blocks.POPPY, Blocks.RED_MUSHROOM, Blocks.BROWN_MUSHROOM, Blocks.VINE, Blocks.OAK_TRAPDOOR, Blocks.DANDELION,
-      Blocks.LADDER, Blocks.FURNACE, Blocks.SAND, Blocks.CACTUS, Blocks.DISPENSER, Blocks.DROPPER, Blocks.CRAFTING_TABLE,
-      Blocks.PUMPKIN, Blocks.OAK_SAPLING, Blocks.COBBLESTONE_WALL, Blocks.OAK_FENCE, Blocks.ACTIVATOR_RAIL,
-      Blocks.DETECTOR_RAIL, Blocks.POWERED_RAIL, Blocks.REDSTONE_TORCH, Blocks.ACACIA_STAIRS, Blocks.BIRCH_STAIRS,
-      Blocks.BRICK_STAIRS, Blocks.DARK_OAK_STAIRS, Blocks.JUNGLE_STAIRS, Blocks.NETHER_BRICK_STAIRS, Blocks.OAK_STAIRS,
-      Blocks.QUARTZ_STAIRS, Blocks.RED_SANDSTONE_STAIRS, Blocks.SANDSTONE_STAIRS, Blocks.SPRUCE_STAIRS,
-      Blocks.STONE_BRICK_STAIRS, Blocks.STONE_STAIRS, Blocks.STONE_SLAB, Blocks.PETRIFIED_OAK_SLAB, Blocks.COBWEB,
-      Blocks.GRAVEL, Blocks.DAYLIGHT_DETECTOR, Blocks.SOUL_SAND, Blocks.PISTON, Blocks.MOVING_PISTON, Blocks.PISTON_HEAD,
-      Blocks.STICKY_PISTON, Blocks.IRON_TRAPDOOR, Blocks.ENDER_CHEST, Blocks.END_PORTAL, Blocks.END_PORTAL_FRAME,
-      Blocks.WHITE_BANNER, Blocks.WHITE_WALL_BANNER, Blocks.DEAD_BUSH, Blocks.SLIME_BLOCK, Blocks.ACACIA_FENCE_GATE,
-      Blocks.BIRCH_FENCE_GATE, Blocks.DARK_OAK_FENCE_GATE, Blocks.JUNGLE_FENCE_GATE, Blocks.SPRUCE_FENCE_GATE, Blocks.OAK_FENCE_GATE
+      Blocks.AIR,
+      Blocks.CAVE_AIR,
+      Blocks.VOID_AIR,
+      Blocks.WATER,
+      Blocks.LAVA,
+      Blocks.CHEST,
+      Blocks.ENCHANTING_TABLE,
+      Blocks.SNOW,
+      Blocks.ICE,
+      Blocks.PACKED_ICE,
+      Blocks.COAL_ORE,
+      Blocks.DIAMOND_ORE,
+      Blocks.EMERALD_ORE,
+      Blocks.TRAPPED_CHEST,
+      Blocks.TORCH,
+      Blocks.WALL_TORCH,
+      Blocks.NOTE_BLOCK,
+      Blocks.JUKEBOX,
+      Blocks.TNT,
+      Blocks.GOLD_ORE,
+      Blocks.IRON_ORE,
+      Blocks.LAPIS_ORE,
+      Blocks.NETHER_QUARTZ_ORE,
+      Blocks.REDSTONE_ORE,
+      Blocks.LEVER,
+      Blocks.TRIPWIRE,
+      Blocks.TRIPWIRE_HOOK,
+      Blocks.LILY_PAD,
+      Blocks.RED_MUSHROOM,
+      Blocks.BROWN_MUSHROOM,
+      Blocks.VINE,
+      Blocks.LADDER,
+      Blocks.FURNACE,
+      Blocks.SAND,
+      Blocks.CACTUS,
+      Blocks.DISPENSER,
+      Blocks.DROPPER,
+      Blocks.CRAFTING_TABLE,
+      Blocks.PUMPKIN,
+      Blocks.OAK_FENCE,
+      Blocks.REDSTONE_TORCH,
+      Blocks.REDSTONE_WALL_TORCH,
+      Blocks.COBWEB,
+      Blocks.GRAVEL,
+      Blocks.DAYLIGHT_DETECTOR,
+      Blocks.SOUL_SAND,
+      Blocks.PISTON,
+      Blocks.MOVING_PISTON,
+      Blocks.PISTON_HEAD,
+      Blocks.STICKY_PISTON,
+      Blocks.ENDER_CHEST,
+      Blocks.END_PORTAL,
+      Blocks.END_PORTAL_FRAME,
+      Blocks.DEAD_BUSH,
+      Blocks.SLIME_BLOCK
    );
+
+   /** 1.8 blacklist incl. the 26.2 families of 1.8 metadata blocks. */
+   public static boolean isBlacklisted(Block block) {
+      return blacklistedBlocks.contains(block)
+         || block instanceof net.minecraft.world.level.block.AnvilBlock
+         || block instanceof net.minecraft.world.level.block.CarpetBlock
+         || block instanceof net.minecraft.world.level.block.IronBarsBlock // glass pane, stained glass pane, iron bars
+         || block instanceof net.minecraft.world.level.block.AbstractSkullBlock
+         || block instanceof net.minecraft.world.level.block.AbstractBannerBlock
+         || block instanceof net.minecraft.world.level.block.SlabBlock // wooden_slab, stone_slab, stone_slab2 (+double)
+         || block instanceof net.minecraft.world.level.block.StairBlock
+         || block instanceof net.minecraft.world.level.block.FenceGateBlock
+         || block instanceof net.minecraft.world.level.block.TrapDoorBlock
+         || block instanceof net.minecraft.world.level.block.ButtonBlock
+         || block instanceof net.minecraft.world.level.block.PressurePlateBlock
+         || block instanceof net.minecraft.world.level.block.WeightedPressurePlateBlock
+         || block instanceof net.minecraft.world.level.block.BaseRailBlock
+         || block instanceof net.minecraft.world.level.block.FlowerBlock // red_flower, yellow_flower
+         || block instanceof net.minecraft.world.level.block.SaplingBlock
+         || block instanceof net.minecraft.world.level.block.TallGrassBlock // tallgrass (grass, fern)
+         || block instanceof net.minecraft.world.level.block.WallBlock;
+   }
 
    public static boolean canBePlacedOn(BlockPos blockPos) {
       BlockState state = mc.level.getBlockState(blockPos);
@@ -62,7 +126,7 @@ public class ScaffoldUtil implements InstanceAccess {
    }
 
    public static boolean isBlockValid(ItemStack stack) {
-      return stack.getItem() instanceof BlockItem blockItem && !blacklistedBlocks.contains(blockItem.getBlock());
+      return stack.getItem() instanceof BlockItem blockItem && !isBlacklisted(blockItem.getBlock());
    }
 
    public static int getBlockCount() {

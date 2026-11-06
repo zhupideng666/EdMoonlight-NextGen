@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.block.Block;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.block.BlockAnvil;
 import net.minecraft.block.BlockBed;
 import net.minecraft.block.BlockButton;
@@ -19,16 +19,16 @@ import net.minecraft.block.BlockWorkbench;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.shader.Framebuffer;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.item.ItemAxe;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.item.ItemSword;
 import net.minecraft.network.Packet;
-import net.minecraft.util.BlockPos;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.EnumFacing;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.Categor;
@@ -62,7 +62,7 @@ final class RavenBridge {
    }
 
    static String direction8(float yaw) {
-      int i = Math.floorMod(Math.round(net.minecraft.util.MathHelper.wrapAngleTo180_float(yaw) / 45.0F), 8);
+      int i = Math.floorMod(Math.round(net.minecraft.util.Mth.wrapDegrees(yaw) / 45.0F), 8);
       return DIRECTIONS[i];
    }
 
@@ -301,16 +301,16 @@ final class RavenBridge {
    }
 
    static String getScreen() {
-      return mc.currentScreen == null ? "" : mc.currentScreen.getClass().getSimpleName();
+      return mc.gui.screen() == null ? "" : mc.gui.screen().getClass().getSimpleName();
    }
 
    static void sendMessageNoPrefix(Object o) {
       Runnable r = () -> {
-         if (mc.thePlayer != null) {
+         if (mc.player != null) {
             if (o instanceof Raven.Message m) {
-               mc.thePlayer.addChatMessage(m.component());
+               mc.player.addChatMessage(m.component());
             } else {
-               mc.thePlayer.addChatMessage(new ChatComponentText(String.valueOf(o instanceof org.luaj.vm2.LuaValue v ? v.tojstring() : o).replace('&', '§')));
+               mc.player.addChatMessage(new ChatComponentText(String.valueOf(o instanceof org.luaj.vm2.LuaValue v ? v.tojstring() : o).replace('&', '§')));
             }
          }
       };
@@ -337,12 +337,12 @@ final class RavenBridge {
             return "reloaded";
          case "tooltips":
          case "h":
-            mc.gameSettings.advancedItemTooltips = !mc.gameSettings.advancedItemTooltips;
-            return String.valueOf(mc.gameSettings.advancedItemTooltips);
+            mc.options.advancedItemTooltips = !mc.options.advancedItemTooltips;
+            return String.valueOf(mc.options.advancedItemTooltips);
          case "pause":
          case "p":
-            mc.gameSettings.pauseOnLostFocus = !mc.gameSettings.pauseOnLostFocus;
-            return String.valueOf(mc.gameSettings.pauseOnLostFocus);
+            mc.options.pauseOnLostFocus = !mc.options.pauseOnLostFocus;
+            return String.valueOf(mc.options.pauseOnLostFocus);
          default:
             return "";
       }
@@ -376,9 +376,9 @@ final class RavenBridge {
    }
 
    static void attack(Entity entity) {
-      if (entity != null && mc.thePlayer != null) {
-         mc.thePlayer.swingItem();
-         mc.playerController.attackEntity(mc.thePlayer, entity);
+      if (entity != null && mc.player != null) {
+         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+         mc.gameMode.attackEntity(mc.player, entity);
       }
    }
 
@@ -396,8 +396,8 @@ final class RavenBridge {
    }
 
    static void guiClick(int slot, int button, int mode) {
-      if (mc.thePlayer != null) {
-         mc.playerController.windowClick(mc.thePlayer.openContainer.windowId, slot, button, mode, mc.thePlayer);
+      if (mc.player != null) {
+         mc.gameMode.windowClick(mc.player.openContainer.windowId, slot, button, mode, mc.player);
       }
    }
 
@@ -406,7 +406,7 @@ final class RavenBridge {
    }
 
    static boolean isHoldingWeapon(EntityLivingBase e) {
-      ItemStack s = e == null ? null : e.getHeldItem();
+      ItemStack s = e == null ? null : e.getMainHandItem();
       return s != null && (s.getItem() instanceof ItemSword || s.getItem() instanceof ItemAxe);
    }
 
@@ -416,12 +416,12 @@ final class RavenBridge {
    }
 
    static boolean canSeeEntity(Entity e) {
-      return e != null && mc.thePlayer != null && mc.thePlayer.canEntityBeSeen(e);
+      return e != null && mc.player != null && mc.player.canEntityBeSeen(e);
    }
 
    /** 站在方块边缘：在地上，但脚下中心是空的。 */
    static boolean isOnEdge(Entity e) {
-      return e != null && e.onGround && e.worldObj.isAirBlock(new BlockPos(e.posX, e.getEntityBoundingBox().minY - 0.01, e.posZ));
+      return e != null && e.onGround && e.worldObj.isAirBlock(new BlockPos(e.getX(), e.getBoundingBox().minY - 0.01, e.getZ()));
    }
 
    static double distanceToGround(Entity e) {
@@ -429,9 +429,9 @@ final class RavenBridge {
          return 0.0;
       }
 
-      double y = e.getEntityBoundingBox().minY;
+      double y = e.getBoundingBox().minY;
       for (int i = 0; i < 256 && y - i > 0; i++) {
-         BlockPos p = new BlockPos(e.posX, y - i - 1, e.posZ);
+         BlockPos p = new BlockPos(e.getX(), y - i - 1, e.getZ());
          Block b = e.worldObj.getBlockState(p).getBlock();
          if (!e.worldObj.isAirBlock(p) && b.getCollisionBoundingBox(e.worldObj, p, e.worldObj.getBlockState(p)) != null) {
             return y - b.getCollisionBoundingBox(e.worldObj, p, e.worldObj.getBlockState(p)).maxY;
@@ -442,20 +442,20 @@ final class RavenBridge {
    }
 
    static boolean isDiagonal() {
-      return mc.thePlayer != null && mc.thePlayer.movementInput.moveForward != 0.0F && mc.thePlayer.movementInput.moveStrafe != 0.0F;
+      return mc.player != null && mc.player.movementInput.moveForward != 0.0F && mc.player.movementInput.moveStrafe != 0.0F;
    }
 
    static boolean isFacingDiagonal() {
-      if (mc.thePlayer == null) {
+      if (mc.player == null) {
          return false;
       }
 
-      float y = Math.abs(net.minecraft.util.MathHelper.wrapAngleTo180_float(mc.thePlayer.rotationYaw)) % 90.0F;
+      float y = Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.rotationYaw)) % 90.0F;
       return Math.abs(y - 45.0F) < 22.5F;
    }
 
    static String getDirection() {
-      return mc.thePlayer == null ? null : direction8(mc.thePlayer.rotationYaw);
+      return mc.player == null ? null : direction8(mc.player.rotationYaw);
    }
 
    static String getServerDirection(Raven.PlayerState state) {
@@ -464,7 +464,7 @@ final class RavenBridge {
 
    static List<String> getBookContents() {
       List<String> out = new ArrayList<>();
-      ItemStack s = mc.thePlayer == null ? null : mc.thePlayer.getHeldItem();
+      ItemStack s = mc.player == null ? null : mc.player.getMainHandItem();
       if (s != null && s.hasTagCompound() && s.getTagCompound().hasKey("pages", 9)) {
          net.minecraft.nbt.NBTTagList pages = s.getTagCompound().getTagList("pages", 8);
          for (int i = 0; i < pages.tagCount(); i++) {
@@ -487,11 +487,11 @@ final class RavenBridge {
 
    static List<String> getSidebarLines() {
       List<String> out = new ArrayList<>();
-      if (mc.theWorld == null) {
+      if (mc.level == null) {
          return out;
       }
 
-      net.minecraft.scoreboard.Scoreboard sb = mc.theWorld.getScoreboard();
+      net.minecraft.scoreboard.Scoreboard sb = mc.level.getScoreboard();
       net.minecraft.scoreboard.ScoreObjective obj = sb.getObjectiveInDisplaySlot(1);
       if (obj == null) {
          return out;

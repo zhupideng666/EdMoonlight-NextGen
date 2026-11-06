@@ -14,15 +14,10 @@ public interface LanguageScreenExt {
 
    /** Language code of a list entry. */
    static String code(Object entry) {
-      return ((Code)entry).ed$code();
+      return ((net.minecraft.client.gui.screens.options.LanguageSelectScreen.LanguageSelectionList.Entry)entry).code;
    }
 
    static LanguageScreenExt of(net.minecraft.client.gui.screens.options.LanguageSelectScreen screen) {
       return (LanguageScreenExt)screen;
-   }
-
-   /** Implemented on LanguageSelectScreen.LanguageSelectionList.Entry. */
-   interface Code {
-      String ed$code();
    }
 }

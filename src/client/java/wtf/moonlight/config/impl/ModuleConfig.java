@@ -9,6 +9,7 @@ import wtf.moonlight.Client;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.config.Config;
 import wtf.moonlight.module.Module;
+import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.values.Value;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ColorValue;
@@ -21,6 +22,7 @@ import wtf.moonlight.util.render.ColorUtil;
 
 public class ModuleConfig extends Config {
    private static final Map<String, String> LEGACY_MODULE_NAMES = Collections.singletonMap("KillSay", "KillSults");
+   /** 26.2 用 GLFW 键码。没有这个字段的配置是 1.8（LWJGL2 键码），读取时转换。 */
    private static final String KEYBIND_VERSION = "$keybindVersion";
    private static final int GLFW_KEYBIND_VERSION = 2;
 
@@ -52,11 +54,13 @@ public class ModuleConfig extends Config {
 
             if (moduleObject.has("Key")) {
                int key = moduleObject.get("Key").getAsInt();
-               if (rawDefaults && (key == -1 || key == module.getClass().getAnnotation(wtf.moonlight.module.ModuleInfo.class).key())) {
-                  key = lwjgl2ToGlfw(module.getClass().getAnnotation(wtf.moonlight.module.ModuleInfo.class).key());
+               ModuleInfo info = module.getClass().getAnnotation(ModuleInfo.class);
+               if (rawDefaults && info != null && (key == -1 || key == info.key())) {
+                  key = lwjgl2ToGlfw(info.key());
                } else if (legacyKeybinds) {
                   key = lwjgl2ToGlfw(key);
                }
+
                module.setKeyBind(key);
             }
 
@@ -69,63 +73,7 @@ public class ModuleConfig extends Config {
 
                for (Value value : module.getValues()) {
                   if (valuesObject.has(value.getName())) {
-                     JsonElement theValue = valuesObject.get(value.getName());
-                     if (value instanceof RangeValue rangeValue) {
-                        if (theValue.isJsonObject()) {
-                           JsonObject rangeObject = theValue.getAsJsonObject();
-                           float rangeLow = rangeObject.has("Low") ? rangeObject.get("Low").getAsFloat() : rangeValue.getLow();
-                           float rangeHigh = rangeObject.has("High") ? rangeObject.get("High").getAsFloat() : rangeValue.getHigh();
-                           rangeValue.setRange(rangeLow, rangeHigh);
-                        } else {
-                           float rangeValueSingle = theValue.getAsNumber().floatValue();
-                           rangeValue.setRange(rangeValueSingle, rangeValueSingle);
-                        }
-                     }
-
-                     if (value instanceof SliderValue sliderValue) {
-                        sliderValue.setValue(theValue.getAsNumber().floatValue());
-                     }
-
-                     if (value instanceof BoolValue boolValue) {
-                        boolValue.set(theValue.getAsBoolean());
-                     }
-
-                     if (value instanceof ListValue modeValue) {
-                        modeValue.setValue(theValue.getAsString());
-                     }
-
-                     if (value instanceof MultiBoolValue multiBoolValue) {
-                        if (theValue.getAsString().isEmpty()) {
-                           multiBoolValue.getToggled().forEach(option -> option.set(false));
-                        }
-
-                        if (!theValue.getAsString().isEmpty()) {
-                           String[] strings = theValue.getAsString().split(", ");
-                           multiBoolValue.getToggled().forEach(option -> option.set(false));
-
-                           for (String string : strings) {
-                              multiBoolValue.getValues()
-                                 .stream()
-                                 .filter(setting -> setting.getName().equalsIgnoreCase(string))
-                                 .forEach(boolValue -> boolValue.set(true));
-                           }
-                        }
-                     }
-
-                     if (value instanceof ColorValue colorValue) {
-                        JsonObject colorValues = theValue.getAsJsonObject();
-                        colorValue.setValue(ColorUtil.applyOpacity(new Color(colorValues.get("RGB").getAsInt()), colorValues.get("Alpha").getAsFloat()));
-                     }
-
-                     if (value instanceof StringValue textValue) {
-                        String text = theValue.getAsString();
-                        // 改名迁移：旧配置里保存的是旧默认名，换成新名；用户自定义的名字原样保留
-                        if (module instanceof Interface && value.getName().equals("Client Name") && text.equals("Moonlight")) {
-                           text = Client.INSTANCE.clientName;
-                        }
-
-                        textValue.setText(text);
-                     }
+                     applyValue(module, value, valuesObject.get(value.getName()));
                   }
                }
             }
@@ -133,6 +81,132 @@ public class ModuleConfig extends Config {
       }
 
       migrateAutoPearl(object);
+      migrateInterfaceElements(object);
+   }
+
+   /** 把配置里的一个值写进 value；类型对不上（存档后改过类型）时保留默认。 */
+   private static void applyValue(Module module, Value value, JsonElement theValue) {
+      try {
+         if (value instanceof RangeValue rangeValue) {
+            if (theValue.isJsonObject()) {
+               JsonObject rangeObject = theValue.getAsJsonObject();
+               float rangeLow = rangeObject.has("Low") ? rangeObject.get("Low").getAsFloat() : rangeValue.getLow();
+               float rangeHigh = rangeObject.has("High") ? rangeObject.get("High").getAsFloat() : rangeValue.getHigh();
+               rangeValue.setRange(rangeLow, rangeHigh);
+            } else {
+               float rangeValueSingle = theValue.getAsNumber().floatValue();
+               rangeValue.setRange(rangeValueSingle, rangeValueSingle);
+            }
+         }
+
+         if (value instanceof SliderValue sliderValue) {
+            sliderValue.setValue(theValue.getAsNumber().floatValue());
+         }
+
+         if (value instanceof BoolValue boolValue) {
+            boolValue.set(theValue.getAsBoolean());
+         }
+
+         if (value instanceof ListValue modeValue) {
+            modeValue.setValue(theValue.getAsString());
+         }
+
+         if (value instanceof MultiBoolValue multiBoolValue) {
+            if (theValue.getAsString().isEmpty()) {
+               multiBoolValue.getToggled().forEach(option -> option.set(false));
+            }
+
+            if (!theValue.getAsString().isEmpty()) {
+               String[] strings = theValue.getAsString().split(", ");
+               multiBoolValue.getToggled().forEach(option -> option.set(false));
+
+               for (String string : strings) {
+                  multiBoolValue.getValues()
+                     .stream()
+                     .filter(setting -> setting.getName().equalsIgnoreCase(string))
+                     .forEach(boolValue -> boolValue.set(true));
+               }
+            }
+         }
+
+         if (value instanceof ColorValue colorValue) {
+            JsonObject colorValues = theValue.getAsJsonObject();
+            colorValue.setValue(ColorUtil.applyOpacity(new Color(colorValues.get("RGB").getAsInt()), colorValues.get("Alpha").getAsFloat()));
+         }
+
+         if (value instanceof StringValue textValue) {
+            String text = theValue.getAsString();
+            // 改名迁移：旧配置里保存的是旧默认名，换成新名；用户自定义的名字原样保留
+            if (module instanceof Interface && value.getName().equals("Client Name") && text.equals("Moonlight")) {
+               text = Client.INSTANCE.clientName;
+            }
+
+            textValue.setText(text);
+         }
+      } catch (RuntimeException e) {
+         // Value type changed since the config was saved (e.g. bool -> slider): keep the default
+         Client.LOGGER.warn("Skipping config value {}.{}: {}", module.getName(), value.getName(), e.toString());
+      }
+   }
+
+   /**
+    * Interface 里的 HUD 元素已拆成 Display 下的独立模块。旧配置（Interface 里还有 "Elements"）且新模块还没有自己的配置时：
+    * 模块开关 = 旧 Interface 开着且勾了该元素（Progress Bar 原来不受 Elements 控制，保持开启），设置按旧名搬过去。
+    * 格式：{新模块名, 旧元素名（null = 不受 Elements 控制）, 新设置名, 旧设置名, ...}
+    */
+   private static final String[][] INTERFACE_SPLIT = {
+      {"Island", "Island", "Style", "Island Style", "Bounce", "Island Bounce", "Tab List", "Island Tab List", "Tab Name Colors", "Tab Name Colors", "Offset", "Island Offset"},
+      {"Key Bind", "Key Bind", "Mode", "Key Bind Mode"},
+      {"PlayerList", "PlayerList", "Rows", "PlayerList Rows", "Sort", "PlayerList Sort", "Avatars", "PlayerList Avatars", "Animations", "PlayerList Animations"},
+      {"Potion HUD", "Potion HUD", "Mode", "Potion Mode"},
+      {"Armor HUD", "Armor HUD"},
+      {"Notifications", "Notification", "Mode", "Notification Mode", "Max Notifications", "Max Notifications", "Typed Icon", "Typed Notification Icon", "Center", "Center Notification"},
+      {
+         "Progress Bar",
+         null,
+         "Style",
+         "Progress Bar Style",
+         "Width",
+         "Progress Bar Width",
+         "Value",
+         "Progress Bar Value",
+         "Background",
+         "Progress Bar Background"
+      }
+   };
+
+   private static void migrateInterfaceElements(JsonObject object) {
+      if (!object.has("Interface") || !object.get("Interface").isJsonObject()) {
+         return;
+      }
+
+      JsonObject ui = object.getAsJsonObject("Interface");
+      JsonObject values = ui.has("Values") && ui.get("Values").isJsonObject() ? ui.getAsJsonObject("Values") : new JsonObject();
+      if (!values.has("Elements")) {
+         return;
+      }
+
+      boolean uiOn = !ui.has("State") || ui.get("State").getAsBoolean();
+      java.util.Set<String> elements = new java.util.HashSet<>(java.util.Arrays.asList(values.get("Elements").getAsString().split(", ")));
+      for (String[] spec : INTERFACE_SPLIT) {
+         Module module = Client.INSTANCE.getModuleManager().getModule(spec[0]);
+         if (module == null || object.has(spec[0])) {
+            continue;
+         }
+
+         for (int i = 2; i + 1 < spec.length; i += 2) {
+            Value value = module.getValue(spec[i]);
+            if (value != null && values.has(spec[i + 1])) {
+               applyValue(module, value, values.get(spec[i + 1]));
+            }
+         }
+
+         if (spec[1] != null) {
+            module.setEnabled(uiOn && elements.contains(spec[1]));
+         }
+      }
+
+      Client.LOGGER.info("Migrated Interface elements into separate Display modules.");
    }
 
    /**
@@ -169,6 +243,7 @@ public class ModuleConfig extends Config {
       Client.LOGGER.info("Migrated legacy AutoPearl config into Clutch (Pearl).");
    }
 
+   /** 1.8 LWJGL2 键码 → GLFW 键码（1.8 配置和 @ModuleInfo 默认键）。 */
    public static int lwjgl2ToGlfw(int key) {
       return switch (key) {
          case 1 -> 256;
@@ -312,7 +387,7 @@ public class ModuleConfig extends Config {
             }
 
             if (value instanceof ListValue modeValue) {
-               valuesObject.addProperty(value.getName(), modeValue.getValue());
+               valuesObject.addProperty(value.getName(), modeValue.getSavedValue());
             }
 
             if (value instanceof MultiBoolValue multiBoolValue) {

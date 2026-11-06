@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.notification.NotificationManager;
@@ -43,6 +42,14 @@ public abstract class Module implements InstanceAccess {
       this.category = this.moduleInfo.category();
       // @ModuleInfo keys are 1.8 LWJGL2 codes
       this.keyBind = wtf.moonlight.config.impl.ModuleConfig.lwjgl2ToGlfw(this.moduleInfo.key());
+   }
+
+   /** Lua 脚本模块用：没有 @ModuleInfo，名字和分类在运行时给出。keyBind 已是 GLFW 键码。 */
+   protected Module(String name, Categor category, int keyBind) {
+      this.moduleInfo = null;
+      this.name = name;
+      this.category = category;
+      this.keyBind = keyBind;
    }
 
    public void onEnable() {
@@ -131,13 +138,21 @@ public abstract class Module implements InstanceAccess {
       wtf.moonlight.Client.LOGGER.info("[Toggle] {} -> {} via {}", name, enabled ? "ON" : "OFF", source);
    }
 
+   /** 为 true 时开关模块不弹通知、不播声音（脚本重载时批量恢复/关闭模块用）。 */
+   public static boolean quietToggle;
+
    private void enable() {
       Client.INSTANCE.getEventManager().register(this);
 
       try {
-         NotificationManager.postToggle(this.getName(), true);
+         if (!quietToggle) {
+            NotificationManager.postToggle(this.getName(), true);
+         }
+
          this.onEnable();
-         this.playClickSound(1.0F);
+         if (!quietToggle) {
+            this.playClickSound(1.0F);
+         }
       } catch (Exception var2) {
          this.handleException(var2);
       }
@@ -149,9 +164,14 @@ public abstract class Module implements InstanceAccess {
       Client.INSTANCE.getEventManager().unregister(this);
 
       try {
-         NotificationManager.postToggle(this.getName(), false);
+         if (!quietToggle) {
+            NotificationManager.postToggle(this.getName(), false);
+         }
+
          this.onDisable();
-         this.playClickSound(0.8F);
+         if (!quietToggle) {
+            this.playClickSound(0.8F);
+         }
       } catch (Exception var2) {
          this.handleException(var2);
       }

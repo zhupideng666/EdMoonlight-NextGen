@@ -46,7 +46,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
    }
 
    private List<ServerSelectionList.Entry> entries() {
-      ServerSelectionList list = this.multi.edList();
+      ServerSelectionList list = wtf.moonlight.gui.ext.MultiplayerScreenExt.of(this.multi).ed$list();
       return list == null ? List.of() : list.children();
    }
 
@@ -75,7 +75,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
          int k = -1;
          String text = w.getMessage().getString();
          for (int i = 0; i < keys.length; i++) {
-            if (right[i] == null && (i == 0 ? w == this.multi.edSelectButton() : text.equals(Component.translatable(keys[i]).getString()))) {
+            if (right[i] == null && (i == 0 ? w == wtf.moonlight.gui.ext.MultiplayerScreenExt.of(this.multi).ed$selectButton() : text.equals(Component.translatable(keys[i]).getString()))) {
                k = i;
                break;
             }
@@ -111,7 +111,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
 
    @Override
    protected int selectedRow() {
-      ServerSelectionList list = this.multi.edList();
+      ServerSelectionList list = wtf.moonlight.gui.ext.MultiplayerScreenExt.of(this.multi).ed$list();
       return list == null ? -1 : this.entries().indexOf(list.getSelected());
    }
 
@@ -121,7 +121,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       // 1.8 prepareEntries: every server pings and uploads its icon, not only the ones on the visible part of the orbit
       for (ServerSelectionList.Entry e : entries) {
          if (e instanceof ServerSelectionList.OnlineServerEntry online) {
-            online.edPrepare();
+            wtf.moonlight.gui.ext.OnlineServerEntryExt.of(online).ed$prepare();
          }
       }
 
@@ -141,7 +141,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       }
 
       // keyboard up / down: turn the selection into view
-      ServerSelectionList list = this.multi.edList();
+      ServerSelectionList list = wtf.moonlight.gui.ext.MultiplayerScreenExt.of(this.multi).ed$list();
       Object selected = list == null ? null : list.getSelected();
       if (selected != this.lastSelected) {
          this.lastSelected = selected;
@@ -162,7 +162,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       if (e instanceof ServerSelectionList.OnlineServerEntry online) {
          this.paintServer(g, online, x, cy, maxW, emph, alpha, mouseX, mouseY);
       } else if (e instanceof ServerSelectionList.NetworkServerEntry lan) {
-         paintLan(lan.edLanServer(), x, cy, maxW, emph, alpha);
+         paintLan(wtf.moonlight.gui.ext.LanServerEntryExt.of(lan).ed$lanServer(), x, cy, maxW, emph, alpha);
       } else if (e instanceof ServerSelectionList.LANHeader) {
          paintScanning(Component.translatable("lanServer.scanning").getString(), x, cy, alpha);
       }
@@ -176,7 +176,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       boolean incompatible = state == ServerData.State.INCOMPATIBLE;
       int ia = (int)(255.0F * alpha * (0.6F + 0.4F * emph));
       if (ia > 0) {
-         RenderUtil.drawImage(entry.edIcon(), x, cy - ICON / 2.0F, x + ICON, cy + ICON / 2.0F, ia << 24 | 0xFFFFFF);
+         RenderUtil.drawImage(wtf.moonlight.gui.ext.OnlineServerEntryExt.of(entry).ed$icon(), x, cy - ICON / 2.0F, x + ICON, cy + ICON / 2.0F, ia << 24 | 0xFFFFFF);
       }
 
       float tx = x + ICON + 8.0F;
@@ -252,12 +252,12 @@ public final class MultiplayerPage extends OrbitWidgetPage {
          TextColor color = style.getColor();
          if (color != null) {
             ChatFormatting f = nearest(color.getValue());
-            sb.append('§').append(f.getChar());
+            sb.append(f);
          }
 
          sb.append(text);
          if (color != null) {
-            sb.append('§').append(ChatFormatting.RESET.getChar());
+            sb.append(ChatFormatting.RESET);
          }
 
          return Optional.empty();
@@ -269,10 +269,12 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       ChatFormatting best = ChatFormatting.WHITE;
       long bestD = Long.MAX_VALUE;
       for (ChatFormatting f : ChatFormatting.values()) {
-         Integer v = f.getColor();
-         if (v == null) {
+         TextColor legacy = TextColor.fromLegacyFormat(f);
+         if (legacy == null) {
             continue;
          }
+
+         int v = legacy.getValue();
 
          long dr = (v >> 16 & 255) - (rgb >> 16 & 255);
          long dg = (v >> 8 & 255) - (rgb >> 8 & 255);
@@ -342,7 +344,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
       AbstractWidget w = this.hit(event.x(), event.y());
       if (w != null) {
-         if (event.button() == 0 && w == this.multi.edSelectButton() && w.active) {
+         if (event.button() == 0 && w == wtf.moonlight.gui.ext.MultiplayerScreenExt.of(this.multi).ed$selectButton() && w.active) {
             boolean[] r = new boolean[1];
             this.join(() -> r[0] = super.mouseClicked(event, doubleClick));
             return r[0];
@@ -353,7 +355,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
 
       int i = this.orbit.hovered();
       List<ServerSelectionList.Entry> entries = this.entries();
-      ServerSelectionList list = this.multi.edList();
+      ServerSelectionList list = wtf.moonlight.gui.ext.MultiplayerScreenExt.of(this.multi).ed$list();
       if (event.button() == 0 && list != null && this.orbit.interactive(i) && i < entries.size()) {
          ServerSelectionList.Entry e = entries.get(i);
          if (e instanceof ServerSelectionList.LANHeader) {

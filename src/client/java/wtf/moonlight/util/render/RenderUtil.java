@@ -225,7 +225,7 @@ public class RenderUtil implements InstanceAccess {
       if (fb != null) {
          fb.destroyBuffers();
       }
-      return new TextureTarget("EdMoonlight framebuffer", MC.getWindow().getWidth(), MC.getWindow().getHeight(), stencil);
+      return new TextureTarget("EdMoonlight framebuffer", MC.getWindow().getWidth(), MC.getWindow().getHeight(), stencil, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
    }
 
    public static RenderTarget createFrameBuffer(RenderTarget framebuffer, boolean depth) {
@@ -233,7 +233,7 @@ public class RenderUtil implements InstanceAccess {
          if (framebuffer != null) {
             framebuffer.destroyBuffers();
          }
-         return new TextureTarget("EdMoonlight framebuffer", MC.getWindow().getWidth(), MC.getWindow().getHeight(), depth);
+         return new TextureTarget("EdMoonlight framebuffer", MC.getWindow().getWidth(), MC.getWindow().getHeight(), depth, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
       }
       return framebuffer;
    }
@@ -330,10 +330,8 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static boolean isBBInFrustum(AABB aabb) {
-      Frustum frustum = MC.levelRenderer.getCapturedFrustum();
-      if (frustum == null) {
-         frustum = MC.levelRenderer.edFrustum;
-      }
+      // 26.2: the culling frustum of the last extracted frame lives in the camera render state
+      Frustum frustum = MC.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.cullFrustum;
       if (frustum != null) {
          return frustum.isVisible(aabb);
       }
@@ -697,7 +695,7 @@ public class RenderUtil implements InstanceAccess {
    public static void drawEntityOnScreen(float yaw, float pitch, LivingEntity entityLivingBase) {
       GuiGraphicsExtractor g = RenderContext.graphics();
       if (g != null) {
-         InventoryScreen.renderEntityInInventoryFollowsMouse(g, -50, -100, 50, 0, 50, 0.0625F, yaw * 2.0F, pitch * 2.0F, entityLivingBase);
+         InventoryScreen.extractEntityInInventoryFollowsMouse(g, -50, -100, 50, 0, 50, 0.0625F, yaw * 2.0F, pitch * 2.0F, entityLivingBase);
       }
    }
 
@@ -705,7 +703,7 @@ public class RenderUtil implements InstanceAccess {
       GuiGraphicsExtractor g = RenderContext.graphics();
       if (g != null) {
          int size = Math.max(1, Math.round(scale));
-         InventoryScreen.renderEntityInInventoryFollowsMouse(g, Math.round(posX - scale), Math.round(posY - scale * 2.0F),
+         InventoryScreen.extractEntityInInventoryFollowsMouse(g, Math.round(posX - scale), Math.round(posY - scale * 2.0F),
             Math.round(posX + scale), Math.round(posY), size, 0.0625F, posX, posY - scale, ent);
       }
    }
@@ -952,7 +950,7 @@ public class RenderUtil implements InstanceAccess {
          net.minecraft.network.chat.TextColor color = style.getColor();
          if (color != null) {
             net.minecraft.ChatFormatting nearest = nearestFormatting(color.getValue());
-            out.append('§').append(nearest.getChar());
+            out.append(nearest);
          }
          if (style.isBold()) out.append("§l");
          if (style.isItalic()) out.append("§o");
@@ -969,8 +967,9 @@ public class RenderUtil implements InstanceAccess {
       net.minecraft.ChatFormatting best = net.minecraft.ChatFormatting.WHITE;
       long bestDist = Long.MAX_VALUE;
       for (net.minecraft.ChatFormatting f : net.minecraft.ChatFormatting.values()) {
-         Integer c = f.getColor();
-         if (c == null) continue;
+         net.minecraft.network.chat.TextColor tc = net.minecraft.network.chat.TextColor.fromLegacyFormat(f);
+         if (tc == null) continue;
+         int c = tc.getValue();
          long dr = ((c >> 16) & 255) - ((rgb >> 16) & 255), dg = ((c >> 8) & 255) - ((rgb >> 8) & 255), db = (c & 255) - (rgb & 255);
          long d = dr * dr + dg * dg + db * db;
          if (d < bestDist) {
@@ -994,6 +993,6 @@ public class RenderUtil implements InstanceAccess {
       int x1 = Math.round(posX - s), x2 = Math.round(posX + s);
       int y1 = Math.round(posY - s * 2.2F), y2 = Math.round(posY + s * 0.1F);
       float cx = (x1 + x2) / 2.0F, cy = (y1 + y2) / 2.0F;
-      net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, s, 0.0625F, cx - mouseX, cy - mouseY, entity);
+      net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, s, 0.0625F, cx - mouseX, cy - mouseY, entity);
    }
 }

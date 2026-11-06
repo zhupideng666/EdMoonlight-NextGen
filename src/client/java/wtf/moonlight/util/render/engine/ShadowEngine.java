@@ -1,25 +1,21 @@
 package wtf.moonlight.util.render.engine;
 
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;
+import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -36,7 +32,8 @@ import org.jspecify.annotations.Nullable;
 public final class ShadowEngine {
     private static final RenderPipeline BLUR_H = PostFx.pipeline("ed_shadow_h", "InSampler");
     private static final RenderPipeline BLUR_V = PostFx.pipeline("ed_shadow_v", "InSampler", "MaskSampler");
-    private static final CachedOrthoProjectionMatrixBuffer PROJECTION = new CachedOrthoProjectionMatrixBuffer("EdMoonlight shadow", 1000.0F, 11000.0F, true);
+    private static final net.minecraft.client.renderer.Projection ORTHO = new net.minecraft.client.renderer.Projection();
+    private static @Nullable ProjectionMatrixBuffer projectionBuffer;
     private static final List<ShapeElement> shapes = new ArrayList<>();
     private static boolean collecting;
     private static @Nullable RenderTarget silhouette;
@@ -98,7 +95,13 @@ public final class ShadowEngine {
         if (bytes == null) {
             bytes = new ByteBufferBuilder(1 << 16);
         }
-        GpuBufferSlice projection = PROJECTION.getBuffer(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+        if (projectionBuffer == null) {
+            projectionBuffer = new ProjectionMatrixBuffer("EdMoonlight shadow");
+        }
+        // same projection as GuiRenderer.draw
+        ORTHO.setupOrtho(1000.0F, 11000.0F, (float) mc.getWindow().getWidth() / mc.getWindow().getGuiScale(),
+                (float) mc.getWindow().getHeight() / mc.getWindow().getGuiScale(), true);
+        GpuBufferSlice projection = projectionBuffer.getBuffer(ORTHO);
         GpuBufferSlice savedProjection = RenderSystem.getProjectionMatrixBuffer();
         ProjectionType savedType = RenderSystem.getProjectionType();
         RenderSystem.setProjectionMatrix(projection, ProjectionType.ORTHOGRAPHIC);
@@ -106,7 +109,7 @@ public final class ShadowEngine {
             int i = 0;
             while (i < shapes.size()) {
                 ShapeElement first = shapes.get(i);
-                BufferBuilder builder = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, first.pipeline().getVertexFormat());
+                BufferBuilder builder = new BufferBuilder(bytes, PrimitiveTopology.QUADS, first.pipeline().getVertexFormatBinding(0));
                 int j = i;
                 while (j < shapes.size() && shapes.get(j).pipeline() == first.pipeline()
                         && Objects.equals(shapes.get(j).textureSetup(), first.textureSetup())) {
@@ -124,28 +127,9 @@ public final class ShadowEngine {
     }
 
     private static void draw(RenderPipeline pipeline, TextureSetup texture, @Nullable MeshData mesh, RenderTarget target) {
-        if (mesh == null) {
-            return;
-        }
-        try (mesh) {
-            // same model view as GuiRenderer.draw
-            GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
-                    .writeTransform(new Matrix4f().setTranslation(0.0F, 0.0F, -11000.0F), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-            GpuBuffer vertices = pipeline.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
-            RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
-            GpuBuffer indexBuffer = indices.getBuffer(mesh.drawState().indexCount());
-            try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                    () -> "EdMoonlight shadow silhouette", target.getColorTextureView(), OptionalInt.empty(), null, OptionalDouble.empty())) {
-                pass.setPipeline(pipeline);
-                RenderSystem.bindDefaultUniforms(pass);
-                pass.setUniform("DynamicTransforms", transforms);
-                if (texture.texure0() != null) {
-                    pass.bindTexture("Sampler0", texture.texure0(), texture.sampler0());
-                }
-                pass.setVertexBuffer(0, vertices);
-                pass.setIndexBuffer(indexBuffer, indices.type());
-                pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1);
-            }
-        }
+        // same model view as GuiRenderer.draw
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
+                .writeTransform(new Matrix4f().setTranslation(0.0F, 0.0F, -11000.0F), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
+        ImmediateDraw.draw("EdMoonlight shadow silhouette", pipeline, mesh, target.getColorTextureView(), null, transforms, texture, null);
     }
 }

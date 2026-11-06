@@ -40,7 +40,7 @@ public final class EffectUtil {
         }
         g.pose().pushMatrix();
         g.pose().translate(x, y);
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(effect.getEffect()), 0, 0, size, size);
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(effect.getEffect()), 0, 0, size, size);
         g.pose().popMatrix();
     }
 }

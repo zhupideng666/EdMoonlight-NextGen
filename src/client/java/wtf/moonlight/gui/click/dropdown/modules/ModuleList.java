@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules;
 
 
@@ -70,6 +69,8 @@ final class ModuleList {
    }
 
    void draw(float[] r, int mx, int my, boolean hoverColumn) {
+      this.lastMx = mx;
+      this.lastMy = my;
       this.buildRows();
       this.drawHeader(r);
       float top = this.bodyTop(r);
@@ -141,7 +142,64 @@ final class ModuleList {
          info = on + " / " + list.size();
       }
 
+      if (this.scriptChips(r)) {
+         return;
+      }
+
       small.drawString(info, r[0] + r[2] - 11.0F - small.getStringWidth(info), DropdownStyle.textY(small, cy), DropdownStyle.TEXT_FAINT.getRGB());
+   }
+
+   /** Scripts 分类的标题栏：Folder / Reload / AI Prompt 三个按钮（从右往左），代替开启数量。 */
+   private static final String[] SCRIPT_CHIPS = {"AI Prompt", "Reload", "Folder"};
+   private final float[][] chipRects = new float[SCRIPT_CHIPS.length][];
+   private int lastMx;
+   private int lastMy;
+
+   private boolean scriptChips(float[] r) {
+      if (this.page.gui.isFiltering() || this.page.category != wtf.moonlight.module.Categor.Scripts) {
+         return false;
+      }
+
+      float cy = r[1] + HEADER_H / 2.0F + 1.0F;
+      float right = r[0] + r[2] - 9.0F;
+      float minX = r[0] + 11.0F + DropdownStyle.header().getStringWidth(this.page.category.getName()) + 6.0F;
+      for (int i = 0; i < SCRIPT_CHIPS.length; i++) {
+         float w = DropdownStyle.chipWidth(SCRIPT_CHIPS[i]);
+         if (right - w < minX) {
+            this.chipRects[i] = null;
+            continue;
+         }
+
+         float[] rect = {right - w, cy - DropdownStyle.CHIP_H / 2.0F, w, DropdownStyle.CHIP_H};
+         boolean hover = Widgets.inside(rect[0], rect[1], rect[2], rect[3], this.lastMx, this.lastMy);
+         DropdownStyle.drawChip(right, cy, SCRIPT_CHIPS[i], false, false, hover);
+         this.chipRects[i] = rect;
+         right -= w + 4.0F;
+      }
+
+      return true;
+   }
+
+   /** 点了 Scripts 标题栏的按钮就执行并返回 true。 */
+   boolean clickScriptChip(int mx, int my) {
+      if (this.page.category != wtf.moonlight.module.Categor.Scripts || this.page.gui.isFiltering()) {
+         return false;
+      }
+
+      for (int i = 0; i < SCRIPT_CHIPS.length; i++) {
+         float[] c = this.chipRects[i];
+         if (c != null && Widgets.inside(c[0], c[1], c[2], c[3], mx, my)) {
+            switch (SCRIPT_CHIPS[i]) {
+               case "Folder" -> wtf.moonlight.script.ScriptManager.openFolder();
+               case "Reload" -> wtf.moonlight.script.ScriptManager.reloadAllScripts();
+               default -> wtf.moonlight.script.ScriptManager.copyAiPrompt();
+            }
+
+            return true;
+         }
+      }
+
+      return false;
    }
 
    /** 选中行的底色在行之间滑动；选中项不在本列表时淡出。 */
@@ -228,6 +286,10 @@ final class ModuleList {
    }
 
    void mouseClicked(float[] r, int mx, int my, int button) {
+      if (button == 0 && this.clickScriptChip(mx, my)) {
+         return;
+      }
+
       float top = this.bodyTop(r);
       if (my < top || my > top + this.viewH) {
          return;

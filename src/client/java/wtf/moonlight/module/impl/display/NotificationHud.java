@@ -1,7 +1,7 @@
 package wtf.moonlight.module.impl.display;
 
 import com.cubk.EventTarget;
-import net.minecraft.client.gui.ScaledResolution;
+import wtf.moonlight.util.render.ScaledResolution;
 import wtf.moonlight.events.render.Render2DEvent;
 import wtf.moonlight.events.render.Shader2DEvent;
 import wtf.moonlight.gui.hud.HudManager;

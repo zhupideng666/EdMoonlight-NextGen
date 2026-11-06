@@ -36,7 +36,15 @@ public enum Fonts {
    // Xylitol 的 icont.ttf（FontManager.icontestFont*，通知图标 A/B/C/D）
    xylitolIcon("xylitol/icont"),
    // Xylitol 的 bold.ttf（FontManager.bold22 实际是 bold.ttf 18 号）
-   xylitolBold("xylitol/bold");
+   xylitolBold("xylitol/bold"),
+   // Southside：OneConfig 的 Fonts.BOLD（assets/oneconfig/font/Bold.ttf，实际是 HarmonyOS Sans SC Black）与 FontManager.font（harmony.ttf）
+   harmonyBlack("southside/harmony_black"),
+   harmony("southside/harmony"),
+   // Naven：FontManager.regular* / opensans*（siyuan 思源黑体没有随源码提供，用 harmony 代替）
+   navenRegular("naven/regular"),
+   navenOpenSans("naven/opensans"),
+   // Southside：OneConfig Fonts.WQY（assets/minecraft/southside/fonts/wqy_microhei.ttf），ArrayList / TargetHUD 用
+   wqy("southside/wqy_microhei");
 
    private final String file;
    private final Float2ObjectMap<FontRenderer> fontMap = new Float2ObjectOpenHashMap<>();

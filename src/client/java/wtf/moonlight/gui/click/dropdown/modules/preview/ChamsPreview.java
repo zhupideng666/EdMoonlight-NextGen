@@ -6,7 +6,6 @@ import java.awt.Color;
 import wtf.moonlight.util.render.legacy.GlStateManager;
 import wtf.moonlight.util.render.legacy.Framebuffer;
 import wtf.moonlight.util.render.legacy.GL11;
-// EdMoonlight-PORT: 1.8 import org.lwjgl.opengl.GL13
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.module.impl.visual.Chams;
 import wtf.moonlight.util.render.ColorUtil;

@@ -1,14 +1,14 @@
 package wtf.moonlight.script;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.IChatComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import org.luaj.vm2.LuaValue;
 import wtf.moonlight.script.raven.Raven;
 
 /**
  * 原版代码里调用的 Raven 事件入口（没有 Raven 风格脚本时立刻返回）：
- * 鼠标（Minecraft.runTick）、实体进入世界（WorldClient）、主线程聊天（NetHandlerPlayClient.handleChat）、
+ * 鼠标（26.2 MouseHandler）、实体进入世界（ClientLevel.addEntity）、主线程聊天（ClientPacketListener 的聊天处理）、
  * 反作弊标记（HackerDetector 的 Check.flag）。
  */
 public final class RavenHooks {
@@ -26,7 +26,7 @@ public final class RavenHooks {
    }
 
    public static void entityJoined(Entity entity) {
-      if (entity == net.minecraft.client.Minecraft.getInstance().thePlayer) {
+      if (entity == net.minecraft.client.Minecraft.getInstance().player) {
          Raven.Access.resetCache(false);
       }
 
@@ -35,13 +35,13 @@ public final class RavenHooks {
       }
    }
 
-   /** onChat(formattedMessage)：返回 false = 不显示。type 2（快捷栏上方的消息）不算聊天。 */
-   public static boolean chat(IChatComponent message, byte type) {
-      if (type == 2 || message == null || !RavenRuntime.any("onChat")) {
+   /** onChat(formattedMessage)：返回 false = 不显示。overlay（1.8 type 2，快捷栏上方的消息）不算聊天。 */
+   public static boolean chat(Component message, boolean overlay) {
+      if (overlay || message == null || !RavenRuntime.any("onChat")) {
          return true;
       }
 
-      String text = message.getFormattedText();
+      String text = Legacy18.formatted(message);
       return RavenRuntime.fire("onChat", () -> LuaValue.valueOf(text));
    }
 
@@ -52,7 +52,7 @@ public final class RavenHooks {
       }
    }
 
-   public static void antiCheatFlag(String check, EntityPlayer player) {
+   public static void antiCheatFlag(String check, Player player) {
       if (RavenRuntime.any("onAntiCheatFlag")) {
          RavenRuntime.fire("onAntiCheatFlag", () -> LuaValue.varargsOf(LuaValue.valueOf(check), RavenRuntime.wrap(player)));
       }

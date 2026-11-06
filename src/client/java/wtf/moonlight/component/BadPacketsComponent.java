@@ -39,12 +39,12 @@ public final class BadPacketsComponent {
          slot = true;
       } else if (packet instanceof ServerboundSwingPacket) {
          swing = true;
-      } else if (packet instanceof ServerboundInteractPacket) {
+      } else if (wtf.moonlight.util.packet.PacketUtils.isUseEntity(packet)) {
          attack = true;
       } else if (!(packet instanceof ServerboundUseItemOnPacket) && !(packet instanceof ServerboundUseItemPacket) && !(packet instanceof ServerboundPlayerActionPacket)) {
          if (packet instanceof ServerboundContainerClickPacket || packet instanceof ServerboundContainerClosePacket) {
+            // 1.8 also counted C16 OPEN_INVENTORY_ACHIEVEMENT; 1.9+ clients never send it (ProtocolUtil.sendLegacyOpenInventory sends it raw)
             inventory = true;
-            // EdMoonlight-TODO: 1.21 打开本地背包不再发送 C16 OPEN_INVENTORY_ACHIEVEMENT，无法在此记录该动作。
          } else if (packet instanceof ServerboundMovePlayerPacket) {
             reset();
          }

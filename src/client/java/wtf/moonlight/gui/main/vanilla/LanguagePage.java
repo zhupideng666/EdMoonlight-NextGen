@@ -30,7 +30,7 @@ public final class LanguagePage extends OrbitWidgetPage {
    }
 
    private AbstractSelectionList<?> list() {
-      return this.language.edList();
+      return wtf.moonlight.gui.ext.LanguageScreenExt.of(this.language).ed$list();
    }
 
    private List<?> entries() {
@@ -94,8 +94,8 @@ public final class LanguagePage extends OrbitWidgetPage {
          return;
       }
 
-      LanguageInfo info = Minecraft.getInstance().getLanguageManager().getLanguage(LanguageSelectScreen.edCode(entries.get(i)));
-      String name = info == null ? LanguageSelectScreen.edCode(entries.get(i)) : info.name();
+      LanguageInfo info = Minecraft.getInstance().getLanguageManager().getLanguage(wtf.moonlight.gui.ext.LanguageScreenExt.code(entries.get(i)));
+      String name = info == null ? wtf.moonlight.gui.ext.LanguageScreenExt.code(entries.get(i)) : info.name();
       String region = info == null ? "" : info.region();
       float a = (0.55F + 0.45F * emph) * alpha;
       // one line: language name on the left, region on the right (a column like the options' values)
@@ -121,10 +121,10 @@ public final class LanguagePage extends OrbitWidgetPage {
       int i = this.orbit.hovered();
       List<?> entries = this.entries();
       if (event.button() == 0 && this.orbit.interactive(i) && i < entries.size()) {
-         this.language.edSelect(entries.get(i));
+         wtf.moonlight.gui.ext.LanguageScreenExt.of(this.language).ed$select(entries.get(i));
          this.orbit.ensureVisible(i);
          if (doubleClick) {
-            this.language.edDone();
+            wtf.moonlight.gui.ext.LanguageScreenExt.of(this.language).ed$done();
          }
 
          return true;

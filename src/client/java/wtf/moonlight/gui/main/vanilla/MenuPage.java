@@ -8,7 +8,7 @@ import net.minecraft.client.input.MouseButtonEvent;
  * menu sky and receives all mouse input; keyboard input stays with the screen (the focused widget).
  */
 public interface MenuPage {
-   void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick);
+   void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick);
 
    boolean mouseClicked(MouseButtonEvent event, boolean doubleClick);
 

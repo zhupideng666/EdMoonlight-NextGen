@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules;
 
 
@@ -28,7 +27,16 @@ final class SettingsPane {
 
    private SettingsView view() {
       Module m = this.page.selected;
-      return m == null ? null : this.views.computeIfAbsent(m, SettingsView::new);
+      if (m == null) {
+         return null;
+      }
+      SettingsView v = this.views.get(m);
+      // Lua 脚本给模块加 / 删了设置（animations.block、scaffold.counter 的模式设置）：重建这一栏
+      if (v == null || v.valueCount != m.getValues().size()) {
+         v = new SettingsView(m);
+         this.views.put(m, v);
+      }
+      return v;
    }
 
    void onSelect(float anchorY) {
@@ -197,6 +205,11 @@ final class SettingsPane {
 
    void scroll(int direction) {
       SettingsView view = this.view();
+      // 鼠标在饰品选择器的网格上：网格自己滚
+      if (wtf.moonlight.gui.click.dropdown.component.impl.CatalogComponent.scrollHovered(direction)) {
+         return;
+      }
+
       if (view != null) {
          view.scrollTarget -= direction * 30.0F;
       }

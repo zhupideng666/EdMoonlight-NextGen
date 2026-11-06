@@ -262,7 +262,7 @@ public class MainMenu extends LegacyScreen {
          case 0 -> Minecraft.getInstance().gui.setScreen(new SelectWorldScreen(this));
          case 1 -> Minecraft.getInstance().gui.setScreen(new JoinMultiplayerScreen(this));
          case 2 -> Minecraft.getInstance().gui.setScreen(new GuiAccountManager(this));
-         case 3 -> Minecraft.getInstance().gui.setScreen(new OptionsScreen(this, Minecraft.getInstance().options));
+         case 3 -> Minecraft.getInstance().gui.setScreen(new OptionsScreen(this, Minecraft.getInstance().options, false));
          case 4 -> Minecraft.getInstance().stop();
       }
    }

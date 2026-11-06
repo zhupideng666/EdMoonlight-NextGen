@@ -1,12 +1,12 @@
 package wtf.moonlight.script;
 
 import java.awt.Color;
-import net.minecraft.client.gui.Gui;
+import wtf.moonlight.util.render.legacy.Gui;
 import wtf.moonlight.util.render.legacy.GlStateManager;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
-import org.lwjgl.opengl.GL11;
+import wtf.moonlight.util.render.legacy.GL11;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
 

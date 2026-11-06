@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.click.dropdown.modules.preview;
 import wtf.moonlight.Client;
 
@@ -136,7 +135,6 @@ final class JumpCirclesPreview extends PlayerPreview {
    }
 
    /** 与 JumpCircles.jumpTexture 相同的选帧：Leeches 按寿命进度（+0.6 相位），CubicalPieces 按真实时间 1.5 秒一轮。 */
-   @SuppressWarnings("unchecked")
    private Identifier frame(String tex, int index, float progress) {
       if (!tex.equals("CubicalPieces") && !tex.equals("Leeches")) {
          return tex.equals("Circle") ? JUMP_CIRCLE : JUMP_KONCHAL;

@@ -1,23 +1,21 @@
 package wtf.moonlight.util.render.engine;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -36,8 +34,10 @@ import wtf.moonlight.events.render.Render3DEvent;
  * Lines are camera-facing quads, so any width works.
  */
 public final class Draw3D {
-    public static final RenderPipeline FILLED = RenderPipelines.register(base("world_filled", DepthTestFunction.LEQUAL_DEPTH_TEST).build());
-    public static final RenderPipeline FILLED_THROUGH_WALLS = RenderPipelines.register(base("world_filled_xray", DepthTestFunction.NO_DEPTH_TEST).build());
+    public static final RenderPipeline FILLED = RenderPipelines.register(base("world_filled", true).build());
+    public static final RenderPipeline FILLED_THROUGH_WALLS = RenderPipelines.register(base("world_filled_xray", false).build());
+    /** 1.8 GL_LEQUAL depth test without depth writes (26.2 uses reversed depth: GREATER_THAN_OR_EQUAL). */
+    public static final DepthStencilState DEPTH_TEST = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
 
     private static final ByteBufferBuilder BYTES = new ByteBufferBuilder(1 << 18);
     private static BufferBuilder builder;
@@ -50,18 +50,20 @@ public final class Draw3D {
     private Draw3D() {
     }
 
-    private static RenderPipeline.Builder base(String name, DepthTestFunction depth) {
-        return RenderPipeline.builder()
+    private static RenderPipeline.Builder base(String name, boolean depth) {
+        RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
                 .withLocation(Client.id("pipeline/" + name))
-                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
                 .withVertexShader("core/position_color")
                 .withFragmentShader("core/position_color")
-                .withBlend(BlendFunction.TRANSLUCENT)
-                .withDepthWrite(false)
+                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                 .withCull(false)
-                .withDepthTestFunction(depth)
-                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS);
+                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                .withPrimitiveTopology(PrimitiveTopology.QUADS);
+        if (depth) {
+            builder.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false));
+        }
+        return builder;
     }
 
     /** Called by the Render3D hook before handlers run. */
@@ -96,14 +98,14 @@ public final class Draw3D {
     private static RenderPipeline variant(boolean textured, boolean depth, boolean add) {
         int i = (textured ? 1 : 0) | (depth ? 2 : 0) | (add ? 4 : 0);
         if (VARIANTS[i] == null) {
-            RenderPipeline.Builder b = base("world_" + (textured ? "tex_" : "") + (add ? "add_" : "") + (depth ? "depth" : "xray"),
-                    depth ? DepthTestFunction.LEQUAL_DEPTH_TEST : DepthTestFunction.NO_DEPTH_TEST);
+            RenderPipeline.Builder b = base("world_" + (textured ? "tex_" : "") + (add ? "add_" : "") + (depth ? "depth" : "xray"), depth);
             if (textured) {
-                b = b.withVertexShader("core/position_tex_color").withFragmentShader("core/position_tex_color").withSampler("Sampler0")
-                        .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS);
+                b = b.withVertexShader("core/position_tex_color").withFragmentShader("core/position_tex_color")
+                        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR);
             }
             if (add) {
-                b = b.withBlend(BlendFunction.LIGHTNING);
+                b = b.withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING));
             }
             VARIANTS[i] = RenderPipelines.register(b.build());
         }
@@ -148,7 +150,7 @@ public final class Draw3D {
 
     private static BufferBuilder buffer() {
         if (builder == null) {
-            builder = new BufferBuilder(BYTES, VertexFormat.Mode.QUADS, texture != null ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR);
+            builder = new BufferBuilder(BYTES, PrimitiveTopology.QUADS, texture != null ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR);
         }
         return builder;
     }
@@ -265,27 +267,11 @@ public final class Draw3D {
         MeshData mesh = builder.build();
         builder = null;
         if (mesh == null) return;
-        try (mesh) {
-            RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-            GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
-                    .writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-            RenderPipeline pipe = texture == null && !additive ? pipeline : variant(texture != null, depthTest, additive);
-            GpuBuffer vertices = pipe.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
-            RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
-            GpuBuffer indexBuffer = indices.getBuffer(mesh.drawState().indexCount());
-            try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                    () -> "EdMoonlight world draw", target.getColorTextureView(), OptionalInt.empty(),
-                    target.useDepth ? target.getDepthTextureView() : null, OptionalDouble.empty())) {
-                pass.setPipeline(pipe);
-                if (texture != null) {
-                    pass.bindTexture("Sampler0", texture.texure0(), texture.sampler0());
-                }
-                RenderSystem.bindDefaultUniforms(pass);
-                pass.setUniform("DynamicTransforms", transforms);
-                pass.setVertexBuffer(0, vertices);
-                pass.setIndexBuffer(indexBuffer, indices.type());
-                pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1);
-            }
-        }
+        RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
+                .writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
+        RenderPipeline pipe = texture == null && !additive ? pipeline : variant(texture != null, depthTest, additive);
+        ImmediateDraw.draw("EdMoonlight world draw", pipe, mesh, target.getColorTextureView(),
+                target.useDepth ? target.getDepthTextureView() : null, transforms, texture, null);
     }
 }

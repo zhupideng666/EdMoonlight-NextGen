@@ -101,7 +101,7 @@ public final class MenuScreens {
          g.nextStratum();
          MenuSky.drawScene(screen.width, screen.height);
          g.nextStratum();
-         page.render(g, mouseX, mouseY, partialTick);
+         page.extractRenderState(g, mouseX, mouseY, partialTick);
       } finally {
          quietText--;
          RenderContext.pop(prev);
@@ -201,11 +201,11 @@ public final class MenuScreens {
          return false;
       }
 
-      int style = w.edOrbitStyle < 0 ? MenuStyle.STYLE_NORMAL : w.edOrbitStyle;
+      int style = wtf.moonlight.gui.ext.OrbitWidgetExt.of(w).ed$orbitStyle() < 0 ? MenuStyle.STYLE_NORMAL : wtf.moonlight.gui.ext.OrbitWidgetExt.of(w).ed$orbitStyle();
       GuiGraphicsExtractor prev = RenderContext.push(g);
       quietText++;
       try {
-         draw(w, w.getX(), w.getY(), w.getWidth(), w.getHeight(), style, w.edOrbitAlpha, w.isHovered() || w.isFocused() && !(w instanceof EditBox));
+         draw(w, w.getX(), w.getY(), w.getWidth(), w.getHeight(), style, wtf.moonlight.gui.ext.OrbitWidgetExt.of(w).ed$orbitAlpha(), w.isHovered() || w.isFocused() && !(w instanceof EditBox));
       } finally {
          quietText--;
          RenderContext.pop(prev);
@@ -244,7 +244,7 @@ public final class MenuScreens {
       boolean slider = w instanceof AbstractSliderButton;
       MenuStyle.button(x, y, width, height, hover, w.active, text, slider, style, alpha);
       if (slider) {
-         MenuStyle.sliderKnob(x, y, width, height, (float)((AbstractSliderButton)w).edValue());
+         MenuStyle.sliderKnob(x, y, width, height, (float)wtf.moonlight.gui.ext.SliderExt.of((AbstractSliderButton)w).ed$value());
       }
    }
 

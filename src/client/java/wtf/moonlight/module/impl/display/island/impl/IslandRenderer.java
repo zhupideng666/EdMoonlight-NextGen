@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.display.island.impl;
 import wtf.moonlight.util.misc.GameTimer;
 
@@ -30,10 +29,6 @@ import wtf.moonlight.util.render.legacy.GlStateManager;
 import wtf.moonlight.util.render.legacy.OpenGlHelper;
 import wtf.moonlight.util.render.legacy.GL11;
 import wtf.moonlight.util.render.legacy.RenderHelper;
-// EdMoonlight-PORT: 1.8 import net.minecraft.entity.boss.BossStatus
-// EdMoonlight-PORT: 1.8 import net.minecraft.entity.player.EnumPlayerModelParts
-// EdMoonlight-PORT: 1.8 import net.minecraft.scoreboard.IScoreObjectiveCriteria
-// EdMoonlight-PORT: 1.8 import net.minecraft.world.WorldSettings
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.click.dropdown.DropdownGUI;
 import wtf.moonlight.gui.click.dropdown.DropdownStyle;
@@ -158,7 +153,7 @@ public class IslandRenderer implements InstanceAccess {
          this.prewarmTab();
       }
 
-      boolean wantVisible = !tabHeld || setting.islandTabList.get();
+      boolean wantVisible = !tabHeld || hud().tabList.get();
       float visStep = dt * 1000.0F / VISIBILITY_MS;
       this.visibility = wantVisible ? Math.min(1.0F, this.visibility + visStep) : Math.max(0.0F, this.visibility - visStep);
 
@@ -175,7 +170,7 @@ public class IslandRenderer implements InstanceAccess {
          this.fadeInDelay = this.previous == null ? 0.0F : shrinkRatio(this.previous, target, sr.getScaledWidth()) < 0.6F ? SHRINK_FADE_IN_DELAY_MS : FADE_IN_DELAY_MS;
          // 尺寸几乎不变的切换给背景一个向外的初速度，岛"呼吸"一下（文字固定不动，只有背景弹）
          // HUD 设置卡片之间切换不“呼吸”：卡片很大，横向初速度看起来像左右抽一下
-         if (this.previous != null && setting.islandBounce.get()
+         if (this.previous != null && hud().bounce.get()
             && target.kind != Kind.PANEL && this.previous.kind != Kind.PANEL
             && Math.abs(target.width - this.previous.width) < 12.0F && Math.abs(target.height - this.previous.height) < 4.0F) {
             this.springWidth.kick(70.0F);
@@ -185,19 +180,19 @@ public class IslandRenderer implements InstanceAccess {
          this.current.refresh(target);
       }
 
-      boolean bounceAll = setting.islandBounce.get();
+      boolean bounceAll = hud().bounce.get();
       this.stepChips(dt, bounceAll);
       this.sprintKnob.step(this.current.kind == Kind.SCAFFOLD && this.current.flag ? 1.0F : 0.0F, dt, bounceAll);
 
       float screenW = sr.getScaledWidth();
       float targetW = Math.min(this.current.width, screenW - 20.0F);
       float targetH = this.current.height;
-      float targetTop = setting.islandOffset.getValue();
-      if (mc.gui.getBossOverlay().edHasBars()) {
+      float targetTop = hud().offset.getValue();
+      if (!mc.gui.hud.getBossOverlay().events.isEmpty()) {
          targetTop = Math.max(targetTop, BOSS_BAR_CLEARANCE);
       }
 
-      boolean bounce = setting.islandBounce.get();
+      boolean bounce = hud().bounce.get();
       this.springWidth.step(targetW, dt, bounce);
       this.springHeight.step(targetH, dt, bounce);
       this.springTop.step(targetTop, dt, bounce);
@@ -342,15 +337,52 @@ public class IslandRenderer implements InstanceAccess {
    }
 
    /** GuiIngame 用：为 true 时不画原版 Tab，由岛展开成玩家列表。 */
+   /** Lua 脚本样式的 ctx：当前该显示的内容（和内置岛选的一样）。 */
+   public void scriptContext(org.luaj.vm2.LuaTable ctx) {
+      if (mc.level == null || mc.player == null) {
+         ctx.rawset("kind", org.luaj.vm2.LuaValue.valueOf("idle"));
+         return;
+      }
+
+      Content c = this.pickContent();
+      ctx.rawset("kind", org.luaj.vm2.LuaValue.valueOf(c.kind.name().toLowerCase()));
+      ctx.rawset("title", org.luaj.vm2.LuaValue.valueOf(c.title == null ? "" : c.title));
+      ctx.rawset("description", org.luaj.vm2.LuaValue.valueOf(c.description == null ? "" : c.description));
+      ctx.rawset("extra", org.luaj.vm2.LuaValue.valueOf(c.extra == null ? "" : c.extra));
+      ctx.rawset("progress", org.luaj.vm2.LuaValue.valueOf(c.progress));
+      ctx.rawset("count", org.luaj.vm2.LuaValue.valueOf(c.count));
+      ctx.rawset("flag", org.luaj.vm2.LuaValue.valueOf(c.flag));
+      ctx.rawset("item", c.stack == null ? org.luaj.vm2.LuaValue.NIL : wtf.moonlight.script.HudStyleData.stackOf(c.stack));
+      ctx.rawset("image", org.luaj.vm2.LuaValue.valueOf(c.image == null ? "" : c.image));
+      org.luaj.vm2.LuaTable chips = new org.luaj.vm2.LuaTable();
+      for (int i = 0; i < c.chips.size(); i++) {
+         org.luaj.vm2.LuaTable chip = new org.luaj.vm2.LuaTable();
+         chip.set("module", c.chips.get(i).module);
+         chip.set("enabled", org.luaj.vm2.LuaValue.valueOf(c.chips.get(i).state));
+         chips.set(i + 1, chip);
+      }
+
+      ctx.rawset("chips", chips);
+      ctx.rawset("offset", org.luaj.vm2.LuaValue.valueOf(hud().offset.getValue()));
+      ctx.rawset("bps", org.luaj.vm2.LuaValue.valueOf(this.getAverageBPS()));
+      ctx.rawset("visibility", org.luaj.vm2.LuaValue.valueOf(mc.options.keyPlayerList.isDown() ? 0.0F : 1.0F));
+      if (c.notification != null) {
+         ctx.rawset("type", org.luaj.vm2.LuaValue.valueOf(c.notification.getNotificationType().getName()));
+      } else {
+         ctx.rawset("type", org.luaj.vm2.LuaValue.NIL);
+      }
+   }
+
    public boolean handlesTabList() {
       Interface setting = Client.INSTANCE.getModuleManager().getModule(Interface.class);
-      return setting.isEnabled() && setting.elements.isEnabled("Island") && setting.islandTabList.get();
+      // 脚本样式接管灵动岛时 Tab 交还给原版
+      return hud().isEnabled() && hud().tabList.get() && !wtf.moonlight.script.HudStyles.active("island");
    }
 
    /** Dropdown ClickGUI 打开时岛固定为一颗胶囊（搜索框或空闲态），不被通知/Tab 撑大，面板排在它下面。 */
    public boolean inDropdown() {
       Interface setting = Client.INSTANCE.getModuleManager().getModule(Interface.class);
-      return setting.isEnabled() && setting.elements.isEnabled("Island") && mc.gui.screen() != null && mc.gui.screen() == Client.INSTANCE.getDropdownGUI();
+      return hud().isEnabled() && mc.gui.screen() != null && mc.gui.screen() == Client.INSTANCE.getDropdownGUI();
    }
 
    /** 岛是否充当 Dropdown 的搜索框。 */
@@ -390,8 +422,8 @@ public class IslandRenderer implements InstanceAccess {
       }
 
       Interface setting = Client.INSTANCE.getModuleManager().getModule(Interface.class);
-      float top = setting.islandOffset.getValue();
-      if (mc.gui.getBossOverlay().edHasBars()) {
+      float top = hud().offset.getValue();
+      if (!mc.gui.hud.getBossOverlay().events.isEmpty()) {
          top = Math.max(top, BOSS_BAR_CLEARANCE);
       }
 
@@ -515,9 +547,13 @@ public class IslandRenderer implements InstanceAccess {
       IslandMusicContent.draw(c.flag, c.title, c.description, c.image, c.serial, c.progress, left, top, w, alpha, accent(setting).getRGB());
    }
 
+   private static wtf.moonlight.module.impl.display.IslandHud hud() {
+      return Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.IslandHud.class);
+   }
+
    private Color background(Interface setting) {
       // Black：接近 iPhone 的纯黑（略透一点，和游戏画面的边缘不至于生硬）；Theme：旧版跟随 Interface 底色
-      return setting.islandStyle.is("Theme") ? new Color(setting.bgColor(), true) : new Color(0, 0, 0, 238);
+      return hud().style.is("Theme") ? new Color(setting.bgColor(), true) : new Color(0, 0, 0, 238);
    }
 
    private static float easeOut(float t) {
@@ -583,7 +619,7 @@ public class IslandRenderer implements InstanceAccess {
 
    /** 开关/状态点的强调色：Black 风格用 iOS 绿，Theme 风格跟随 Interface 主题色。 */
    private static Color accent(Interface setting) {
-      return setting.islandStyle.is("Theme") ? new Color(setting.color()) : IOS_GREEN;
+      return hud().style.is("Theme") ? new Color(setting.color()) : IOS_GREEN;
    }
 
    /**
@@ -850,7 +886,7 @@ public class IslandRenderer implements InstanceAccess {
          return;
       }
 
-      PlayerTabOverlay overlay = mc.gui.getTabList();
+      PlayerTabOverlay overlay = mc.gui.hud.getTabList();
       FontRenderer name = this.tabName();
       int budget = TAB_WARM_PER_FRAME;
       for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
@@ -884,18 +920,18 @@ public class IslandRenderer implements InstanceAccess {
       FontRenderer name = this.tabName();
       FontRenderer value = this.tabValue();
       FontRenderer unit = this.tabUnit();
-      PlayerTabOverlay overlay = mc.gui.getTabList();
+      PlayerTabOverlay overlay = mc.gui.hud.getTabList();
       Scoreboard scoreboard = mc.level.getScoreboard();
       Objective objective = scoreboard.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST);
       boolean hearts = objective != null && objective.getRenderType() == net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.HEARTS;
       // 分数单位：血量计分板显示 "HP"，其他计分板只显示数值
       tab.scoreUnit = hearts ? "HP" : "";
-      List<PlayerInfo> players = overlay.edPlayerInfos();
+      List<PlayerInfo> players = overlay.getPlayerInfos();
       ServerData server = mc.getCurrentServer();
       tab.server = mc.hasSingleplayerServer() || server == null ? "Singleplayer" : server.ip;
       tab.count = String.valueOf(players.size());
-      tab.header = textLines(overlay.edHeader());
-      tab.footer = textLines(overlay.edFooter());
+      tab.header = textLines(overlay.header);
+      tab.footer = textLines(overlay.footer);
 
       // 行列：每列最多 20 行、最多 4 列（与原版 80 人上限一致），并且不超过屏幕高度能放下的行数
       float textH = (tab.header.size() + tab.footer.size()) * TAB_SUB_H + (tab.footer.isEmpty() ? 0.0F : 4.0F);
@@ -910,7 +946,7 @@ public class IslandRenderer implements InstanceAccess {
       float maxName = 0.0F;
       float maxScore = 0.0F;
       float maxPing = 0.0F;
-      boolean colors = setting.islandTabColors.get();
+      boolean colors = hud().tabColors.get();
       for (int i = 0; i < shown; i++) {
          PlayerInfo info = players.get(i);
          TabEntry e = new TabEntry();
