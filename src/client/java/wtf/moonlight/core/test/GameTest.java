@@ -115,6 +115,7 @@ public final class GameTest {
                 case "acctop" -> this.accTop(mc);
                 case "realhand" -> this.realHand(mc);
                 case "camera" -> this.cameraTest(mc);
+                case "inv" -> this.invTest(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
                 case "notifbig" -> {
@@ -513,6 +514,42 @@ public final class GameTest {
         this.steps.add(new Step("rh-gone", 40, () -> {
         }, () -> false));
         this.steps.add(new Step("rh-goneshot", 1, () -> this.shot(mc, "realhand-gone"), () -> true));
+    }
+
+    // ---- InvManager: drop junk, equip armor, sort (Debug on, [InvDbg] lines)
+    private void invTest(Minecraft mc) {
+        Runnable dump = () -> {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 41; i++) {
+                net.minecraft.world.item.ItemStack st = mc.player.getInventory().getItem(i);
+                if (!st.isEmpty()) sb.append(i).append('=').append(st.getHoverName().getString()).append('x').append(st.getCount()).append(' ');
+            }
+            log("inv " + sb);
+        };
+        this.steps.add(new Step("inv-setup", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("clear");
+            cmd("gamemode survival");
+            cmd("tp @s 0.5 201 0.5 0 20");
+            cmd("item replace entity @s hotbar.0 with minecraft:stone_sword");
+            cmd("item replace entity @s inventory.0 with minecraft:diamond_sword");
+            cmd("item replace entity @s inventory.1 with minecraft:rotten_flesh 12");
+            cmd("item replace entity @s inventory.2 with minecraft:wheat_seeds 5");
+            cmd("item replace entity @s inventory.3 with minecraft:iron_chestplate");
+            cmd("item replace entity @s inventory.4 with minecraft:iron_helmet");
+            cmd("item replace entity @s inventory.5 with minecraft:golden_apple 3");
+            cmd("item replace entity @s inventory.6 with minecraft:flint 2");
+        }, () -> false));
+        this.steps.add(new Step("inv-before", 1, dump, () -> true));
+        this.steps.add(new Step("inv-on", 120, () -> {
+            Module m = Client.INSTANCE.getModuleManager().getModule("InvManager");
+            for (wtf.moonlight.module.values.Value v : m.getValues()) {
+                if (v.getName().equals("Debug")) ((wtf.moonlight.module.values.impl.BoolValue) v).set(true);
+            }
+            this.enable("InvManager", true);
+        }, () -> false));
+        this.steps.add(new Step("inv-after", 1, dump, () -> true));
     }
 
     // ---- Camera module: third person distance / animation / aspect / no fov

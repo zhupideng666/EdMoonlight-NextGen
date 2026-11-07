@@ -152,6 +152,57 @@ public class InvManager extends Module {
    private final BoolValue stowDuplicates = new BoolValue("Stow Duplicates", true, this);
    /** 丢剑/斧时在聊天栏打印原因，排查"乱丢剑" */
    private final BoolValue debug = new BoolValue("Debug", false, this);
+   private String lastGate = "";
+   private long lastStatus;
+   private String lastStatusLine = "";
+   private String lastThrowDbg = "";
+
+   /** Debug: where each tick stops (printed when it changes) to latest.log ([InvDbg]) and chat. */
+   private void gate(String reason) {
+      if (!this.debug.get() || reason.equals(this.lastGate)) {
+         return;
+      }
+
+      this.lastGate = reason;
+      this.dbg("gate: " + reason);
+   }
+
+   private void dbg(String msg) {
+      if (!this.debug.get()) {
+         return;
+      }
+
+      wtf.moonlight.Client.LOGGER.info("[InvDbg] {}", msg);
+      DebugUtil.sendMessage("InvManager: " + msg);
+   }
+
+   /** Debug: once a second, printed when it changes. */
+   private void dbgStatus() {
+      if (!this.debug.get() || System.currentTimeMillis() - this.lastStatus < 1000L) {
+         return;
+      }
+
+      this.lastStatus = System.currentTimeMillis();
+      String line = "status ver=" + ProtocolUtil.targetVersion().getName() + " stateConfirm=" + usesStateConfirm()
+         + " tracks=" + this.tracksInvConfirm() + " seen=" + this.invConfirmSeen + " misses=" + this.invConfirmMisses
+         + " pending=" + this.pendingInvClicks.size() + " suspect=" + Long.toHexString(this.suspectSlots)
+         + " grimResync=" + wtf.moonlight.component.GrimPlaceComponent.inventoryResyncPending()
+         + " menu=" + (mc.player.containerMenu == mc.player.inventoryMenu ? "inv" : mc.player.containerMenu.getClass().getSimpleName())
+         + " carried=" + (mc.player.containerMenu.getCarried().isEmpty() ? "-" : mc.player.containerMenu.getCarried().getHoverName().getString())
+         + " screen=" + (mc.gui.screen() == null ? "-" : mc.gui.screen().getClass().getSimpleName());
+      if (!line.equals(this.lastStatusLine)) {
+         this.lastStatusLine = line;
+         this.dbg(line);
+      }
+   }
+
+   private void throwDbg(int invIndex, String why) {
+      String key = invIndex + why;
+      if (this.debug.get() && !key.equals(this.lastThrowDbg)) {
+         this.lastThrowDbg = key;
+         this.dbg("skip drop inv " + invIndex + " (" + mc.player.getInventory().getItem(invIndex).getHoverName().getString() + "): " + why);
+      }
+   }
    /** 快捷栏锁槽记忆：换入点击被回滚的槽在此时间戳前不再作为目标。 */
    private static final long BLOCKED_SLOT_MS = 10000L;
    private final long[] blockedHotbarUntil = new long[9];
@@ -247,6 +298,10 @@ public class InvManager extends Module {
 
    /** 由 ClientPacketListener.handleConfirmTransaction 在主线程调用（windowId 0）。 */
    public void onInvConfirmTransaction(short action, boolean accepted) {
+      if (!accepted) {
+         this.dbg("server rejected click " + action + " (pending=" + this.pendingInvClicks.size() + ")");
+      }
+
       Long mask = this.pendingInvSlots.remove(action);
       if (this.pendingInvClicks.remove(action) == null) {
          return;
@@ -268,6 +323,7 @@ public class InvManager extends Module {
 
    /** 由 ClientPacketListener.handleWindowItems 在主线程调用（windowId 0）：整个背包已按服务器内容重写。 */
    public void onInvResync() {
+      this.dbg("full inventory resync (SetContent), pending=" + this.pendingInvClicks.size());
       this.suspectSlots = 0L;
       if (usesStateConfirm()) {
          this.invConfirmSeen = true;
@@ -342,6 +398,8 @@ public class InvManager extends Module {
          return;
       }
 
+      this.dbg("send resync click");
+
       this.lastResyncRequest = now;
       // 同样要避开疾跑/潜行，否则 Grim 直接吞掉这个请求，可疑槽只能干等超时。
       // InventoryUtil.requestWindowResync 在 1.21 点 -999 时声称的物品为空，服务器不会重发；改用按服务器版本构造的"拿着木棍"点击。
@@ -398,6 +456,7 @@ public class InvManager extends Module {
             // 已接受，什么都不用做。
          } else if (expired && !this.invConfirmSeen && ++this.invConfirmMisses >= 2) {
             this.invConfirmUnsupported = true;
+            this.dbg("server never confirms clicks -> confirm tracking off");
             this.clearPendingInvClicks();
          } else if (expired && this.invConfirmSeen && expiredMask != 0L) {
             // （掩码为 0 的是重发请求本身——点在 slot -1，不动任何槽；它没回音不再连锁请求，交给 SUSPECT_TIMEOUT 兜底。）
@@ -405,15 +464,14 @@ public class InvManager extends Module {
             // 客户端已按预测挪了物品，以后都按错的背包整理——典型是"脱甲成功、穿甲被吞"：客户端以为穿上了不再重试，
             // 服务器那边一直光着（"只脱不穿"）。把涉及的槽标为可疑并请求重发，以服务器真实内容为准再整理。
             this.markSuspect(expiredMask, true);
-            if (this.debug.get()) {
-               DebugUtil.sendMessage("InvManager: click unconfirmed after " + timeout + "ms, requesting inventory resync");
-            }
+            this.dbg("click unconfirmed after " + timeout + "ms, slots " + Long.toHexString(expiredMask) + " suspect, requesting resync");
          }
       }
 
       if (this.suspectSlots != 0L) {
          if (now - this.suspectSince > SUSPECT_TIMEOUT || !this.tracksInvConfirm()) {
             // 服务器一直不重发（插件拦截等）：不能永远不丢，放弃等待。
+            this.dbg("suspect slots given up (" + (this.tracksInvConfirm() ? "timeout" : "no tracking") + ")");
             this.suspectSlots = 0L;
          } else if (this.suspectNeedsRequest && this.pendingInvClicks.isEmpty()) {
             // 静默失步服务器不会自己重发；在途点击都已结算后再请求，重发的内容才包含它们的结果。
@@ -526,8 +584,11 @@ public class InvManager extends Module {
       if (var1.isPre()) {
          this.drainMainThread();
          if (mc.player.tickCount <= 40) {
+            this.gate("tickCount<=40");
             return;
          }
+
+         this.dbgStatus();
 
          // 每 tick 结算在途点击：以前只在要丢东西/补碎甲时才顺带结算，客户端以为一切就绪（甲"已穿上"、没东西可丢）时
          // 被吞的点击永远不会被发现，也就不会请求重发。
@@ -572,6 +633,7 @@ public class InvManager extends Module {
             && !(this.noAction.get() && (this.usingTicks < 5 || this.attackTicks < 10))
             && !(this.modeValue.is("OpenInv") && !(mc.gui.screen() instanceof InventoryScreen))
             && this.scaffoldGroundRefill()) {
+            this.gate("scaffold ground refill");
             return;
          }
 
@@ -582,26 +644,37 @@ public class InvManager extends Module {
             || this.waitingWindow) {
             // 互砍/放方块/吃东西时整理暂停，但身上盔甲被打碎（盔甲槽变空）必须立刻补上。
             if (!externalContainer && !this.waitingWindow && this.equipBrokenArmor()) {
+               this.gate("paused, equip broken armor");
                return;
             }
 
+            this.gate("paused: " + (this.waitingWindow ? "waitingWindow " : "") + (containerSettling ? "containerSettling " : "")
+               + (gappleSettling ? "gappleSettling " : "") + (usingSlowItem ? "usingSlowItem " : "")
+               + (this.noAction.get() && (this.placeTicks < 10 || this.usingTicks < 5 || this.attackTicks < 10)
+                  ? "noAction(place=" + this.placeTicks + " use=" + this.usingTicks + " atk=" + this.attackTicks + ")" : "")
+               + (externalContainer ? " externalContainer" : ""));
             this.closeInventory();
             return;
          }
 
          if (this.nextClick > 0L && !this.timerUtil.hasTimeElapsed(this.nextClick)) {
             this.moved = true;
+            this.gate("click delay");
             return;
          }
 
          if (this.modeValue.is("OpenInv") && !(mc.gui.screen() instanceof InventoryScreen)) {
+            this.gate("OpenInv: inventory not open");
             return;
          }
 
          // 补碎甲优先于丢弃/换槽，也不受失效锁影响（它有自己的重试间隔）。
          if (this.equipBrokenArmor()) {
+            this.gate("equip broken armor");
             return;
          }
+
+         this.gate("sorting");
 
          // 动作失效检测：上一次点击执行后背包签名没有变化，说明点击被服务器回滚或根本没有生效。
          // 以前连续 3 次无效就锁住整个模块 5 秒——一个永远丢不掉的物品（服务器禁止丢弃的小游戏道具）每 tick 都排在最前面，
@@ -1149,7 +1222,8 @@ public class InvManager extends Module {
       }
 
       EquipmentSlot slot = equippable.slot();
-      return slot == EquipmentSlot.FEET ? 0 : slot == EquipmentSlot.LEGS ? 1 : slot == EquipmentSlot.CHEST ? 2 : slot == EquipmentSlot.HEAD ? 3 : -1;
+      // 1.8 ItemArmor.armorType: 0 helmet .. 3 boots; inventory index of the worn piece = 39 - type (36 feet .. 39 head)
+      return slot == EquipmentSlot.HEAD ? 0 : slot == EquipmentSlot.CHEST ? 1 : slot == EquipmentSlot.LEGS ? 2 : slot == EquipmentSlot.FEET ? 3 : -1;
    }
 
    private static boolean hasFirstPotionEffect(ItemStack stack) {
@@ -1705,7 +1779,7 @@ public class InvManager extends Module {
       // 每次换动快捷栏方块槽，客户端与服务器对"手里拿的是什么"短暂不一致，期间放的方块被服务器回滚，同一个位置反复放。
       // 刚丢掉一个 Grim 的幽灵 SetSlot、正在等服务器重发背包：客户端背包可能和服务器不一致，按它点会丢错/挪错东西
       if (wtf.moonlight.component.GrimPlaceComponent.inventoryResyncPending()) {
-         this.clickDbg("SKIP (inventory resync pending)", slotId, button, mode);
+         this.clickDbg("SKIP (GrimPlace inventory resync pending)", slotId, button, mode);
          return false;
       }
 
@@ -1799,6 +1873,12 @@ public class InvManager extends Module {
       }
 
       this.lastClickDbg = key;
+      if (this.debug.get()) {
+         ItemStack a = slotId >= 0 && slotId < 45 ? mc.player.inventoryMenu.getSlot(slotId).getItem() : ItemStack.EMPTY;
+         this.dbg(what + " slot=" + slotId + " button=" + button + " mode=" + mode + " item=" + a.getHoverName().getString()
+            + " stateId=" + mc.player.inventoryMenu.getStateId());
+      }
+
       if (this.isEnabled(Scaffold.class)) {
          int inv = slotId >= 36 && slotId <= 44 ? slotId - 36 : slotId;
          ItemStack a = slotId >= 0 && slotId < 45 ? mc.player.inventoryMenu.getSlot(slotId).getItem() : null;
@@ -1826,6 +1906,7 @@ public class InvManager extends Module {
       // 又把新的一组方块换进刚空出来的这一槽 → Scaffold 立刻拿它放方块；服务器那边丢弃没生效（或剑被重新捡回）
       // 槽里仍是剑，方块全被回滚，几 tick 后槽又变回剑再丢一次，无限循环（"弹"）。搭路时丢出的东西也会落在桥上被捡回。
       if (this.blockActionActive()) {
+         this.throwDbg(var1, "Scaffold/Clutch active");
          return;
       }
 
@@ -1837,7 +1918,14 @@ public class InvManager extends Module {
 
       boolean weapon = stack != null && (InventoryUtil.isSword(stack) || InventoryUtil.isAxe(stack));
       if (weapon && this.weaponsBusy()) {
+         this.throwDbg(var1, "ArmorBreaker busy");
          return;
+      }
+
+      if (SelectorDetectionComponent.selector(var1)) {
+         this.throwDbg(var1, "server item (selector)");
+      } else if (!this.dropItems.get()) {
+         this.throwDbg(var1, "Drop Items off");
       }
 
       if ((!this.moved || this.nextClick <= 0L) && !SelectorDetectionComponent.selector(var1) && this.dropItems.get()) {
@@ -1845,6 +1933,8 @@ public class InvManager extends Module {
          // 光标上有物品时 mode 4 在客户端不生效、在服务器上却可能生效，同样不丢。
          // 跳过时不置 moved，不占用本 tick 的整理（换槽/装备照常进行）。
          if (!this.isSlotThrowSafe(var1) || !mc.player.containerMenu.getCarried().isEmpty()) {
+            this.throwDbg(var1, !mc.player.containerMenu.getCarried().isEmpty() ? "cursor not empty"
+               : "slot unconfirmed (pending=" + this.pendingInvClicks.size() + " suspect=" + Long.toHexString(this.suspectSlots) + ")");
             return;
          }
 
