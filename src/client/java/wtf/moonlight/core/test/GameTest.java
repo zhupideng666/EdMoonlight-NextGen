@@ -120,6 +120,7 @@ public final class GameTest {
                 case "gapple" -> this.gappleTest(mc);
                 case "fix" -> this.fixTest(mc);
                 case "stuckmod" -> this.stuckModTest(mc);
+                case "norotate" -> this.noRotateTest(mc);
                 case "usermods" -> this.userModsTest(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
@@ -626,6 +627,28 @@ public final class GameTest {
             log("chestview screen=" + (mc.gui.screen() == null ? "-" : mc.gui.screen().getClass().getSimpleName()));
             this.shot(mc, "user-chest-view");
         }, () -> true));
+    }
+
+    // ---- NoRotate Packet + relative-rotation teleports (Grim setbacks): the view must not spin
+    private void noRotateTest(Minecraft mc) {
+        Runnable report = () -> log(String.format("norotate yaw=%.2f pitch=%.2f pos=%.2f %.2f %.2f", mc.player.getYRot(), mc.player.getXRot(), mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+        this.steps.add(new Step("nr-setup", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("tp @s 0.5 201 0.5 30 20");
+        }, () -> false));
+        this.steps.add(new Step("nr-on", 5, () -> {
+            Module m = Client.INSTANCE.getModuleManager().getModule("NoRotate");
+            ((wtf.moonlight.module.values.impl.ListValue) m.getValues().get(0)).setValue("Packet");
+            this.enable("NoRotate", true);
+        }, () -> false));
+        this.steps.add(new Step("nr-before", 1, report, () -> true));
+        for (int i = 0; i < 5; i++) {
+            this.steps.add(new Step("nr-tp" + i, 6, () -> cmd("tp @s 3.5 201 0.5 ~ ~"), () -> false));
+            this.steps.add(new Step("nr-rep" + i, 1, report, () -> true));
+        }
+        this.steps.add(new Step("nr-abs", 6, () -> cmd("tp @s 0.5 201 0.5 90 0"), () -> false));
+        this.steps.add(new Step("nr-absrep", 1, report, () -> true));
     }
 
     // ---- Stuck module: a setback (S08) turns it off and the player is free again

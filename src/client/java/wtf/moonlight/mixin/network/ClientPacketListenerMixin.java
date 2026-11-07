@@ -50,16 +50,27 @@ public abstract class ClientPacketListenerMixin implements ClientPacketListenerE
     private void ed$teleport(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         Player player = Minecraft.getInstance().player;
         PositionMoveRotation change = packet.change();
+        java.util.Set<net.minecraft.world.entity.Relative> rel = packet.relatives();
+        // 1.8 NetHandlerPlayClient.handlePlayerPosLook: relative fields are made absolute before TeleportEvent, so modules
+        // (NoRotate: "keep my rotation") see and write absolute values. Passing the relative values (Grim's setback sends
+        // yaw/pitch 0 relative) made NoRotate's current view get added a second time: yaw doubled and pitch climbed to 90
+        // on every setback (head spinning down, then the huge yaw ate small mouse movements).
+        double ox = rel.contains(net.minecraft.world.entity.Relative.X) ? player.getX() : 0.0;
+        double oy = rel.contains(net.minecraft.world.entity.Relative.Y) ? player.getY() : 0.0;
+        double oz = rel.contains(net.minecraft.world.entity.Relative.Z) ? player.getZ() : 0.0;
+        float oyaw = rel.contains(net.minecraft.world.entity.Relative.Y_ROT) ? player.getYRot() : 0.0F;
+        float opitch = rel.contains(net.minecraft.world.entity.Relative.X_ROT) ? player.getXRot() : 0.0F;
         TeleportEvent event = Hooks.call(new TeleportEvent(
             new ServerboundMovePlayerPacket.PosRot(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(), false, false),
-            change.position().x, change.position().y, change.position().z, change.yRot(), change.xRot()
+            change.position().x + ox, change.position().y + oy, change.position().z + oz, change.yRot() + oyaw, change.xRot() + opitch
         ));
         if (event.isCancelled()) {
             ci.cancel();
             return;
         }
+        // back to the packet's relative form; vanilla adds the current values again
         this.ed$teleport = new PositionMoveRotation(
-            new Vec3(event.getPosX(), event.getPosY(), event.getPosZ()), change.deltaMovement(), event.getYaw(), event.getPitch()
+            new Vec3(event.getPosX() - ox, event.getPosY() - oy, event.getPosZ() - oz), change.deltaMovement(), event.getYaw() - oyaw, event.getPitch() - opitch
         );
     }
 
