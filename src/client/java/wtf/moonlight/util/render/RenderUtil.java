@@ -463,7 +463,8 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void drawRoundedRect(float x, float y, float width, float height, float radius, int color) {
-      Draw2D.round(x, y, width, height, radius, color);
+      // 1.8 drew this one at scale(0.5) with x/y doubled but the radius not: the radius is in half units
+      Draw2D.round(x, y, width, height, Math.min(radius / 2.0F, Math.min(width, height) / 2.0F), color);
    }
 
    public static void renderPlayer2D(LivingEntity abstractClientPlayer, float x, float y, float size, float radius, int color) {

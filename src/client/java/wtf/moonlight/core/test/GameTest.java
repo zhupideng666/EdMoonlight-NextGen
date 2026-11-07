@@ -114,6 +114,10 @@ public final class GameTest {
                 case "previews" -> this.previews(mc);
                 case "acctop" -> this.accTop(mc);
                 case "realhand" -> this.realHand(mc);
+                case "notif" -> {
+                    this.notifShot(mc, "Southside");
+                    this.notifShot(mc, "Naven");
+                }
                 case "stuck" -> {
                     this.stuckFreeze(mc);
                     this.stuckRescue(mc, false);
@@ -299,6 +303,25 @@ public final class GameTest {
             log("Telly " + (this.tellyMaxY > 201.5 ? "PASS" : "FAIL") + ": max y=" + String.format("%.2f", this.tellyMaxY));
             this.enable("Scaffold", false);
         }, () -> true));
+    }
+
+    // ---- Notifications: a module toggle on/off and a warning in one mode, screenshot while they are fully in
+    private void notifShot(Minecraft mc, String mode) {
+        this.steps.add(new Step("nt-" + mode, 30, () -> {
+            this.disableAll();
+            this.arena(mc);
+            mc.gui.hud.getChat().clearMessages(false);
+            cmd("tp @s 0.5 201 0.5 0 30");
+            Module hud = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.NotificationHud.class);
+            hud.setEnabled(true);
+            this.setMode(hud.getName(), "Mode", mode);
+            wtf.moonlight.gui.notification.NotificationManager.postToggle("Scaffold", true);
+            wtf.moonlight.gui.notification.NotificationManager.postToggle("KillAura", false);
+            wtf.moonlight.gui.notification.NotificationManager.post(wtf.moonlight.gui.notification.NotificationType.NOTIFY, "Warning", "You are using a high range, may result ban!");
+        }, () -> false));
+        this.steps.add(new Step("nt-shot-" + mode, 1, () -> this.shot(mc, "notif-" + mode), () -> true));
+        this.steps.add(new Step("nt-clear-" + mode, 100, () -> {
+        }, () -> wtf.moonlight.gui.notification.NotificationManager.notifications.isEmpty()));
     }
 
     // ---- Scaffold Stuck Rescue: walk off a pillar with a strong downward push; with the rescue the player is caught in the air

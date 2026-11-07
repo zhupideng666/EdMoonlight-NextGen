@@ -261,6 +261,52 @@ public final class Draw2D {
         }
     }
 
+    /** Rounded clip in screen (GUI) coordinates (StencilUtil masks are already transformed). */
+    public static void pushClipScreenRounded(float x, float y, float w, float h, float radius) {
+        pushClip(x, y, w, h, radius, new Matrix3x2f());
+    }
+
+    // ---------------------------------------------------------------- 1.8 stencil masks (StencilUtil)
+
+    /** Non-null while StencilUtil records a mask: {minX, minY, maxX, maxY, radius, shapes}. */
+    private static float @org.jspecify.annotations.Nullable [] maskCapture;
+
+    public static void beginMaskCapture() {
+        maskCapture = new float[]{Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, 0.0F, 0.0F};
+    }
+
+    /** Ends recording; returns {minX, minY, maxX, maxY, radius} in screen coordinates, or null when nothing was drawn. */
+    public static float @org.jspecify.annotations.Nullable [] endMaskCapture() {
+        float[] m = maskCapture;
+        maskCapture = null;
+        if (m == null || m[5] == 0.0F) {
+            return null;
+        }
+        // several shapes: their union is not one rounded rect, keep the rectangle
+        return new float[]{m[0], m[1], m[2], m[3], m[5] == 1.0F ? m[4] : 0.0F};
+    }
+
+    /** True when the shape was taken as mask geometry (not drawn). */
+    private static boolean captureMask(float[] xs, float[] ys, Matrix3x2f pose, float radius) {
+        float[] m = maskCapture;
+        if (m == null) {
+            return false;
+        }
+        Vector2f p = new Vector2f();
+        for (int i = 0; i < xs.length; i++) {
+            pose.transformPosition(xs[i], ys[i], p);
+            m[0] = Math.min(m[0], p.x);
+            m[1] = Math.min(m[1], p.y);
+            m[2] = Math.max(m[2], p.x);
+            m[3] = Math.max(m[3], p.y);
+        }
+        // radius in screen units (uniform GUI scale)
+        float scale = (float) Math.sqrt(Math.abs(pose.m00 * pose.m11 - pose.m01 * pose.m10));
+        m[4] = Math.max(m[4], radius * scale);
+        m[5]++;
+        return true;
+    }
+
     public static void popClip() {
         if (CLIPS.poll() != null) {
             GuiGraphicsExtractor g = RenderContext.graphics();
@@ -415,6 +461,12 @@ public final class Draw2D {
                                float cx, float cy, float halfW, float halfH, float radius, float outline,
                                float softness, float mode, float arcStart, float arcEnd) {
         Matrix3x2f pose = new Matrix3x2f(g.pose());
+        if (maskCapture != null && pass == Pass.NORMAL) {
+            // shapes inside the AA margin: take the unexpanded quad
+            float gx = (xs[2] - xs[0]) / 2.0F - halfW, gy = (ys[1] - ys[0]) / 2.0F - halfH;
+            captureMask(new float[]{xs[0] + gx, xs[2] - gx}, new float[]{ys[0] + gy, ys[1] - gy}, pose, radius);
+            return;
+        }
         ColorMapper mapper = COLOR_MAPPERS.peek();
         if (mapper != null) {
             Vector2f p = new Vector2f();
