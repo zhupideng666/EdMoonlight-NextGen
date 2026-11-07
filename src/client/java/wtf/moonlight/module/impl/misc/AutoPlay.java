@@ -192,6 +192,11 @@ public class AutoPlay extends Module {
    );
    private final BoolValue debug = new BoolValue("Debug", false);
 
+   /** Not shown in the ClickGUI; Misc > Debug switches it. */
+   public BoolValue debugValue() {
+      return this.debug;
+   }
+
    private List<Module> disableOnRespawn;
    private final TimerUtil respawnTimer = new TimerUtil();
 

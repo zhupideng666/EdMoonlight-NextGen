@@ -74,6 +74,8 @@ public class Scaffold extends Module {
    public static int playerStuckTicks = 0;
    /** Player ticks skipped by playerStuckTicks so far (diagnostics / GameTest). */
    public static int frozenTicks = 0;
+   /** Misc > Debug: every bridging tick goes to latest.log as [ScaffoldTrace] (same line as the fall dump). */
+   public static boolean liveTrace;
    public final BoolValue keepFov = new BoolValue("Keep fov", false, this);
    public final SliderValue fovValue = new SliderValue("Fov", 1.2F, 0.8F, 1.5F, 0.05F, this);
 
@@ -1022,6 +1024,9 @@ public class Scaffold extends Module {
       }
 
       this.fallTrace.addLast(line);
+      if (liveTrace) {
+         wtf.moonlight.Client.LOGGER.info("[ScaffoldTrace] {}", line);
+      }
       if (mc.player.onGround()) {
          this.fallDumped = false;
       } else if (!this.fallDumped && minY < this.onGroundY - 1.0) {

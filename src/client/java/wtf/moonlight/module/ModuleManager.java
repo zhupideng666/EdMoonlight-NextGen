@@ -155,6 +155,7 @@ public final class ModuleManager {
          ViaFix.class,
          NoRotate.class,
          NoWindowClose.class,
+         wtf.moonlight.module.impl.misc.Debug.class,
          wtf.moonlight.module.impl.misc.IngameIMEModule.class,
          Timer.class,
          AutoAuthenticate.class,

@@ -116,6 +116,7 @@ public final class GameTest {
                 case "realhand" -> this.realHand(mc);
                 case "camera" -> this.cameraTest(mc);
                 case "inv" -> this.invTest(mc);
+                case "debug" -> this.debugTest(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
                 case "notifbig" -> {
@@ -514,6 +515,36 @@ public final class GameTest {
         this.steps.add(new Step("rh-gone", 40, () -> {
         }, () -> false));
         this.steps.add(new Step("rh-goneshot", 1, () -> this.shot(mc, "realhand-gone"), () -> true));
+    }
+
+    // ---- Misc > Debug: every entry finds its module option, and off restores it
+    private void debugTest(Minecraft mc) {
+        String[][] opts = {{"AutoGapple", "Debug"}, {"ArmorBreaker", "Debug"}, {"ArmorBreaker", "Trace Log"}, {"Velocity", "Grim Debug"},
+            {"InvManager", "Debug"}, {"ChestStealer", "Debug"}, {"Clutch", "Debug"}, {"AutoProjectile", "Predict Log"}, {"ViaFix", "Debug"},
+            {"Spammer", "Debug"}};
+        Runnable dump = () -> {
+            StringBuilder sb = new StringBuilder();
+            for (String[] o : opts) {
+                Module m = Client.INSTANCE.getModuleManager().getModule(o[0]);
+                String val = "NOMODULE";
+                if (m != null) {
+                    val = "NOOPT";
+                    for (wtf.moonlight.module.values.Value v : m.getValues()) {
+                        if (v.getName().equals(o[1]) && v instanceof wtf.moonlight.module.values.impl.BoolValue b) val = String.valueOf(b.get());
+                    }
+                }
+                sb.append(o[0]).append('.').append(o[1]).append('=').append(val).append(' ');
+            }
+            wtf.moonlight.module.impl.misc.AutoPlay ap = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.misc.AutoPlay.class);
+            sb.append("AutoPlay=").append(ap.debugValue().get()).append(" scaffoldTrace=").append(wtf.moonlight.module.impl.movement.Scaffold.liveTrace);
+            log("debug " + sb);
+        };
+        this.steps.add(new Step("dbg-setup", 20, () -> this.arena(mc), () -> false));
+        this.steps.add(new Step("dbg-before", 1, dump, () -> true));
+        this.steps.add(new Step("dbg-on", 5, () -> this.enable("Debug", true), () -> false));
+        this.steps.add(new Step("dbg-onshot", 1, dump, () -> true));
+        this.steps.add(new Step("dbg-off", 5, () -> this.enable("Debug", false), () -> false));
+        this.steps.add(new Step("dbg-after", 1, dump, () -> true));
     }
 
     // ---- InvManager: drop junk, equip armor, sort (Debug on, [InvDbg] lines)
