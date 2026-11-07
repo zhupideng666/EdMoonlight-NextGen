@@ -8,7 +8,8 @@
 		"GuiRenderStateMixin",
 		"GuiRendererMixin",
 		"LivingEntityRendererMixin",
-		"HudMixin"
+		"HudMixin",
+		"ItemInHandRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

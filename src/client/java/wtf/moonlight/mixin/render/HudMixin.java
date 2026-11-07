@@ -27,6 +27,13 @@ public abstract class HudMixin {
         Hooks.call(new Render2DEvent(graphics, deltaTracker.getGameTimeDeltaPartialTick(false), new ScaledResolution(this.minecraft)));
     }
 
+    /** 1.8 GuiIngame.renderTooltip: the hotbar highlight follows the visual slot during a silent switch. */
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "extractItemHotbar",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Inventory;getSelectedSlot()I"))
+    private int ed$spoofedSlot(int selected) {
+        return wtf.moonlight.component.SpoofSlotComponent.isSpoofing() ? wtf.moonlight.component.SpoofSlotComponent.getSpoofedSlot() : selected;
+    }
+
     @Inject(method = "extractBossOverlay", at = @At("HEAD"), cancellable = true)
     private void ed$bossBars(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         if (!Hooks.handler().doRender("Boss Bars")) {

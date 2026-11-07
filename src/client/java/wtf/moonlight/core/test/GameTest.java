@@ -51,6 +51,27 @@ public final class GameTest {
         }
         GameTest test = new GameTest(spec);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> test.tick(mc));
+        // the test toggles modules and the client saves its configs on exit: put the user's configs back afterwards
+        java.nio.file.Path configs = new File(Minecraft.getInstance().gameDirectory, "EdMoonlight-NextGen/configs").toPath();
+        java.nio.file.Path backup = new File(Minecraft.getInstance().gameDirectory, "edtest/configs-backup").toPath();
+        copyTree(configs, backup);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> copyTree(backup, configs), "EdMoonlight GameTest config restore"));
+    }
+
+    private static void copyTree(java.nio.file.Path from, java.nio.file.Path to) {
+        if (!java.nio.file.Files.isDirectory(from)) {
+            return;
+        }
+        try (var files = java.nio.file.Files.list(from)) {
+            java.nio.file.Files.createDirectories(to);
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files::iterator) {
+                if (java.nio.file.Files.isRegularFile(f)) {
+                    java.nio.file.Files.copy(f, to.resolve(f.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        } catch (java.io.IOException e) {
+            System.err.println("[EdMoonlight] GameTest config copy failed: " + e);
+        }
     }
 
     private GameTest(String spec) {
@@ -92,6 +113,7 @@ public final class GameTest {
                 case "gui" -> this.gui(mc);
                 case "previews" -> this.previews(mc);
                 case "acctop" -> this.accTop(mc);
+                case "realhand" -> this.realHand(mc);
                 default -> log("unknown test " + t);
             }
         }
@@ -272,6 +294,50 @@ public final class GameTest {
             log("Telly " + (this.tellyMaxY > 201.5 ? "PASS" : "FAIL") + ": max y=" + String.format("%.2f", this.tellyMaxY));
             this.enable("Scaffold", false);
         }, () -> true));
+    }
+
+    // ---- RealHandItemOverlay: silent switch sword -> stone; hand keeps the sword, the panel shows the stone
+    private final Object spoofOwner = new Object();
+
+    private void realHand(Minecraft mc) {
+        this.steps.add(new Step("rh-setup", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("clear");
+            cmd("item replace entity @s hotbar.0 with minecraft:diamond_sword");
+            cmd("item replace entity @s hotbar.1 with minecraft:stone 32");
+            cmd("item replace entity @s hotbar.2 with minecraft:iron_pickaxe");
+            cmd("tp @s 0.5 201 0.5 0 20");
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        }, () -> false));
+        this.steps.add(new Step("rh-spoof", 3, () -> {
+            mc.gui.hud.getChat().clearMessages(false);
+            mc.player.getInventory().setSelectedSlot(0);
+            this.enable("RealHandItemOverlay", true);
+            wtf.moonlight.component.SpoofSlotComponent.startSpoofing(this.spoofOwner, 1);
+        }, () -> false));
+        this.steps.add(new Step("rh-mid", 1, () -> this.shot(mc, "realhand-anim"), () -> true));
+        this.steps.add(new Step("rh-wait", 30, () -> {
+        }, () -> false));
+        this.steps.add(new Step("rh-shot", 1, () -> {
+            log("realhand selected=" + mc.player.getInventory().getSelectedSlot() + " main=" + mc.player.getMainHandItem()
+                + " visual=" + wtf.moonlight.component.SpoofSlotComponent.getSpoofedStack()
+                + " spoofing=" + wtf.moonlight.component.SpoofSlotComponent.isSpoofing());
+            this.shot(mc, "realhand");
+            Module pp = Client.INSTANCE.getModuleManager().getModule("PostProcessing");
+            log("postprocessing on=" + (pp != null && pp.isEnabled()) + " bg=" + Integer.toHexString(Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.Interface.class).bgColor()));
+            if (pp != null) pp.setEnabled(false);
+        }, () -> true));
+        this.steps.add(new Step("rh-nopp", 10, () -> {
+        }, () -> false));
+        this.steps.add(new Step("rh-nopp-shot", 1, () -> this.shot(mc, "realhand-nopp"), () -> true));
+        this.steps.add(new Step("rh-stop", 1, () -> wtf.moonlight.component.SpoofSlotComponent.stopSpoofing(this.spoofOwner), () -> true));
+        this.steps.add(new Step("rh-hide", 4, () -> {
+        }, () -> false));
+        this.steps.add(new Step("rh-hideshot", 1, () -> this.shot(mc, "realhand-hide"), () -> true));
+        this.steps.add(new Step("rh-gone", 40, () -> {
+        }, () -> false));
+        this.steps.add(new Step("rh-goneshot", 1, () -> this.shot(mc, "realhand-gone"), () -> true));
     }
 
     // ---- head-top offset over time (NameTags / ChinaHat lift above accessories)

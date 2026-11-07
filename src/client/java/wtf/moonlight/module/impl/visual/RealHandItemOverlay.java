@@ -618,11 +618,8 @@ public class RealHandItemOverlay extends Module {
       GlStateManager.translate(-centerX, -centerY, 0.0F);
 
       if (!settled) {
-         StencilUtil.initStencilToWrite();
-         RoundedUtil.drawRound(
-            centerX - clipSize / 2.0F, centerY - clipSize / 2.0F, clipSize, clipSize, clipCorner, false, Color.WHITE
-         );
-         StencilUtil.readStencilBuffer(1);
+         // 26.2：模板缓冲换成 Draw2D 圆角裁剪（物品等原版元素按外接矩形裁）
+         StencilUtil.beginMask(centerX - clipSize / 2.0F, centerY - clipSize / 2.0F, clipSize, clipSize, clipCorner);
       }
 
       // 1. 背景：半透明底色（无边框、无模糊），透明度随动画进度
@@ -640,9 +637,7 @@ public class RealHandItemOverlay extends Module {
             Color rippleCol = this.rippleColor();
             long now = System.currentTimeMillis();
 
-            StencilUtil.initStencilToWrite();
-            RoundedUtil.drawRound(x, y, panelSize, panelSize, panelRadius, false, Color.WHITE);
-            StencilUtil.readStencilBuffer(1);
+            StencilUtil.beginMask(x, y, panelSize, panelSize, panelRadius);
 
             for (Ripple ripple : this.ripples) {
                float rippleProgress = clamp01((now - ripple.start) / duration);
@@ -682,11 +677,7 @@ public class RealHandItemOverlay extends Module {
             if (maskProgress < 1.0F) {
                float revealRadius = (3.0F + 15.0F * easeOutCubic(maskProgress)) * unit / 2.0F; // 与 ripple 扩散半径一致
                if (revealRadius > 0.5F) {
-                  StencilUtil.initStencilToWrite();
-                  RoundedUtil.drawRound(
-                     centerX - revealRadius, centerY - revealRadius, revealRadius * 2.0F, revealRadius * 2.0F, revealRadius, Color.WHITE
-                  );
-                  StencilUtil.readStencilBuffer(1);
+                  StencilUtil.beginMask(centerX - revealRadius, centerY - revealRadius, revealRadius * 2.0F, revealRadius * 2.0F, revealRadius);
                   iconClipped = true;
                }
             }
