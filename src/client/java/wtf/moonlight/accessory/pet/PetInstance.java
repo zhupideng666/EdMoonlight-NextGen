@@ -1,16 +1,18 @@
 package wtf.moonlight.accessory.pet;
 
 import java.util.Arrays;
-import net.minecraft.block.material.Material;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.WorldRenderer;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.BlockPos;
-import net.minecraft.util.MathHelper;
-import org.lwjgl.opengl.GL11;
-import wtf.moonlight.accessory.StripTexture;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
 /**
  * 一只宠物的运行时：Molang 变量、各控制器的当前状态与过渡、本帧姿态与骨骼矩阵。
@@ -101,7 +103,7 @@ public final class PetInstance {
    private static final int TIMER1 = h("c.timer1"), TIMER2 = h("c.timer2"), TIMER3 = h("c.timer3"), HIDE_PLATFORM = h("option.hide_platform");
 
    /** 推进到当前时刻。partialTicks 用于插值位置；gui = 在 ClickGUI 预览里画。 */
-   public void update(EntityPlayer p, float partialTicks, boolean gui) {
+   public void update(Player p, float partialTicks, boolean gui) {
       long now = System.nanoTime();
       double dt = this.lastNanos == 0L ? 0.0 : (now - this.lastNanos) / 1.0E9;
       if (this.lastNanos != 0L && dt < 0.002) {
@@ -256,18 +258,18 @@ public final class PetInstance {
       }
    }
 
-   private void fillHost(EntityPlayer p, float pt, boolean gui, double dt) {
+   private void fillHost(Player p, float pt, boolean gui, double dt) {
       this.host(LIFE, this.life);
       this.host(GUI, gui ? 1.0 : 0.0);
       this.host(PREVIEW, gui ? 1.0 : 0.0);
       this.host(HIDE_PLATFORM, this.hidePlatform ? 1.0 : 0.0);
-      long tick = p.ticksExisted;
+      long tick = p.tickCount;
       this.env.tick = tick;
       if (tick != this.lastTick) {
          // 每 tick 取一次位移（格/秒），之后逐帧平滑
-         this.velX = (p.posX - p.lastTickPosX) * 20.0;
-         this.velY = (p.posY - p.lastTickPosY) * 20.0;
-         this.velZ = (p.posZ - p.lastTickPosZ) * 20.0;
+         this.velX = (p.getX() - p.xOld) * 20.0;
+         this.velY = (p.getY() - p.yOld) * 20.0;
+         this.velZ = (p.getZ() - p.zOld) * 20.0;
          this.host(RANDOM_INT, this.env.random.nextInt(Integer.MAX_VALUE));
          this.lastTick = tick;
       }
@@ -277,7 +279,7 @@ public final class PetInstance {
          this.velX = this.velY = this.velZ = 0.0;
       }
 
-      float yaw = p.prevRenderYawOffset + (p.renderYawOffset - p.prevRenderYawOffset) * pt;
+      float yaw = p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * pt;
       double rad = Math.toRadians(yaw);
       // 实体朝向：前 = (-sin, cos)，右 = (-cos, -sin)
       double fwd = -Math.sin(rad) * this.velX + Math.cos(rad) * this.velZ;
@@ -308,52 +310,48 @@ public final class PetInstance {
       this.host(SSWIM, 0.0);
       this.host(BACKWARDS, fwd < -0.5 ? 1.0 : 0.0);
       this.host(MOVING, moving ? 1.0 : 0.0);
-      this.host(DIST, gui ? this.life * 2.0 : p.prevDistanceWalkedModified + (p.distanceWalkedModified - p.prevDistanceWalkedModified) * pt);
+      this.host(DIST, gui ? this.life * 2.0 : p instanceof AbstractClientPlayer client ? client.avatarState().getInterpolatedWalkDistance(pt) : 0.0);
       this.host(TICK_DELTA, pt);
-      boolean sneaking = p.isSneaking();
+      boolean sneaking = p.isShiftKeyDown();
       this.host(CROUCH, sneaking ? 1.0 : 0.0);
       this.host(SNEAK, sneaking ? 1.0 : 0.0);
       this.host(RUN, p.isSprinting() ? 1.0 : 0.0);
       this.host(SPRINT, p.isSprinting() ? 1.0 : 0.0);
-      boolean flying = p.capabilities.isFlying;
+      boolean flying = p.getAbilities().flying;
       this.host(FLY, flying ? 1.0 : 0.0);
       boolean water = !gui && p.isInWater();
       this.host(WATER, water ? 1.0 : 0.0);
       this.host(SWIM, 0.0);
       this.host(ELYTRA, 0.0);
-      this.host(GROUND, p.onGround ? 1.0 : 0.0);
-      this.host(RAIN, !gui && p.worldObj != null && p.worldObj.isRainingAt(new BlockPos(p).up()) ? 1.0 : 0.0);
+      this.host(GROUND, p.onGround() ? 1.0 : 0.0);
+      this.host(RAIN, !gui && p.level().isRainingAt(p.blockPosition().above()) ? 1.0 : 0.0);
       this.host(SURFACE, water ? this.surfaceDistance(p) : 0.0);
       this.host(SURFACE_BLOCKED, 0.0);
-      float headYaw = p.prevRotationYawHead + (p.rotationYawHead - p.prevRotationYawHead) * pt;
-      this.host(HEAD_Y, gui ? 0.0 : MathHelper.wrapAngleTo180_float(headYaw - yaw));
-      this.host(HEAD_X, gui ? 0.0 : p.prevRotationPitch + (p.rotationPitch - p.prevRotationPitch) * pt);
+      float headYaw = p.yHeadRotO + (p.yHeadRot - p.yHeadRotO) * pt;
+      this.host(HEAD_Y, gui ? 0.0 : Mth.wrapDegrees(headYaw - yaw));
+      this.host(HEAD_X, gui ? 0.0 : p.xRotO + (p.getXRot() - p.xRotO) * pt);
       this.host(BODY_X, 0.0);
-      this.host(BODY_Y, MathHelper.wrapAngleTo180_float(yaw));
+      this.host(BODY_Y, Mth.wrapDegrees(yaw));
       this.host(HEALTH, p.getHealth());
       this.host(MAX_HEALTH, p.getMaxHealth());
       // 挂机计时：移动或转头就清零
-      boolean active = moving || Float.isNaN(this.lastYaw) || Math.abs(p.rotationYaw - this.lastYaw) > 0.5F || Math.abs(p.rotationPitch - this.lastPitch) > 0.5F;
-      this.lastYaw = p.rotationYaw;
-      this.lastPitch = p.rotationPitch;
+      boolean active = moving || Float.isNaN(this.lastYaw) || Math.abs(p.getYRot() - this.lastYaw) > 0.5F || Math.abs(p.getXRot() - this.lastPitch) > 0.5F;
+      this.lastYaw = p.getYRot();
+      this.lastPitch = p.getXRot();
       this.afk = gui ? 0.0 : active ? 0.0 : this.afk + dt;
       this.host(AFK, this.afk);
       this.host(SPECIAL, water || flying ? 1.0 : 0.0);
-      int dim = p.worldObj == null || p.worldObj.provider == null ? 0 : p.worldObj.provider.getDimensionId();
-      this.host(NETHER, dim == -1 ? 1.0 : 0.0);
-      this.host(END, dim == 1 ? 1.0 : 0.0);
+      this.host(NETHER, p.level().dimension() == Level.NETHER ? 1.0 : 0.0);
+      this.host(END, p.level().dimension() == Level.END ? 1.0 : 0.0);
       String biome = "";
       int biomeId = 0;
       int light = 15;
-      if (!gui && p.worldObj != null) {
-         BlockPos pos = new BlockPos(p);
-         net.minecraft.world.biome.BiomeGenBase b = p.worldObj.getBiomeGenForCoords(pos);
-         if (b != null) {
-            biome = b.biomeName == null ? "" : b.biomeName.toLowerCase();
-            biomeId = b.biomeID;
-         }
-
-         light = p.worldObj.getLight(pos);
+      if (!gui) {
+         BlockPos pos = p.blockPosition();
+         var b = p.level().getBiome(pos);
+         biome = b.unwrapKey().map(key -> key.identifier().toString()).orElse("").toLowerCase();
+         biomeId = p.level().registryAccess().lookupOrThrow(Registries.BIOME).getId(b.value());
+         light = p.level().getMaxLocalRawBrightness(pos);
       }
 
       this.host(OCEAN, biome.contains("ocean") ? 1.0 : 0.0);
@@ -367,10 +365,10 @@ public final class PetInstance {
       }
    }
 
-   private double surfaceDistance(EntityPlayer p) {
-      BlockPos pos = new BlockPos(p.posX, p.posY + p.getEyeHeight(), p.posZ);
+   private double surfaceDistance(Player p) {
+      BlockPos pos = BlockPos.containing(p.getX(), p.getY() + p.getEyeHeight(), p.getZ());
       for (int i = 0; i < 8; i++) {
-         if (p.worldObj.getBlockState(pos.up(i)).getBlock().getMaterial() != Material.water) {
+         if (!p.level().getFluidState(pos.above(i)).is(FluidTags.WATER)) {
             return i;
          }
       }
@@ -404,50 +402,49 @@ public final class PetInstance {
    }
 
    /**
-    * 在 G 系（像素）里画所有方块：顶点经骨骼矩阵变换。调用方负责把 G 系放到身体上、绑纹理和镜像绕向。
+    * 在 G 系（像素）里画所有方块：顶点经骨骼矩阵变换。调用方负责把 G 系放到身体上；reverse 用于镜像侧的四边形反向。
     */
-   public void draw(StripTexture texture) {
-      texture.bind();
-      Tessellator tess = Tessellator.getInstance();
-      WorldRenderer wr = tess.getWorldRenderer();
-      wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_NORMAL);
-      PetGeometry geo = this.def.geometry;
-      for (int b = 0; b < this.bones; b++) {
-         PetGeometry.Bone bone = geo.bones.get(b);
-         if (bone.count == 0) {
-            continue;
-         }
-
-         int m = b * 12;
-         float[] w = this.world;
-         // 缩放为 0 的骨骼（脚本用来隐藏部件）直接跳过
-         if (Math.abs(w[m]) + Math.abs(w[m + 1]) + Math.abs(w[m + 2]) < 1.0E-5F
-            && Math.abs(w[m + 4]) + Math.abs(w[m + 5]) + Math.abs(w[m + 6]) < 1.0E-5F) {
-            continue;
-         }
-
-         float[] v = bone.verts;
-         for (int i = 0, n = bone.count * 8; i < n; i += 8) {
-            float x = v[i], y = v[i + 1], z = v[i + 2];
-            float px = w[m] * x + w[m + 1] * y + w[m + 2] * z + w[m + 3];
-            float py = w[m + 4] * x + w[m + 5] * y + w[m + 6] * z + w[m + 7];
-            float pz = w[m + 8] * x + w[m + 9] * y + w[m + 10] * z + w[m + 11];
-            float nx = v[i + 5], ny = v[i + 6], nz = v[i + 7];
-            float tx = w[m] * nx + w[m + 1] * ny + w[m + 2] * nz;
-            float ty = w[m + 4] * nx + w[m + 5] * ny + w[m + 6] * nz;
-            float tz = w[m + 8] * nx + w[m + 9] * ny + w[m + 10] * nz;
-            float len = (float)Math.sqrt(tx * tx + ty * ty + tz * tz);
-            if (len > 1.0E-6F) {
-               tx /= len;
-               ty /= len;
-               tz /= len;
+   public void draw(Identifier texture, PoseStack pose, SubmitNodeCollector collector, int light, boolean reverse) {
+      collector.submitCustomGeometry(pose, RenderTypes.entityTranslucentCullItemTarget(texture), (p, buffer) -> {
+         PetGeometry geo = this.def.geometry;
+         for (int b = 0; b < this.bones; b++) {
+            PetGeometry.Bone bone = geo.bones.get(b);
+            if (bone.count == 0) {
+               continue;
             }
 
-            wr.pos(px, py, pz).tex(v[i + 3], v[i + 4]).normal(tx, ty, tz).endVertex();
-         }
-      }
+            int m = b * 12;
+            float[] w = this.world;
+            // 缩放为 0 的骨骼（脚本用来隐藏部件）直接跳过
+            if (Math.abs(w[m]) + Math.abs(w[m + 1]) + Math.abs(w[m + 2]) < 1.0E-5F
+               && Math.abs(w[m + 4]) + Math.abs(w[m + 5]) + Math.abs(w[m + 6]) < 1.0E-5F) {
+               continue;
+            }
 
-      tess.draw();
-      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+            float[] v = bone.verts;
+            for (int quad = 0; quad < bone.count; quad += 4) {
+               for (int corner = 0; corner < 4; corner++) {
+                  int i = (quad + (reverse ? 3 - corner : corner)) * 8;
+                  float x = v[i], y = v[i + 1], z = v[i + 2];
+                  float px = w[m] * x + w[m + 1] * y + w[m + 2] * z + w[m + 3];
+                  float py = w[m + 4] * x + w[m + 5] * y + w[m + 6] * z + w[m + 7];
+                  float pz = w[m + 8] * x + w[m + 9] * y + w[m + 10] * z + w[m + 11];
+                  float nx = v[i + 5], ny = v[i + 6], nz = v[i + 7];
+                  float tx = w[m] * nx + w[m + 1] * ny + w[m + 2] * nz;
+                  float ty = w[m + 4] * nx + w[m + 5] * ny + w[m + 6] * nz;
+                  float tz = w[m + 8] * nx + w[m + 9] * ny + w[m + 10] * nz;
+                  float len = (float)Math.sqrt(tx * tx + ty * ty + tz * tz);
+                  if (len > 1.0E-6F) {
+                     tx /= len;
+                     ty /= len;
+                     tz /= len;
+                  }
+
+                  buffer.addVertex(p, px, py, pz).setColor(-1).setUv(v[i + 3], v[i + 4]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                     .setNormal(p, tx, ty, tz);
+               }
+            }
+         }
+      });
    }
 }

@@ -16,7 +16,7 @@ public class KillAuraCheck extends Check {
 
    @Override
    public void onHit(PlayerData attacker, PlayerData victim, HitInfo hit) {
-      if (attacker.player == mc.thePlayer || attacker.lastTeleportTick > hit.tick - 10) {
+      if (attacker.player == mc.player || attacker.lastTeleportTick > hit.tick - 10) {
          return;
       }
 

@@ -3,9 +3,9 @@ package wtf.moonlight.module.impl.misc.hackerdetector;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 
 /**
  * 单个玩家的观测数据。远端玩家的 motionX/fallDistance/moveForward 在客户端不更新，
@@ -16,7 +16,7 @@ public class PlayerData {
    public static final int HISTORY = 60;
 
    public final int entityId;
-   public EntityPlayer player;
+   public Player player;
    public final String name;
    private final Sample[] samples = new Sample[HISTORY];
    private int count;
@@ -51,13 +51,13 @@ public class PlayerData {
    private final Map<String, Long> lastFlag = new HashMap<>();
    private final Map<String, Integer> vl = new HashMap<>();
 
-   public PlayerData(EntityPlayer player) {
+   public PlayerData(Player player) {
       this.player = player;
-      this.entityId = player.getEntityId();
-      this.name = player.getName();
-      this.serverYaw = player.rotationYaw;
-      this.serverPitch = player.rotationPitch;
-      this.serverGround = player.onGround;
+      this.entityId = player.getId();
+      this.name = player.getGameProfile().name();
+      this.serverYaw = player.getYRot();
+      this.serverPitch = player.getXRot();
+      this.serverGround = player.onGround();
    }
 
    public void push(Sample s) {
@@ -135,7 +135,7 @@ public class PlayerData {
 
    /** 延迟换算成 tick，限制在 1..12，未知时按 150ms 算。 */
    public int pingTicks() {
-      return MathHelper.clamp_int((this.ping() + 49) / 50, 1, 12);
+      return Mth.clamp((this.ping() + 49) / 50, 1, 12);
    }
 
    public double buffer(String key) {
@@ -156,7 +156,6 @@ public class PlayerData {
       this.buffers.put(key, v);
    }
 
-   @SuppressWarnings("unchecked")
    public <T> T state(String key) {
       return (T)this.state.get(key);
    }
@@ -204,9 +203,9 @@ public class PlayerData {
       public boolean soulSand;
       public boolean ceiling;
 
-      public AxisAlignedBB box(double width, double height) {
+      public AABB box(double width, double height) {
          double w = width / 2.0;
-         return new AxisAlignedBB(this.x - w, this.y, this.z - w, this.x + w, this.y + height, this.z + w);
+         return new AABB(this.x - w, this.y, this.z - w, this.x + w, this.y + height, this.z + w);
       }
    }
 }

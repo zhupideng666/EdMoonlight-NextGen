@@ -1,23 +1,13 @@
 package wtf.moonlight.util.render.engine;
 
-import com.mojang.blaze3d.PrimitiveTopology;
-import com.mojang.blaze3d.ProjectionType;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.MeshData;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.ProjectionMatrixBuffer;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
@@ -32,14 +22,11 @@ import org.jspecify.annotations.Nullable;
 public final class ShadowEngine {
     private static final RenderPipeline BLUR_H = PostFx.pipeline("ed_shadow_h", "InSampler");
     private static final RenderPipeline BLUR_V = PostFx.pipeline("ed_shadow_v", "InSampler", "MaskSampler");
-    private static final net.minecraft.client.renderer.Projection ORTHO = new net.minecraft.client.renderer.Projection();
-    private static @Nullable ProjectionMatrixBuffer projectionBuffer;
     private static final List<ShapeElement> shapes = new ArrayList<>();
     private static boolean collecting;
     private static @Nullable RenderTarget silhouette;
     private static @Nullable RenderTarget horizontal;
     private static @Nullable RenderTarget result;
-    private static @Nullable ByteBufferBuilder bytes;
 
     private ShadowEngine() {
     }
@@ -92,44 +79,6 @@ public final class ShadowEngine {
     }
 
     private static void drawSilhouette(Minecraft mc, RenderTarget target) {
-        if (bytes == null) {
-            bytes = new ByteBufferBuilder(1 << 16);
-        }
-        if (projectionBuffer == null) {
-            projectionBuffer = new ProjectionMatrixBuffer("EdMoonlight shadow");
-        }
-        // same projection as GuiRenderer.draw
-        ORTHO.setupOrtho(1000.0F, 11000.0F, (float) mc.getWindow().getWidth() / mc.getWindow().getGuiScale(),
-                (float) mc.getWindow().getHeight() / mc.getWindow().getGuiScale(), true);
-        GpuBufferSlice projection = projectionBuffer.getBuffer(ORTHO);
-        GpuBufferSlice savedProjection = RenderSystem.getProjectionMatrixBuffer();
-        ProjectionType savedType = RenderSystem.getProjectionType();
-        RenderSystem.setProjectionMatrix(projection, ProjectionType.ORTHOGRAPHIC);
-        try {
-            int i = 0;
-            while (i < shapes.size()) {
-                ShapeElement first = shapes.get(i);
-                BufferBuilder builder = new BufferBuilder(bytes, PrimitiveTopology.QUADS, first.pipeline().getVertexFormatBinding(0));
-                int j = i;
-                while (j < shapes.size() && shapes.get(j).pipeline() == first.pipeline()
-                        && Objects.equals(shapes.get(j).textureSetup(), first.textureSetup())) {
-                    shapes.get(j).buildVertices(builder);
-                    j++;
-                }
-                draw(first.pipeline(), first.textureSetup(), builder.build(), target);
-                i = j;
-            }
-        } finally {
-            if (savedProjection != null) {
-                RenderSystem.setProjectionMatrix(savedProjection, savedType);
-            }
-        }
-    }
-
-    private static void draw(RenderPipeline pipeline, TextureSetup texture, @Nullable MeshData mesh, RenderTarget target) {
-        // same model view as GuiRenderer.draw
-        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
-                .writeTransform(new Matrix4f().setTranslation(0.0F, 0.0F, -11000.0F), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-        ImmediateDraw.draw("EdMoonlight shadow silhouette", pipeline, mesh, target.getColorTextureView(), null, transforms, texture, null);
+        MaskCapture.rasterize(shapes, target, "EdMoonlight shadow silhouette");
     }
 }

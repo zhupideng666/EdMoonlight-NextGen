@@ -10,6 +10,9 @@ public final class MotionEvent extends CancellableEvent {
    public float pitch;
    public boolean onGround;
    public MotionEvent.State state;
+   /** 不为 null 时覆盖这次发给服务器的疾跑 / 潜行状态（Lua 脚本 onPreMotion 改了 isSprinting / isSneaking）。 */
+   public Boolean sprinting;
+   public Boolean sneaking;
 
    public MotionEvent(MotionEvent.State state) {
       this.state = state;

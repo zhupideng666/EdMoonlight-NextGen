@@ -1,7 +1,7 @@
 package wtf.moonlight.module.impl.misc.hackerdetector.impl;
 
 import java.util.ArrayDeque;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.world.entity.player.Player;
 import wtf.moonlight.module.impl.misc.hackerdetector.Check;
 import wtf.moonlight.module.impl.misc.hackerdetector.PlayerData;
 
@@ -87,8 +87,8 @@ public class AutoClickerCheck extends Check {
    }
 
    private boolean inCombat(PlayerData data) {
-      for (EntityPlayer other : mc.theWorld.playerEntities) {
-         if (other != data.player && other.getDistanceSqToEntity(data.player) < 25.0) {
+      for (Player other : mc.level.players()) {
+         if (other != data.player && other.distanceToSqr(data.player) < 25.0) {
             return true;
          }
       }

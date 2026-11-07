@@ -106,6 +106,13 @@ public final class ChestStealer extends Module {
    public final ColorValue backGroundColor = new ColorValue(
       "BackGround Color", new Color(0, 0, 0, 120), this, () -> this.silentChestView.get() && this.silentChestView.canDisplay()
    );
+   /** Silent Chest View 的弹出动画 / 点击效果；Lua 脚本可以加模式（chest.view / chest.click）。 */
+   public final ListValue viewAnimation = new ListValue(
+      "View Animation", new String[]{"Pop"}, "Pop", this, () -> this.silentChestView.get() && this.silentChestView.canDisplay()
+   );
+   public final ListValue clickEffect = new ListValue(
+      "Click Effect", new String[]{"Ripple", "None"}, "Ripple", this, () -> this.silentChestView.get() && this.silentChestView.canDisplay()
+   );
    private final BoolValue ignoreTrash = new BoolValue("Ignore Trash", true, this);
    private final BoolValue dropOnChest = new BoolValue("Drop On Chest", false, this);
    /** 背包已满、仍有想要的物品放不下时，丢掉背包里一组垃圾（InventoryUtil.isValid 判定无用、非改名物品）腾位置。 */
@@ -521,6 +528,13 @@ public final class ChestStealer extends Module {
          // 前半段（打开时）/ 后半段（关闭时）完成淡入淡出，中间保持不透明，避免整个过程都是半透明的。
          float fade = Math.max(0.0F, Math.min(1.0F, popupProgress / 0.5F));
          float popupAlpha = fade * fade * (3.0F - 2.0F * fade) * this.popupLidVisibility;
+         // Lua 脚本的弹出动画（View Animation 选了脚本模式）：{进度, 透明度, 缩放倍数, x 偏移, y 偏移}
+         float[] custom = wtf.moonlight.script.ScriptModes.chestView(popupProgress, popupAlpha, this.popupOpening, this.popupTime, lid[0], lid[1]);
+         if (custom != null) {
+            popupProgress = custom[0];
+            popupAlpha = custom[1] * this.popupLidVisibility;
+         }
+
          if (popupAlpha <= 0.01F || popupProgress <= 0.01F) {
             return;
          }
@@ -673,20 +687,20 @@ public final class ChestStealer extends Module {
             iterator.remove();
          } else {
             float progress = elapsed / (float)CLICK_EFFECT_DURATION;
-            float easeOut = 1.0F - (float)Math.pow(1.0F - progress, 3.0F);
-            float rippleOpacity = (float)Math.sin(Math.PI * Math.min(1.0F, progress * 1.12F));
             float slotSize = 18.0F * popupScale;
             float slotX = (float)(startX + entry.getKey() % 9 * slotSize) - popupScale;
             float slotY = (float)(startY + entry.getKey() / 9 * slotSize) - popupScale;
             float centerX = slotX + slotSize / 2.0F;
             float centerY = slotY + slotSize / 2.0F;
-            int rippleAlpha = Math.round(85.0F * rippleOpacity * popupAlpha);
-            if (rippleAlpha > 0) {
-               float rippleSize = (3.0F + 15.0F * easeOut) * popupScale;
-               float rippleX = centerX - rippleSize / 2.0F;
-               float rippleY = centerY - rippleSize / 2.0F;
-               float cornerRadius = Math.min(rippleSize / 2.0F, (9.0F - 6.5F * easeOut) * popupScale);
-               RoundedUtil.drawRound(rippleX, rippleY, rippleSize, rippleSize, cornerRadius, new Color(255, 255, 255, rippleAlpha));
+            // Click Effect：脚本模式由脚本画；Ripple = 原来的波纹（UiEffects.ripple，脚本里是 animation.ripple）
+            ItemStack clickedStack = this.silentChestContainer == null || entry.getKey() >= this.silentChestContainer.slots.size()
+               ? null
+               : this.silentChestContainer.getSlot(entry.getKey()).getItem();
+            if (!wtf.moonlight.script.ScriptModes.chestClick(entry.getKey(), centerX, centerY, slotSize, progress, elapsed, popupAlpha, clickedStack)
+               && this.clickEffect.is("Ripple")) {
+               wtf.moonlight.util.render.animations.UiEffects.ripple(
+                  centerX, centerY, slotSize, progress, new Color(255, 255, 255, Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, popupAlpha))))
+               );
             }
          }
       }

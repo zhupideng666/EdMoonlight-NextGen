@@ -1,35 +1,53 @@
 package wtf.moonlight.script.raven;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.block.BlockAnvil;
-import net.minecraft.block.BlockBed;
-import net.minecraft.block.BlockButton;
-import net.minecraft.block.BlockContainer;
-import net.minecraft.block.BlockDoor;
-import net.minecraft.block.BlockFenceGate;
-import net.minecraft.block.BlockLever;
-import net.minecraft.block.BlockTrapDoor;
-import net.minecraft.block.BlockWorkbench;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.audio.PositionedSoundRecord;
-import net.minecraft.client.shader.Framebuffer;
+import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.item.ItemAxe;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.item.ItemSword;
-import net.minecraft.network.Packet;
-import net.minecraft.core.BlockPos;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.component.WritableBookContent;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.AnvilBlock;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.CraftingTableBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
@@ -43,30 +61,30 @@ import wtf.moonlight.module.values.impl.KeyValue;
 import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
+import wtf.moonlight.script.Legacy18;
 import wtf.moonlight.script.RavenSupport;
+import wtf.moonlight.util.misc.GameTimer;
 import wtf.moonlight.util.packet.PacketUtils;
+import wtf.moonlight.util.player.InventoryUtil;
 import wtf.moonlight.util.player.MovementUtil;
 import wtf.moonlight.util.player.RotationUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
-import wtf.moonlight.util.render.shader.KawaseBloom;
+import wtf.moonlight.util.render.engine.Draw2D;
 import wtf.moonlight.util.render.shader.KawaseBlur;
 
-/** OpenB4 的 ScriptBridge / ScriptProtected 换成 EdMoonlight 的实现（模块、好友、转头、模糊、发包 ...）。 */
+/** OpenB4 ScriptBridge behaviour implemented with EdMoonlight's 26.2 APIs. */
 final class RavenBridge {
    private static final Minecraft mc = Minecraft.getInstance();
    static final String[] DIRECTIONS = {"SOUTH", "SOUTHWEST", "WEST", "NORTHWEST", "NORTH", "NORTHEAST", "EAST", "SOUTHEAST"};
-   private static Framebuffer bloomBuffer;
 
    private RavenBridge() {
    }
 
    static String direction8(float yaw) {
-      int i = Math.floorMod(Math.round(net.minecraft.util.Mth.wrapDegrees(yaw) / 45.0F), 8);
+      int i = Math.floorMod(Math.round(Mth.wrapDegrees(yaw) / 45.0F), 8);
       return DIRECTIONS[i];
    }
-
-   // ---------------------------------------------------------------- 模块和设置
 
    static boolean isEnabled(String name) {
       Module m = RavenSupport.find(name);
@@ -108,7 +126,6 @@ final class RavenBridge {
       RavenSupport.registerDescription(text);
    }
 
-   /** {input, display, min, max, interval}；模式滑块（ListValue）的 input 是下标。 */
    static Object[] getSlider(String module, String name) {
       Value v = RavenSupport.value(module, name);
       if (v instanceof SliderValue s) {
@@ -116,11 +133,9 @@ final class RavenBridge {
          String disp = (val == Math.floor(val) ? String.valueOf((long)val) : String.valueOf(RavenUtil.round(val, 2))) + RavenSupport.suffix(s);
          return new Object[]{val, disp, (double)s.getMin(), (double)s.getMax(), (double)s.getIncrement()};
       }
-
       if (v instanceof ListValue l) {
          return new Object[]{(double)Math.max(0, l.getIndex()), l.getValue(), 0.0, (double)(l.getModes().length - 1), 1.0};
       }
-
       return null;
    }
 
@@ -147,9 +162,9 @@ final class RavenBridge {
       if (!(RavenSupport.value(module, name) instanceof KeyValue k) || k.get() == 0) {
          return false;
       }
-
       int key = k.get();
-      return key < 0 ? org.lwjglx.input.Mouse.isButtonDown(key + 100) : org.lwjglx.input.Keyboard.isKeyDown(key);
+      return key < 0 ? wtf.moonlight.util.input.Mouse.isButtonDown(key + 100)
+         : wtf.moonlight.util.input.Keyboard.isKeyDown(Legacy18.toGlfw(key));
    }
 
    static void setKey(String module, String name, int code) {
@@ -163,7 +178,6 @@ final class RavenBridge {
       if (m == null) {
          return null;
       }
-
       Map<String, Object> out = new LinkedHashMap<>();
       for (Value v : m.getValues()) {
          if (v instanceof SliderValue s) {
@@ -178,7 +192,6 @@ final class RavenBridge {
             out.put(v.getName(), String.valueOf(wtf.moonlight.script.ScriptValues.get(v)));
          }
       }
-
       return out;
    }
 
@@ -188,15 +201,12 @@ final class RavenBridge {
          if (c == Categor.Search || c == Categor.Config) {
             continue;
          }
-
          List<String> names = new ArrayList<>();
          for (Module m : Client.INSTANCE.getModuleManager().getModulesByCategory(c)) {
             names.add(m.getName());
          }
-
          out.put(c.getName(), names);
       }
-
       return Collections.unmodifiableMap(out);
    }
 
@@ -245,7 +255,6 @@ final class RavenBridge {
          p = m == null ? 0.0F : f.getFloat(m);
       } catch (Exception ignored) {
       }
-
       return new float[]{p, p};
    }
 
@@ -257,8 +266,6 @@ final class RavenBridge {
       Interface ui = Client.INSTANCE.getModuleManager().getModule(Interface.class);
       return ui == null ? -1 : ui.color(0);
    }
-
-   // ---------------------------------------------------------------- 玩家 / 客户端
 
    static void addFriend(String name) {
       Client.INSTANCE.getFriendManager().add(name);
@@ -285,7 +292,7 @@ final class RavenBridge {
    }
 
    static String getUser() {
-      return mc.getSession().getUsername();
+      return mc.getUser().getName();
    }
 
    static int getUID() {
@@ -307,11 +314,9 @@ final class RavenBridge {
    static void sendMessageNoPrefix(Object o) {
       Runnable r = () -> {
          if (mc.player != null) {
-            if (o instanceof Raven.Message m) {
-               mc.player.addChatMessage(m.component());
-            } else {
-               mc.player.addChatMessage(new ChatComponentText(String.valueOf(o instanceof org.luaj.vm2.LuaValue v ? v.tojstring() : o).replace('&', '§')));
-            }
+            Component message = o instanceof Raven.Message m ? m.component()
+               : Component.literal(String.valueOf(o instanceof org.luaj.vm2.LuaValue v ? v.tojstring() : o).replace('&', '§'));
+            mc.gui.hud.getChat().addClientSystemMessage(message);
          }
       };
       if (mc.isSameThread()) {
@@ -327,24 +332,26 @@ final class RavenBridge {
 
    static String debug(String key) {
       switch (key == null ? "" : key.toLowerCase()) {
-         case "hitboxes":
-         case "b":
-            mc.getRenderManager().setDebugBoundingBox(!mc.getRenderManager().isDebugBoundingBox());
-            return String.valueOf(mc.getRenderManager().isDebugBoundingBox());
-         case "chunks":
-         case "a":
-            mc.renderGlobal.loadRenderers();
+         case "hitboxes", "b" -> {
+            return String.valueOf(mc.debugEntries.toggleStatus(DebugScreenEntries.ENTITY_HITBOXES));
+         }
+         case "chunks", "a" -> {
+            if (mc.level != null) {
+               mc.levelRenderer.invalidateCompiledGeometry(mc.level, mc.options, mc.gameRenderer.mainCamera(), mc.getBlockColors());
+            }
             return "reloaded";
-         case "tooltips":
-         case "h":
+         }
+         case "tooltips", "h" -> {
             mc.options.advancedItemTooltips = !mc.options.advancedItemTooltips;
             return String.valueOf(mc.options.advancedItemTooltips);
-         case "pause":
-         case "p":
+         }
+         case "pause", "p" -> {
             mc.options.pauseOnLostFocus = !mc.options.pauseOnLostFocus;
             return String.valueOf(mc.options.pauseOnLostFocus);
-         default:
+         }
+         default -> {
             return "";
+         }
       }
    }
 
@@ -356,7 +363,7 @@ final class RavenBridge {
    }
 
    static void setTimer(double speed) {
-      mc.timer.timerSpeed = (float)Math.max(0.05, Math.min(10.0, speed));
+      GameTimer.setSpeed((float)Math.max(0.05, Math.min(10.0, speed)));
    }
 
    static void setSpeed(double speed) {
@@ -377,85 +384,98 @@ final class RavenBridge {
 
    static void attack(Entity entity) {
       if (entity != null && mc.player != null) {
-         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-         mc.gameMode.attackEntity(mc.player, entity);
+         mc.player.swing(InteractionHand.MAIN_HAND);
+         mc.gameMode.attack(mc.player, entity);
       }
    }
 
    static void leftClick() {
-      try {
-         java.lang.reflect.Method m = Minecraft.class.getDeclaredMethod("clickMouse");
-         m.setAccessible(true);
-         m.invoke(mc);
-      } catch (Exception ignored) {
-      }
+      invokeMinecraft("startAttack");
    }
 
    static void rightClick() {
-      mc.rightClickMouse();
+      invokeMinecraft("startUseItem");
+   }
+
+   private static void invokeMinecraft(String name) {
+      try {
+         java.lang.reflect.Method m = Minecraft.class.getDeclaredMethod(name);
+         m.setAccessible(true);
+         m.invoke(mc);
+      } catch (ReflectiveOperationException ignored) {
+      }
    }
 
    static void guiClick(int slot, int button, int mode) {
       if (mc.player != null) {
-         mc.gameMode.windowClick(mc.player.openContainer.windowId, slot, button, mode, mc.player);
+         ContainerInput input = mode >= 0 && mode < ContainerInput.values().length ? ContainerInput.values()[mode] : ContainerInput.PICKUP;
+         mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, button, input, mc.player);
       }
    }
 
    static void pling() {
-      mc.getSoundHandler().playSound(PositionedSoundRecord.create(new Identifier("note.pling"), 1.0F));
+      net.minecraft.sounds.SoundEvent sound = Legacy18.sound("note.pling");
+      if (sound != null) {
+         mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F));
+      }
    }
 
-   static boolean isHoldingWeapon(EntityLivingBase e) {
+   static boolean isHoldingWeapon(LivingEntity e) {
       ItemStack s = e == null ? null : e.getMainHandItem();
-      return s != null && (s.getItem() instanceof ItemSword || s.getItem() instanceof ItemAxe);
+      return s != null && (InventoryUtil.isSword(s) || InventoryUtil.isAxe(s));
    }
 
-   static boolean isConsuming(EntityPlayer p) {
-      return p != null && p.isUsingItem() && p.getItemInUse() != null
-         && (p.getItemInUse().getItemUseAction() == net.minecraft.item.EnumAction.EAT || p.getItemInUse().getItemUseAction() == net.minecraft.item.EnumAction.DRINK);
+   static boolean isConsuming(Player p) {
+      if (p == null || !p.isUsingItem()) {
+         return false;
+      }
+      ItemUseAnimation action = p.getUseItem().getUseAnimation();
+      return action == ItemUseAnimation.EAT || action == ItemUseAnimation.DRINK;
    }
 
    static boolean canSeeEntity(Entity e) {
-      return e != null && mc.player != null && mc.player.canEntityBeSeen(e);
+      if (e == null || mc.player == null || mc.level == null) {
+         return false;
+      }
+      Vec3 from = mc.player.getEyePosition(1.0F);
+      Vec3 to = new Vec3(e.getX(), e.getY() + e.getEyeHeight(), e.getZ());
+      return mc.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player)).getType() == HitResult.Type.MISS;
    }
 
-   /** 站在方块边缘：在地上，但脚下中心是空的。 */
    static boolean isOnEdge(Entity e) {
-      return e != null && e.onGround && e.worldObj.isAirBlock(new BlockPos(e.getX(), e.getBoundingBox().minY - 0.01, e.getZ()));
+      return e != null && e.onGround() && e.level().isEmptyBlock(BlockPos.containing(e.getX(), e.getBoundingBox().minY - 0.01, e.getZ()));
    }
 
    static double distanceToGround(Entity e) {
-      if (e == null || e.onGround) {
+      if (e == null || e.onGround()) {
          return 0.0;
       }
-
       double y = e.getBoundingBox().minY;
-      for (int i = 0; i < 256 && y - i > 0; i++) {
-         BlockPos p = new BlockPos(e.getX(), y - i - 1, e.getZ());
-         Block b = e.worldObj.getBlockState(p).getBlock();
-         if (!e.worldObj.isAirBlock(p) && b.getCollisionBoundingBox(e.worldObj, p, e.worldObj.getBlockState(p)) != null) {
-            return y - b.getCollisionBoundingBox(e.worldObj, p, e.worldObj.getBlockState(p)).maxY;
+      for (int i = 0; i < 256 && y - i > e.level().getMinY(); i++) {
+         BlockPos p = BlockPos.containing(e.getX(), y - i - 1, e.getZ());
+         BlockState state = e.level().getBlockState(p);
+         VoxelShape shape = state.getCollisionShape(e.level(), p);
+         if (!state.isAir() && !shape.isEmpty()) {
+            return y - p.getY() - shape.max(Direction.Axis.Y);
          }
       }
-
       return -1.0;
    }
 
    static boolean isDiagonal() {
-      return mc.player != null && mc.player.movementInput.moveForward != 0.0F && mc.player.movementInput.moveStrafe != 0.0F;
+      return mc.player != null && mc.player.input.getMoveVector().x != 0.0F && mc.player.input.getMoveVector().y != 0.0F;
    }
 
    static boolean isFacingDiagonal() {
       if (mc.player == null) {
          return false;
       }
-
-      float y = Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.rotationYaw)) % 90.0F;
+      float y = Math.abs(Mth.wrapDegrees(mc.player.getYRot())) % 90.0F;
       return Math.abs(y - 45.0F) < 22.5F;
    }
 
    static String getDirection() {
-      return mc.player == null ? null : direction8(mc.player.rotationYaw);
+      return mc.player == null ? null : direction8(mc.player.getYRot());
    }
 
    static String getServerDirection(Raven.PlayerState state) {
@@ -465,24 +485,26 @@ final class RavenBridge {
    static List<String> getBookContents() {
       List<String> out = new ArrayList<>();
       ItemStack s = mc.player == null ? null : mc.player.getMainHandItem();
-      if (s != null && s.hasTagCompound() && s.getTagCompound().hasKey("pages", 9)) {
-         net.minecraft.nbt.NBTTagList pages = s.getTagCompound().getTagList("pages", 8);
-         for (int i = 0; i < pages.tagCount(); i++) {
-            String page = pages.getStringTagAt(i);
-            try {
-               out.add(net.minecraft.util.IChatComponent.Serializer.jsonToComponent(page).getUnformattedText());
-            } catch (Exception e) {
-               out.add(page);
-            }
-         }
+      if (s == null) {
+         return out;
       }
-
+      WrittenBookContent written = s.get(DataComponents.WRITTEN_BOOK_CONTENT);
+      if (written != null) {
+         for (Component page : written.getPages(false)) {
+            out.add(page.getString());
+         }
+         return out;
+      }
+      WritableBookContent writable = s.get(DataComponents.WRITABLE_BOOK_CONTENT);
+      if (writable != null) {
+         writable.getPages(false).forEach(out::add);
+      }
       return out;
    }
 
    static boolean canInteract(Block b) {
-      return b instanceof BlockContainer || b instanceof BlockWorkbench || b instanceof BlockDoor || b instanceof BlockTrapDoor || b instanceof BlockFenceGate
-         || b instanceof BlockButton || b instanceof BlockLever || b instanceof BlockBed || b instanceof BlockAnvil;
+      return b instanceof BaseEntityBlock || b instanceof CraftingTableBlock || b instanceof DoorBlock || b instanceof TrapDoorBlock || b instanceof FenceGateBlock
+         || b instanceof ButtonBlock || b instanceof LeverBlock || b instanceof BedBlock || b instanceof AnvilBlock;
    }
 
    static List<String> getSidebarLines() {
@@ -490,26 +512,23 @@ final class RavenBridge {
       if (mc.level == null) {
          return out;
       }
-
-      net.minecraft.scoreboard.Scoreboard sb = mc.level.getScoreboard();
-      net.minecraft.scoreboard.ScoreObjective obj = sb.getObjectiveInDisplaySlot(1);
+      Scoreboard sb = mc.level.getScoreboard();
+      Objective obj = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
       if (obj == null) {
          return out;
       }
-
-      out.add(obj.getDisplayName());
-      List<net.minecraft.scoreboard.Score> scores = new ArrayList<>(sb.getSortedScores(obj));
+      out.add(obj.getDisplayName().getString());
+      List<PlayerScoreEntry> scores = new ArrayList<>(sb.listPlayerScores(obj));
+      scores.removeIf(PlayerScoreEntry::isHidden);
+      scores.sort(Comparator.comparingInt(PlayerScoreEntry::value).thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER));
       for (int i = scores.size() - 1; i >= 0 && out.size() <= 15; i--) {
-         net.minecraft.scoreboard.Score s = scores.get(i);
-         if (s.getPlayerName() != null && !s.getPlayerName().startsWith("#")) {
-            out.add(net.minecraft.scoreboard.ScorePlayerTeam.formatPlayerName(sb.getPlayersTeam(s.getPlayerName()), s.getPlayerName()));
+         PlayerScoreEntry s = scores.get(i);
+         if (!s.owner().startsWith("#")) {
+            out.add(Legacy18.formatted(PlayerTeam.formatNameForTeam(sb.getPlayersTeam(s.owner()), s.ownerName())));
          }
       }
-
       return out;
    }
-
-   // ---------------------------------------------------------------- 转头
 
    private static float[] fix(float[] r) {
       float[] last = RotationUtil.serverRotation;
@@ -524,18 +543,15 @@ final class RavenBridge {
       return fix(RotationUtil.getAngles(e));
    }
 
-   static float[] getRotationsToBlock(BlockPos pos, EnumFacing face) {
+   static float[] getRotationsToBlock(BlockPos pos, Direction face) {
       double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
       if (face != null) {
-         x += face.getFrontOffsetX() * 0.5;
-         y += face.getFrontOffsetY() * 0.5;
-         z += face.getFrontOffsetZ() * 0.5;
+         x += face.getStepX() * 0.5;
+         y += face.getStepY() * 0.5;
+         z += face.getStepZ() * 0.5;
       }
-
       return fix(RotationUtil.getRotations(x, y, z));
    }
-
-   // ---------------------------------------------------------------- 渲染
 
    static void roundedRect(float x1, float y1, float x2, float y2, float radius, int color) {
       RoundedUtil.drawRound(x1, y1, x2 - x1, y2 - y1, radius, new java.awt.Color(color, true));
@@ -558,17 +574,11 @@ final class RavenBridge {
    }
 
    static void prepareBloom() {
-      bloomBuffer = RenderUtil.createFrameBuffer(bloomBuffer, true);
-      bloomBuffer.framebufferClear();
-      bloomBuffer.bindFramebuffer(true);
+      Draw2D.setPass(Draw2D.Pass.SHADOW, 8.0F);
    }
 
    static void applyBloom(int passes, float radius) {
-      if (bloomBuffer == null) {
-         return;
-      }
-
-      mc.getFramebuffer().bindFramebuffer(true);
-      KawaseBloom.renderBloom(bloomBuffer.framebufferTexture, Math.max(1, Math.round(radius)), Math.max(1, passes));
+      Draw2D.setPass(Draw2D.Pass.SHADOW, Math.max(1.0F, radius));
+      Draw2D.setPass(Draw2D.Pass.NORMAL, 8.0F);
    }
 }

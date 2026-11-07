@@ -1,68 +1,85 @@
 package wtf.moonlight.script.raven;
 
-import net.minecraft.network.Packet;
-import net.minecraft.network.play.client.C01PacketChatMessage;
-import net.minecraft.network.play.client.C02PacketUseEntity;
-import net.minecraft.network.play.client.C03PacketPlayer;
-import net.minecraft.network.play.client.C07PacketPlayerDigging;
-import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
-import net.minecraft.network.play.client.C09PacketHeldItemChange;
-import net.minecraft.network.play.client.C0APacketAnimation;
-import net.minecraft.network.play.client.C0BPacketEntityAction;
-import net.minecraft.network.play.client.C0DPacketCloseWindow;
-import net.minecraft.network.play.client.C0EPacketClickWindow;
-import net.minecraft.network.play.client.C0FPacketConfirmTransaction;
-import net.minecraft.network.play.client.C10PacketCreativeInventoryAction;
-import net.minecraft.network.play.client.C13PacketPlayerAbilities;
-import net.minecraft.network.play.client.C16PacketClientStatus;
-import net.minecraft.network.play.server.S02PacketChat;
-import net.minecraft.network.play.server.S06PacketUpdateHealth;
-import net.minecraft.network.play.server.S08PacketPlayerPosLook;
-import net.minecraft.network.play.server.S09PacketHeldItemChange;
-import net.minecraft.network.play.server.S12PacketEntityVelocity;
-import net.minecraft.network.play.server.S23PacketBlockChange;
-import net.minecraft.network.play.server.S25PacketBlockBreakAnim;
-import net.minecraft.network.play.server.S27PacketExplosion;
-import net.minecraft.network.play.server.S29PacketSoundEffect;
-import net.minecraft.network.play.server.S2APacketParticles;
-import net.minecraft.network.play.server.S3EPacketTeams;
-import net.minecraft.network.play.server.S45PacketTitle;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundClearTitlesPacket;
+import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
+import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerSlotStateChangedPacket;
+import net.minecraft.network.protocol.game.ServerboundChatPacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerAbilitiesPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 
-/** 原版包 → Raven 的包对象（onPacketSent / onPacketReceived 的参数；OpenB4 ScriptPackets 的移植，加了 S02 / S25 / S45）。 */
+/** Vanilla packets to Raven's stable 1.8 packet objects. */
 final class RavenPackets {
    private RavenPackets() {
    }
 
-   @SuppressWarnings({"rawtypes", "unchecked"})
-   static Raven.CPacket wrapSent(Packet packet) {
+   static Raven.CPacket wrapSent(Packet<?> packet) {
       try {
-         if (packet instanceof C0APacketAnimation p) {
+         if (packet instanceof ServerboundSwingPacket p) {
             return new Raven.C0A((byte)0, p);
-         } else if (packet instanceof C0BPacketEntityAction p) {
+         } else if (packet instanceof ServerboundPlayerCommandPacket p) {
             return new Raven.C0B((byte)0, p);
-         } else if (packet instanceof C0DPacketCloseWindow p) {
+         } else if (packet instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket p) {
+            return new Raven.C0B((byte)0, p);
+         } else if (packet instanceof ServerboundContainerClosePacket p) {
             return new Raven.C0D((byte)0, p);
-         } else if (packet instanceof C0EPacketClickWindow p) {
+         } else if (packet instanceof ServerboundContainerClickPacket p) {
             return new Raven.C0E((byte)0, p);
-         } else if (packet instanceof C0FPacketConfirmTransaction p) {
+         } else if (packet instanceof ServerboundContainerSlotStateChangedPacket p) {
             return new Raven.C0F((byte)0, p);
-         } else if (packet instanceof C01PacketChatMessage p) {
+         } else if (packet instanceof ServerboundChatPacket p) {
             return new Raven.C01((byte)0, p);
-         } else if (packet instanceof C02PacketUseEntity p) {
+         } else if (packet instanceof net.minecraft.network.protocol.game.ServerboundChatCommandPacket p) {
+            return new Raven.C01((byte)0, p);
+         } else if (packet instanceof net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket p) {
+            return new Raven.C01((byte)0, p);
+         } else if (packet instanceof ServerboundAttackPacket p) {
             return new Raven.C02((byte)0, p);
-         } else if (packet instanceof C03PacketPlayer p) {
+         } else if (packet instanceof ServerboundInteractPacket p) {
+            return new Raven.C02((byte)0, p);
+         } else if (packet instanceof ServerboundMovePlayerPacket p) {
             return new Raven.C03((byte)0, p);
-         } else if (packet instanceof C07PacketPlayerDigging p) {
+         } else if (packet instanceof ServerboundPlayerActionPacket p) {
             return new Raven.C07((byte)0, p);
-         } else if (packet instanceof C08PacketPlayerBlockPlacement p) {
+         } else if (packet instanceof ServerboundUseItemOnPacket p) {
             return new Raven.C08((byte)0, p);
-         } else if (packet instanceof C09PacketHeldItemChange p) {
+         } else if (packet instanceof ServerboundUseItemPacket p) {
+            return new Raven.C08((byte)0, p);
+         } else if (packet instanceof ServerboundSetCarriedItemPacket p) {
             return new Raven.C09((byte)0, p);
-         } else if (packet instanceof C10PacketCreativeInventoryAction p) {
+         } else if (packet instanceof ServerboundSetCreativeModeSlotPacket p) {
             return new Raven.C10((byte)0, p);
-         } else if (packet instanceof C13PacketPlayerAbilities p) {
+         } else if (packet instanceof ServerboundPlayerAbilitiesPacket p) {
             return new Raven.C13((byte)0, p);
-         } else if (packet instanceof C16PacketClientStatus p) {
+         } else if (packet instanceof ServerboundClientCommandPacket p) {
             return new Raven.C16((byte)0, p);
          }
 
@@ -72,38 +89,72 @@ final class RavenPackets {
       }
    }
 
-   @SuppressWarnings({"rawtypes", "unchecked"})
-   static Raven.SPacket wrapReceived(Packet packet) {
+   static Raven.SPacket wrapReceived(Packet<?> packet) {
       try {
-         if (packet instanceof S02PacketChat p) {
-            return new Raven.S02(p);
-         } else if (packet instanceof S06PacketUpdateHealth p) {
+         if (packet instanceof ClientboundSystemChatPacket || packet instanceof ClientboundPlayerChatPacket || packet instanceof ClientboundDisguisedChatPacket) {
+            return new Raven.S02(packet);
+         } else if (packet instanceof ClientboundSetHealthPacket p) {
             return new Raven.S06(p);
-         } else if (packet instanceof S08PacketPlayerPosLook p) {
+         } else if (packet instanceof ClientboundPlayerPositionPacket p) {
             return new Raven.S08(p);
-         } else if (packet instanceof S09PacketHeldItemChange p) {
+         } else if (packet instanceof ClientboundSetHeldSlotPacket p) {
             return new Raven.S09(p);
-         } else if (packet instanceof S12PacketEntityVelocity p) {
+         } else if (packet instanceof ClientboundSetEntityMotionPacket p) {
             return new Raven.S12(p);
-         } else if (packet instanceof S23PacketBlockChange p) {
+         } else if (packet instanceof ClientboundBlockUpdatePacket p) {
             return new Raven.S23(p);
-         } else if (packet instanceof S25PacketBlockBreakAnim p) {
+         } else if (packet instanceof ClientboundBlockDestructionPacket p) {
             return new Raven.S25(p);
-         } else if (packet instanceof S27PacketExplosion p) {
+         } else if (packet instanceof ClientboundExplodePacket p) {
             return new Raven.S27(p);
-         } else if (packet instanceof S29PacketSoundEffect p) {
+         } else if (packet instanceof ClientboundSoundPacket p) {
             return new Raven.S29(p);
-         } else if (packet instanceof S2APacketParticles p) {
+         } else if (packet instanceof ClientboundLevelParticlesPacket p) {
             return new Raven.S2A(p);
-         } else if (packet instanceof S3EPacketTeams p) {
+         } else if (packet instanceof ClientboundSetPlayerTeamPacket p) {
             return new Raven.S3E(p);
-         } else if (packet instanceof S45PacketTitle p) {
-            return new Raven.S45(p);
+         } else if (packet instanceof ClientboundSetTitleTextPacket || packet instanceof ClientboundSetSubtitleTextPacket
+            || packet instanceof ClientboundSetTitlesAnimationPacket || packet instanceof ClientboundClearTitlesPacket
+            || packet instanceof ClientboundSetActionBarTextPacket) {
+            return new Raven.S45(packet);
          }
 
          return new Raven.SPacket(packet);
       } catch (Exception e) {
          return null;
       }
+   }
+
+   static String legacyName(Packet<?> packet) {
+      if (packet instanceof ServerboundSwingPacket) return "C0APacketAnimation";
+      if (packet instanceof ServerboundPlayerCommandPacket || packet instanceof net.minecraft.network.protocol.game.ServerboundPlayerInputPacket) return "C0BPacketEntityAction";
+      if (packet instanceof ServerboundContainerClosePacket) return "C0DPacketCloseWindow";
+      if (packet instanceof ServerboundContainerClickPacket) return "C0EPacketClickWindow";
+      if (packet instanceof ServerboundContainerSlotStateChangedPacket) return "C0FPacketConfirmTransaction";
+      if (packet instanceof ServerboundChatPacket || packet instanceof net.minecraft.network.protocol.game.ServerboundChatCommandPacket
+         || packet instanceof net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket) return "C01PacketChatMessage";
+      if (packet instanceof ServerboundAttackPacket || packet instanceof ServerboundInteractPacket) return "C02PacketUseEntity";
+      if (packet instanceof ServerboundMovePlayerPacket) return "C03PacketPlayer";
+      if (packet instanceof ServerboundPlayerActionPacket) return "C07PacketPlayerDigging";
+      if (packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket) return "C08PacketPlayerBlockPlacement";
+      if (packet instanceof ServerboundSetCarriedItemPacket) return "C09PacketHeldItemChange";
+      if (packet instanceof ServerboundSetCreativeModeSlotPacket) return "C10PacketCreativeInventoryAction";
+      if (packet instanceof ServerboundPlayerAbilitiesPacket) return "C13PacketPlayerAbilities";
+      if (packet instanceof ServerboundClientCommandPacket) return "C16PacketClientStatus";
+      if (packet instanceof ClientboundSystemChatPacket || packet instanceof ClientboundPlayerChatPacket || packet instanceof ClientboundDisguisedChatPacket) return "S02PacketChat";
+      if (packet instanceof ClientboundSetHealthPacket) return "S06PacketUpdateHealth";
+      if (packet instanceof ClientboundPlayerPositionPacket) return "S08PacketPlayerPosLook";
+      if (packet instanceof ClientboundSetHeldSlotPacket) return "S09PacketHeldItemChange";
+      if (packet instanceof ClientboundSetEntityMotionPacket) return "S12PacketEntityVelocity";
+      if (packet instanceof ClientboundBlockUpdatePacket) return "S23PacketBlockChange";
+      if (packet instanceof ClientboundBlockDestructionPacket) return "S25PacketBlockBreakAnim";
+      if (packet instanceof ClientboundExplodePacket) return "S27PacketExplosion";
+      if (packet instanceof ClientboundSoundPacket) return "S29PacketSoundEffect";
+      if (packet instanceof ClientboundLevelParticlesPacket) return "S2APacketParticles";
+      if (packet instanceof ClientboundSetPlayerTeamPacket) return "S3EPacketTeams";
+      if (packet instanceof ClientboundSetTitleTextPacket || packet instanceof ClientboundSetSubtitleTextPacket
+         || packet instanceof ClientboundSetTitlesAnimationPacket || packet instanceof ClientboundClearTitlesPacket
+         || packet instanceof ClientboundSetActionBarTextPacket) return "S45PacketTitle";
+      return packet.getClass().getSimpleName();
    }
 }

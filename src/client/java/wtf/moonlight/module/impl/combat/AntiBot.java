@@ -223,7 +223,7 @@ public class AntiBot extends Module {
    }
 
    private static int armorColor(ItemStack stack) {
-      return stack.is(ItemTags.DYEABLE) ? DyedItemColor.getOrDefault(stack, 10511680) & 0xFFFFFF : -1;
+      return stack.has(net.minecraft.core.component.DataComponents.DYED_COLOR) ? DyedItemColor.getOrDefault(stack, 10511680) & 0xFFFFFF : -1;
    }
 
    private boolean nameStartsWith(Player player, String prefix) {

@@ -44,7 +44,7 @@ public class FlyCheck extends Check {
          return;
       }
 
-      if (PlayerUtil.hasSupport(mc.theWorld, data.player, now, 0.6, 0.3)) {
+      if (PlayerUtil.hasSupport(mc.level, data.player, now, 0.6, 0.3)) {
          return;
       }
 

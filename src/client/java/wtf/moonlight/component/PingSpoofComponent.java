@@ -40,7 +40,6 @@ import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
 import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket;
 import net.minecraft.network.protocol.game.ServerboundChatPacket;
 import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
-import net.minecraft.util.Tuple;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -66,16 +65,16 @@ public final class PingSpoofComponent implements InstanceAccess {
    static long amount;
    private static boolean client = false;
    private static boolean server = false;
-   static Tuple<Class[], Boolean> chatPackets = new Tuple<>(
+   static PacketGroup chatPackets = new PacketGroup(
       new Class[]{ServerboundChatPacket.class, ServerboundCommandSuggestionPacket.class, ClientboundSystemChatPacket.class, ClientboundPlayerChatPacket.class, ClientboundCommandSuggestionsPacket.class}, false
    );
-   static Tuple<Class[], Boolean> playerMotionPackets = new Tuple<>(
+   static PacketGroup playerMotionPackets = new PacketGroup(
       new Class[]{ClientboundPlayerPositionPacket.class, ClientboundSetEntityMotionPacket.class, ClientboundExplodePacket.class}, false
    );
-   static Tuple<Class[], Boolean> playerStatusPackets = new Tuple<>(
+   static PacketGroup playerStatusPackets = new PacketGroup(
       new Class[]{ClientboundKeepAlivePacket.class, ClientboundSetHealthPacket.class, ClientboundPlayerAbilitiesPacket.class}, false
    );
-   static Tuple<Class[], Boolean> serverEntityMotionPackets = new Tuple<>(
+   static PacketGroup serverEntityMotionPackets = new PacketGroup(
       new Class[]{
          ClientboundRemoveEntitiesPacket.class,
          ClientboundMoveEntityPacket.Pos.class,
@@ -87,7 +86,7 @@ public final class PingSpoofComponent implements InstanceAccess {
       },
       false
    );
-   static Tuple<Class[], Boolean> serverEntityStatusPackets = new Tuple<>(
+   static PacketGroup serverEntityStatusPackets = new PacketGroup(
       new Class[]{
          ClientboundSetEquipmentPacket.class,
          ClientboundEntityEventPacket.class,
@@ -104,7 +103,7 @@ public final class PingSpoofComponent implements InstanceAccess {
       },
       false
    );
-   static Tuple<Class[], Boolean> serverWorldPackets = new Tuple<>(
+   static PacketGroup serverWorldPackets = new PacketGroup(
       new Class[]{
          ClientboundLevelChunkWithLightPacket.class,
          ClientboundChunkBatchFinishedPacket.class,
@@ -115,7 +114,7 @@ public final class PingSpoofComponent implements InstanceAccess {
       },
       false
    );
-   public static Tuple<Class[], Boolean>[] types = new Tuple[]{
+   public static PacketGroup[] types = new PacketGroup[]{
       chatPackets, playerStatusPackets, playerMotionPackets, serverEntityMotionPackets, serverEntityStatusPackets, serverWorldPackets
    };
 
@@ -308,5 +307,28 @@ public final class PingSpoofComponent implements InstanceAccess {
       }
 
       return null;
+   }
+
+   /** 1.8 used net.minecraft.util.Tuple (removed in 26.2): packet classes of a group + whether the group is delayed. */
+   static final class PacketGroup {
+      private final Class[] a;
+      private Boolean b;
+
+      PacketGroup(Class[] a, Boolean b) {
+         this.a = a;
+         this.b = b;
+      }
+
+      Class[] getA() {
+         return this.a;
+      }
+
+      Boolean getB() {
+         return this.b;
+      }
+
+      void setB(Boolean b) {
+         this.b = b;
+      }
    }
 }

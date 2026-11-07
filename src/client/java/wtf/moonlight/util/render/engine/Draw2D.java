@@ -379,7 +379,7 @@ public final class Draw2D {
                             float radius, float outline, float softness, float mode, float arcStart, float arcEnd) {
         GuiGraphicsExtractor g = RenderContext.graphics();
         if (g == null || w <= 0 || h <= 0) return;
-        boolean silhouette = pass == Pass.SHADOW && ShadowEngine.collecting();
+        boolean silhouette = pass == Pass.SHADOW && ShadowEngine.collecting() || pass == Pass.BLUR && MaskCapture.collecting();
         if (pass != Pass.NORMAL && !silhouette && mode != MODE_SHADOW && mode != MODE_ARC) {
             Pass current = pass;
             pass = Pass.NORMAL;
@@ -431,6 +431,11 @@ public final class Draw2D {
                 halfW, halfH, radius, outline, softness, mode, arcStart, arcEnd,
                 clip != null ? clip[0] : 0, clip != null ? clip[1] : 0, clip != null ? clip[2] : 0, clip != null ? clip[3] : 0,
                 clip != null ? clip[4] : 0, 0, 0, 0, scissor, bounds);
+        if (pass == Pass.BLUR && MaskCapture.collecting()) {
+            // 1.8 Liquid Glass: BLUR shapes go into the glass mask framebuffer
+            MaskCapture.record(element);
+            return;
+        }
         if (pass == Pass.SHADOW && ShadowEngine.collecting()) {
             // 1.8 drew the SHADOW pass into the silhouette framebuffer, not onto the screen
             ShadowEngine.record(element);

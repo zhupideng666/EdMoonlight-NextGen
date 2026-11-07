@@ -118,7 +118,7 @@ public class BackgroundProcess implements InstanceAccess {
             case "Simple": {
                float percentage = Math.min(1.0F, ScaffoldUtil.getBlockCount() / 128.0F);
                int color = Color.HSBtoRGB(percentage / 3.0F, 1.0F, 1.0F);
-               if (!mc.gui.getDebugOverlay().showDebugScreen()) {
+               if (!mc.gui.hud.getDebugOverlay().showDebugScreen()) {
                   fr.drawStringWithShadow(countStr, sr.getScaledWidth() / 2.0F - fr.getStringWidth(countStr) / 2.0F, sr.getScaledHeight() / 2.0F - 25.0F, color);
                }
                break;

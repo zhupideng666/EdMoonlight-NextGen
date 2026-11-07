@@ -16,7 +16,7 @@ public class ReachCheck extends Check {
 
    @Override
    public void onHit(PlayerData attacker, PlayerData victim, HitInfo hit) {
-      if (attacker.player == mc.thePlayer || hit.sweep || attacker.lastTeleportTick > hit.tick - 20 || victim.lastTeleportTick > hit.tick - 20) {
+      if (attacker.player == mc.player || hit.sweep || attacker.lastTeleportTick > hit.tick - 20 || victim.lastTeleportTick > hit.tick - 20) {
          return;
       }
 

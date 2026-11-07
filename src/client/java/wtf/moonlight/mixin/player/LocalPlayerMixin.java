@@ -8,6 +8,9 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec2;
@@ -44,9 +47,10 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
     @Shadow private boolean lastOnGround;
     @Shadow private boolean lastHorizontalCollision;
     @Shadow private int positionReminder;
+    @Shadow private boolean wasSprinting;
+    @Shadow private Input lastSentInput;
     @Shadow private boolean autoJumpEnabled;
 
-    @Shadow protected abstract void sendIsSprintingIfNeeded();
     @Shadow protected abstract boolean isControlledCamera();
     @Shadow protected abstract float itemUseSpeedMultiplier();
 
@@ -89,7 +93,18 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         float yaw = rotation[0];
         float pitch = rotation[1];
         boolean onGround = motion.isOnGround();
-        this.sendIsSprintingIfNeeded();
+        // Lua onPreMotion may override the sprint / sneak state sent this tick (1.8 onUpdateWalkingPlayer)
+        if (motion.sneaking != null && motion.sneaking != this.lastSentInput.shift()) {
+            Input keys = this.lastSentInput;
+            this.lastSentInput = new Input(keys.forward(), keys.backward(), keys.left(), keys.right(), keys.jump(), motion.sneaking, keys.sprint());
+            this.connection.send(new ServerboundPlayerInputPacket(this.lastSentInput));
+        }
+        boolean sprinting = motion.sprinting != null ? motion.sprinting : self.isSprinting();
+        if (sprinting != this.wasSprinting) {
+            this.connection.send(new ServerboundPlayerCommandPacket(self, sprinting
+                ? ServerboundPlayerCommandPacket.Action.START_SPRINTING : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
+            this.wasSprinting = sprinting;
+        }
         if (this.isControlledCamera()) {
             double dx = motion.getX() - this.xLast;
             double dy = motion.getY() - this.yLast;

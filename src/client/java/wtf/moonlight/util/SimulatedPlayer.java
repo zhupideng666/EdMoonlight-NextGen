@@ -529,7 +529,7 @@ public class SimulatedPlayer implements InstanceAccess {
 
    private static final class ShadowPlayer extends LocalPlayer {
       private ShadowPlayer(LocalPlayer parent) {
-         super(mc, (ClientLevel)parent.level(), parent.connection, parent.getStats(), parent.getRecipeBook(), Input.EMPTY, false);
+         super(mc, (ClientLevel)parent.level(), parent.connection, parent.getStats(), parent.getRecipeBook(), Input.EMPTY, false, mc.computeChatAbilities());
       }
 
       private void setWater(boolean value) {
@@ -537,7 +537,7 @@ public class SimulatedPlayer implements InstanceAccess {
       }
 
       private void updateWaterState() {
-         this.updateInWaterStateAndDoFluidPushing();
+         this.updateFluidInteraction();
       }
 
       private Vec3 inputVector(Vec3 input, float friction, float yaw) {

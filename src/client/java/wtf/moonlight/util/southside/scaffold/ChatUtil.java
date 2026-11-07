@@ -12,7 +12,7 @@ public class ChatUtil implements InstanceAccess {
 
    public static void info(String s) {
       if (mc.player != null && mc.gui != null) {
-         mc.gui.getChat().addMessage(Component.literal(PREFIX).append(Component.literal(s)));
+         mc.gui.hud.getChat().addClientSystemMessage(Component.literal(PREFIX).append(Component.literal(s)));
       }
    }
 }

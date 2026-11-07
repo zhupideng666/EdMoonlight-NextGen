@@ -5,15 +5,18 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.RenderHelper;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.WorldRenderer;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import org.lwjgl.opengl.GL11;
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.LightCoordsUtil;
 import wtf.moonlight.accessory.cape.LunarCapes;
 import wtf.moonlight.accessory.wearable.WearableModel;
 import wtf.moonlight.accessory.wearable.WearableRenderer;
+import wtf.moonlight.util.render.RenderUtil;
+import wtf.moonlight.util.render.engine.Draw2D;
+import wtf.moonlight.util.render.engine.MoonPipelines;
+import wtf.moonlight.util.render.engine.Offscreen;
 
 /**
  * 可选饰品的目录（头饰 / 翅膀 / 披风 / 宠物），供 ClickGUI 选择器列出、搜索、画缩略图。
@@ -43,6 +46,7 @@ public final class Catalog {
    }
 
    private static final TextureCache PREVIEWS = new TextureCache(400);
+   private static Offscreen.Target modelPreview;
    private static Catalog headwear;
    private static Catalog wings;
    private static Catalog capes;
@@ -154,20 +158,13 @@ public final class Catalog {
          }
 
          float dx = x + (w - dw) / 2.0F, dy = y + (h - dh) / 2.0F;
-         GlStateManager.enableTexture2D();
-         GlStateManager.enableBlend();
-         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-         GlStateManager.color(1.0F, 1.0F, 1.0F, alpha);
-         t.bind();
-         Tessellator tess = Tessellator.getInstance();
-         WorldRenderer wr = tess.getWorldRenderer();
-         wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-         wr.pos(dx, dy + dh, 0.0).tex(0.0, 1.0).endVertex();
-         wr.pos(dx + dw, dy + dh, 0.0).tex(1.0, 1.0).endVertex();
-         wr.pos(dx + dw, dy, 0.0).tex(1.0, 0.0).endVertex();
-         wr.pos(dx, dy, 0.0).tex(0.0, 0.0).endVertex();
-         tess.draw();
-         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+         var texture = t.bind();
+         if (texture == null) {
+            return false;
+         }
+
+         int color = Math.round(Math.max(0.0F, Math.min(1.0F, alpha)) * 255.0F) << 24 | 0xFFFFFF;
+         Draw2D.texture(RenderUtil.texture(texture), dx, dy, dw, dh, color);
          return true;
       }
 
@@ -183,26 +180,29 @@ public final class Catalog {
       float[] b = m.bounds;
       float size = Math.max(b[3] - b[0], Math.max(b[4] - b[1], b[5] - b[2]));
       float scale = Math.min(w, h) * 0.78F / Math.max(1.0E-3F, size);
-      GlStateManager.pushMatrix();
-      GlStateManager.translate(x + w / 2.0F, y + h / 2.0F, 150.0F);
-      // GUI 的 y 向下：绕 X 转 180°（y、z 同时取反，行列式仍为正，背面剔除不受影响）
-      GlStateManager.scale(scale, -scale, -scale);
-      GlStateManager.rotate(-18.0F, 1.0F, 0.0F, 0.0F);
-      GlStateManager.rotate(spin, 0.0F, 1.0F, 0.0F);
-      GlStateManager.translate(-(b[0] + b[3]) / 2.0F, -(b[1] + b[4]) / 2.0F, -(b[2] + b[5]) / 2.0F);
-      boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-      GlStateManager.enableDepth();
-      GlStateManager.depthMask(true);
-      RenderHelper.enableStandardItemLighting();
-      GL11.glEnable(GL11.GL_LIGHTING);
-      WearableRenderer.draw(m);
-      RenderHelper.disableStandardItemLighting();
-      if (!depth) {
-         GlStateManager.disableDepth();
+      modelPreview = Offscreen.ensure(modelPreview);
+      modelPreview.setClearColor(0.0F, 0.0F, 0.0F, 0.0F);
+      modelPreview.clear();
+      Offscreen.begin(modelPreview);
+      try {
+         PoseStack pose = new PoseStack();
+         pose.translate(x + w / 2.0F, y + h / 2.0F, 150.0F);
+         // GUI 的 y 向下：绕 X 转 180°（y、z 同时取反，行列式仍为正，背面剔除不受影响）
+         pose.scale(scale, -scale, -scale);
+         pose.mulPose(Axis.XP.rotationDegrees(-18.0F));
+         pose.mulPose(Axis.YP.rotationDegrees(spin));
+         pose.translate(-(b[0] + b[3]) / 2.0F, -(b[1] + b[4]) / 2.0F, -(b[2] + b[5]) / 2.0F);
+         Minecraft.getInstance().gameRenderer.lighting().setupFor(Lighting.Entry.ITEMS_3D);
+         Offscreen.renderFeatures(collector -> WearableRenderer.draw(m, pose, collector, LightCoordsUtil.FULL_BRIGHT));
+      } finally {
+         Offscreen.end();
       }
 
-      GlStateManager.popMatrix();
-      GlStateManager.disableRescaleNormal();
+      Minecraft mc = Minecraft.getInstance();
+      float guiScale = mc.getWindow().getGuiScale();
+      float guiW = mc.getWindow().getWidth() / guiScale;
+      float guiH = mc.getWindow().getHeight() / guiScale;
+      Draw2D.texture(MoonPipelines.SHAPE_TEX_PREMUL, modelPreview.texture(), 0.0F, 0.0F, guiW, guiH, 0.0F, 1.0F, 1.0F, 0.0F, -1);
       return true;
    }
 }
