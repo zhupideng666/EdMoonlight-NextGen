@@ -19,6 +19,11 @@ public final class AccessoryHooks {
    private AccessoryHooks() {
    }
 
+   /** GameTest: last reported pet top (NaN = none). */
+   public static double debugPetTop() {
+      return petTop;
+   }
+
    static void reportPetTop(double top) {
       petTop = top;
       petTopAt = System.currentTimeMillis();
@@ -51,9 +56,7 @@ public final class AccessoryHooks {
             top = Math.max(top, modelTop(w, -wings.offsetY.getValue() - 1.5 * s, s));
          }
 
-         if (!Double.isNaN(petTop) && System.currentTimeMillis() - petTopAt < 500L) {
-            top = Math.max(top, petTop);
-         }
+         // 肩宠不算：它在肩上，最高点（漂浮的爱心等）随动画上下，NameTags / ChinaHat 会跟着一直升高回落
       } catch (RuntimeException e) {
          return 0.0;
       }

@@ -63,7 +63,7 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
       }
 
       try {
-         if (AccessoryHooks.hideHelmet(entity)) {
+         if (!AccessoryHooks.inPreview() && AccessoryHooks.hideHelmet(entity)) {
             // 1.8 LayerArmorBase(armorSlot 4) 与 LayerCustomHead 都跳过：盔甲头部 + 头部物品 / 头颅
             state.headEquipment = ItemStack.EMPTY;
             state.headItem.clear();
@@ -71,7 +71,7 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
             state.wornHeadProfile = null;
          }
 
-         StripTexture cape = AccessoryHooks.cape(entity);
+         StripTexture cape = AccessoryHooks.inPreview() ? null : AccessoryHooks.cape(entity);
          if (cape != null) {
             Identifier tex = cape.bind();
             state.setData(CAPE, tex);
@@ -93,7 +93,8 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
    @Override
    public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
       Target target = state.getData(TARGET);
-      if (target == null || state.isInvisible) {
+      // ClickGUI 预览里不画饰品：NameTags / ChinaHat 等预览按原版头顶高度画，饰品会挡住它们
+      if (target == null || state.isInvisible || target.preview()) {
          return;
       }
 

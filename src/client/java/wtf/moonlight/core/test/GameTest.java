@@ -85,8 +85,13 @@ public final class GameTest {
                 case "killaura" -> this.killAura(mc);
                 case "scaffold" -> this.scaffold(mc);
                 case "telly" -> this.telly(mc);
+                case "tellyuser" -> {
+                    this.tellyUser(mc, false);
+                    this.tellyUser(mc, true);
+                }
                 case "gui" -> this.gui(mc);
                 case "previews" -> this.previews(mc);
+                case "acctop" -> this.accTop(mc);
                 default -> log("unknown test " + t);
             }
         }
@@ -186,6 +191,52 @@ public final class GameTest {
     // ---- Telly on flat ground: must jump while bridging
     private double tellyMaxY;
 
+    /** The user's flow: load 维普云 (Mode Normal, Keep Y off), Scaffold on, then switch Mode to Telly while it runs. */
+    private void tellyUser(Minecraft mc, boolean keepY) {
+        String tag = keepY ? "tu-keepy" : "tu-cfg";
+        this.steps.add(new Step(tag + "-arena", 40, () -> {
+            this.disableAll();
+            cmd("fill -30 195 -30 30 205 30 minecraft:air");
+            cmd("fill -2 200 -2 2 200 2 minecraft:stone");
+            cmd("clear");
+            cmd("item replace entity @s hotbar.0 with minecraft:stone 64");
+            cmd("tp @s 0.5 201 0.5 -90 0");
+        }, () -> false));
+        this.steps.add(new Step(tag + "-load", 20, () -> {
+            boolean ok = Client.INSTANCE.getConfigManager().loadConfig(new wtf.moonlight.config.impl.ModuleConfig("维普云"));
+            log(tag + " load 维普云=" + ok);
+            this.enable("ClickGUI", false);
+            mc.gui.setScreen(null);
+            mc.player.getInventory().setSelectedSlot(0);
+            this.enable("Scaffold", true);
+        }, () -> false));
+        this.steps.add(new Step(tag + "-mode", 5, () -> {
+            this.setMode("Scaffold", "Mode", "Telly");
+            Module sc = Client.INSTANCE.getModuleManager().getModule("Scaffold");
+            for (var v : sc.getValues()) {
+                if (v.getName().equals("Addons") && v instanceof wtf.moonlight.module.values.impl.MultiBoolValue mb) {
+                    if (keepY) mb.set("Keep Y", true);
+                    log(tag + " addons=" + mb.isEnabled() + " enabled=" + sc.isEnabled());
+                }
+            }
+            this.tellyMaxY = mc.player.getY();
+        }, () -> false));
+        this.steps.add(new Step(tag + "-walk", 70, () -> {
+            mc.options.keyUp.setDown(true);
+            mc.options.keySprint.setDown(true);
+        }, () -> {
+            this.tellyMaxY = Math.max(this.tellyMaxY, mc.player.getY());
+            return false;
+        }));
+        this.steps.add(new Step(tag + "-check", 1, () -> {
+            mc.options.keyUp.setDown(false);
+            mc.options.keySprint.setDown(false);
+            log("TellyUser " + tag + " " + (this.tellyMaxY > 201.5 ? "JUMPED" : "NO JUMP") + ": max y=" + String.format("%.2f", this.tellyMaxY)
+                + " y now=" + String.format("%.2f", mc.player.getY()) + " x=" + String.format("%.2f", mc.player.getX()));
+            this.enable("Scaffold", false);
+        }, () -> true));
+    }
+
     private void telly(Minecraft mc) {
         this.steps.add(new Step("te-arena", 40, () -> {
             this.disableAll();
@@ -221,6 +272,29 @@ public final class GameTest {
             log("Telly " + (this.tellyMaxY > 201.5 ? "PASS" : "FAIL") + ": max y=" + String.format("%.2f", this.tellyMaxY));
             this.enable("Scaffold", false);
         }, () -> true));
+    }
+
+    // ---- head-top offset over time (NameTags / ChinaHat lift above accessories)
+    private void accTop(Minecraft mc) {
+        this.steps.add(new Step("at-on", 60, () -> {
+            this.arena(mc);
+            cmd("tp @s 0.5 201 0.5 0 0");
+            Client.INSTANCE.getConfigManager().loadConfig(new wtf.moonlight.config.impl.ModuleConfig("维普云"));
+            this.enable("ClickGUI", false);
+            mc.gui.setScreen(null);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        }, () -> false));
+        this.steps.add(new Step("at-watch", 200, () -> {
+        }, () -> {
+            if (mc.player.tickCount % 10 == 0) {
+                log("acctop t=" + mc.player.tickCount + " extraTop=" + String.format("%.3f", wtf.moonlight.accessory.AccessoryHooks.extraTop(mc.player))
+                    + " petTop=" + String.format("%.3f", wtf.moonlight.accessory.AccessoryHooks.debugPetTop()));
+            }
+            if (mc.player.tickCount % 100 == 0) {
+                this.shot(mc, "acctop-" + mc.player.tickCount);
+            }
+            return false;
+        }));
     }
 
     // ---- ClickGUI previews: one screenshot per Visual module preview
