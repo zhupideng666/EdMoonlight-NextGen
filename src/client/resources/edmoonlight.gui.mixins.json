@@ -21,6 +21,7 @@
 		"MouseHandlerGuiMixin",
 		"NetworkServerEntryMixin",
 		"OnlineServerEntryMixin",
+		"ProgressScreenAccessor",
 		"ScreenMixin",
 		"SelectWorldScreenMixin",
 		"ServerSelectionListAccessor",

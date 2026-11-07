@@ -114,6 +114,7 @@ public final class GameTest {
                 case "previews" -> this.previews(mc);
                 case "acctop" -> this.accTop(mc);
                 case "realhand" -> this.realHand(mc);
+                case "saving" -> this.savingShot(mc);
                 case "notif" -> {
                     this.notifShot(mc, "Southside");
                     this.notifShot(mc, "Naven");
@@ -303,6 +304,23 @@ public final class GameTest {
             log("Telly " + (this.tellyMaxY > 201.5 ? "PASS" : "FAIL") + ": max y=" + String.format("%.2f", this.tellyMaxY));
             this.enable("Scaffold", false);
         }, () -> true));
+    }
+
+    // ---- Save and quit: the "Saving world" message out of world (1.8 LoadingScreenRenderer on the orbit)
+    private void savingShot(Minecraft mc) {
+        this.steps.add(new Step("sv-quit", 1, () -> mc.disconnectWithSavingScreen(), () -> true));
+        this.steps.add(new Step("sv-wait", 60, () -> {
+        }, () -> mc.level == null && false));
+        this.steps.add(new Step("sv-open", 50, () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.client.gui.Gui.SAVING_LEVEL)), () -> false));
+        this.steps.add(new Step("sv-shot", 1, () -> this.shot(mc, "saving"), () -> true));
+        this.steps.add(new Step("pg-open", 50, () -> {
+            net.minecraft.client.gui.screens.ProgressScreen p = new net.minecraft.client.gui.screens.ProgressScreen(false);
+            mc.gui.setScreen(p);
+            p.progressStart(net.minecraft.network.chat.Component.literal("Loading world"));
+            p.progressStage(net.minecraft.network.chat.Component.literal("Preparing spawn area"));
+            p.progressStagePercentage(40);
+        }, () -> false));
+        this.steps.add(new Step("pg-shot", 1, () -> this.shot(mc, "progress"), () -> true));
     }
 
     // ---- Notifications: a module toggle on/off and a warning in one mode, screenshot while they are fully in
