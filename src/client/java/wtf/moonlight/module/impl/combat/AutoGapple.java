@@ -448,6 +448,13 @@ public class AutoGapple extends Module {
                }
 
                this.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
+               // 1.9+ client on a 1.8 server (server-side ViaVersion WorldPacketRewriter1_9): a main hand USE_ITEM is checked
+               // against Via's cached hand item, which is still the sword when C09 + USE go out together → cancelled as shield
+               // blocking, the apple never starts. The off hand USE_ITEM is not cancelled and becomes the 1.8 right click with
+               // the item really in hand (the apple after the C09). On a 1.9+ server it uses the off hand item (usually none).
+               if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_9)) {
+                  this.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.OFF_HAND));
+               }
                // 爆发释放：缓存的攻击包延后到切回武器之后再发（否则服务器按手持金苹果结算 = 空刀），
                // 缓存的右键使用包丢弃（否则会在服务器端重启 useItem，把这次吃苹果重置掉 = 漏吃）。
                List<Packet<?>> deferredAttacks = this.release(true);
