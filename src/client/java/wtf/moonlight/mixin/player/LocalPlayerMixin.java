@@ -66,6 +66,16 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
 
     // ---- PlayerTickEvent (1.8 EntityPlayerSP.onUpdate)
 
+    /** 1.8 EntityPlayerSP.onUpdate head: Scaffold Stuck/Down Rescue freezes the player for playerStuckTicks ticks (no tick, no C03). */
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void ed$scaffoldStuck(CallbackInfo ci) {
+        if (wtf.moonlight.module.impl.movement.Scaffold.playerStuckTicks > 0) {
+            wtf.moonlight.module.impl.movement.Scaffold.playerStuckTicks--;
+            wtf.moonlight.module.impl.movement.Scaffold.frozenTicks++;
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/TickThrottler;tick()V"), cancellable = true)
     private void ed$tickPre(CallbackInfo ci) {
         if (Hooks.call(new PlayerTickEvent(PlayerTickEvent.State.PRE)).isCancelled()) {

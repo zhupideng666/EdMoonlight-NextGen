@@ -114,6 +114,11 @@ public final class GameTest {
                 case "previews" -> this.previews(mc);
                 case "acctop" -> this.accTop(mc);
                 case "realhand" -> this.realHand(mc);
+                case "stuck" -> {
+                    this.stuckFreeze(mc);
+                    this.stuckRescue(mc, false);
+                    this.stuckRescue(mc, true);
+                }
                 default -> log("unknown test " + t);
             }
         }
@@ -292,6 +297,77 @@ public final class GameTest {
             mc.options.keyUp.setDown(false);
             mc.options.keySprint.setDown(false);
             log("Telly " + (this.tellyMaxY > 201.5 ? "PASS" : "FAIL") + ": max y=" + String.format("%.2f", this.tellyMaxY));
+            this.enable("Scaffold", false);
+        }, () -> true));
+    }
+
+    // ---- Scaffold Stuck Rescue: walk off a pillar with a strong downward push; with the rescue the player is caught in the air
+    private int stuckFrozen;
+    private double stuckMinY;
+
+    /** The freeze itself: playerStuckTicks > 0 must stop the player in the air (no tick, no movement). */
+    private void stuckFreeze(Minecraft mc) {
+        this.steps.add(new Step("fz-tp", 20, () -> {
+            this.disableAll();
+            cmd("fill -20 180 -20 20 210 20 minecraft:air");
+            cmd("tp @s 0.5 206 0.5 0 0");
+        }, () -> false));
+        this.steps.add(new Step("fz-fall", 4, () -> {
+        }, () -> false));
+        this.steps.add(new Step("fz-hold", 10, () -> this.stuckMinY = mc.player.getY(), () -> {
+            wtf.moonlight.module.impl.movement.Scaffold.playerStuckTicks = 1;
+            return false;
+        }));
+        this.steps.add(new Step("fz-check", 1, () -> log("Freeze: y before=" + String.format("%.3f", this.stuckMinY) + " after 10 frozen ticks="
+            + String.format("%.3f", mc.player.getY()) + " frozen=" + wtf.moonlight.module.impl.movement.Scaffold.frozenTicks), () -> true));
+    }
+
+    private void stuckRescue(Minecraft mc, boolean on) {
+        String tag = on ? "st-on" : "st-off";
+        this.steps.add(new Step(tag + "-arena", 40, () -> {
+            this.disableAll();
+            cmd("fill -20 180 -20 20 205 20 minecraft:air");
+            cmd("setblock 0 200 0 minecraft:stone");
+            cmd("clear");
+            cmd("item replace entity @s hotbar.0 with minecraft:stone 64");
+            cmd("tp @s 0.5 201 0.5 -90 80");
+        }, () -> false));
+        this.steps.add(new Step(tag + "-enable", 5, () -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            this.setMode("Scaffold", "Mode", "Normal");
+            Module sc = Client.INSTANCE.getModuleManager().getModule("Scaffold");
+            for (var v : sc.getValues()) {
+                if (v.getName().equals("Stuck Rescue") && v instanceof wtf.moonlight.module.values.impl.BoolValue b) b.set(on);
+                if (v.getName().equals("Down Rescue") && v instanceof wtf.moonlight.module.values.impl.BoolValue b) b.set(false);
+            }
+            for (String n : new String[]{"Velocity", "AntiKB", "KeepSprint", "MoreKB", "Speed", "TargetStrafe"}) {
+                if (Client.INSTANCE.getModuleManager().getModule(n) != null) this.enable(n, false);
+            }
+            this.enable("Scaffold", true);
+            this.stuckFrozen = wtf.moonlight.module.impl.movement.Scaffold.frozenTicks;
+            this.stuckMinY = 999;
+        }, () -> false));
+        // the pillar top is y 200; teleport 3 blocks up and one block beside it, then fall: placing has to catch the fall
+        // a big knockback off the edge (Knockback Rescue path): the motion packet goes through the client like a real hit
+        this.steps.add(new Step(tag + "-push", 1, () -> {
+            net.minecraft.world.phys.Vec3 kb = new net.minecraft.world.phys.Vec3(1.6, 0.35, 0.0);
+            wtf.moonlight.util.packet.PacketUtils.receive(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(mc.player.getId(), kb));
+        }, () -> true));
+        this.steps.add(new Step(tag + "-watch", 40, () -> {
+        }, () -> {
+            this.stuckMinY = Math.min(this.stuckMinY, mc.player.getY());
+            log(tag + " t x=" + String.format("%.2f", mc.player.getX()) + " y=" + String.format("%.2f", mc.player.getY())
+                + " dy=" + String.format("%.3f", mc.player.getDeltaMovement().y) + " g=" + mc.player.onGround()
+                + " stuck=" + wtf.moonlight.module.impl.movement.Scaffold.playerStuckTicks + " frozen=" + wtf.moonlight.module.impl.movement.Scaffold.frozenTicks);
+            return false;
+        }));
+        this.steps.add(new Step(tag + "-check", 1, () -> {
+            int placed = 0;
+            for (int x = -3; x <= 6; x++) for (int y = 190; y <= 201; y++) {
+                if (!(x == 0 && y == 200) && !mc.level.getBlockState(new BlockPos(x, y, 0)).isAir()) placed++;
+            }
+            log("Stuck " + tag + ": min y=" + String.format("%.2f", this.stuckMinY) + " y now=" + String.format("%.2f", mc.player.getY())
+                + " frozen ticks=" + (wtf.moonlight.module.impl.movement.Scaffold.frozenTicks - this.stuckFrozen) + " blocks placed=" + placed);
             this.enable("Scaffold", false);
         }, () -> true));
     }

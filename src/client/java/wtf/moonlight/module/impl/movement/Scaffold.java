@@ -72,6 +72,8 @@ import wtf.moonlight.util.southside.scaffold.FallingPlayer;
 public class Scaffold extends Module {
    public static Scaffold INSTANCE;
    public static int playerStuckTicks = 0;
+   /** Player ticks skipped by playerStuckTicks so far (diagnostics / GameTest). */
+   public static int frozenTicks = 0;
    public final BoolValue keepFov = new BoolValue("Keep fov", false, this);
    public final SliderValue fovValue = new SliderValue("Fov", 1.2F, 0.8F, 1.5F, 0.05F, this);
 
