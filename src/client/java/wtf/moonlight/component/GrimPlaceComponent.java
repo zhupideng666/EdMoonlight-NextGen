@@ -146,6 +146,9 @@ public final class GrimPlaceComponent implements InstanceAccess {
       } else if (packet instanceof ServerboundUseItemOnPacket p) {
          ItemStack stack = mc.player == null ? ItemStack.EMPTY : mc.player.getItemInHand(p.getHand());
          s = "C08 " + p.getHitResult().getBlockPos() + " d=" + p.getHitResult().getDirection().get3DDataValue() + " " + stack.getItem().getDescriptionId();
+      } else if (packet instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket u) {
+         ItemStack stack = mc.player == null ? ItemStack.EMPTY : mc.player.getItemInHand(u.getHand());
+         s = "USE " + u.getHand() + " (client hand: " + stack.getItem().getDescriptionId() + ")";
       } else if (packet instanceof ServerboundSetCarriedItemPacket h) {
          s = "C09 " + h.getSlot();
       } else if (packet instanceof ServerboundPlayerCommandPacket a) {
@@ -180,6 +183,12 @@ public final class GrimPlaceComponent implements InstanceAccess {
       }
 
       lastWireDump = now;
+      logWire(reason);
+   }
+
+   /** The last outbound packets as they reached the wire (after every module), to latest.log as [GrimWire]. */
+   public static void logWire(String reason) {
+      long now = System.currentTimeMillis();
       StringBuilder sb = new StringBuilder();
       synchronized (wireLog) {
          for (String s : wireLog) {

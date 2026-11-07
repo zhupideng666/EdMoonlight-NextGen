@@ -46,7 +46,8 @@ public class Debug extends Module {
    private final BoolValue chestStealer = this.target("ChestStealer", true, () -> option(ChestStealer.class, "Debug"));
    private final BoolValue clutch = this.target("Clutch", true, () -> option(Clutch.class, "Debug"));
    private final BoolValue autoProjectile = this.target("AutoProjectile Predict", true, () -> option(AutoProjectile.class, "Predict Log"));
-   private final BoolValue viaFix = this.target("ViaFix", true, () -> option(ViaFix.class, "Debug"));
+   /** Setback (S08): block under the feet, movement state, speed attribute (was ViaFix Debug). */
+   private final BoolValue setbackLog = new BoolValue("Setback Log", true, this);
    private final BoolValue autoPlay = this.target("AutoPlay", true, () -> {
       AutoPlay m = Client.INSTANCE.getModuleManager().getModule(AutoPlay.class);
       return m == null ? null : m.debugValue();
@@ -95,8 +96,28 @@ public class Debug extends Module {
       super.onDisable();
    }
 
+   private int worldTicks;
+
+   @EventTarget
+   public void onWorld(wtf.moonlight.events.misc.WorldEvent event) {
+      this.worldTicks = 10;
+   }
+
+   @EventTarget
+   public void onPacket(wtf.moonlight.events.packet.PacketEvent event) {
+      net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+      if (this.setbackLog.get() && this.worldTicks <= 0 && p != null
+         && event.getPacket() instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket s08) {
+         wtf.moonlight.util.debug.SetbackLog.onSetback(p, s08);
+      }
+   }
+
    @EventTarget
    public void onTick(TickEvent event) {
+      if (this.worldTicks > 0) {
+         this.worldTicks--;
+      }
+
       this.apply();
       if (this.stateProbe.get()) {
          this.probe();

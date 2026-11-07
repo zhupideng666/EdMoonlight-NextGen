@@ -53,7 +53,6 @@ import wtf.moonlight.module.impl.misc.RawMouseInput;
 import wtf.moonlight.module.impl.misc.SilentView;
 import wtf.moonlight.module.impl.misc.Spammer;
 import wtf.moonlight.module.impl.misc.Timer;
-import wtf.moonlight.module.impl.misc.ViaFix;
 import wtf.moonlight.module.impl.movement.AntiFall;
 import wtf.moonlight.module.impl.movement.Blink;
 import wtf.moonlight.module.impl.movement.FastLadder;
@@ -152,7 +151,6 @@ public final class ModuleManager {
          Disabler.class,
          FakeLag.class,
          FlagCheck.class,
-         ViaFix.class,
          NoRotate.class,
          NoWindowClose.class,
          wtf.moonlight.module.impl.misc.Debug.class,

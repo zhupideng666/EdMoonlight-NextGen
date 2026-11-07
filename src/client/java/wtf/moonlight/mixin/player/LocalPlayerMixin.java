@@ -168,6 +168,17 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
 
     // ---- UpdateEvent / SlowDownEvent / SprintEvent (aiStep)
 
+    /**
+     * 1.8 EntityPlayerSP: the server never starts item use for the local player. 26.2 starts it when the server's living
+     * flags say "using"; on a 1.8 server behind Via, KillAura / AutoGapple sword blocks set that flag, the client then
+     * "uses" the sword and NoSlowdown etc. send their swap / use packets every tick, which breaks AutoGapple's eating.
+     */
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "onSyncedDataUpdated",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;startUsingItem(Lnet/minecraft/world/InteractionHand;)V"))
+    private void ed$noServerStartedUse(LocalPlayer self, net.minecraft.world.InteractionHand hand,
+                                       com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+    }
+
     @Inject(method = "aiStep", at = @At("HEAD"))
     private void ed$update(CallbackInfo ci) {
         Hooks.call(UpdateEvent.INSTANCE);

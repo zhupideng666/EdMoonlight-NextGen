@@ -1,4 +1,4 @@
-package wtf.moonlight.module.impl.misc;
+package wtf.moonlight.util.debug;
 
 import com.cubk.EventTarget;
 import net.minecraft.core.BlockPos;
@@ -17,80 +17,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.apache.logging.log4j.LogManager;
-import wtf.moonlight.events.misc.TickEvent;
-import wtf.moonlight.events.misc.WorldEvent;
-import wtf.moonlight.events.packet.PacketEvent;
-import wtf.moonlight.module.Categor;
-import wtf.moonlight.module.Module;
-import wtf.moonlight.module.ModuleInfo;
-import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.ProtocolUtil;
 
-/**
- * Via 物理修复，常开（关不掉）。Debug 打开后，被拉回（S08，同 FlagCheck）时在聊天栏输出脚下方块（完整 / 不完整 + 高度）
- * 和当时的移动状态，聊天会进 latest.log，可以直接对着修。
- *
- * <p>26.2：客户端本身就是现代版本，1.8 用 ViaMCP fixes 补的现代物理 / 物品 / 盾牌在这里是原版自带的；连旧服时的协议和物理
- * 由 ViaFabricPlus 处理。这个模块保留 Debug 诊断和 Attack Indicator 开关（CombatFix.indicator）。</p>
- */
-@ModuleInfo(
-   name = "ViaFix",
-   category = Categor.Misc
-)
-public class ViaFix extends Module {
-   private final BoolValue debug = new BoolValue("Debug", false, this);
-   // 1.9+ attack cooldown indicator under the crosshair
-   private final BoolValue attackIndicator = new BoolValue("Attack Indicator", true, this);
-   private int worldTick;
-   private String lastHeld;
+/** Misc &gt; Debug "Setback Log" (was ViaFix Debug): on a setback, the block under the feet, movement state and speed attribute. */
+public final class SetbackLog {
+   private static final net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
 
-   public ViaFix() {
-      this.setEnabled(true);
+   private SetbackLog() {
    }
 
-   @Override
-   public void setEnabled(boolean enabled) {
-      super.setEnabled(true);
-   }
-
-   @EventTarget
-   public void onTick(TickEvent event) {
-      de.florianmichael.viamcp.fixes.CombatFix.indicator = this.attackIndicator.get();
-      if (this.debug.get() && mc.player != null) {
-         this.dumpHeld(mc.player.getMainHandItem());
-      }
-
-      if (this.worldTick > 0) {
-         this.worldTick--;
-      }
-   }
-
-   @EventTarget
-   public void onWorld(WorldEvent event) {
-      this.worldTick = 10;
-   }
-
-   @EventTarget
-   public void onPacket(PacketEvent event) {
-      LocalPlayer p = mc.player;
-      if (this.debug.get() && this.worldTick <= 0 && p != null && event.getPacket() instanceof ClientboundPlayerPositionPacket s08) {
-         DebugUtil.sendMessage("拉回 " + describe(p, s08));
-         DebugUtil.sendMessage("属性 " + speed(p));
-      }
-
-      // Every attribute the server sends for us (after Via), to compare with what it simulates
-      if (this.debug.get() && p != null && event.getPacket() instanceof ClientboundUpdateAttributesPacket s20 && s20.getEntityId() == p.getId()) {
-         for (ClientboundUpdateAttributesPacket.AttributeSnapshot snap : s20.getValues()) {
-            StringBuilder sb = new StringBuilder("服务端属性 ").append(snap.attribute().getRegisteredName()).append(String.format(" 基础 %.5f", snap.base()));
-            for (AttributeModifier m : snap.modifiers()) {
-               sb.append(String.format(" [%s op%s %.5f]", m.id(), m.operation().name(), m.amount()));
-            }
-
-            DebugUtil.sendMessage(sb.toString());
-         }
-      }
+   public static void onSetback(LocalPlayer p, ClientboundPlayerPositionPacket s08) {
+      DebugUtil.sendMessage("拉回 " + describe(p, s08));
+      DebugUtil.sendMessage("属性 " + speed(p));
    }
 
    private static String describe(LocalPlayer p, ClientboundPlayerPositionPacket s08) {
@@ -123,24 +62,6 @@ public class ViaFix extends Module {
       }
 
       return sb.toString();
-   }
-
-   // Held item as the server (through Via) left it: item, components; logged on change
-   private void dumpHeld(ItemStack stack) {
-      String components = stack.isEmpty() ? "空" : String.valueOf(stack.getComponentsPatch());
-      String key = stack.isEmpty() ? "空" : BuiltInRegistries.ITEM.getKey(stack.getItem()) + components;
-      if (key.equals(this.lastHeld)) {
-         return;
-      }
-
-      this.lastHeld = key;
-      if (stack.isEmpty()) {
-         return;
-      }
-
-      String line = "手持 " + stack.getHoverName().getString() + " (" + BuiltInRegistries.ITEM.getKey(stack.getItem()) + ") 附魔 " + stack.getEnchantments();
-      DebugUtil.sendMessage(line);
-      LogManager.getLogger("ViaFix").info("[ViaFix] " + line + " 组件 " + components);
    }
 
    private static String yes(boolean b) {

@@ -759,7 +759,7 @@ public final class GameTest {
     // ---- Misc > Debug: every entry finds its module option, and off restores it
     private void debugTest(Minecraft mc) {
         String[][] opts = {{"AutoGapple", "Debug"}, {"ArmorBreaker", "Debug"}, {"ArmorBreaker", "Trace Log"}, {"Velocity", "Grim Debug"},
-            {"InvManager", "Debug"}, {"ChestStealer", "Debug"}, {"Clutch", "Debug"}, {"AutoProjectile", "Predict Log"}, {"ViaFix", "Debug"},
+            {"InvManager", "Debug"}, {"ChestStealer", "Debug"}, {"Clutch", "Debug"}, {"AutoProjectile", "Predict Log"},
             {"Spammer", "Debug"}};
         Runnable dump = () -> {
             StringBuilder sb = new StringBuilder();

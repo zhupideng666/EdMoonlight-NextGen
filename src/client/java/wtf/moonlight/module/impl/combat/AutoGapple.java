@@ -466,6 +466,9 @@ public class AutoGapple extends Module {
                }
 
                if (this.debug.get()) {
+                  // exact packets around the burst (held sword or not), to compare a working and a failing eat
+                  GrimPlaceComponent.logWire("AutoGapple burst, held " + mc.player.getMainHandItem().getItem().getDescriptionId()
+                     + " slot " + mc.player.getInventory().getSelectedSlot() + " gapple slot " + this.slot + " hp " + mc.player.getHealth());
                   DebugUtil.sendMessage("Ate gapple in " + (System.currentTimeMillis() - this.eatStartTime) + " ms"
                      + (this.lastCritWait > 0 ? " (crit wait " + this.lastCritWait + "t)" : "")
                      + (this.lastAimWait > 0 ? " (aim wait " + this.lastAimWait + "t)" : ""));
@@ -749,6 +752,7 @@ public class AutoGapple extends Module {
       this.skipTicks = 0;
       this.setbackCooldown = SETBACK_COOLDOWN_TICKS;
       if (this.debug.get()) {
+         GrimPlaceComponent.logWire("AutoGapple setback while eating, held " + mc.player.getMainHandItem().getItem().getDescriptionId());
          DebugUtil.sendMessage("Setback while eating, eat aborted");
       }
    }
