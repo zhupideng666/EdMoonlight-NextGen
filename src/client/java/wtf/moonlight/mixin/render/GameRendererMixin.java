@@ -34,4 +34,12 @@ public abstract class GameRendererMixin {
         Hooks.call(new Render3DEvent(poseStack, new Matrix4f(projectionMatrix), this.mainCamera,
             deltaTracker.getGameTimeDeltaPartialTick(false), new ScaledResolution(this.minecraft)));
     }
+
+    /** Camera No Hurt Cam (1.8 hurtCameraEffect returns before the shake). */
+    @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
+    private void ed$noHurtCam(net.minecraft.client.renderer.state.level.CameraRenderState cameraState, PoseStack poseStack, CallbackInfo ci) {
+        if (Hooks.handler().noHurtCam()) {
+            ci.cancel();
+        }
+    }
 }

@@ -4,7 +4,10 @@
 	"package": "wtf.moonlight.mixin.render",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"CameraMixin",
+		"EntityRendererMixin",
 		"GameRendererMixin",
+		"ScreenEffectRendererMixin",
 		"GuiRenderStateMixin",
 		"GuiRendererMixin",
 		"LivingEntityRendererMixin",

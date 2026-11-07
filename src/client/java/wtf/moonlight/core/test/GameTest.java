@@ -114,6 +114,7 @@ public final class GameTest {
                 case "previews" -> this.previews(mc);
                 case "acctop" -> this.accTop(mc);
                 case "realhand" -> this.realHand(mc);
+                case "camera" -> this.cameraTest(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
                 case "notifbig" -> {
@@ -512,6 +513,47 @@ public final class GameTest {
         this.steps.add(new Step("rh-gone", 40, () -> {
         }, () -> false));
         this.steps.add(new Step("rh-goneshot", 1, () -> this.shot(mc, "realhand-gone"), () -> true));
+    }
+
+    // ---- Camera module: third person distance / animation / aspect / no fov
+    private void cameraTest(Minecraft mc) {
+        java.util.function.Supplier<wtf.moonlight.module.impl.visual.Camera> camS = () -> Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.visual.Camera.class);
+        Runnable report = () -> {
+            net.minecraft.client.Camera c = mc.gameRenderer.mainCamera();
+            log("camera on=" + camS.get().isEnabled() + " type=" + mc.options.getCameraType() + " detached=" + c.isDetached()
+                + " dist=" + String.format("%.2f", c.position().distanceTo(mc.player.getEyePosition()))
+                + " yaw=" + String.format("%.1f", c.yRot()) + " fov=" + String.format("%.1f", c.getFov()));
+        };
+        this.steps.add(new Step("cam-setup", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("tp @s 0.5 201 0.5 0 20");
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        }, () -> false));
+        this.steps.add(new Step("cam-off", 1, report, () -> true));
+        this.steps.add(new Step("cam-on", 2, () -> {
+            wtf.moonlight.module.impl.visual.Camera cam = camS.get();
+            cam.setting.set("Third Person Distance", true);
+            cam.cameraDistance.setValue(8.0F);
+            this.enable("Camera", true);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        }, () -> false));
+        this.steps.add(new Step("cam-mid", 1, () -> { report.run(); this.shot(mc, "camera-anim"); }, () -> true));
+        this.steps.add(new Step("cam-wait", 40, () -> {
+        }, () -> false));
+        this.steps.add(new Step("cam-back", 1, () -> { report.run(); this.shot(mc, "camera-back"); }, () -> true));
+        this.steps.add(new Step("cam-front", 40, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), () -> false));
+        this.steps.add(new Step("cam-frontshot", 1, () -> { report.run(); this.shot(mc, "camera-front"); }, () -> true));
+        this.steps.add(new Step("cam-first", 3, () -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), () -> false));
+        this.steps.add(new Step("cam-flyin", 1, report, () -> true));
+        this.steps.add(new Step("cam-fov", 30, () -> {
+            wtf.moonlight.module.impl.visual.Camera cam = camS.get();
+            cam.noFovValue.set(true);
+            cam.fovValue.setValue(0.5F);
+            cam.aspectRatio.set(true);
+            cam.aspectValue.setValue(3.0F);
+        }, () -> false));
+        this.steps.add(new Step("cam-fovshot", 1, () -> { report.run(); this.shot(mc, "camera-fov-aspect"); }, () -> true));
     }
 
     // ---- head-top offset over time (NameTags / ChinaHat lift above accessories)
