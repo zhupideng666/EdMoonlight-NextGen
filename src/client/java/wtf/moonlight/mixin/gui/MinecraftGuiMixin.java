@@ -24,7 +24,7 @@ public abstract class MinecraftGuiMixin {
    }
 
    /** afterFrame: world + GUI of this frame were rendered, before the blit to the window. */
-   @Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V", shift = At.Shift.AFTER))
+   @Inject(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V", shift = At.Shift.AFTER))
    private void ed$afterFrame(boolean advanceGameTime, CallbackInfo ci) {
       Hooks.handler().afterFrame();
    }

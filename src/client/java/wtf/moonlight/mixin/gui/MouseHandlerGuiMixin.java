@@ -24,7 +24,7 @@ public abstract class MouseHandlerGuiMixin {
       return Hooks.handler().screenMouseReleased(screen, event) || original.call(screen, event);
    }
 
-   @WrapOperation(method = "onMove", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;mouseDragged(Lnet/minecraft/client/input/MouseButtonEvent;DD)Z"))
+   @WrapOperation(method = "handleAccumulatedMovement", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;mouseDragged(Lnet/minecraft/client/input/MouseButtonEvent;DD)Z"))
    private boolean ed$mouseDragged(Screen screen, MouseButtonEvent event, double dx, double dy, Operation<Boolean> original) {
       return Hooks.handler().screenMouseDragged(screen, event, dx, dy) || original.call(screen, event, dx, dy);
    }

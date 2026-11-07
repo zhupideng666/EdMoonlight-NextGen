@@ -13,7 +13,7 @@ public abstract class SelectWorldScreenMixin implements SelectWorldScreenExt {
    @Shadow
    private @Nullable WorldSelectionList list;
    @Shadow
-   private @Nullable Button selectButton;
+   private @Nullable Button playWorldButton;
 
    @Override
    public @Nullable WorldSelectionList ed$list() {
@@ -22,6 +22,6 @@ public abstract class SelectWorldScreenMixin implements SelectWorldScreenExt {
 
    @Override
    public @Nullable Button ed$selectButton() {
-      return this.selectButton;
+      return this.playWorldButton;
    }
 }
