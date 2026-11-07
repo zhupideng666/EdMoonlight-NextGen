@@ -166,6 +166,11 @@ public class FontRenderer {
       return this.primaryFontHeight / 2;
    }
 
+   /** drawString(.., y, ..) puts the main font's baseline at y + baselineDrop() in GUI units (1.8 FontRenderer.baselineDrop). */
+   public final float baselineDrop() {
+      return this.primaryAscent / 2.0F - 3.0F;
+   }
+
    // ---- 字形批量绘制 ----
    // 一个字符串内同一字形页、同一过滤方式的字放进同一个 QuadBatch，换页时提交；drawString 结束时 endBatch。
    private static Draw2D.QuadBatch batch;

@@ -116,6 +116,13 @@ public final class GameTest {
                 case "realhand" -> this.realHand(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
+                case "notifbig" -> {
+                    this.steps.add(new Step("big-window", 40, () -> {
+                        org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().handle(), 2560, 1369);
+                        mc.options.guiScale().set(Integer.getInteger("edmoonlight.gametest.gui", 4));
+                    }, () -> false));
+                    this.notifShot(mc, "Southside");
+                }
                 case "notif" -> {
                     this.notifShot(mc, "Southside");
                     this.notifShot(mc, "Naven");

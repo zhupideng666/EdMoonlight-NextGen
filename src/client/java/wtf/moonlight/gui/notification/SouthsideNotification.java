@@ -116,6 +116,15 @@ final class SouthsideNotification implements InstanceAccess {
       return lines;
    }
 
+   /**
+    * NanoVG NVG_ALIGN_MIDDLE: the line's middle (half way between ascender and descender) at {@code y}. For Inter that is
+    * 0.3635 em above the baseline (ascender 0.969, descender 0.242). Returns the y to pass to drawString.
+    */
+   private static float middleY(FontRenderer f, float y) {
+      float em = f.getSize() / 2.0F;
+      return y + 0.3635F * em - f.baselineDrop();
+   }
+
    /** 正文一行的高度（OneConfig 单位）：Inter 12px 的行高约 14.5。 */
    private static final float LINE = 14.5F;
 
@@ -220,10 +229,10 @@ final class SouthsideNotification implements InstanceAccess {
       GlStateManager.pushMatrix();
       GlStateManager.scale(1.0F / unit, 1.0F / unit, 1.0F);
       // drawText 是 ALIGN_MIDDLE：y 为字形中线
-      titleFont.drawString(title(n), textX * unit, (y + 30.0F) * unit - titleFont.getHeight() / 2.0F, titleColor);
+      titleFont.drawString(title(n), textX * unit, middleY(titleFont, (y + 30.0F) * unit), titleColor);
       float lineY = y + 46.0F;
       for (String line : wrap(body, message(n), TEXT_W * unit)) {
-         body.drawString(line, textX * unit, lineY * unit - body.getHeight() / 2.0F, messageColor);
+         body.drawString(line, textX * unit, middleY(body, lineY * unit), messageColor);
          lineY += LINE;
       }
 
