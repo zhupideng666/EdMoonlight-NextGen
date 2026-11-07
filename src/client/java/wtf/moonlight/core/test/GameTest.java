@@ -120,6 +120,7 @@ public final class GameTest {
                 case "gapple" -> this.gappleTest(mc);
                 case "fix" -> this.fixTest(mc);
                 case "stuckmod" -> this.stuckModTest(mc);
+                case "usermods" -> this.userModsTest(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
                 case "notifbig" -> {
@@ -518,6 +519,113 @@ public final class GameTest {
         this.steps.add(new Step("rh-gone", 40, () -> {
         }, () -> false));
         this.steps.add(new Step("rh-goneshot", 1, () -> this.shot(mc, "realhand-gone"), () -> true));
+    }
+
+    // ---- the user's config (configs/usercfg.json): NoSlowdown, KillAura AutoBlock, AutoGapple, ChestStealer Silent Chest View
+    private void only(String... keep) {
+        java.util.Set<String> k = new java.util.HashSet<>(java.util.Arrays.asList(keep));
+        for (Module m : Client.INSTANCE.getModuleManager().getModules()) {
+            if (m.isEnabled() && !k.contains(m.getName()) && m.getCategory() != wtf.moonlight.module.Categor.Display
+                && m.getCategory() != wtf.moonlight.module.Categor.Visual && !m.getName().equals("ClickGUI")) {
+                m.setEnabled(false);
+            }
+        }
+        for (String n : keep) {
+            this.enable(n, true);
+        }
+    }
+
+    private void userModsTest(Minecraft mc) {
+        double[] start = new double[3];
+        wtf.moonlight.module.impl.combat.KillAura[] ka = new wtf.moonlight.module.impl.combat.KillAura[1];
+        this.steps.add(new Step("um-setup", 40, () -> {
+            Client.INSTANCE.getConfigManager().loadConfig(new wtf.moonlight.config.impl.ModuleConfig("usercfg"));
+            this.only();
+            this.arena(mc);
+            cmd("clear");
+            cmd("gamemode survival");
+            cmd("effect clear @s");
+            cmd("kill @e[type=!player]");
+            cmd("tp @s 0.5 201 0.5 0 0");
+            cmd("item replace entity @s hotbar.0 with minecraft:diamond_sword");
+            cmd("item replace entity @s hotbar.1 with minecraft:bread 16");
+            cmd("item replace entity @s hotbar.2 with minecraft:golden_apple 16");
+            cmd("effect give @s minecraft:hunger 3 255 true");
+        }, () -> false));
+        // NoSlowdown: walk while eating, off then on
+        for (boolean on : new boolean[]{false, true}) {
+            String tag = on ? "on" : "off";
+            this.steps.add(new Step("ns-" + tag + "-prep", 20, () -> {
+                this.only(on ? new String[]{"NoSlowdown"} : new String[0]);
+                cmd("tp @s 0.5 201 0.5 0 0");
+                mc.player.getInventory().setSelectedSlot(1);
+            }, () -> false));
+            this.steps.add(new Step("ns-" + tag + "-go", 8, () -> {
+                wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUse), true);
+                wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUp), true);
+            }, () -> {
+                start[0] = mc.player.getZ();
+                return false;
+            }));
+            this.steps.add(new Step("ns-" + tag + "-walk", 20, () -> {
+            }, () -> false));
+            this.steps.add(new Step("ns-" + tag + "-end", 1, () -> {
+                log("noslow " + tag + " mode=" + Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.movement.NoSlowdown.class).mode.getValue()
+                    + " using=" + mc.player.isUsingItem() + " speed=" + String.format("%.4f", (mc.player.getZ() - start[0]) / 20.0) + "/tick");
+                wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUse), false);
+                wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUp), false);
+            }, () -> true));
+        }
+        // KillAura AutoBlock against a still zombie
+        this.steps.add(new Step("ka-prep", 20, () -> {
+            this.only("KillAura");
+            ka[0] = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
+            mc.player.getInventory().setSelectedSlot(0);
+            cmd("tp @s 0.5 201 0.5 0 0");
+            cmd("summon minecraft:zombie 0.5 201 2.5 {NoAI:1b,Health:1000f,Attributes:[{Name:\"minecraft:max_health\",Base:1000}]}");
+        }, () -> false));
+        this.steps.add(new Step("ka-watch", 40, () -> {
+        }, () -> {
+            if (mc.player.tickCount % 4 == 0) {
+                net.minecraft.server.level.ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+                log("aura target=" + (ka[0].target != null) + " isBlocking=" + ka[0].isBlocking + " render=" + ka[0].renderBlocking
+                    + " autoBlock=" + ka[0].autoBlock.getValue() + " via=" + ka[0].via.get() + " shouldBlock=" + (ka[0].target != null && ka[0].shouldBlock())
+                    + " serverUsing=" + (sp != null && sp.isUsingItem()) + " clientUsing=" + mc.player.isUsingItem());
+            }
+            return false;
+        }));
+        this.steps.add(new Step("ka-shot", 1, () -> this.shot(mc, "user-aura-block"), () -> true));
+        // AutoGapple with the user's settings
+        this.steps.add(new Step("ag-prep", 20, () -> {
+            cmd("kill @e[type=zombie]");
+            this.only("AutoGapple");
+            cmd("tp @s 0.5 201 0.5 0 0");
+            mc.player.getInventory().setSelectedSlot(0);
+            cmd("damage @s 12 minecraft:generic");
+        }, () -> false));
+        this.steps.add(new Step("ag-watch", 100, () -> {
+        }, () -> {
+            if (mc.player.tickCount % 10 == 0) {
+                log("gapple hp=" + mc.player.getHealth() + " absorb=" + mc.player.getAbsorptionAmount() + " apples=" + mc.player.getInventory().getItem(2).getCount());
+            }
+            return false;
+        }));
+        // ChestStealer Silent Chest View, slowed down so the view is on screen
+        this.steps.add(new Step("cs-prep", 20, () -> {
+            this.only("ChestStealer");
+            cmd("setblock 2 201 0 minecraft:chest");
+            for (int i = 0; i < 10; i++) cmd("item replace block 2 201 0 container." + i + " with minecraft:diamond 3");
+            cmd("tp @s 0.5 201 0.5 -90 30");
+            for (wtf.moonlight.module.values.Value v : Client.INSTANCE.getModuleManager().getModule("ChestStealer").getValues()) {
+                if (v.getName().equals("Delay") && v instanceof wtf.moonlight.module.values.impl.SliderValue sv) sv.setValue(200.0F);
+            }
+        }, () -> false));
+        this.steps.add(new Step("cs-open", 6, () -> mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+            new net.minecraft.world.phys.BlockHitResult(new net.minecraft.world.phys.Vec3(2.0, 201.5, 0.5), net.minecraft.core.Direction.WEST, new net.minecraft.core.BlockPos(2, 201, 0), false)), () -> false));
+        this.steps.add(new Step("cs-shot", 1, () -> {
+            log("chestview screen=" + (mc.gui.screen() == null ? "-" : mc.gui.screen().getClass().getSimpleName()));
+            this.shot(mc, "user-chest-view");
+        }, () -> true));
     }
 
     // ---- Stuck module: a setback (S08) turns it off and the player is free again

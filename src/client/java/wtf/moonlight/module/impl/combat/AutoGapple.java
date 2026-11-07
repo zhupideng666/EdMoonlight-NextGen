@@ -91,6 +91,18 @@ public class AutoGapple extends Module {
    private static final float CRIT_FREEZE_URGENT_HP = 8.0F;
    private int critWaitTicks = 0;
    private int lastCritWait = -1;
+   /**
+    * Aim Freeze（Always Attack）：整口苹果服务端转头冻结在开吃前最后一个写出的 C03，转头没对准目标时 Grim 会取消这口期间的刀。
+    * 开新一口前目标在攻击距离内、服务端转头的射线没打中目标中间部分就最多等 N tick（等的时候没冻结，KillAura 照常转头），
+    * 对准了再开吃；血量低于 CRIT_FREEZE_URGENT_HP 不等。
+    */
+   private final BoolValue aimFreeze = new BoolValue("Aim Freeze", true, this, this.alwaysAttack::get);
+   private final SliderValue aimFreezeWait = new SliderValue("Aim Freeze Max Wait", 4.0F, 1.0F, 10.0F, 1.0F, this,
+      () -> this.alwaysAttack.get() && this.aimFreeze.get());
+   /** 对准要打中目标碰撞箱往里缩这么多的部分，给吃的过程中目标移动留余量。 */
+   private static final double AIM_FREEZE_MARGIN = 0.15;
+   private int aimWaitTicks = 0;
+   private int lastAimWait = -1;
    /** 搭路中不开始（并中止）卡包吃苹果：卡包会把 Scaffold 的放置包扣到吃完才发，期间脚下没方块 → 掉落；
     * 爆发释放时服务器手持金苹果，扣住的放置包也会失败。 */
    private final BoolValue pauseOnScaffold = new BoolValue("Pause While Bridging", true, this);
@@ -115,6 +127,12 @@ public class AutoGapple extends Module {
    private long eatStartTime = 0L;
    private float lastYaw;
    private float lastPitch;
+   /**
+    * 26.2：1.8 客户端每 tick 都发 C03（站着不动也发一个空的），这一口苹果正是靠攒满 32 个 C03（= 服务端 32 tick）一次放出吃完的。
+    * 1.17+/26.2 客户端站着不动约 20 tick 才发一个移动包，攒不起来（进度一直 0）。吃的期间这一 tick 没有移动包进缓存时，
+    * 补一个空的 C03 进缓存，和 1.8 客户端发出的包一致（经 Via 翻译后服务端收到的也一样）。
+    */
+   private boolean movedThisTick;
    private final ProgressBarRenderer progressBar = new ProgressBarRenderer(30);
 
    public void onDisable() {
@@ -235,12 +253,30 @@ public class AutoGapple extends Module {
       return true;
    }
 
+   /**
+    * Grim Reach 的目标碰撞箱：插值范围内所有可能位置的并集（这里用上一 tick 到当前位置近似）+ threshold 0.0005，
+    * 1.8 客户端 +0.1，1.9+ 客户端 + movement threshold（1.18.2 以下 0.03，否则 0.0002）。
+    */
    private AABB grimTargetBox(Entity target) {
-      double expand = ProtocolUtil.isOlderThanOrEqual1_8() ? 0.1 : 0.0;
-      return target.getBoundingBox().inflate(expand, expand, expand);
+      ProtocolUtil.Version version = ProtocolUtil.targetVersion();
+      AABB box = target.getBoundingBox();
+      AABB prev = box.move(target.xOld - target.getX(), target.yOld - target.getY(), target.zOld - target.getZ());
+      box = box.minmax(prev);
+      double expand = 0.0005 + (version.olderThanOrEqualTo(ProtocolUtil.Version.v1_8) ? 0.1 : (version.olderThan(ProtocolUtil.Version.v1_18_2) ? 0.03 : 0.0002));
+      return box.inflate(expand, expand, expand);
    }
 
-   private static final double[] EYE_HEIGHTS = new double[]{1.62F, 1.62F - 0.08F};
+   /** Grim GrimPlayer.getPossibleEyeHeights */
+   private static double[] grimEyeHeights() {
+      ProtocolUtil.Version version = ProtocolUtil.targetVersion();
+      if (version.newerThanOrEqualTo(ProtocolUtil.Version.v1_14)) {
+         return new double[]{0.4, 1.27, 1.62};
+      } else if (version.newerThanOrEqualTo(ProtocolUtil.Version.v1_9)) {
+         return new double[]{0.4, 1.54, 1.62};
+      } else {
+         return new double[]{1.62F - 0.08F, 1.62F};
+      }
+   }
 
    /** 按最后写出的位置 / 转头（GrimPlaceComponent 记录）复刻 Grim Reach：服务端眼睛沿转头 3 格内能不能打中目标碰撞箱。 */
    private boolean serverCanHit(Entity target) {
@@ -249,10 +285,13 @@ public class AutoGapple extends Module {
          return true;
       }
 
-      Vec3 feet = GrimPlaceComponent.claimedFeet();
-      AABB box = this.grimTargetBox(target);
+      return this.rayHits(rot, GrimPlaceComponent.claimedFeet(), this.grimTargetBox(target), grimEyeHeights());
+   }
+
+   /** 服务端眼睛（eyes 里的各个眼高）沿 rot 方向 3 格内能不能打中 box。 */
+   private boolean rayHits(float[] rot, Vec3 feet, AABB box, double[] eyes) {
       Vec3 look = mc.player.getLookCustom(rot[0], rot[1]);
-      for (double eye : EYE_HEIGHTS) {
+      for (double eye : eyes) {
          Vec3 eyePos = new Vec3(feet.x, feet.y + eye, feet.z);
          if (box.contains(eyePos)) {
             return true;
@@ -273,7 +312,7 @@ public class AutoGapple extends Module {
       Vec3 feet = GrimPlaceComponent.claimedFeet();
       AABB box = this.grimTargetBox(target);
       double min = Double.MAX_VALUE;
-      for (double eye : EYE_HEIGHTS) {
+      for (double eye : grimEyeHeights()) {
          double ex = feet.x;
          double ey = feet.y + eye;
          double ez = feet.z;
@@ -304,6 +343,11 @@ public class AutoGapple extends Module {
    @EventTarget
    public void onMotion(MotionEvent event) {
       if (event.isPost() && this.eating) {
+         if (!this.movedThisTick) {
+            this.movingPackets++;
+            this.packets.add(new ServerboundMovePlayerPacket.StatusOnly(mc.player.onGround(), mc.player.horizontalCollision));
+         }
+
          this.packets.add(new ServerboundChatPacket(
             "release", java.time.Instant.EPOCH, 0L, null,
             new net.minecraft.network.chat.LastSeenMessages.Update(0, new java.util.BitSet(20), net.minecraft.network.chat.LastSeenMessages.Update.IGNORE_CHECKSUM)
@@ -311,6 +355,7 @@ public class AutoGapple extends Module {
       }
 
       if (event.isPre()) {
+         this.movedThisTick = false;
          if (mc.player == null || !mc.player.isAlive()) {
             this.eating = false;
             this.packets.clear();
@@ -371,10 +416,11 @@ public class AutoGapple extends Module {
          }
          if (!wantEat) {
             this.critWaitTicks = 0;
+            this.aimWaitTicks = 0;
          }
 
          // 新一口的冻结点：没在吃 → 上一个写出的 C03；刚爆发完接着吃（eating && endCheck）→ 下面 endCheck 放出的队首 C03
-         if (this.slot != -1 && wantEat && (!this.eating || this.endCheck) && this.waitCritFreeze(hp, target)) {
+         if (this.slot != -1 && wantEat && (!this.eating || this.endCheck) && (this.waitCritFreeze(hp, target) || this.waitAimFreeze(hp, target))) {
             if (this.eating) {
                this.eating = false;
                this.release();
@@ -391,6 +437,8 @@ public class AutoGapple extends Module {
             if (!this.eating || this.endCheck) {
                this.lastCritWait = this.critWaitTicks;
                this.critWaitTicks = 0;
+               this.lastAimWait = this.aimWaitTicks;
+               this.aimWaitTicks = 0;
             }
 
             this.eating = true;
@@ -419,7 +467,8 @@ public class AutoGapple extends Module {
 
                if (this.debug.get()) {
                   DebugUtil.sendMessage("Ate gapple in " + (System.currentTimeMillis() - this.eatStartTime) + " ms"
-                     + (this.lastCritWait > 0 ? " (crit wait " + this.lastCritWait + "t)" : ""));
+                     + (this.lastCritWait > 0 ? " (crit wait " + this.lastCritWait + "t)" : "")
+                     + (this.lastAimWait > 0 ? " (aim wait " + this.lastAimWait + "t)" : ""));
                }
 
                this.eatStartTime = System.currentTimeMillis();
@@ -487,6 +536,58 @@ public class AutoGapple extends Module {
       return true;
    }
 
+   /**
+    * 开新一口前要不要再等一 tick 让服务端转头对准目标：冻结用的转头 / 位置（见 freezeAimHits）打不中目标中间部分就等，
+    * 直到对准、等满 Aim Freeze Max Wait、目标出了攻击距离或血量告急。
+    */
+   private boolean waitAimFreeze(float hp, LivingEntity target) {
+      if (!this.alwaysAttack.get()
+         || !this.aimFreeze.get()
+         || target == null
+         || hp < CRIT_FREEZE_URGENT_HP
+         || this.aimWaitTicks >= this.aimFreezeWait.getValue().intValue()
+         || this.serverReachDistance(target) > 3.0
+         || this.freezeAimHits(target)) {
+         return false;
+      }
+
+      this.aimWaitTicks++;
+      return true;
+   }
+
+   /** 这口苹果冻结的转头能打中目标中间部分吗：缓存里有待放的 C03 就用它的转头 / 位置（endCheck 只放到第一个 C01 为止），否则用上一个写出的。 */
+   private boolean freezeAimHits(Entity target) {
+      float[] rot = GrimPlaceComponent.lastSentRotation();
+      Vec3 feet = GrimPlaceComponent.claimedFeet();
+      if (this.eating) {
+         for (Packet<?> packet : this.packets) {
+            if (packet instanceof ServerboundChatPacket) {
+               break;
+            }
+
+            if (packet instanceof ServerboundMovePlayerPacket c03) {
+               if (c03.hasRot) {
+                  rot = new float[]{c03.yRot, c03.xRot};
+               }
+
+               if (c03.hasPos) {
+                  feet = new Vec3(c03.getX(feet.x), c03.getY(feet.y), c03.getZ(feet.z));
+               }
+
+               break;
+            }
+         }
+      }
+
+      if (rot == null) {
+         return true;
+      }
+
+      AABB box = target.getBoundingBox().deflate(AIM_FREEZE_MARGIN, AIM_FREEZE_MARGIN, AIM_FREEZE_MARGIN);
+      // 只用真实眼高：Grim 的 0.4 等备选眼高能蹭到腿，不代表转头对准了
+      return this.rayHits(rot, feet, box, new double[]{mc.player.getEyeHeight()});
+   }
+
    /** 这口苹果会冻结成暴击状态吗：缓存里有待放的 C03 就看它（endCheck 只放到第一个 C01 为止），否则看上一个写出的。 */
    private boolean freezeCrit() {
       if (this.eating) {
@@ -523,12 +624,6 @@ public class AutoGapple extends Module {
                return;
             }
 
-            // 服务器最后收到的朝向：空中卡包释放时第一个包用它。以前只在吃的期间记录，开吃后没转头就是开吃前很久的朝向
-            // （甚至是 0/0），服务器被转到那个方向再回拉 = 落地时"转视角 + 弹"。
-            if (!this.eating && packet instanceof ServerboundMovePlayerPacket c03 && c03.hasRot) {
-               this.lastYaw = c03.yRot;
-               this.lastPitch = c03.xRot;
-            }
 
             if (!(packet instanceof ServerboundSetCarriedItemPacket)
                && !(packet instanceof ServerboundContainerClickPacket && !queueNextClick)
@@ -537,6 +632,7 @@ public class AutoGapple extends Module {
                && this.eating) {
                if (packet instanceof ServerboundMovePlayerPacket c03) {
                   this.movingPackets++;
+                  this.movedThisTick = true;
                   // ArmorBreaker 的服务端 attr 模型按"产生时的手持"记：服务端处理这批缓存时，每个 C03 刷新的正是那时的手持
                   // （C0E 也按序进了缓存）；只在发出时记会一直停在吃苹果前的那把
                   // 只有换手 C0E 也进缓存时才按"产生时手持"记；Always Attack 开着时 C0E 直接发出，
