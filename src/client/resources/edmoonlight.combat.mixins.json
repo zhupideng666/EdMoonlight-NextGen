@@ -3,7 +3,11 @@
 	"minVersion": "0.8",
 	"package": "wtf.moonlight.mixin.combat",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"BlockCollisionsMixin",
+		"DeltaTrackerTimerMixin",
+		"MinecraftPickMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

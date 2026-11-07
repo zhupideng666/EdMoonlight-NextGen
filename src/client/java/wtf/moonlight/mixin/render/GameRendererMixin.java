@@ -1,0 +1,37 @@
+package wtf.moonlight.mixin.render;
+
+import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import wtf.moonlight.events.render.Render3DEvent;
+import wtf.moonlight.hook.Hooks;
+import wtf.moonlight.util.render.ScaledResolution;
+
+/**
+ * Render3DEvent after the level was drawn and before the hand (1.8 EntityRenderer.renderWorldPass "hand" section):
+ * the world depth buffer is still there, so ESP drawn with depth test hides behind blocks.
+ */
+@Mixin(GameRenderer.class)
+public abstract class GameRendererMixin {
+    @Shadow @Final private Minecraft minecraft;
+    @Shadow @Final private Camera mainCamera;
+
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lorg/joml/Matrix4fc;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V", shift = At.Shift.AFTER))
+    private void ed$render3D(DeltaTracker deltaTracker, CallbackInfo ci, @Local Matrix4f projectionMatrix, @Local Matrix4fc modelViewMatrix) {
+        PoseStack poseStack = new PoseStack();
+        poseStack.mulPose(new Matrix4f(modelViewMatrix));
+        Hooks.call(new Render3DEvent(poseStack, new Matrix4f(projectionMatrix), this.mainCamera,
+            deltaTracker.getGameTimeDeltaPartialTick(false), new ScaledResolution(this.minecraft)));
+    }
+}

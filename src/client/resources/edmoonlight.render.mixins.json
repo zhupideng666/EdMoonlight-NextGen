@@ -4,8 +4,10 @@
 	"package": "wtf.moonlight.mixin.render",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"GameRendererMixin",
 		"GuiRenderStateMixin",
-		"GuiRendererMixin"
+		"GuiRendererMixin",
+		"HudMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
