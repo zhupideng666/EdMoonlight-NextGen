@@ -1,0 +1,113 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/snow_sprite_cube/snow_sprite_cube.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/snow_sprite_cube/snow_sprite_cube.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/snow_sprite_cube/snow_sprite_cube.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 5)",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main_flying_90",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying_90",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.distance_from_surface>=1 && q.local_z_velocity>0.5",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying && q.ground_speed > 2",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "running",
+            "plays_when": "q.is_running",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "walking",
+            "plays_when": "q.local_z_velocity >= 0.5",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "1",
+            "transition_easing": "easeInOutQuart"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4.5, 1)"
+          }
+        ]
+      },
+      {
+        "name": "love_that",
+        "states": [
+          {
+            "anim": "love_that",
+            "plays_when": "lunar.interval(15, 3)"
+          }
+        ]
+      },
+      {
+        "name": "spin",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "empty",
+            "plays_when": "(c.afk_timer >= 5)"
+          },
+          {
+            "anim": "empty",
+            "plays_when": "!q.is_elytra_flying && !q.is_flying && !q.is_swimming"
+          },
+          {
+            "anim": "spin",
+            "plays_when": "lunar.interval(10, 2)"
+          }
+        ]
+      }
+    ]
+  }
+}

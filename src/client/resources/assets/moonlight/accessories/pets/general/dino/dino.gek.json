@@ -1,0 +1,53 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/dino/dino.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/dino/dino.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/dino/dino.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "swim",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "walk",
+            "plays_when": "q.is_moving",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          }
+        ]
+      }
+    ]
+  },
+  "transformations": [
+    {
+      "transformType": "translate",
+      "values": {
+        "gui": {
+          "x": -0.25,
+          "y": 0.1,
+          "z": 0.0
+        }
+      }
+    }
+  ]
+}

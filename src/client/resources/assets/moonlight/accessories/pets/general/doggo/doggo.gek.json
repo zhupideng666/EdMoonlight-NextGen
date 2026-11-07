@@ -1,0 +1,28 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/doggo/doggo.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/doggo/doggo.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/doggo/doggo.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!(q.is_in_water && q.distance_from_surface > 1)",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "in_water",
+            "plays_when": "(q.is_in_water && q.distance_from_surface > 1)",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

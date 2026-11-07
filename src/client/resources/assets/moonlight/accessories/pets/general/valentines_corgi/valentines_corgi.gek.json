@@ -1,0 +1,89 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/valentines_corgi/valentines_corgi.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/valentines_corgi/valentines_corgi.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/valentines_corgi/valentines_corgi.anim.json",
+  "cosmetic_options": [
+    {
+      "id": "Hide Platform",
+      "type": "boolean",
+      "default": false,
+      "molang_query": "option.hide_platform"
+    }
+  ],
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "gui_controller",
+        "states": [
+          {
+            "anim": "gui",
+            "plays_when": "q.is_in_gui"
+          }
+        ]
+      },
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "2"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "(c.afk_timer <= 5) && q.is_flying",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "water",
+            "plays_when": "q.is_in_water && !q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 10) && !q.is_in_gui && !q.is_in_preview_model",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "16"
+          },
+          {
+            "anim": "main",
+            "plays_when": "(!c.in_special_env && !q.is_elytra_flying && !(c.afk_timer >= 5)) || q.is_in_gui || q.is_in_preview_model ",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "10"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "10"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4.5, 1)"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -65,6 +65,10 @@ public final class Keyboard {
     }
 
     public static boolean isKeyDown(int key) {
+        if (key < 0 && key >= -100) {
+            // 1.8 mouse button code (button - 100), see Keys.code
+            return GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), key + 100) == GLFW.GLFW_PRESS;
+        }
         return key != GLFW.GLFW_KEY_UNKNOWN && InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), key);
     }
 

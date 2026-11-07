@@ -1,0 +1,129 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/water_droplet/water_droplet.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/water_droplet/water_droplet.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/water_droplet/water_droplet.anim.json",
+  "cosmetic_options": [
+    {
+      "id": "Hide Platform",
+      "type": "boolean",
+      "default": false,
+      "molang_query": "option.hide_platform"
+    }
+  ],
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer > 10) && !q.is_in_gui",
+            "transition_ticks": "10",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "moving_90",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "moving_90",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "moving",
+            "plays_when": "q.distance_from_surface>1 && q.local_z_velocity>0.5",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "idle",
+            "plays_when": "q.distance_from_surface>1",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "moving",
+            "plays_when": "q.is_flying && q.local_z_velocity > 11",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "moving",
+            "plays_when": "q.is_flying && q.ground_speed > 2",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "idle",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "moving",
+            "plays_when": "q.is_running",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "moving",
+            "plays_when": "q.local_z_velocity >= 0.5",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "idle",
+            "plays_when": "1",
+            "transition_easing": "easeOutBack"
+          }
+        ]
+      },
+      {
+        "name": "gui_controller",
+        "states": [
+          {
+            "anim": "gui",
+            "plays_when": "q.is_in_gui"
+          }
+        ]
+      },
+      {
+        "name": "water_effect",
+        "states": [
+          {
+            "anim": "water_effect",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4.5, 1)"
+          }
+        ]
+      },
+      {
+        "name": "is_in_water",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "in_water",
+            "plays_when": "q.distance_from_surface>=0.5 || q.is_swimming",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "out_of_water",
+            "plays_when": "1",
+            "transition_easing": "easeOutBack"
+          }
+        ]
+      }
+    ]
+  }
+}

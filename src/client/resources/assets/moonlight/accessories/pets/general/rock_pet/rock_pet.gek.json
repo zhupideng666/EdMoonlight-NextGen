@@ -1,0 +1,65 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/rock_pet/rock_pet.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/rock_pet/rock_pet.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/rock_pet/rock_pet.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "underwater",
+            "plays_when": "q.is_in_water",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeOutQuad"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1)",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4.5, 1)",
+            "transition_easing": "easeOutQuad"
+          }
+        ]
+      },
+      {
+        "name": "jukebox_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "jukebox",
+            "plays_when": "1",
+            "transition_easing": "easeOutQuad"
+          }
+        ]
+      }
+    ]
+  }
+}

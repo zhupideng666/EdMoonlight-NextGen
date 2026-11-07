@@ -20,6 +20,7 @@ loom {
 			if (project.hasProperty('audit')) vmArg '-Dedmoonlight.mixinAudit=true'
 			// ./gradlew runClient -Pgametest=killaura,scaffold,gui : in-game smoke test, results in run/edtest
 			if (project.hasProperty('gametest')) vmArg "-Dedmoonlight.gametest=${project.property('gametest')}"
+			if (project.hasProperty('debugUse')) vmArg '-Dedmoonlight.debugUse=true'
 		}
 	}
 	accessWidenerPath = file("src/client/resources/edmoonlight.classtweaker")

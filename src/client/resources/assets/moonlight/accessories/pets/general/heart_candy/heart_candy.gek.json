@@ -1,0 +1,72 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/heart_candy/heart_candy.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/heart_candy/heart_candy.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/heart_candy/heart_candy.anim.json",
+  "cosmetic_options": [
+    {
+      "id": "Hide Platform",
+      "type": "boolean",
+      "default": false,
+      "molang_query": "option.hide_platform"
+    }
+  ],
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "transform",
+        "states": [
+          {
+            "anim": "transform",
+            "plays_when": "lunar.interval(5, 5)",
+            "transition_ticks": "10",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer > 10) && !q.is_in_gui",
+            "transition_ticks": "10",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "moving_90",
+            "plays_when": "q.is_elytra_flying || q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "moving",
+            "plays_when": "q.is_moving",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "idle",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "idle",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "gui_controller",
+        "states": [
+          {
+            "anim": "gui",
+            "plays_when": "q.is_in_gui"
+          }
+        ]
+      }
+    ]
+  }
+}

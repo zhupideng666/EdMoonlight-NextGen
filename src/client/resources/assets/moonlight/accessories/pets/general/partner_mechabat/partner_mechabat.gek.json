@@ -1,0 +1,54 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/partner_mechabat/partner_mechabat.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/partner_mechabat/partner_mechabat.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/partner_mechabat/partner_mechabat.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "16",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "16"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "16"
+          },
+          {
+            "anim": "underwater",
+            "plays_when": "q.is_in_water && !q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "16"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1) && !(c.afk_timer > 10) &&!q.is_elytra_flying"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4.5, 1) && !(c.afk_timer > 10) &&!q.is_elytra_flying"
+          }
+        ]
+      }
+    ]
+  }
+}

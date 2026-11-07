@@ -1,0 +1,43 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/capybara/capybara.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/capybara/capybara.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/capybara/capybara.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!(c.afk_timer >= 60) && !q.is_swimming && !q.is_flying && !c.highspeed && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "sleeping",
+            "plays_when": "(c.afk_timer >= 60)",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "highspeed",
+            "plays_when": "!q.is_swimming && !q.is_flying && (c.highspeed || q.is_elytra_flying)",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming && !q.is_flying && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

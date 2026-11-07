@@ -1,0 +1,44 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/pop_pet/pop_pet.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/pop_pet/pop_pet.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/pop_pet/pop_pet.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "16",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4.5, 1)"
+          }
+        ]
+      },
+      {
+        "name": "special",
+        "states": [
+          {
+            "anim": "special",
+            "plays_when": "(c.afk_timer >= 10) && !q.is_in_gui && !q.is_in_preview_model && lunar.interval(8, 4)"
+          }
+        ]
+      }
+    ]
+  }
+}

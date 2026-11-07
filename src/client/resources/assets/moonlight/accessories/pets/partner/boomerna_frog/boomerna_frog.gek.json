@@ -1,0 +1,33 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/partner/boomerna_frog/boomerna_frog.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/partner/boomerna_frog/boomerna_frog.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/partner/boomerna_frog/boomerna_frog.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!q.is_elytra_flying && !q.is_swimming && !q.is_in_water && !q.is_flying",
+            "transition_easing": "easeOutSine"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeOutSine"
+          },
+          {
+            "anim": "water",
+            "plays_when": "q.is_in_water && !q.is_flying",
+            "transition_easing": "easeOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

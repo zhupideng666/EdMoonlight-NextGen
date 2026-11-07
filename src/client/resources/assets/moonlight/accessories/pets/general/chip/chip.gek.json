@@ -1,0 +1,39 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/chip/chip.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/chip/chip.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/chip/chip.anim.json",
+  "animated_texture": true,
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "16",
+        "states": [
+          {
+            "anim": "swim",
+            "plays_when": "q.is_swimming"
+          },
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 10) && !q.is_in_gui && !q.is_in_preview_model"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying"
+          },
+          {
+            "anim": "rain",
+            "plays_when": "q.is_raining"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/penguin_queen/penguin_queen.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/penguin_queen/penguin_queen.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/penguin_queen/penguin_queen.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "16",
+        "states": [
+          {
+            "anim": "special",
+            "plays_when": "(c.afk_timer >= 10) && !q.is_in_gui && !q.is_in_preview_model"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4.5, 1)"
+          }
+        ]
+      }
+    ]
+  }
+}

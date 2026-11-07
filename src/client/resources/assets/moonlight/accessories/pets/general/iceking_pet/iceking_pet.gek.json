@@ -1,0 +1,64 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/iceking_pet/iceking_pet.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/iceking_pet/iceking_pet.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/iceking_pet/iceking_pet.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying && (q.local_y_velocity >=2)  && !q.is_swimming",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "swim",
+            "plays_when": "q.is_swimming || (q.is_elytra_flying && q.is_in_water)",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "underwater",
+            "plays_when": "q.is_in_water",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "main",
+            "plays_when": "q.is_moving=0",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "walk",
+            "plays_when": "1",
+            "transition_easing": "easeOutQuad"
+          }
+        ]
+      },
+      {
+        "name": "flip_controller",
+        "states": [
+          {
+            "anim": "flip",
+            "plays_when": "lunar.interval(15, 3.2) && !q.is_in_water && !q.is_elytra_flying && (c.afk_timer < 10)",
+            "transition_easing": "easeOutQuad"
+          }
+        ]
+      },
+      {
+        "name": "afk_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 10) && !q.is_in_gui && !q.is_in_preview_model",
+            "transition_easing": "easeOutQuad"
+          }
+        ]
+      }
+    ]
+  }
+}

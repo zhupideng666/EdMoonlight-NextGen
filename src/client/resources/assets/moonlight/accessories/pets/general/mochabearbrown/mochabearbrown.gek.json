@@ -1,0 +1,23 @@
+{
+  "is_translucent": true,
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/mochabearbrown/mochabearbrown.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/mochabearbrown/mochabearbrown.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/mochabearbrown/mochabearbrown.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "16",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

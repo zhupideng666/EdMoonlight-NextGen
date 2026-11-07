@@ -1,0 +1,43 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/partner/xnestorio_golden_retriever/xnestorio_golden_retriever.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/partner/xnestorio_golden_retriever/xnestorio_golden_retriever.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/partner/xnestorio_golden_retriever/xnestorio_golden_retriever.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "idle",
+            "plays_when": "!q.is_flying && !q.is_elytra_flying && !q.is_swimming && !q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "in_water_surface",
+            "plays_when": "q.distance_from_surface<3 && q.is_in_water && !q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "in_water_deep",
+            "plays_when": "q.distance_from_surface>3 && q.is_in_water && !q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "is_swimming",
+            "plays_when": "q.is_swimming && q.is_in_water && !q.is_flying && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "q.is_flying && !q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

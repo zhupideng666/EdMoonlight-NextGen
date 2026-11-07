@@ -1,0 +1,106 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/water_golem/water_golem.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/water_golem/water_golem.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/water_golem/water_golem.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer > 5) && !q.is_in_gui",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_90",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_90",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_walking",
+            "plays_when": "q.distance_from_surface>=1 && q.local_z_velocity>0.5",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_running",
+            "plays_when": "q.is_flying && q.local_z_velocity > 11",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_walking",
+            "plays_when": "q.is_flying && q.ground_speed > 2",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_running",
+            "plays_when": "q.is_running",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_walking",
+            "plays_when": "q.local_z_velocity >= 0.5",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "1",
+            "transition_easing": "easeOutBack"
+          }
+        ]
+      },
+      {
+        "name": "gui_controller",
+        "states": [
+          {
+            "anim": "gui",
+            "plays_when": "q.is_in_gui"
+          }
+        ]
+      },
+      {
+        "name": "tail_animation",
+        "states": [
+          {
+            "anim": "tail_animation_moving_fast",
+            "plays_when": "q.local_z_velocity > 11"
+          },
+          {
+            "anim": "tail_animation_moving",
+            "plays_when": "q.local_z_velocity > 2",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "tail_animation",
+            "plays_when": "1",
+            "transition_easing": "easeOutBack"
+          }
+        ]
+      }
+    ]
+  }
+}

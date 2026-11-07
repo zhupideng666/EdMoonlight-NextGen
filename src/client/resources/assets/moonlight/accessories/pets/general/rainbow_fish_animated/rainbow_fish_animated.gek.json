@@ -1,0 +1,42 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/rainbow_fish_animated/rainbow_fish_animated.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/rainbow_fish_animated/rainbow_fish_animated.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/rainbow_fish_animated/rainbow_fish_animated.anim.json",
+  "animated_texture": true,
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "water",
+            "plays_when": "q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "10"
+          },
+          {
+            "anim": "main",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "10"
+          }
+        ]
+      }
+    ]
+  }
+}

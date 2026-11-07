@@ -1,0 +1,71 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/t_rex/t_rex.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/t_rex/t_rex.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/t_rex/t_rex.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "2"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "water",
+            "plays_when": "q.is_in_water && !q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 18) && !q.is_in_gui && !q.is_in_preview_model",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "16"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "walk",
+            "plays_when": "q.ground_speed!=0",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          }
+        ]
+      }
+    ]
+  },
+  "transformations": [
+    {
+      "transformType": "translate",
+      "values": {
+        "gui": {
+          "x": -0.275,
+          "y": -0.1,
+          "z": 0.0
+        }
+      }
+    }
+  ]
+}

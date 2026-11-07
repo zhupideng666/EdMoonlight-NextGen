@@ -1,0 +1,128 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/krampus/krampus.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/krampus/krampus.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/krampus/krampus.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "global_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "controller",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "extras_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "extras",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "creative_flight_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "creative_flight_idle",
+            "plays_when": "q.is_flying || q.is_in_water || q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "blank",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "swimming_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "swimming_idle",
+            "plays_when": "q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "blank",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "sit_down",
+            "plays_when": "v.sitting_state == 1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "sitting",
+            "plays_when": "v.sitting_state == 2",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "stand_up",
+            "plays_when": "v.sitting_state == 3",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "creative_flight_backwards",
+            "plays_when": "q.is_flying && c.lvs_z < -0.1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "creative_flight_forwards",
+            "plays_when": "q.is_flying && c.lvs_z > 0.1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming_moving",
+            "plays_when": "q.is_swimming && q.local_z_velocity > 0.1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "elytra_flying",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "blank",
+            "plays_when": "q.is_flying || q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "eye_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "eyes",
+            "plays_when": "1",
+            "transition_easing": "linear"
+          }
+        ]
+      }
+    ]
+  }
+}

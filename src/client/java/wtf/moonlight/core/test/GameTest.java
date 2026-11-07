@@ -39,6 +39,7 @@ public final class GameTest {
     private int waited;
     private UUID target;
     private double scaffoldStartX;
+    private final List<Module> startEnabled = new ArrayList<>();
 
     private record Step(String name, int maxTicks, Runnable action, BooleanSupplier done) {
     }
@@ -58,9 +59,18 @@ public final class GameTest {
         this.out.mkdirs();
         new File(this.out, "result.txt").delete();
         this.steps.add(new Step("wait-title", 2400, () -> {
-        }, () -> mc.gui.screen() instanceof TitleScreen || mc.gui.screen() != null && mc.gui.screen().getClass().getName().contains("moonlight")));
-        this.steps.add(new Step("join", 2400, () -> this.join(mc), () -> mc.player != null && mc.level != null && mc.gui.screen() == null));
+        }, () -> mc.gui.overlay() == null && mc.gui.screen() != null && Client.INSTANCE.getModuleManager() != null));
+        this.steps.add(new Step("join", 2400, () -> {
+            // the test window is usually not focused: vanilla would open the pause menu (no key bindings while a screen is open)
+            mc.options.pauseOnLostFocus = false;
+            this.join(mc);
+        }, () -> mc.player != null && mc.level != null && mc.gui.screen() == null));
         this.steps.add(new Step("setup", 60, () -> {
+            for (Module m : Client.INSTANCE.getModuleManager().getModules()) {
+                if (m.isEnabled()) {
+                    this.startEnabled.add(m);
+                }
+            }
             this.disableAll();
             cmd("gamerule doDaylightCycle false");
             cmd("gamerule doMobSpawning false");
@@ -142,9 +152,18 @@ public final class GameTest {
         this.steps.add(new Step("sc-enable", 5, () -> {
             mc.player.getInventory().setSelectedSlot(0);
             this.scaffoldStartX = mc.player.getX();
+            // Telly (the default) only places while jumping; the walk test uses Normal
+            this.setMode("Scaffold", "Mode", "Normal");
             this.enable("Scaffold", true);
         }, () -> false));
-        this.steps.add(new Step("sc-walk", 60, () -> mc.options.keyUp.setDown(true), () -> false));
+        this.steps.add(new Step("sc-walk", 60, () -> {
+            mc.options.keyUp.setDown(true);
+            log("scaffold walk: screen=" + (mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName())
+                + " overlay=" + mc.gui.overlay() + " rightClickDelay=" + mc.rightClickDelay);
+            int code = wtf.moonlight.util.input.Keys.code(mc.options.keyUse);
+            wtf.moonlight.util.input.Keys.click(code);
+            log("keyUse key=" + mc.options.keyUse.key + " code=" + code + " click registered=" + mc.options.keyUse.consumeClick());
+        }, () -> false));
         this.steps.add(new Step("sc-check", 1, () -> {
             mc.options.keyUp.setDown(false);
             int placed = 0;
@@ -166,6 +185,10 @@ public final class GameTest {
 
     private void gui(Minecraft mc) {
         this.steps.add(new Step("gui-hud", 40, () -> {
+            // default HUD as a fresh install shows it (the combat tests switched everything off)
+            for (Module m : this.startEnabled) {
+                m.setEnabled(true);
+            }
             this.arena(mc);
             cmd("tp @s 0.5 201 0.5 0 0");
         }, () -> false));
@@ -237,7 +260,8 @@ public final class GameTest {
 
     private void disableAll() {
         for (Module m : Client.INSTANCE.getModuleManager().getModules()) {
-            if (m.isEnabled() && !m.getName().equals("Interface")) {
+            // modules on by default stay on (SilentView Fix Aim feeds the silent rotation to the crosshair, like a fresh install)
+            if (m.isEnabled() && !this.startEnabled.contains(m)) {
                 m.setEnabled(false);
             }
         }
@@ -250,6 +274,18 @@ public final class GameTest {
             return;
         }
         m.setEnabled(on);
+    }
+
+    private void setMode(String module, String value, String mode) {
+        Module m = Client.INSTANCE.getModuleManager().getModule(module);
+        if (m == null) {
+            return;
+        }
+        for (var v : m.getValues()) {
+            if (v.getName().equals(value) && v instanceof wtf.moonlight.module.values.impl.ListValue list) {
+                list.setValue(mode);
+            }
+        }
     }
 
     private void shot(Minecraft mc, String name) {

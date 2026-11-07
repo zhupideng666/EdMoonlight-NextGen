@@ -1,0 +1,27 @@
+{
+  "jello/activate": {
+    "sounds": [
+      "moonlight:sound/jello/activate"
+    ]
+  },
+  "jello/deactivate": {
+    "sounds": [
+      "moonlight:sound/jello/deactivate"
+    ]
+  },
+  "augustus/enable": {
+    "sounds": [
+      "moonlight:sound/augustus/enable"
+    ]
+  },
+  "augustus/disable": {
+    "sounds": [
+      "moonlight:sound/augustus/disable"
+    ]
+  },
+  "xylitol/kill": {
+    "sounds": [
+      "moonlight:sound/xylitol/kill"
+    ]
+  }
+}

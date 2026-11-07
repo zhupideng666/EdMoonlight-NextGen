@@ -1,0 +1,53 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/koala/koala.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/koala/koala.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/koala/koala.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "idle",
+            "plays_when": "!c.in_special_env && c.ground_speed_smoothed <1 && !q.is_crouching",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "crouch",
+            "plays_when": "q.is_crouching && !q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "walk",
+            "plays_when": "!c.in_special_env && c.ground_speed_smoothed >=1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "in_water_surface",
+            "plays_when": "!q.is_flying && q.distance_from_surface <= 3 && !q.is_swimming && q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "in_water_deep",
+            "plays_when": "!q.is_flying && q.distance_from_surface > 3 && !q.is_swimming && q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_in_water && q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

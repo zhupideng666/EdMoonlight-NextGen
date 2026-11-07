@@ -1,0 +1,48 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/crab/crab.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/crab/crab.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/crab/crab.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!(c.timer1 > 0) && !q.is_flying && !q.is_swimming && q.distance_from_surface < 0.5 && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "water_surface",
+            "plays_when": "!(c.timer1 > 0) && q.distance_from_surface > 0.5 && q.distance_from_surface <= 3 && q.is_in_water && !q.surface_blocked && !q.is_swimming && !q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "fly",
+            "plays_when": "!(c.timer1 > 0) && q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swim",
+            "plays_when": "!(c.timer1 > 0) && (q.is_swimming || q.distance_from_surface > 3)",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "!(c.timer1 > 0) && q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "dance",
+            "plays_when": "c.timer1 > 0",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

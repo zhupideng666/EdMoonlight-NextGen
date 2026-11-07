@@ -1,0 +1,28 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/butterfly/butterfly.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/butterfly/butterfly.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/butterfly/butterfly.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!(c.afk_timer >= 5)",
+            "transition_easing": "easeOutSine"
+          },
+          {
+            "anim": "flavor",
+            "plays_when": "c.afk_timer >= 5",
+            "transition_easing": "easeOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -262,7 +262,8 @@ public final class ModuleManager {
             Set<Module> categoryModules = this.categories.get(category);
             categoryModules.add(module);
             this.categories.put(category, categoryModules);
-         } catch (Exception var9) {
+         } catch (Exception | LinkageError var9) {
+            // one broken module must not stop the client (a static initialiser failing is a LinkageError)
             Client.LOGGER.error("Failed to instantiate module: {}", moduleClass.getSimpleName(), var9);
          }
       }

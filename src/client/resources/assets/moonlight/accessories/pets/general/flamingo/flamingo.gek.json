@@ -1,0 +1,70 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/flamingo/flamingo.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/flamingo/flamingo.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/flamingo/flamingo.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "creative_flight",
+            "plays_when": "q.is_flying && !q.is_swimming && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "!q.is_flying && !q.is_swimming && q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "water_surface",
+            "plays_when": "!q.is_flying && (c.distance_from_surface_smoothed > 1) && !(c.distance_from_surface_smoothed > 2) && !q.is_swimming && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "water_deep",
+            "plays_when": "!q.is_flying && (c.distance_from_surface_smoothed > 1) && (c.distance_from_surface_smoothed > 2) && !q.is_swimming && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "!q.is_flying && q.is_swimming && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "!q.is_flying && !(c.distance_from_surface_smoothed > 1) && !(c.distance_from_surface_smoothed > 2) && !q.is_swimming && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "eyes_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "eyes",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "summer_wear_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "summer_wear",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

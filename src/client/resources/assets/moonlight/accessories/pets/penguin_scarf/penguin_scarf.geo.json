@@ -1,0 +1,164 @@
+{
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.penguin_pet",
+				"texture_width": 64,
+				"texture_height": 64,
+				"visible_bounds_width": 4,
+				"visible_bounds_height": 4.5,
+				"visible_bounds_offset": [0, 1.75, 0]
+			},
+			"bones": [
+				{
+					"name": "cosmetic",
+					"pivot": [0, 0, 0]
+				},
+				{
+					"name": "pet_root",
+					"parent": "cosmetic",
+					"pivot": [-7, 27, 0]
+				},
+				{
+					"name": "penguin",
+					"parent": "pet_root",
+					"pivot": [-7, 31, 0]
+				},
+				{
+					"name": "right_arm",
+					"parent": "penguin",
+					"pivot": [-10.1, 31.5, 0],
+					"rotation": [0, 0, 27.5],
+					"cubes": [
+						{"origin": [-10.7, 27.8, -2], "size": [2, 4, 4], "inflate": -0.2, "uv": [27, 31]}
+					]
+				},
+				{
+					"name": "left_arm",
+					"parent": "penguin",
+					"pivot": [-3.9, 31.5, 0],
+					"rotation": [0, 0, -27.5],
+					"cubes": [
+						{"origin": [-5.3, 27.8, -2], "size": [2, 4, 4], "inflate": -0.2, "uv": [27, 31], "mirror": true}
+					]
+				},
+				{
+					"name": "left_leg",
+					"parent": "penguin",
+					"pivot": [-5.5, 27.5, 1],
+					"rotation": [0, -12.5, 0],
+					"cubes": [
+						{"origin": [-7, 27, -2], "size": [3, 1, 4], "uv": [33, 13]}
+					]
+				},
+				{
+					"name": "right_leg",
+					"parent": "penguin",
+					"pivot": [-8.5, 27.5, 1],
+					"rotation": [0, 12.5, 0],
+					"cubes": [
+						{"origin": [-10, 27, -2], "size": [3, 1, 4], "uv": [33, 13], "mirror": true}
+					]
+				},
+				{
+					"name": "body",
+					"parent": "penguin",
+					"pivot": [-7, 32, 0],
+					"cubes": [
+						{"origin": [-10.5, 28, -3], "size": [7, 8, 6], "uv": [0, 22]}
+					]
+				},
+				{
+					"name": "eyes",
+					"parent": "body",
+					"pivot": [-8, 34.5, -3.1]
+				},
+				{
+					"name": "right_eye",
+					"parent": "eyes",
+					"pivot": [-8, 34.5, -3.1],
+					"cubes": [
+						{"origin": [-8.5, 34, -3.1], "size": [1, 1, 0], "uv": [0, 0]}
+					]
+				},
+				{
+					"name": "left_eye",
+					"parent": "eyes",
+					"pivot": [-6, 34.5, -3.1],
+					"cubes": [
+						{"origin": [-6.5, 34, -3.1], "size": [1, 1, 0], "uv": [0, 0], "mirror": true}
+					]
+				},
+				{
+					"name": "nose",
+					"parent": "body",
+					"pivot": [-7, 33, -3],
+					"cubes": [
+						{"origin": [-8.5, 32, -5], "size": [3, 2, 2], "uv": [0, 37]}
+					]
+				},
+				{
+					"name": "scarf",
+					"parent": "penguin",
+					"pivot": [-7, 31.4, 0],
+					"cubes": [
+						{"origin": [-11, 30.4, -4], "size": [8, 2, 8], "uv": [0, 0]}
+					]
+				},
+				{
+					"name": "scarf_2",
+					"parent": "scarf",
+					"pivot": [-4.5, 31.9, -3.1],
+					"rotation": [12.5, -12.5, 0],
+					"cubes": [
+						{"origin": [-5, 29.7, -5.5], "size": [1, 3, 3], "uv": [11, 37]}
+					]
+				},
+				{
+					"name": "scarf_4",
+					"parent": "scarf_2",
+					"pivot": [-4.5, 31.2, -5.5],
+					"cubes": [
+						{"origin": [-4.5, 29.7, -6.5], "size": [0, 3, 1], "uv": [20, 37]}
+					]
+				},
+				{
+					"name": "scarf_3",
+					"parent": "scarf",
+					"pivot": [-3.6, 31.9, -2.6],
+					"rotation": [12.5, -75, 0],
+					"cubes": [
+						{"origin": [-4.1, 29.7, -5], "size": [1, 3, 3], "uv": [11, 37]}
+					]
+				},
+				{
+					"name": "scarf_5",
+					"parent": "scarf_3",
+					"pivot": [-3.6, 31.2, -5],
+					"cubes": [
+						{"origin": [-3.6, 29.7, -6], "size": [0, 3, 1], "uv": [20, 37]}
+					]
+				},
+				{
+					"name": "hat",
+					"parent": "penguin",
+					"pivot": [-7, 36, 0],
+					"cubes": [
+						{"origin": [-11, 35, -4], "size": [8, 2, 8], "uv": [0, 11]},
+						{"origin": [-10, 37, -3], "size": [6, 2, 6], "uv": [27, 22]}
+					]
+				},
+				{
+					"name": "pompom",
+					"parent": "hat",
+					"pivot": [-7, 38.5, 3],
+					"rotation": [12.5, 0, 0],
+					"cubes": [
+						{"origin": [-8.5, 37, 1.5], "size": [3, 3, 3], "uv": [33, 0]}
+					]
+				}
+			]
+		}
+	]
+}

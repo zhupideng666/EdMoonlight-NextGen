@@ -1,0 +1,55 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/elf/elf.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/elf/elf.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/elf/elf.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "molang_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "molang_controller",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "elytra_flight",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "eye_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "eyes",
+            "plays_when": "1",
+            "transition_easing": "linear"
+          }
+        ]
+      }
+    ]
+  }
+}

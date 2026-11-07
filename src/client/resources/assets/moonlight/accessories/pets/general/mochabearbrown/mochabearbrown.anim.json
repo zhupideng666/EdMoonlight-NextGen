@@ -1,0 +1,73 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"main": {
+			"loop": true,
+			"bones": {
+				"root": {
+					"scale": {
+						"vector": [
+							"1 - math.clamp((c.local_y_velocity_smoothed/44),-0.45,0.2)",
+							"1 + math.clamp((c.local_y_velocity_smoothed/44),-0.2,0.45)",
+							"1 - math.clamp((c.local_y_velocity_smoothed/44),-0.45,0.2)"
+						]
+					}
+				},
+				"center_of_gravity": {
+					"rotation": {
+						"vector": [
+							"math.clamp(c.local_z_velocity_smoothed*5,-15,15)+(25*q.is_crouching)-(90*math.clamp(q.is_swimming+q.is_elytra_flying,0,1))",
+							0,
+							"math.clamp(-c.local_x_velocity_smoothed*4,-30,30) -math.sin(215+query.life_time * 180)*5"
+						]
+					},
+					"position": {
+						"vector": ["math.cos(215+query.life_time * 180)*0.75", "-math.cos(215+query.life_time * 180*2)*0.75", 0]
+					}
+				},
+				"eyes": {
+					"position": {
+						"vector": ["math.cos(q.life_time*180)*0.1", "math.sin(q.life_time*180)*0.1", 0]
+					},
+					"scale": {
+						"vector": ["math.sin(q.life_time*180)*0.1+1", "math.sin(q.life_time*180)*0.1+1", "math.sin(q.life_time*180)*0.1+1"]
+					}
+				},
+				"rightLeg": {
+					"rotation": {
+						"vector": ["math.cos(q.life_time*180*v.speed)*10", 0, 0]
+					}
+				},
+				"leftLeg": {
+					"rotation": {
+						"vector": ["-math.cos(q.life_time*180*v.speed)*10", 0, 0]
+					}
+				},
+				"rightArm": {
+					"rotation": {
+						"vector": ["-math.sin(q.life_time*180*v.speed)*10", 0, "-math.cos(q.life_time*180*v.speed)*10"]
+					}
+				},
+				"head": {
+					"rotation": {
+						"vector": [
+							"math.clamp(-c.local_z_velocity_smoothed*4,-15,15) - (math.sin(q.life_time*180*2)*5)-(25*q.is_crouching)-(90*math.clamp(q.is_swimming+q.is_elytra_flying,0,1))",
+							0,
+							"-math.clamp(-c.local_x_velocity_smoothed*4,-30,30) +math.sin(215+query.life_time * 180)*5"
+						]
+					}
+				},
+				"leftArm": {
+					"rotation": {
+						"vector": ["math.sin(q.life_time*180*v.speed)*10", 0, "math.cos(q.life_time*180*v.speed)*10"]
+					}
+				},
+				"molang": {
+					"position": {
+						"vector": [0, "v.filler= 0; v.speed= 1;", 0]
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,106 @@
+{
+  "is_translucent": true,
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/air_golem/air_golem.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/air_golem/air_golem.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/air_golem/air_golem.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer > 5) && !q.is_in_gui",
+            "transition_ticks": "1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "gliding",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "q.distance_from_surface>=1 && q.local_z_velocity>0.5",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_1_5x",
+            "plays_when": "q.is_flying && q.ground_speed > 2",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_2x",
+            "plays_when": "q.is_running",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_1_5x",
+            "plays_when": "q.local_z_velocity >= 0.5",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "gui_controller",
+        "states": [
+          {
+            "anim": "gui",
+            "plays_when": "q.is_in_gui"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4.5, 1)"
+          }
+        ]
+      },
+      {
+        "name": "passive_1_controller",
+        "states": [
+          {
+            "anim": "passive_1",
+            "plays_when": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

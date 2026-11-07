@@ -1,0 +1,60 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/otter/otter.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/otter/otter.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/otter/otter.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "molang",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "molang",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "blink",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "underwater",
+            "plays_when": "(q.distance_from_surface < 2) && q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "bounce_ball",
+            "plays_when": "c.afk_timer > 5 && c.timer1 > 0 && !q.is_crouching",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

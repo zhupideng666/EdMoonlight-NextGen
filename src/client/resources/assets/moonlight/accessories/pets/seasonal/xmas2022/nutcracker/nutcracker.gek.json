@@ -1,0 +1,43 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/seasonal/xmas2022/nutcracker/nutcracker.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/seasonal/xmas2022/nutcracker/nutcracker.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/seasonal/xmas2022/nutcracker/nutcracker.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!q.is_swimming && !q.is_elytra_flying && !q.is_flying && !(c.ground_speed_smoothed > 0.5)",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "moving",
+            "plays_when": "!q.is_swimming && !q.is_elytra_flying && !q.is_flying && (c.ground_speed_smoothed > 0.5)",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming && !q.is_elytra_flying && !q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "creative_flight",
+            "plays_when": "!q.is_swimming && !q.is_elytra_flying && q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "elytra_flight",
+            "plays_when": "!q.is_swimming && q.is_elytra_flying && !q.is_flying",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/stegosaurus_pet/stegosaurus_pet.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/stegosaurus_pet/stegosaurus_pet.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/stegosaurus_pet/stegosaurus_pet.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "gui_controller",
+        "states": [
+          {
+            "anim": "gui",
+            "plays_when": "q.is_in_gui"
+          }
+        ]
+      },
+      {
+        "name": "physics_controller",
+        "states": [
+          {
+            "anim": "physics",
+            "plays_when": "!q.is_in_gui && !q.is_in_preview_model"
+          }
+        ]
+      },
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_underwater",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_fast",
+            "plays_when": "q.is_running",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "(c.afk_timer <= 10) && lunar.interval(6, 0.36)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "(c.afk_timer <= 10) && lunar.interval(4, 0.36)"
+          }
+        ]
+      }
+    ]
+  },
+  "transformations": [
+    {
+      "transformType": "translate",
+      "values": {
+        "gui": {
+          "x": -0.9,
+          "y": 0.22,
+          "z": 0.0
+        }
+      }
+    }
+  ]
+}

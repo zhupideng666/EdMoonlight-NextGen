@@ -1,0 +1,12 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/frog/frog.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/frog/frog.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/frog/frog.anim.json",
+  "state_machine": {
+    "name": "single",
+    "transition_tick_length": 10,
+    "anim": "main"
+  }
+}

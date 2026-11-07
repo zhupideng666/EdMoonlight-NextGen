@@ -1,0 +1,60 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"idle": {
+			"loop": true,
+			"animation_length": 3.6,
+			"bones": {
+				"neck": {
+					"rotation": {
+						"vector": ["math.cos(q.anim_time*200)*5", 0, "math.cos(90-q.anim_time*200)*5"]
+					}
+				},
+				"eyes": {
+					"scale": {
+						"0.56": {
+							"vector": [1, 1, 1]
+						},
+						"0.64": {
+							"vector": [1, 0, 1]
+						},
+						"0.72": {
+							"vector": [1, 1, 1]
+						}
+					}
+				},
+				"body": {
+					"rotation": {
+						"vector": [0, 0, "math.cos(q.anim_time*200)*5"]
+					}
+				},
+				"tail": {
+					"rotation": {
+						"vector": [0, "math.cos(q.anim_time*400)*5", 0]
+					}
+				},
+				"leg_l": {
+					"rotation": {
+						"vector": ["-5+math.cos(90-q.anim_time*400)*5", 0, 0]
+					}
+				},
+				"leg_l2": {
+					"rotation": {
+						"vector": ["-5-math.cos(90-q.anim_time*400)*5", 0, 0]
+					}
+				},
+				"wing_l": {
+					"rotation": {
+						"vector": [0, 0, "-17.5+math.cos(90-q.anim_time*200)*20"]
+					}
+				},
+				"wing_r": {
+					"rotation": {
+						"vector": [0, 0, "17.5-math.cos(90-q.anim_time*200)*20"]
+					}
+				}
+			}
+		}
+	},
+	"geckolib_format_version": 2
+}

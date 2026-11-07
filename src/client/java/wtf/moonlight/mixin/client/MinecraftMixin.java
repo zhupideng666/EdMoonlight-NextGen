@@ -19,6 +19,14 @@ public abstract class MinecraftMixin {
     /** RightClickEvent: cancel = no use/place this click. */
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void ed$rightClick(CallbackInfo ci) {
+        if (Boolean.getBoolean("edmoonlight.debugUse")) {
+            Minecraft mc = (Minecraft) (Object) this;
+            String hit = mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult b
+                ? b.getBlockPos().toShortString() + "/" + b.getDirection() + " inside=" + b.isInside() + " loc=" + b.getLocation()
+                : String.valueOf(mc.hitResult);
+            org.apache.logging.log4j.LogManager.getLogger("EdDebug").info("[use] startUseItem t={} hit={} pos={} yaw/pitch={}/{} destroying={} busy={}",
+                mc.player.tickCount, hit, mc.player.position(), mc.player.getYRot(), mc.player.getXRot(), mc.gameMode.isDestroying(), mc.player.isHandsBusy());
+        }
         if (Hooks.call(new RightClickEvent()).isCancelled()) {
             ci.cancel();
         }

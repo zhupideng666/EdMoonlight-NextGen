@@ -1,0 +1,1190 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"faceHappy": {
+			"loop": true,
+			"animation_length": 10.4792,
+			"bones": {
+				"mouth": {
+					"position": {
+						"vector": [0, "-0.2+math.cos(q.life_time*(120*1.5))*0.1", 0]
+					},
+					"scale": {
+						"vector": [0.9, 0.9, 0.9]
+					}
+				},
+				"rightEye": {
+					"position": {
+						"vector": [0, 0.2, 0]
+					},
+					"scale": {
+						"vector": [1.2, 1.2, 1.2]
+					}
+				},
+				"leftEye": {
+					"position": {
+						"vector": [0, 0.2, 0]
+					},
+					"scale": {
+						"vector": [1.2, 1.2, 1.2]
+					}
+				},
+				"outerMouth": {
+					"position": {
+						"vector": [0, "0.1-math.cos(15+q.life_time*(120*1.5))*0.1", 0]
+					}
+				},
+				"face": {
+					"position": {
+						"vector": [0, "math.sin(q.life_time*(120*1.5))*0.1", 0]
+					}
+				},
+				"leftWing": {
+					"position": {
+						"vector": [0, 0, 0]
+					}
+				}
+			}
+		},
+		"facePassive": {
+			"loop": true,
+			"animation_length": 10.4792,
+			"bones": {
+				"mouth": {
+					"position": {
+						"vector": [0, "-0.2+math.cos(q.life_time*(120*1.5))*0.1", 0]
+					},
+					"scale": {
+						"vector": [0.9, 0.9, 0.9]
+					}
+				},
+				"rightEye": {
+					"position": {
+						"vector": [0, 0.2, 0]
+					},
+					"scale": {
+						"vector": [1.2, 1.2, 1.2]
+					}
+				},
+				"leftEye": {
+					"position": {
+						"vector": [0, 0.2, 0]
+					},
+					"scale": {
+						"vector": [1.2, 1.2, 1.2]
+					}
+				},
+				"outerMouth": {
+					"position": {
+						"vector": [0, "0.1-math.cos(15+q.life_time*(120*1.5))*0.1", 0]
+					}
+				},
+				"face": {
+					"position": {
+						"vector": [0, "math.sin(q.life_time*(120*1.5))*0.1", 0]
+					}
+				},
+				"leftWing": {
+					"position": {
+						"vector": [0, 0, 0]
+					}
+				}
+			}
+		},
+		"main": {
+			"loop": true,
+			"bones": {
+				"root": {
+					"rotation": {
+						"vector": [0, 0, "math.sin(q.life_time*v.halfbpm/2)*5"]
+					},
+					"position": {
+						"vector": ["-math.cos(q.life_time*v.halfbpm/2)*1", "math.cos(q.life_time*v.halfbpm)*1", 0]
+					}
+				},
+				"center_of_gravity": {
+					"rotation": {
+						"vector": [
+							"math.pow(math.clamp(c.local_x_velocity_smoothed, 0, 1), 0.5)",
+							"math.clamp(c.local_x_velocity_smoothed,0,1)*math.cos(q.life_time*v.bpm)",
+							"math.pow(math.clamp(c.local_x_velocity_smoothed, 0, 1), 0.5)"
+						]
+					}
+				},
+				"frontRightLeg": {
+					"rotation": {
+						"vector": ["-math.sin(q.life_time*v.halfbpm)*5+5", 0, 0]
+					}
+				},
+				"frontLeftLeg": {
+					"rotation": {
+						"vector": ["-math.sin(q.life_time*v.halfbpm)*5+5", 0, 0]
+					}
+				},
+				"backRightLeg": {
+					"rotation": {
+						"vector": ["math.sin(q.life_time*v.halfbpm)*5-5", 0, 0]
+					}
+				},
+				"backLeftLeg": {
+					"rotation": {
+						"vector": ["math.sin(q.life_time*v.halfbpm)*5-5", 0, 0]
+					}
+				},
+				"legs": {
+					"rotation": {
+						"vector": [0, 0, "math.sin(q.life_time*v.halfbpm/2)*5"]
+					},
+					"position": {
+						"vector": [0, "math.sin(q.life_time*v.halfbpm)*0.25+0.25", 0]
+					}
+				},
+				"headphonesBase": {
+					"scale": {
+						"vector": [
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))"
+						]
+					}
+				},
+				"headphonesBase2": {
+					"scale": {
+						"vector": [
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))"
+						]
+					}
+				},
+				"legsRight": {
+					"position": {
+						"vector": [0, "math.sin(q.life_time*v.halfbpm/2)*0.5", 0]
+					}
+				},
+				"legsLeft": {
+					"position": {
+						"vector": [0, "-math.sin(q.life_time*v.halfbpm/2)*0.5", 0]
+					}
+				},
+				"head": {
+					"rotation": {
+						"vector": [0, 0, "math.cos(q.life_time*v.halfbpm/2)*10"]
+					},
+					"position": {
+						"vector": ["math.cos(q.life_time*v.halfbpm/2)*0.25", "math.sin(q.life_time*v.halfbpm/2)*0.25-0.25", 0]
+					}
+				},
+				"rightWing": {
+					"position": {
+						"vector": [0.5, 0, 0]
+					},
+					"scale": {
+						"vector": [0, 1, 1]
+					}
+				},
+				"leftWing": {
+					"position": {
+						"vector": [-0.5, 0, 0]
+					},
+					"scale": {
+						"vector": [0, 1, 1]
+					}
+				},
+				"flyingBeam": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))"
+						]
+					}
+				},
+				"flyingBeam2": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))"
+						]
+					}
+				},
+				"flyingBeam3": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))"
+						]
+					}
+				},
+				"flyingBeam4": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))"
+						]
+					}
+				},
+				"flyingBeam5": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))"
+						]
+					}
+				},
+				"flyingBeam6": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))"
+						]
+					}
+				},
+				"flyingBeam7": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))"
+						]
+					}
+				},
+				"flyingBeam8": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))"
+						]
+					}
+				},
+				"petVariables": {
+					"rotation": {
+						"vector": [0, 0, "v.bpm = 120; v.beamdis=-5; v.halfbpm = 120*1.5; "]
+					}
+				}
+			}
+		},
+		"elytra": {
+			"loop": true,
+			"bones": {
+				"root": {
+					"rotation": {
+						"vector": [12.5, 0, "math.sin(q.life_time*v.halfbpm/2)*5"]
+					},
+					"position": {
+						"vector": ["-math.cos(q.life_time*v.halfbpm/2)*1", "math.cos(q.life_time*v.halfbpm)*1", 0]
+					}
+				},
+				"headphones": {
+					"rotation": {
+						"vector": [-20, 0, 0]
+					},
+					"position": {
+						"vector": [0, 0, 0.5]
+					}
+				},
+				"center_of_gravity": {
+					"rotation": {
+						"vector": [
+							"math.pow(math.clamp(c.local_x_velocity_smoothed, 0, 1), 0.5)",
+							"math.clamp(c.local_x_velocity_smoothed,0,1)*math.cos(q.life_time*v.bpm)",
+							"math.pow(math.clamp(c.local_x_velocity_smoothed, 0, 1), 0.5)"
+						]
+					}
+				},
+				"frontRightLeg": {
+					"rotation": {
+						"vector": ["-math.sin(q.life_time*v.halfbpm)*5+5", 0, 0]
+					}
+				},
+				"frontLeftLeg": {
+					"rotation": {
+						"vector": ["-math.sin(q.life_time*v.halfbpm)*5+5", 0, 0]
+					}
+				},
+				"backRightLeg": {
+					"rotation": {
+						"vector": ["math.sin(q.life_time*v.halfbpm)*5-5", 0, 0]
+					}
+				},
+				"backLeftLeg": {
+					"rotation": {
+						"vector": ["math.sin(q.life_time*v.halfbpm)*5-5", 0, 0]
+					}
+				},
+				"legs": {
+					"rotation": {
+						"vector": [0, 0, "math.sin(q.life_time*v.halfbpm/2)*5"]
+					},
+					"position": {
+						"vector": [0, "math.sin(q.life_time*v.halfbpm)*0.25+0.25", 0]
+					}
+				},
+				"headphonesBase": {
+					"scale": {
+						"vector": [
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))"
+						]
+					}
+				},
+				"headphonesBase2": {
+					"scale": {
+						"vector": [
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+							"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))"
+						]
+					}
+				},
+				"legsRight": {
+					"position": {
+						"vector": [0, "math.sin(q.life_time*v.halfbpm/2)*0.5", 0]
+					}
+				},
+				"legsLeft": {
+					"position": {
+						"vector": [0, "-math.sin(q.life_time*v.halfbpm/2)*0.5", 0]
+					}
+				},
+				"head": {
+					"rotation": {
+						"vector": [-90, 0, "math.cos(q.life_time*v.halfbpm/2)*10"]
+					},
+					"position": {
+						"vector": ["math.cos(q.life_time*v.halfbpm/2)*0.25", "math.sin(q.life_time*v.halfbpm/2)*0.25+1.75", -1]
+					}
+				},
+				"rightWing": {
+					"rotation": {
+						"vector": [-4.11405, 22.13991, -10.80524]
+					},
+					"position": {
+						"vector": [0, 0, 0]
+					},
+					"scale": {
+						"vector": ["1 - q.is_in_water", "1 - q.is_in_water", "1 - q.is_in_water"]
+					}
+				},
+				"leftWing": {
+					"rotation": {
+						"vector": [-4.11405, -22.13991, 10.80524]
+					},
+					"position": {
+						"vector": [0, 0, 0]
+					},
+					"scale": {
+						"vector": ["1 -q.is_in_water", "1 -q.is_in_water", "1 -q.is_in_water"]
+					}
+				},
+				"flyingBeam": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))"
+						]
+					}
+				},
+				"flyingBeam2": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))"
+						]
+					}
+				},
+				"flyingBeam3": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))"
+						]
+					}
+				},
+				"flyingBeam4": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))"
+						]
+					}
+				},
+				"flyingBeam5": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))"
+						]
+					}
+				},
+				"flyingBeam6": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))"
+						]
+					}
+				},
+				"flyingBeam7": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))"
+						]
+					}
+				},
+				"flyingBeam8": {
+					"position": {
+						"vector": [
+							0,
+							"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							0
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+							"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))"
+						]
+					}
+				},
+				"petVariables": {
+					"rotation": {
+						"vector": [0, 0, "v.bpm = 120; v.beamdis=-15; v.halfbpm = 120*1.5; "]
+					}
+				}
+			}
+		},
+		"physics": {
+			"loop": true,
+			"bones": {
+				"headPhysics": {
+					"rotation": {
+						"vector": ["math.clamp(-c.local_z_velocity_smoothed*4,-30,30)-(25*q.is_crouching)", 0, "math.clamp(-c.local_x_velocity_smoothed*4,-30,30)"]
+					}
+				},
+				"center_of_gravity": {
+					"rotation": {
+						"vector": ["math.clamp(c.local_z_velocity_smoothed*3,-25,25)", 0, 0]
+					},
+					"position": {
+						"vector": [0, "c.local_y_velocity_smoothed*2", 0]
+					},
+					"scale": {
+						"vector": [
+							"1+(math.clamp(c.local_x_velocity_smoothed/20,-0.3,0.3))-(math.clamp(c.local_y_velocity_smoothed/5,-0.3,0.3))",
+							"1+(math.clamp(c.local_y_velocity_smoothed/5,-0.3,0.3))",
+							"1+(math.clamp(c.local_z_velocity_smoothed/20,-0.3,0.3))-(math.clamp(c.local_y_velocity_smoothed/5,-0.3,0.3))"
+						]
+					}
+				}
+			}
+		},
+		"afk": {
+			"loop": true,
+			"animation_length": 500,
+			"bones": {
+				"root": {
+					"rotation": {
+						"0.0": {
+							"vector": [0, 0, "math.sin(q.life_time*v.halfbpm/2)*5"]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"position": {
+						"0.0": {
+							"vector": ["-math.cos(q.life_time*v.halfbpm/2)*1", "math.cos(q.life_time*v.halfbpm)*1", 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.6875": {
+							"vector": [-0.19, -16.59, 0],
+							"easing": "easeInQuad"
+						},
+						"0.7708": {
+							"vector": [-0.19, -12.19, 0],
+							"easing": "easeOutQuad"
+						},
+						"0.875": {
+							"vector": [-0.19, -14.31, 0],
+							"easing": "easeInCubic"
+						},
+						"1.0": {
+							"vector": [-0.19, -14.35, 0],
+							"easing": "easeInBounce",
+							"easingArgs": [0.15]
+						}
+					}
+				},
+				"center_of_gravity": {
+					"rotation": {
+						"0.0": {
+							"vector": [
+								"math.pow(math.clamp(c.local_x_velocity_smoothed, 0, 1), 0.5)",
+								"math.clamp(c.local_x_velocity_smoothed,0,1)*math.cos(q.life_time*v.bpm)",
+								"math.pow(math.clamp(c.local_x_velocity_smoothed, 0, 1), 0.5)"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"frontRightLeg": {
+					"rotation": {
+						"0.0": {
+							"vector": ["-math.sin(q.life_time*v.halfbpm)*5+5", 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.625": {
+							"vector": [-45, 0, 0]
+						},
+						"0.9375": {
+							"vector": [0, 0, 0],
+							"easing": "easeInBounce",
+							"easingArgs": [0.15]
+						}
+					}
+				},
+				"frontLeftLeg": {
+					"rotation": {
+						"0.0": {
+							"vector": ["-math.sin(q.life_time*v.halfbpm)*5+5", 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.625": {
+							"vector": [-45, 0, 0]
+						},
+						"0.9375": {
+							"vector": [0, 0, 0],
+							"easing": "easeInBounce",
+							"easingArgs": [0.15]
+						}
+					}
+				},
+				"backRightLeg": {
+					"rotation": {
+						"0.0": {
+							"vector": ["math.sin(q.life_time*v.halfbpm)*5-5", 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.625": {
+							"vector": [45, 0, 0]
+						},
+						"0.9375": {
+							"vector": [0, 0, 0],
+							"easing": "easeInBounce",
+							"easingArgs": [0.15]
+						}
+					}
+				},
+				"backLeftLeg": {
+					"rotation": {
+						"0.0": {
+							"vector": ["math.sin(q.life_time*v.halfbpm)*5-5", 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.625": {
+							"vector": [45, 0, 0]
+						},
+						"0.9375": {
+							"vector": [0, 0, 0],
+							"easing": "easeInBounce",
+							"easingArgs": [0.15]
+						}
+					}
+				},
+				"legs": {
+					"rotation": {
+						"0.0": {
+							"vector": [0, 0, "math.sin(q.life_time*v.halfbpm/2)*5"]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"position": {
+						"0.0": {
+							"vector": [0, "math.sin(q.life_time*v.halfbpm)*0.25+0.25", 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.625": {
+							"vector": [0, 2, 0]
+						},
+						"0.875": {
+							"vector": [0, -0.65, 0]
+						}
+					}
+				},
+				"headphonesBase": {
+					"scale": {
+						"0.0": {
+							"vector": [
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))"
+							]
+						},
+						"0.3333": {
+							"vector": [
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))"
+							]
+						},
+						"0.5": {
+							"vector": [1, 1, 1]
+						}
+					}
+				},
+				"headphonesBase2": {
+					"scale": {
+						"0.0": {
+							"vector": [
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))"
+							]
+						},
+						"0.3333": {
+							"vector": [
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))",
+								"math.max(  0,  1 + 0.1 * (    math.mod(q.life_time * (v.bpm / 60), 1) < 0.3    ? math.mod(q.life_time * (v.bpm / 60), 1) / 0.2    : 1 - ((math.mod(q.life_time * (v.bpm / 60), 1) - 0.2) / 0.8)  ))"
+							]
+						},
+						"0.5": {
+							"vector": [1, 1, 1]
+						}
+					}
+				},
+				"legsRight": {
+					"rotation": {
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.6667": {
+							"vector": [0, 0, 10]
+						},
+						"0.7292": {
+							"vector": [0, 0, 22.5]
+						}
+					},
+					"position": {
+						"0.0": {
+							"vector": [0, "math.sin(q.life_time*v.halfbpm/2)*0.5", 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"legsLeft": {
+					"rotation": {
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.6667": {
+							"vector": [0, 0, -10]
+						},
+						"0.7292": {
+							"vector": [0, 0, -22.5]
+						}
+					},
+					"position": {
+						"0.0": {
+							"vector": [0, "-math.sin(q.life_time*v.halfbpm/2)*0.5", 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.625": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"head": {
+					"rotation": {
+						"0.0": {
+							"vector": [0, 0, "math.cos(q.life_time*v.halfbpm/2)*10"]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"position": {
+						"0.0": {
+							"vector": ["math.cos(q.life_time*v.halfbpm/2)*0.25", "math.sin(q.life_time*v.halfbpm/2)*0.25-0.25", 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.625": {
+							"vector": [0, 3, 0]
+						},
+						"0.75": {
+							"vector": [0, -1, 0]
+						}
+					}
+				},
+				"rightWing": {
+					"position": {
+						"0.0": {
+							"vector": [0.5, 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [0, 1, 1]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"leftWing": {
+					"position": {
+						"0.0": {
+							"vector": [-0.5, 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [0, 1, 1]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"flyingBeam": {
+					"position": {
+						"0.0": {
+							"vector": [
+								0,
+								"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+								0
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [
+								"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"flyingBeam2": {
+					"position": {
+						"0.0": {
+							"vector": [
+								0,
+								"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+								0
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"flyingBeam3": {
+					"position": {
+						"0.0": {
+							"vector": [
+								0,
+								"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+								0
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [
+								"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"flyingBeam4": {
+					"position": {
+						"0.0": {
+							"vector": [
+								0,
+								"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+								0
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"flyingBeam5": {
+					"position": {
+						"0.0": {
+							"vector": [
+								0,
+								"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+								0
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [
+								"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60), 1)  * math.mod(q.life_time * (v.bpm / 60), 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60), 1)))"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"flyingBeam6": {
+					"position": {
+						"0.0": {
+							"vector": [
+								0,
+								"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+								0
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [
+								"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60)+0.25, 1)))"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"flyingBeam7": {
+					"position": {
+						"0.0": {
+							"vector": [
+								0,
+								"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+								0
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.5, 1)))"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"flyingBeam8": {
+					"position": {
+						"0.0": {
+							"vector": [
+								0,
+								"v.beamdis * (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+								0
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					},
+					"scale": {
+						"0.0": {
+							"vector": [
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))",
+								"1 - (  math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)  * (3 - 2 * math.mod(q.life_time * (v.bpm / 60) + 0.75, 1)))"
+							]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"petVariables": {
+					"rotation": {
+						"0.0": {
+							"vector": [0, 0, "v.bpm = 120; v.beamdis=-5; v.halfbpm = 120*1.5; "]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						}
+					}
+				},
+				"face": {
+					"position": {
+						"0.0": {
+							"vector": [0, 0, 0]
+						},
+						"0.1458": {
+							"vector": [0, 0, 0]
+						},
+						"0.1667": {
+							"vector": [0, 0, 0.2]
+						},
+						"0.1875": {
+							"vector": [0, 0, 0]
+						},
+						"0.2083": {
+							"vector": [0, 0, 0.2]
+						},
+						"0.4167": {
+							"vector": [0, 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0.5]
+						}
+					}
+				},
+				"headPhysics": {
+					"rotation": {
+						"0.0": {
+							"vector": [0, 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.6667": {
+							"vector": [-10, 0, 0]
+						},
+						"0.7083": {
+							"vector": [10.29872, -6.07813, -8.70252]
+						}
+					}
+				},
+				"body": {
+					"position": {
+						"0.0": {
+							"vector": [0, 0, 0]
+						},
+						"0.5": {
+							"vector": [0, 0, 0]
+						},
+						"0.6458": {
+							"vector": [0, 2, 0],
+							"easing": "easeOutCubic"
+						},
+						"0.875": {
+							"vector": [0, -0.6, 0],
+							"easing": "easeInSine"
+						}
+					}
+				},
+				"dot": {
+					"position": {
+						"0.75": {
+							"vector": [0, 0, 0]
+						},
+						"0.7708": {
+							"vector": [0, 0, "math.clamp(math.sin(q.life_time*360)*1,-0.1,0.1)"]
+						}
+					}
+				}
+			}
+		}
+	},
+	"geckolib_format_version": 2
+}

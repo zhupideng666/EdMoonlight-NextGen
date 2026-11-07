@@ -9,14 +9,23 @@ public final class Keys {
     private Keys() {
     }
 
-    /** GLFW key code (keyboard) or mouse button code of the key a mapping is bound to. */
+    /**
+     * Key code of the key a mapping is bound to, 1.8 style: GLFW key code for keyboard keys, {@code button - 100}
+     * (negative) for mouse buttons, so a mouse binding is never mistaken for the keyboard key with the same number
+     * (use = mouse 1 would otherwise be the keyboard key 1, and clicks/states sent to it go nowhere).
+     */
     public static int code(KeyMapping mapping) {
-        return mapping.key.getValue();
+        InputConstants.Key key = mapping.key;
+        return key.getType() == InputConstants.Type.MOUSE ? key.getValue() - 100 : key.getValue();
+    }
+
+    private static InputConstants.Key key(int code) {
+        return code < 0 && code >= -100 ? InputConstants.Type.MOUSE.getOrCreate(code + 100) : InputConstants.Type.KEYSYM.getOrCreate(code);
     }
 
     /** 1.8 KeyBinding.setKeyBindState(code, pressed): sets every mapping bound to this key. */
     public static void setState(int code, boolean pressed) {
-        KeyMapping.set(InputConstants.Type.KEYSYM.getOrCreate(code), pressed);
+        KeyMapping.set(key(code), pressed);
     }
 
     /** 1.8 GameSettings.isKeyDown(binding): the physical state of the bound key (keyboard or mouse). */
@@ -36,11 +45,12 @@ public final class Keys {
 
     /** 1.8 KeyBinding.getKeyCodeDefault(). */
     public static int defaultCode(KeyMapping mapping) {
-        return mapping.getDefaultKey().getValue();
+        InputConstants.Key key = mapping.getDefaultKey();
+        return key.getType() == InputConstants.Type.MOUSE ? key.getValue() - 100 : key.getValue();
     }
 
     /** 1.8 KeyBinding.onTick(code): one click of every mapping bound to this key. */
     public static void click(int code) {
-        KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(code));
+        KeyMapping.click(key(code));
     }
 }

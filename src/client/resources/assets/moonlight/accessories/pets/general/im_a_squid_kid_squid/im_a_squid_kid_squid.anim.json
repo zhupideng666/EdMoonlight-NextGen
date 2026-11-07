@@ -1,0 +1,159 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"molang_controller": {
+			"loop": true,
+			"bones": {
+				"molang_controller": {
+					"position": {
+						"vector": [
+							"v.last_lvs_y_step_tick = v.lvs_y_step_tick;v.lvs_y_step_tick = math.round(q.life_time * 20 - 0.5);(v.lvs_y_step_tick == v.last_lvs_y_step_tick) ? {  v.lvs_y_step10 = v.lvs_y_step9;  v.lvs_y_step9 = v.lvs_y_step8;  v.lvs_y_step8 = v.lvs_y_step7;  v.lvs_y_step7 = v.lvs_y_step6;  v.lvs_y_step6 = v.lvs_y_step5;  v.lvs_y_step5 = v.lvs_y_step4;  v.lvs_y_step4 = v.lvs_y_step3;  v.lvs_y_step3 = v.lvs_y_step2;  v.lvs_y_step2 = v.lvs_y_step1;  v.lvs_y_step1 = v.lvs_y_step0;  v.lvs_y_step0 = c.lvs_y;} : 0;v.tick_delta = math.mod(q.life_time * 20, 1);v.is_moving_smoothed = (   ((q.is_flying || q.is_crouching) ? q.ground_speed < 2 : q.ground_speed < 0.25)      ? math.lerp(v.is_moving_smoothed ?? 0, 0, 0.03)      : math.lerp(v.is_moving_smoothed ?? 0, 1, 0.03));v.is_high_speed = (   (q.ground_speed < 10)      ? math.lerp(v.is_high_speed ?? 0, 0, 0.05)      : math.lerp(v.is_high_speed ?? 0, 1, 0.05));v.move_fb = (  (c.lvs_z > 0)  ? math.lerp(v.move_fb ?? 0, 1, 0.05)  : math.lerp(v.move_fb ?? 0, -1, 0.05));",
+							0,
+							0
+						]
+					}
+				}
+			}
+		},
+		"main": {
+			"loop": true,
+			"bones": {
+				"particles": {
+					"scale": {
+						"vector": [0, 0, 0]
+					}
+				},
+				"player_root": {
+					"rotation": {
+						"vector": [0, "-q.body_y_rotation", 0]
+					}
+				},
+				"pet_root": {
+					"rotation": {
+						"vector": [
+							"v.idle = q.head_x_rotation * 0.5;v.move = lunar.sigmoid(-c.lvs_z, 45, 0.8);v.high_speed = (  90 - lunar.sigmoid(-math.lerp(v.lvs_y_step9, v.lvs_y_step8, v.tick_delta), 45, 0.8)) * v.move_fb * !q.is_elytra_flying;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							"q.head_y_rotation * 0.75;",
+							"v.idle = 0;v.move = 0;v.high_speed = lunar.sigmoid(c.lvs_x, 45, 0.8);return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);"
+						]
+					},
+					"position": {
+						"vector": [
+							"lunar.sigmoid(c.lvs_x, 30, 0.8) * 0.5",
+							"v.motion = lunar.sigmoid(math.lerp(v.lvs_y_step1, v.lvs_y_step0, v.tick_delta), 30, 0.8) / 4;v.idle = lunar.lopsided_wave(q.life_time * 360, 45) * 2 + v.motion;v.move = lunar.lopsided_wave(c.distance_moved * (90 + 45), 22.5) * 3 + v.motion;v.high_speed = lunar.sigmoid(v.lvs_y, 30, 0.8);return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							"lunar.sigmoid(-c.lvs_z, 30, 0.8) * 0.5"
+						]
+					},
+					"scale": {
+						"vector": [
+							"v.motion = lunar.sigmoid(math.lerp(v.lvs_y_step9, v.lvs_y_step8, v.tick_delta), 30, 0.8) * 0.005;v.idle = 0.75 - v.motion + lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 0.1;v.move = 0.75 - v.motion + lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 0.1;v.high_speed = 0.75;math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							"v.motion = lunar.sigmoid(math.lerp(v.lvs_y_step9, v.lvs_y_step8, v.tick_delta), 30, 0.8) * 0.005;v.idle = 0.75 + v.motion - lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 0.1;v.move = 0.75 + v.motion - lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 0.1;v.high_speed = 0.75;math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							"v.motion = lunar.sigmoid(math.lerp(v.lvs_y_step9, v.lvs_y_step8, v.tick_delta), 30, 0.8) * 0.005;v.idle = 0.75 - v.motion + lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 0.1;v.move = 0.75 - v.motion + lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 0.1;v.high_speed = 0.75;math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);"
+						]
+					}
+				},
+				"tentacle1": {
+					"rotation": {
+						"vector": [
+							"v.motion = lunar.sigmoid(-math.lerp(v.lvs_y_step4, v.lvs_y_step3, v.tick_delta), 30, 0.8) * 2;v.idle = v.motion - lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 22.5;v.move = v.motion - lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 22.5;v.high_speed = math.sin(c.distance_moved * (90) - 45, 45) * 22.5;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							0,
+							0
+						]
+					}
+				},
+				"tentacle2": {
+					"rotation": {
+						"vector": [
+							"v.motion = lunar.sigmoid(-math.lerp(v.lvs_y_step4, v.lvs_y_step3, v.tick_delta), 30, 0.8) * 2;v.idle = v.motion - lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 22.5;v.move = v.motion - lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 22.5;v.high_speed = math.sin(c.distance_moved * (90) - 45, 45) * 22.5;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							0,
+							0
+						]
+					}
+				},
+				"tentacle3": {
+					"rotation": {
+						"vector": [
+							"v.motion = lunar.sigmoid(-math.lerp(v.lvs_y_step4, v.lvs_y_step3, v.tick_delta), 30, 0.8) * 2;v.idle = v.motion - lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 22.5;v.move = v.motion - lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 22.5;v.high_speed = math.sin(c.distance_moved * (90) - 45, 45) * 22.5;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							0,
+							0
+						]
+					}
+				},
+				"tentacle4": {
+					"rotation": {
+						"vector": [
+							"v.motion = lunar.sigmoid(math.lerp(v.lvs_y_step4, v.lvs_y_step3, v.tick_delta), 30, 0.8) * 2;v.idle = v.motion + lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 22.5;v.move = v.motion + lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 22.5;v.high_speed = -math.sin(c.distance_moved * (90) - 45, 45) * 22.5;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							0,
+							0
+						]
+					}
+				},
+				"tentacle5": {
+					"rotation": {
+						"vector": [
+							"v.motion = lunar.sigmoid(math.lerp(v.lvs_y_step4, v.lvs_y_step3, v.tick_delta), 30, 0.8) * 2;v.idle = v.motion + lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 22.5;v.move = v.motion + lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 22.5;v.high_speed = -math.sin(c.distance_moved * (90) - 45, 45) * 22.5;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							0,
+							0
+						]
+					}
+				},
+				"tentacle6": {
+					"rotation": {
+						"vector": [
+							"v.motion = lunar.sigmoid(math.lerp(v.lvs_y_step4, v.lvs_y_step3, v.tick_delta), 30, 0.8) * 2;v.idle = v.motion + lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 22.5;v.move = v.motion + lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 22.5;v.high_speed = -math.sin(c.distance_moved * (90) - 45, 45) * 22.5;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							0,
+							0
+						]
+					}
+				},
+				"tentacle8": {
+					"rotation": {
+						"vector": [
+							"v.motion = lunar.sigmoid(-math.lerp(v.lvs_y_step4, v.lvs_y_step3, v.tick_delta), 30, 0.8) * 2;v.idle = v.motion - lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 22.5;v.move = v.motion - lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 22.5;v.high_speed = math.sin(c.distance_moved * (90) - 45, 45) * 22.5;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							0,
+							0
+						]
+					}
+				},
+				"tentacle7": {
+					"rotation": {
+						"vector": [
+							"v.motion = lunar.sigmoid(-math.lerp(v.lvs_y_step4, v.lvs_y_step3, v.tick_delta), 30, 0.8) * 2;v.idle = v.motion - lunar.lopsided_wave(q.life_time * 360 - 45, 45) * 22.5;v.move = v.motion - lunar.lopsided_wave(c.distance_moved * (90 + 45) - 45, 45) * 22.5;v.high_speed = math.sin(c.distance_moved * (90) - 45, 45) * 22.5;return math.lerp(math.lerp(v.idle, v.move, v.is_moving_smoothed), v.high_speed, v.is_high_speed);",
+							0,
+							0
+						]
+					}
+				}
+			}
+		},
+		"eyes": {
+			"loop": true,
+			"bones": {
+				"eye_right": {
+					"position": {
+						"vector": ["c.eye_look_x_position_offset * 2", "c.eye_look_y_position_offset * 2", 0]
+					},
+					"scale": {
+						"vector": [
+							"t.interval = 20;t.time = q.life_time * 4 + 0.25;t.value = math.abs(math.sin(t.time * 180));t.m = (math.mod(math.round(t.time - 0.5), t.interval) == t.interval - 1) ? t.value : 0;return 1 + t.m; ",
+							"t.interval = 20;t.time = q.life_time * 4 + 0.25 + 0.1;t.value = math.abs(math.sin(t.time * 180));t.m = (math.mod(math.round(t.time - 0.5), t.interval) == t.interval - 1) ? t.value : 0;return 1 - t.m;",
+							1
+						]
+					}
+				},
+				"eye_left": {
+					"position": {
+						"vector": ["c.eye_look_x_position_offset * 2", "c.eye_look_y_position_offset * 2", 0]
+					},
+					"scale": {
+						"vector": [
+							"t.interval = 20;t.time = q.life_time * 4;t.value = math.abs(math.sin(t.time * 180));t.m = (math.mod(math.round(t.time - 0.5), t.interval) == t.interval - 1) ? t.value : 0;return 1 + t.m; ",
+							"t.interval = 20;t.time = q.life_time * 4 + 0.1;t.value = math.abs(math.sin(t.time * 180));t.m = (math.mod(math.round(t.time - 0.5), t.interval) == t.interval - 1) ? t.value : 0;return 1 - t.m;",
+							1
+						]
+					}
+				}
+			}
+		}
+	},
+	"geckolib_format_version": 2
+}

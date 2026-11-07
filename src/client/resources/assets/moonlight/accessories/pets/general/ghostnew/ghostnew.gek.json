@@ -1,0 +1,123 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/ghostnew/ghostnew.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/ghostnew/ghostnew.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/ghostnew/ghostnew.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "creative_flying",
+            "plays_when": "q.is_elytra_flying && q.absolute_speed>2 && q.is_moving",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "creative_flying",
+            "plays_when": "q.is_flying && q.absolute_speed>2 && q.is_moving",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "running",
+            "plays_when": "q.is_sprinting",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "walking",
+            "plays_when": "q.is_moving",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "afk_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 10)",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "30"
+          },
+          {
+            "anim": "empty",
+            "plays_when": "c.afk_timer < 10",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "30"
+          }
+        ]
+      },
+      {
+        "name": "bag_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "transition_to_basket",
+            "plays_when": "lunar.interval(20, 10)"
+          },
+          {
+            "anim": "transition_from_basket",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "raining_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "umbrella_cosmetic",
+            "plays_when": "q.is_raining",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "10"
+          },
+          {
+            "anim": "empty",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "10"
+          }
+        ]
+      },
+      {
+        "name": "swimming_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "swimming_cosmetic",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "empty",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(2.5, 1)"
+          }
+        ]
+      }
+    ]
+  }
+}

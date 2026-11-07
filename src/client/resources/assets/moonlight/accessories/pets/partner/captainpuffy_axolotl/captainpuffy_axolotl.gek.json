@@ -1,0 +1,28 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/partner/captainpuffy_axolotl/captainpuffy_axolotl.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/partner/captainpuffy_axolotl/captainpuffy_axolotl.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/partner/captainpuffy_axolotl/captainpuffy_axolotl.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

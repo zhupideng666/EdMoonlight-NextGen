@@ -1,0 +1,60 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/surfer_minime/surfer_minime.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/surfer_minime/textures/white.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/surfer_minime/surfer_minime.anim.json",
+  "special_cosmetic_type": "minime",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "q.is_in_gui || q.is_in_preview_model",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "10"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "2"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "water",
+            "plays_when": "q.is_in_water",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "afk",
+            "plays_when": "c.afk_timer >= 5",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "16"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "9"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine",
+            "transition_ticks": "10"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/creeper_edm_pet/creeper_edm_pet.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/creeper_edm_pet/creeper_edm_pet.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/creeper_edm_pet/creeper_edm_pet.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 10) && !q.is_in_gui && !q.is_in_preview_model",
+            "transition_easing": "easeInOutCubic",
+            "transition_ticks": "1"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying || q.is_swimming",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeOutQuad"
+          }
+        ]
+      },
+      {
+        "name": "physics_controller",
+        "states": [
+          {
+            "anim": "physics",
+            "plays_when": "1 && !(c.afk_timer >= 10)"
+          }
+        ]
+      },
+      {
+        "name": "face_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "faceHappy",
+            "plays_when": "lunar.interval(8, 4) && !(c.afk_timer >= 10)",
+            "transition_easing": "easeOutQuad"
+          },
+          {
+            "anim": "facePassive",
+            "plays_when": "1 && !(c.afk_timer >= 10)",
+            "transition_easing": "easeOutQuad"
+          }
+        ]
+      }
+    ]
+  }
+}

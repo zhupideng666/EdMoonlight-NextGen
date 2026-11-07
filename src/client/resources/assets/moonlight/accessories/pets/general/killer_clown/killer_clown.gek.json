@@ -1,0 +1,180 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/killer_clown/killer_clown.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/killer_clown/killer_clown.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/killer_clown/killer_clown.anim.json",
+  "cosmetic_options": [
+    {
+      "id": "Hide Platform",
+      "type": "boolean",
+      "default": false,
+      "molang_query": "option.hide_platform"
+    }
+  ],
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "main_swimming_90",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_swimming",
+            "plays_when": "q.distance_from_surface>=1 && q.local_z_velocity>0.5",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_elytra",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_swimming_idle",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_moving && option.hide_platform",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_platform_moving",
+            "plays_when": "q.is_moving",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "q.is_in_gui && option.hide_platform",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "option.hide_platform",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "eyeshift_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "eye_shift",
+            "plays_when": "lunar.interval(20, 4)"
+          },
+          {
+            "anim": "eye_shift",
+            "plays_when": "lunar.interval(12, 4)"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(8, 1)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(6, 1)"
+          }
+        ]
+      },
+      {
+        "name": "head_spin",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "head_spin",
+            "plays_when": "lunar.interval(10, 5)"
+          },
+          {
+            "anim": "empty",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "mouth_chatter",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "mouth_chatter",
+            "plays_when": "lunar.interval(15, 5)"
+          },
+          {
+            "anim": "empty",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "hat_bounce",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "hat_bounce",
+            "plays_when": "lunar.interval(11, 5)"
+          },
+          {
+            "anim": "empty",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "chainsaw_effect",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "chainsaw_effect",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "weapon_controller",
+        "states": [
+          {
+            "anim": "chain_active",
+            "plays_when": "lunar.interval(20, 11)"
+          }
+        ]
+      },
+      {
+        "name": "afk_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "empty",
+            "plays_when": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

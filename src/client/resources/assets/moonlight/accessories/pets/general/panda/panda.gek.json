@@ -1,0 +1,65 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/panda/panda.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/panda/panda.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/panda/panda.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "molang_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "molang_controller",
+            "plays_when": "1",
+            "transition_easing": "linear"
+          }
+        ]
+      },
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "3",
+        "states": [
+          {
+            "anim": "snack",
+            "plays_when": "v.is_snack_time",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "water_idle",
+            "plays_when": "q.distance_from_surface > 0",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "eye_controller",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "eyes",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

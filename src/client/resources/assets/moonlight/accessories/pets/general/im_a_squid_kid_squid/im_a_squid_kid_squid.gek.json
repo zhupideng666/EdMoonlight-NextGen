@@ -1,0 +1,45 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/im_a_squid_kid_squid/im_a_squid_kid_squid.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/im_a_squid_kid_squid/im_a_squid_kid_squid.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/im_a_squid_kid_squid/im_a_squid_kid_squid.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "molang_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "molang_controller",
+            "plays_when": "1",
+            "transition_easing": "linear"
+          }
+        ]
+      },
+      {
+        "name": "eyes_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "eyes",
+            "plays_when": "1",
+            "transition_easing": "linear"
+          }
+        ]
+      },
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

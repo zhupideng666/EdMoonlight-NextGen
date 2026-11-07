@@ -1,0 +1,61 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/new_york_ball/new_york_ball.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/new_york_ball/new_york_ball.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/new_york_ball/new_york_ball.anim.json",
+  "animated_texture": true,
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "main_flying_90",
+            "plays_when": "q.is_elytra_flying || q.is_swimming",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1",
+            "transition_easing": "easeInOutQuart"
+          }
+        ]
+      },
+      {
+        "name": "gui_controller",
+        "states": [
+          {
+            "anim": "gui",
+            "plays_when": "q.is_in_gui"
+          }
+        ]
+      },
+      {
+        "name": "passive_animation_1",
+        "states": [
+          {
+            "anim": "sparkles_passive",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "passive_animation_2",
+        "states": [
+          {
+            "anim": "bobbing_passive",
+            "plays_when": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/leprechaun/leprechaun.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/leprechaun/leprechaun.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/leprechaun/leprechaun.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!q.is_elytra_flying && !q.is_flying && !q.is_crouching && !q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "sneaking",
+            "plays_when": "!q.is_elytra_flying && !q.is_flying && q.is_crouching && !q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "!q.is_elytra_flying && !q.is_flying && q.is_swimming && !q.is_crouching",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "!q.is_elytra_flying && q.is_flying && !q.is_swimming && !q.is_crouching",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "q.is_elytra_flying && !q.is_flying && !q.is_swimming && !q.is_crouching",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

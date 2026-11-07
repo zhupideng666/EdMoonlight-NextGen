@@ -1,0 +1,95 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/lady_bug/lady_bug.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/lady_bug/lady_bug.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/lady_bug/lady_bug.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 5)",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main_flying_90",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying_90",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.distance_from_surface>=1 && q.local_z_velocity>0.5",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "1",
+            "transition_easing": "easeInOutQuart"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(2.5, 1)"
+          }
+        ]
+      },
+      {
+        "name": "darting",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "empty",
+            "plays_when": "!q.is_elytra_flying && !q.is_flying && !q.is_swimming && (c.afk_timer <= 5) "
+          },
+          {
+            "anim": "darting",
+            "plays_when": "lunar.interval(20, 10)"
+          }
+        ]
+      },
+      {
+        "name": "barrel_roll",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "empty",
+            "plays_when": "!q.is_elytra_flying && !q.is_flying && !q.is_swimming "
+          },
+          {
+            "anim": "barrel_roll",
+            "plays_when": "lunar.interval(10, 4)"
+          }
+        ]
+      }
+    ]
+  }
+}

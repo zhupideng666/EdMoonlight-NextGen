@@ -1,0 +1,111 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/squirell_w_nut/squirell_w_nut.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/squirell_w_nut/squirell_w_nut.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/squirell_w_nut/squirell_w_nut.anim.json",
+  "cosmetic_options": [
+    {
+      "id": "Hide Platform",
+      "type": "boolean",
+      "default": false,
+      "molang_query": "option.hide_platform"
+    }
+  ],
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "8",
+        "states": [
+          {
+            "anim": "swim_forward_90",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swim_forward",
+            "plays_when": "q.distance_from_surface>=1 && q.local_z_velocity>0.5",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_swimming",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_moving && option.hide_platform",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_platform_moving",
+            "plays_when": "q.is_moving",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "1",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "blinking_controller",
+        "states": [
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(4, 1)"
+          },
+          {
+            "anim": "blink",
+            "plays_when": "lunar.interval(7, 1)"
+          }
+        ]
+      },
+      {
+        "name": "sniff",
+        "states": [
+          {
+            "anim": "sniff",
+            "plays_when": "lunar.interval(7, 1)"
+          }
+        ]
+      },
+      {
+        "name": "nut_in_mouth",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "nut_in_mouth",
+            "plays_when": "lunar.interval(10, 5) &&! c.toggle1"
+          },
+          {
+            "anim": "nut_in_mouth_exit",
+            "plays_when": "! c.toggle1"
+          }
+        ]
+      },
+      {
+        "name": "look_around",
+        "states": [
+          {
+            "anim": "look_around",
+            "plays_when": "lunar.interval(10, 2)"
+          }
+        ]
+      }
+    ]
+  }
+}

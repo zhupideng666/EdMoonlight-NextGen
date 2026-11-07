@@ -1,0 +1,91 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/new_year_countdown/new_year_countdown.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/new_year_countdown/new_year_countdown.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/new_year_countdown/new_year_countdown.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "20",
+        "states": [
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 15) && !q.is_in_gui",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying_90",
+            "plays_when": "q.is_swimming",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying_90",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.distance_from_surface>=1 && q.local_z_velocity>0.5",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.distance_from_surface>=1",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying && q.ground_speed > 2",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "main_flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeOutBack"
+          },
+          {
+            "anim": "running",
+            "plays_when": "q.is_running",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "walking",
+            "plays_when": "q.local_z_velocity >= 0.5",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "q.is_in_gui",
+            "transition_easing": "easeInOutQuart"
+          },
+          {
+            "anim": "main_platform",
+            "plays_when": "1",
+            "transition_easing": "easeInOutQuart"
+          }
+        ]
+      },
+      {
+        "name": "passive_animation_1",
+        "states": [
+          {
+            "anim": "clockhands_passive",
+            "plays_when": "1"
+          }
+        ]
+      },
+      {
+        "name": "celebration_loop",
+        "states": [
+          {
+            "anim": "celebration_loop",
+            "plays_when": "lunar.interval(24, 10) && (c.afk_timer < 15)"
+          }
+        ]
+      }
+    ]
+  }
+}

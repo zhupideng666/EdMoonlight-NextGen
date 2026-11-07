@@ -1,0 +1,135 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"main": {
+			"loop": true,
+			"bones": {
+				"root": {
+					"rotation": {
+						"vector": ["-90*(q.is_swimming+q.is_elytra_flying)", 0, "q.local_x_velocity"]
+					},
+					"position": {
+						"vector": [
+							"-math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))/2)*1",
+							"math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150))))*1 + c.local_y_velocity_smoothed*4",
+							"math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))/3)*1"
+						]
+					},
+					"scale": {
+						"vector": [
+							"1 - math.clamp((c.local_y_velocity_smoothed/6),-0.75,0.4)",
+							"1 + math.clamp((c.local_y_velocity_smoothed/6),-0.4,0.75)",
+							"1 - math.clamp((c.local_y_velocity_smoothed/6),-0.75,0.4)"
+						]
+					}
+				},
+				"center_of_gravity": {
+					"rotation": {
+						"vector": ["math.clamp(c.local_z_velocity_smoothed*5,-15,15)-(25*q.is_crouching)", 0, "math.clamp(-c.local_x_velocity_smoothed*4,-30,30)"]
+					}
+				},
+				"body": {
+					"rotation": {
+						"vector": [
+							"-math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))*1)*5+5",
+							"math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))/2)*10",
+							"math.sin(q.life_time*(180+(math.clamp(q.local_z_velocity *(180/5),-50,150)))/2)*5"
+						]
+					}
+				},
+				"eyes": {
+					"position": {
+						"vector": [
+							"math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))/2)*0.2",
+							"math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150))))*0.1",
+							0
+						]
+					},
+					"scale": {
+						"vector": [1, "math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150))))*0.1+1", 1]
+					}
+				},
+				"rightLeg": {
+					"rotation": {
+						"vector": ["math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150))))*15", 0, 0]
+					}
+				},
+				"leftLeg": {
+					"rotation": {
+						"vector": ["-math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150))))*15", 0, 0]
+					}
+				},
+				"rightArm": {
+					"rotation": {
+						"vector": [
+							"math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))*1)*5",
+							0,
+							"-math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150))))*10+10"
+						]
+					}
+				},
+				"leftArm": {
+					"rotation": {
+						"vector": [
+							"-math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))*1)*15",
+							0,
+							"math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150))))*10-10"
+						]
+					}
+				},
+				"item": {
+					"rotation": {
+						"vector": ["math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))/3)*15", 0, 0]
+					},
+					"scale": {
+						"vector": [
+							"math.clamp(1-q.is_elytra_flying-q.is_swimming,0,1)",
+							"math.clamp(1-q.is_elytra_flying-q.is_swimming,0,1)",
+							"math.clamp(1-q.is_elytra_flying-q.is_swimming,0,1)"
+						]
+					}
+				},
+				"arms": {
+					"rotation": {
+						"vector": ["math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))*1)*5", 0, 0]
+					}
+				},
+				"head": {
+					"rotation": {
+						"vector": [
+							"math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))*1)*5-5",
+							"-math.cos(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))/2)*10",
+							"math.sin(q.life_time*(180+(math.clamp(q.local_x_velocity *(180/5),-50,150)))/2)*5 - math.clamp(-c.local_x_velocity_smoothed*4,-30,30)"
+						]
+					}
+				}
+			}
+		},
+		"blink": {
+			"animation_length": 0.4583,
+			"bones": {
+				"eyes": {
+					"scale": {
+						"0.0": {
+							"vector": [1, 1, 1]
+						},
+						"0.1667": {
+							"vector": [1, 0, 1],
+							"easing": "easeInOutCubic"
+						},
+						"0.1875": {
+							"vector": [1, 0, 1],
+							"easing": "easeInOutCubic"
+						},
+						"0.4167": {
+							"vector": [1, 1, 1],
+							"easing": "easeInElastic",
+							"easingArgs": [1.5]
+						}
+					}
+				}
+			}
+		}
+	},
+	"geckolib_format_version": 2
+}

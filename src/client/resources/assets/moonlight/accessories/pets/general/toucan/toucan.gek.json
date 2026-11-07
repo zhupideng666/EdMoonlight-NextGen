@@ -1,0 +1,38 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/toucan/toucan.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/toucan/toucan.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/toucan/toucan.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "!c.is_moving && !q.is_swimming && !q.is_flying && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "moving",
+            "plays_when": "c.is_moving && !q.is_swimming && !q.is_flying && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "q.is_swimming && !q.is_flying && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "gliding",
+            "plays_when": "q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      }
+    ]
+  }
+}

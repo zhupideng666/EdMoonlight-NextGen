@@ -1,0 +1,22 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/sb737_pet/sb737_pet.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/sb737_pet/sb737_pet.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/sb737_pet/sb737_pet.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "16",
+        "states": [
+          {
+            "anim": "main",
+            "plays_when": "1"
+          }
+        ]
+      }
+    ]
+  }
+}

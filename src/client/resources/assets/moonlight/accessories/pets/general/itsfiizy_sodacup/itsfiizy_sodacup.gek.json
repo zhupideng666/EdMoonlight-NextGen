@@ -1,0 +1,58 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/itsfiizy_sodacup/itsfiizy_sodacup.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/itsfiizy_sodacup/itsfiizy_sodacup.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/itsfiizy_sodacup/itsfiizy_sodacup.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "flying",
+            "plays_when": "q.is_flying",
+            "transition_easing": "easeOutSine"
+          },
+          {
+            "anim": "afk",
+            "plays_when": "c.afk_timer>6",
+            "transition_easing": "easeInOutBack",
+            "transition_ticks": 20
+          },
+          {
+            "anim": "idle",
+            "plays_when": "!q.is_elytra_flying && c.ground_speed_smoothed<=1 || q.is_crouching",
+            "transition_easing": "easeOutSine",
+            "transition_ticks": 10
+          },
+          {
+            "anim": "main",
+            "plays_when": "!q.is_elytra_flying",
+            "transition_easing": "easeOutSine"
+          }
+        ]
+      },
+      {
+        "name": "bubble_controller",
+        "default_transition_ticks": "10",
+        "states": [
+          {
+            "anim": "bubble_controller_afk",
+            "plays_when": "c.afk_timer>6",
+            "transition_easing": "easeOutSine",
+            "transition_ticks": 10
+          },
+          {
+            "anim": "bubble_controller",
+            "plays_when": "1",
+            "transition_easing": "easeOutSine",
+            "transition_ticks": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -91,8 +91,9 @@ public class NameTags extends Module {
       "Background Alpha", 215.0F, 60.0F, 255.0F, 5.0F, this, () -> this.isApple() && this.background.get()
    );
    private final Map<Player, float[]> barAnimMap = new HashMap<>();
-   private static final ItemStack GAPPLE_ICON = new ItemStack(Items.GOLDEN_APPLE);
-   private static final ItemStack ENCH_GAPPLE_ICON = new ItemStack(Items.ENCHANTED_GOLDEN_APPLE);
+   // 26.2: item components are bound with the registries (after client init), so the icons are created on first use
+   private static ItemStack gappleIcon;
+   private static ItemStack enchGappleIcon;
    // iOS 系统色：与灵动岛（IslandRenderer）同一套
    private static final Color IOS_GREEN = new Color(52, 199, 89);
    private static final Color IOS_ORANGE = new Color(255, 159, 10);
@@ -573,7 +574,7 @@ public class NameTags extends Module {
       }
 
       if (tag.gapples > 0) {
-         RenderUtil.renderItemStack(GAPPLE_ICON, x, iconY, itemScale);
+         RenderUtil.renderItemStack(gappleIcon(), x, iconY, itemScale);
          GlStateManager.disableDepth();
          GlStateManager.disableLighting();
          this.drawBadge(badgeFont, String.valueOf(tag.gapples), x + tag.icon, iconY + tag.icon, s);
@@ -581,7 +582,7 @@ public class NameTags extends Module {
       }
 
       if (tag.enchGapples > 0) {
-         RenderUtil.renderItemStack(ENCH_GAPPLE_ICON, x, iconY, itemScale);
+         RenderUtil.renderItemStack(enchGappleIcon(), x, iconY, itemScale);
          GlStateManager.disableDepth();
          GlStateManager.disableLighting();
          this.drawBadge(badgeFont, String.valueOf(tag.enchGapples), x + tag.icon, iconY + tag.icon, s);
@@ -1001,7 +1002,7 @@ public class NameTags extends Module {
       }
 
       if (l.gapples > 0) {
-         RenderUtil.renderItemStack(GAPPLE_ICON, ix, iy, s);
+         RenderUtil.renderItemStack(gappleIcon(), ix, iy, s);
          GlStateManager.disableDepth();
          GlStateManager.disableLighting();
          this.drawCornerBadge(badgeFont, String.valueOf(l.gapples), ix + l.icon, iy + l.icon, s, 0xFFFFFFFF);
@@ -1151,5 +1152,19 @@ public class NameTags extends Module {
       float drawPanelY() {
          return this.naturalTop + this.state.offset + this.blockHeight - this.panelHeight;
       }
+   }
+
+   private static ItemStack gappleIcon() {
+      if (gappleIcon == null) {
+         gappleIcon = new ItemStack(Items.GOLDEN_APPLE);
+      }
+      return gappleIcon;
+   }
+
+   private static ItemStack enchGappleIcon() {
+      if (enchGappleIcon == null) {
+         enchGappleIcon = new ItemStack(Items.ENCHANTED_GOLDEN_APPLE);
+      }
+      return enchGappleIcon;
    }
 }

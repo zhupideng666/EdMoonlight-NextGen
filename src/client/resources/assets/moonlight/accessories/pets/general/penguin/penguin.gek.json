@@ -1,0 +1,81 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/penguin/penguin.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/penguin/penguin.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/penguin/penguin.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "backflip",
+            "plays_when": "c.timer1 > 0",
+            "transition_easing": "linear"
+          },
+          {
+            "anim": "main",
+            "plays_when": "!c.timer1 > 0 && !q.is_swimming && !q.is_flying && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "swimming",
+            "plays_when": "!c.timer1 > 0 && q.is_swimming && !q.is_flying && !q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "flying",
+            "plays_when": "!c.timer1 > 0 && q.is_flying",
+            "transition_easing": "easeInOutSine"
+          },
+          {
+            "anim": "elytra",
+            "plays_when": "!c.timer1 > 0 && q.is_elytra_flying",
+            "transition_easing": "easeInOutSine"
+          }
+        ]
+      },
+      {
+        "name": "eye_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "eyes",
+            "plays_when": "1",
+            "transition_easing": "linear"
+          }
+        ]
+      },
+      {
+        "name": "combat_controller",
+        "default_transition_ticks": "5",
+        "states": [
+          {
+            "anim": "combat",
+            "plays_when": "1",
+            "transition_easing": "linear"
+          }
+        ]
+      },
+      {
+        "name": "hat_controller",
+        "default_transition_ticks": "0",
+        "states": [
+          {
+            "anim": "add_hat",
+            "plays_when": "q.is_flying",
+            "transition_easing": "linear"
+          },
+          {
+            "anim": "remove_hat",
+            "plays_when": "!q.is_flying && !(c.timer1 > 0)",
+            "transition_easing": "linear"
+          }
+        ]
+      }
+    ]
+  }
+}

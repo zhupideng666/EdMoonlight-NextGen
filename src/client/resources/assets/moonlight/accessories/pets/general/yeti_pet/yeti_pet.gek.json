@@ -1,0 +1,30 @@
+{
+  "type": "pet",
+  "attached_bone": "SHOULDER",
+  "model": "lunar:cosmetics/models/gek/pets/general/yeti_pet/yeti_pet.geo.json",
+  "texture": "lunar:cosmetics/models/gek/pets/general/yeti_pet/yeti_pet.webp",
+  "animation": "lunar:cosmetics/models/gek/pets/general/yeti_pet/yeti_pet.anim.json",
+  "state_machine": {
+    "name": "molang",
+    "controllers": [
+      {
+        "name": "main_controller",
+        "default_transition_ticks": "16",
+        "states": [
+          {
+            "anim": "elytraswim",
+            "plays_when": "q.is_elytra_flying && (q.local_y_velocity >=2)  || q.is_swimming"
+          },
+          {
+            "anim": "afk",
+            "plays_when": "(c.afk_timer >= 10) && !q.is_in_gui && !q.is_in_preview_model"
+          },
+          {
+            "anim": "main",
+            "plays_when": "1"
+          }
+        ]
+      }
+    ]
+  }
+}
