@@ -13,6 +13,8 @@ import wtf.moonlight.util.render.legacy.Framebuffer;
 public final class SceneComposite {
    private static Framebuffer glowA;
    private static Framebuffer glowB;
+   /** GameTest: last glow result. */
+   public static com.mojang.blaze3d.pipeline.RenderTarget lastGlow;
 
    private SceneComposite() {
    }
@@ -62,7 +64,7 @@ public final class SceneComposite {
       glowA.setFramebufferColor(0.0F, 0.0F, 0.0F, 0.0F);
       glowB = Framebuffer.ensure(glowB);
       glowB.setFramebufferColor(0.0F, 0.0F, 0.0F, 0.0F);
-      com.mojang.blaze3d.pipeline.RenderTarget result = glow.renderPreviewGlow(mask.target().renderTarget(), glowA.target().renderTarget(), glowB.target().renderTarget());
+      com.mojang.blaze3d.pipeline.RenderTarget result = lastGlow = glow.renderPreviewGlow(mask.target().renderTarget(), glowA.target().renderTarget(), glowB.target().renderTarget());
       draw(s, result == glowA.target().renderTarget() ? glowA : glowB);
    }
 

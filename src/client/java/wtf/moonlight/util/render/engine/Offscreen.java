@@ -175,7 +175,8 @@ public final class Offscreen {
             return;
         }
         boolean textured = texture != null;
-        RenderPipeline pipeline = pipeline(textured, depthTest, depthWrite, blend, blendSrc, blendDst, blendSrcA, blendDstA, cull);
+        RenderPipeline pipeline = pipeline(textured, depthTest, depthWrite, blend, blendSrc, blendDst, blendSrcA, blendDstA, cull,
+                wtf.moonlight.util.render.legacy.LegacyGL.colorWriteMask());
         BufferBuilder builder = new BufferBuilder(BYTES, PrimitiveTopology.QUADS, textured ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR);
         for (int i = 0; i < count; i++) {
             float[] p = quads[i];
@@ -191,12 +192,19 @@ public final class Offscreen {
                 target.target.getDepthTextureView(), transforms, texture, null);
     }
 
-    private static RenderPipeline pipeline(boolean textured, boolean depthTest, boolean depthWrite, boolean blend, int src, int dst, int srcA, int dstA, boolean cull) {
+    /** glColorMask variants (JumpCircles / glow quads keep the target's alpha). */
+    private static final Map<Integer, Map<Long, RenderPipeline>> MASKED = new HashMap<>();
+
+    private static RenderPipeline pipeline(boolean textured, boolean depthTest, boolean depthWrite, boolean blend, int src, int dst, int srcA, int dstA, boolean cull,
+                                           int writeMask) {
         long key = (textured ? 1L : 0L) | (depthTest ? 2L : 0L) | (depthWrite ? 4L : 0L) | (blend ? 8L : 0L) | (cull ? 16L : 0L)
                 | ((long) (src & 0xFFFF) << 5) | ((long) (dst & 0xFFFF) << 21) | ((long) (srcA & 0xFFFF) << 37) | ((long) (dstA & 0xFFFF) << 53);
-        return PIPELINES.computeIfAbsent(key, k -> {
+        java.util.Map<Long, RenderPipeline> cache = writeMask == com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_ALL ? PIPELINES
+                : MASKED.computeIfAbsent(writeMask, m -> new HashMap<>());
+        String suffix = writeMask == com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_ALL ? "" : "_m" + writeMask;
+        return cache.computeIfAbsent(key, k -> {
             RenderPipeline.Builder b = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-                    .withLocation(Client.id("pipeline/offscreen_" + Long.toHexString(k)))
+                    .withLocation(Client.id("pipeline/offscreen_" + Long.toHexString(k) + suffix))
                     .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
                     .withVertexShader(textured ? "core/position_tex_color" : "core/position_color")
                     .withFragmentShader(textured ? "core/position_tex_color" : "core/position_color")
@@ -210,9 +218,9 @@ public final class Offscreen {
             if (textured) {
                 b.withBindGroupLayout(BindGroupLayouts.SAMPLER0);
             }
-            b.withColorTargetState(blend
-                    ? new ColorTargetState(new BlendFunction(factor(src, true), factor(dst, false), factor(srcA, true), factor(dstA, false)))
-                    : ColorTargetState.DEFAULT);
+            b.withColorTargetState(new ColorTargetState(blend
+                    ? java.util.Optional.of(new BlendFunction(factor(src, true), factor(dst, false), factor(srcA, true), factor(dstA, false)))
+                    : java.util.Optional.empty(), ColorTargetState.DEFAULT.format(), writeMask));
             return RenderPipelines.register(b.build());
         });
     }

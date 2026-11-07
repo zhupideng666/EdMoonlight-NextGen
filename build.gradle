@@ -20,6 +20,8 @@ loom {
 			if (project.hasProperty('audit')) vmArg '-Dedmoonlight.mixinAudit=true'
 			// ./gradlew runClient -Pgametest=killaura,scaffold,gui : in-game smoke test, results in run/edtest
 			if (project.hasProperty('gametest')) vmArg "-Dedmoonlight.gametest=${project.property('gametest')}"
+			if (project.hasProperty('gametest')) vmArg '-Dedmoonlight.gametest.debug=true'
+			if (project.hasProperty('gtEnable')) vmArg "-Dedmoonlight.gametest.enable=${project.property('gtEnable')}"
 			if (project.hasProperty('debugUse')) vmArg '-Dedmoonlight.debugUse=true'
 		}
 	}

@@ -130,8 +130,8 @@ final class PreviewModels {
       }
 
       GlStateManager.pushMatrix();
-      GlStateManager.translate(x, y + 1.0F, z + 1.0F);
-      GlStateManager.scale(1.0F, -1.0F, -1.0F);
+      // 26.2 ChestModel is y-up with the latch at +z (1.8's was y-down: translate(0,1,1) · scale(1,-1,-1))
+      GlStateManager.translate(x, y, z);
       float f = 1.0F - open;
       f = 1.0F - f * f * f;
       float lid = f;

@@ -24,6 +24,7 @@ final class AnimationsPreview extends Preview {
    private static final String[] PHASES = {"Swing", "Block", "Auto"};
    private static final float AUTO_SWING = 1.6F;
    private static final float AUTO_CYCLE = 4.0F;
+   private static final int[] DEBUG_ONCE = {0};
    private final Animations anim;
    private final ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
    private final long start = System.currentTimeMillis();
@@ -119,6 +120,10 @@ final class AnimationsPreview extends Preview {
          .mul(new Matrix4f().setPerspective((float)Math.toRadians(70.0), (float)vw / vh, 100.0F, 0.05F,
             RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()));
       fb.framebufferClear();
+      if (Boolean.getBoolean("edmoonlight.gametest.debug") && DEBUG_ONCE[0]++ < 3) {
+         wtf.moonlight.Client.LOGGER.info("[AnimPreview] stage={},{} {}x{} ps={} off={} vp={},{} {}x{} fb={}x{} win={}x{}", s.x, s.y, s.w, s.h, ps,
+            s.gui.getDrawOffsetY(), vx, vy, vw, vh, fw, fh, mc.getWindow().getWidth(), mc.getWindow().getHeight());
+      }
       Offscreen.beginPerspective(fb.target(), projection);
       try {
          PoseStack pose = new PoseStack();

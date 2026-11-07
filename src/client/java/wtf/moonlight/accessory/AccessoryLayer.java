@@ -43,6 +43,13 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
    public record Target(AbstractClientPlayer player, boolean preview, float partialTicks) {
    }
 
+   private record LunarCapeAsset(Identifier texturePath) implements net.minecraft.core.ClientAsset.Texture {
+      @Override
+      public Identifier id() {
+         return this.texturePath;
+      }
+   }
+
    public AccessoryLayer(RenderLayerParent<AvatarRenderState, PlayerModel> renderer) {
       super(renderer);
    }
@@ -66,7 +73,13 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
 
          StripTexture cape = AccessoryHooks.cape(entity);
          if (cape != null) {
-            state.setData(CAPE, cape.bind());
+            Identifier tex = cape.bind();
+            state.setData(CAPE, tex);
+            if (tex != null && state.skin != null) {
+               // vanilla CapeLayer draws state.skin.cape(): swap in the Lunar texture (1.8 bound it before LayerCape)
+               state.skin = new net.minecraft.world.entity.player.PlayerSkin(state.skin.body(), new LunarCapeAsset(tex), state.skin.elytra(),
+                  state.skin.model(), state.skin.secure());
+            }
          }
 
          if (entity == Minecraft.getInstance().player && entity instanceof AbstractClientPlayer player) {

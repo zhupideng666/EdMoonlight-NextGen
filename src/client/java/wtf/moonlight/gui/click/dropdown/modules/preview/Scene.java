@@ -48,6 +48,11 @@ public final class Scene {
       return fbo;
    }
 
+   /** GameTest: the shared scene target (null before the first preview). */
+   public static com.mojang.blaze3d.pipeline.RenderTarget debugTarget() {
+      return fbo == null ? null : fbo.target().renderTarget();
+   }
+
    public void drag(float dx, float dy) {
       this.dragging = true;
       this.targetYaw += dx * 1.1F;
@@ -210,20 +215,44 @@ public final class Scene {
       return fb;
    }
 
-   /** 直接画到屏幕上的 3D 叠加（在身体之上，不被遮挡，例如透视 ESP 线）。会乘卡片透明度。 */
+   /**
+    * 画在身体之上的 3D 叠加（不被遮挡，例如透视 ESP 线），乘卡片透明度。
+    * 26.2：GUI 的 2D 位姿只有平移 / 缩放 / 绕 z 旋转，视角的俯仰 / 偏航和线宽在那里都不对，
+    * 所以叠加也画进离屏目标（与场景同一套 3D 矩阵），再贴回舞台。
+    */
    public void overlay(Preview.Stage s, Runnable fx) {
-      GlStateManager.pushMatrix();
-      this.applyModelMatrix();
-      Fx3D.alpha = s.alpha;
-      Fx3D.begin(false);
+      overlayFbo = Framebuffer.ensure(overlayFbo);
+      overlayFbo.setFramebufferColor(0.0F, 0.0F, 0.0F, 0.0F);
+      boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+      GL11.glDisable(GL11.GL_SCISSOR_TEST);
       try {
-         fx.run();
-      } finally {
-         Fx3D.end();
+         overlayFbo.framebufferClear();
+         overlayFbo.bindFramebuffer(true);
+         GlStateManager.pushMatrix();
+         this.applyModelMatrix();
          Fx3D.alpha = 1.0F;
-         GlStateManager.popMatrix();
+         Fx3D.begin(true);
+         try {
+            fx.run();
+         } finally {
+            Fx3D.end();
+            GlStateManager.popMatrix();
+         }
+      } finally {
+         GlStateManager.disableDepth();
+         GlStateManager.enableTexture2D();
+         GlStateManager.enableBlend();
+         GlStateManager.blendFunc(770, 771);
+         Framebuffer.bindMain();
+         if (scissor) {
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+         }
       }
+
+      SceneComposite.draw(s, overlayFbo);
    }
+
+   private static Framebuffer overlayFbo;
 
    static boolean available() {
       Minecraft mc = Minecraft.getInstance();

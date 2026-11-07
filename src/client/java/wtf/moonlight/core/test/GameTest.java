@@ -84,7 +84,9 @@ public final class GameTest {
             switch (t.trim()) {
                 case "killaura" -> this.killAura(mc);
                 case "scaffold" -> this.scaffold(mc);
+                case "telly" -> this.telly(mc);
                 case "gui" -> this.gui(mc);
+                case "previews" -> this.previews(mc);
                 default -> log("unknown test " + t);
             }
         }
@@ -179,6 +181,103 @@ public final class GameTest {
             this.shot(mc, "scaffold");
             this.enable("Scaffold", false);
         }, () -> true));
+    }
+
+    // ---- Telly on flat ground: must jump while bridging
+    private double tellyMaxY;
+
+    private void telly(Minecraft mc) {
+        this.steps.add(new Step("te-arena", 40, () -> {
+            this.disableAll();
+            cmd("fill -30 195 -30 30 205 30 minecraft:air");
+            cmd("fill -2 200 -2 2 200 2 minecraft:stone");
+            cmd("clear");
+            cmd("item replace entity @s hotbar.0 with minecraft:stone 64");
+            cmd("tp @s 0.5 201 0.5 -90 0");
+        }, () -> false));
+        this.steps.add(new Step("te-enable", 5, () -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            this.setMode("Scaffold", "Mode", "Telly");
+            for (String n : System.getProperty("edmoonlight.gametest.enable", "").split(",")) {
+                if (!n.isBlank()) {
+                    this.enable(n.trim(), true);
+                }
+            }
+            this.enable("Scaffold", true);
+            this.tellyMaxY = mc.player.getY();
+        }, () -> false));
+        this.steps.add(new Step("te-walk", 80, () -> {
+            mc.options.keyUp.setDown(true);
+        }, () -> {
+            log("telly t y=" + String.format("%.3f", mc.player.getY()) + " dy=" + String.format("%.3f", mc.player.getDeltaMovement().y)
+                + " ground=" + mc.player.onGround() + " zza=" + mc.player.zza + " sprint=" + mc.player.isSprinting()
+                + " xRot=" + String.format("%.1f", mc.player.getXRot()) + " x=" + String.format("%.2f", mc.player.getX()));
+            this.tellyMaxY = Math.max(this.tellyMaxY, mc.player.getY());
+            return false;
+        }));
+        this.steps.add(new Step("te-check", 1, () -> {
+            mc.options.keyUp.setDown(false);
+            mc.options.keySprint.setDown(false);
+            log("Telly " + (this.tellyMaxY > 201.5 ? "PASS" : "FAIL") + ": max y=" + String.format("%.2f", this.tellyMaxY));
+            this.enable("Scaffold", false);
+        }, () -> true));
+    }
+
+    // ---- ClickGUI previews: one screenshot per Visual module preview
+    private static final String[] PREVIEW_MODULES = {"ESP2D", "GlowESP", "NameTags", "ChinaHat", "Chams", "TargetESP", "JumpCircles",
+        "Breadcrumbs", "HitParticles", "HitBubbles", "DamageParticles", "DeadEffect", "Trajectories", "ChestESP", "ItemESP",
+        "EnchantGlint", "Animations", "MotionBlur", "TargetHUD"};
+
+    private void previews(Minecraft mc) {
+        // accessories + head-top visuals in third person (heights above the head, layer actually drawn)
+        this.steps.add(new Step("acc-on", 160, () -> {
+            this.arena(mc);
+            cmd("tp @s 0.5 201 0.5 0 0");
+            for (String n : new String[]{"Headwear", "Wings", "Pet", "Cape", "ChinaHat", "NameTags"}) {
+                this.enable(n, true);
+            }
+            var mm = Client.INSTANCE.getModuleManager();
+            mm.getModule(wtf.moonlight.module.impl.accessories.Headwear.class).item.select("baby_warden_hat");
+            mm.getModule(wtf.moonlight.module.impl.accessories.Wings.class).item.select("steampunk");
+            for (var v : mm.getModule("Pet").getValues()) {
+                if (v instanceof wtf.moonlight.module.values.impl.CatalogValue c) c.select("5795");
+            }
+            for (var v : mm.getModule("Cape").getValues()) {
+                if (v instanceof wtf.moonlight.module.values.impl.CatalogValue c) c.select("6253");
+            }
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        }, () -> false));
+        this.steps.add(new Step("acc-shot", 1, () -> {
+            log("extraTop=" + wtf.moonlight.accessory.AccessoryHooks.extraTop(mc.player)
+                + " hat=" + Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.accessories.Headwear.class).modelPath()
+                + " wings=" + Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.accessories.Wings.class).modelPath());
+            this.shot(mc, "accessories");
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        }, () -> true));
+        this.steps.add(new Step("pv-arena", 40, () -> {
+            this.arena(mc);
+            cmd("tp @s 0.5 201 0.5 0 0");
+        }, () -> false));
+        this.steps.add(new Step("pv-open", 40, () -> this.enable("ClickGUI", true), () -> false));
+        for (String name : PREVIEW_MODULES) {
+            this.steps.add(new Step("pv-" + name, 50, () -> {
+                Module m = Client.INSTANCE.getModuleManager().getModule(name);
+                if (m == null) {
+                    log("preview module not found: " + name);
+                    return;
+                }
+                Client.INSTANCE.getDropdownGUI().reveal(m);
+            }, () -> false));
+            this.steps.add(new Step("pv-shot-" + name, 1, () -> {
+                this.shot(mc, "preview-" + name);
+                var t = name.equals("GlowESP") ? wtf.moonlight.gui.click.dropdown.modules.preview.SceneComposite.lastGlow
+                    : wtf.moonlight.gui.click.dropdown.modules.preview.Scene.debugTarget();
+                if (t != null && (name.equals("GlowESP") || name.equals("JumpCircles"))) {
+                    Screenshot.grab(this.out, "scene-" + name + ".png", t, 1, c -> {
+                    });
+                }
+            }, () -> true));
+        }
     }
 
     // ---- GUI: HUD in world, ClickGUI open

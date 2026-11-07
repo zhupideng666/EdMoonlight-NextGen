@@ -164,6 +164,7 @@ public final class GlStateManager {
     }
 
     public static void colorMask(boolean r, boolean g, boolean b, boolean a) {
+        LegacyGL.colorMask(r, g, b, a);
     }
 
     public static void setActiveTexture(int texture) {

@@ -98,6 +98,16 @@ public final class LegacyGL {
         offscreenMatrix.clear();
         offscreenMatrix.identity();
         offscreenMatrix.translate(0.0F, 0.0F, -2000.0F);
+        // 1.8 kept the GL model view (GUI scale / translate of the caller) across bindFramebuffer: carry the 2D pose over
+        var g = RenderContext.graphics();
+        if (g != null) {
+            org.joml.Matrix3x2f p = new org.joml.Matrix3x2f(g.pose());
+            offscreenMatrix.mul(new Matrix4f(
+                p.m00, p.m01, 0.0F, 0.0F,
+                p.m10, p.m11, 0.0F, 0.0F,
+                0.0F, 0.0F, 1.0F, 0.0F,
+                p.m20, p.m21, 0.0F, 1.0F));
+        }
     }
 
     public static void endOffscreen() {
@@ -119,6 +129,20 @@ public final class LegacyGL {
         blendDst = dst;
         blendSrcA = srcA;
         blendDstA = dstA;
+    }
+
+    /** glColorMask as a ColorTargetState write mask (offscreen draws only; GUI / world draws ignore it like before). */
+    private static int colorWriteMask = com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_ALL;
+
+    public static void colorMask(boolean r, boolean g, boolean b, boolean a) {
+        colorWriteMask = (r ? com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_RED : 0)
+                | (g ? com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_GREEN : 0)
+                | (b ? com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_BLUE : 0)
+                | (a ? com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_ALPHA : 0);
+    }
+
+    public static int colorWriteMask() {
+        return colorWriteMask;
     }
 
     public static void depthMask(boolean flag) {

@@ -20,6 +20,12 @@ public final class EdMoonlightClient implements ClientModInitializer {
 		}
 		// 1.8 Minecraft.runTick start: Fabric's tick event instead of a mixin
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> Hooks.call(new TickEvent()));
+		// Accessories (headwear / wings / pet) on player renderers; state extraction is mixin.visual.AvatarRendererMixin
+		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+			if (renderer instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> avatar) {
+				helper.register(new wtf.moonlight.accessory.AccessoryLayer(avatar));
+			}
+		});
 		// Starts wtf.moonlight.Client when it is part of the build (installs the event bus and hook handler)
 		Hooks.bootClient();
 		// Coordinator smoke test, only with -Dedmoonlight.gametest=... (./gradlew runClient -Pgametest=killaura,scaffold,gui)
