@@ -61,6 +61,11 @@ public final class StuckComponent implements InstanceAccess {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
+      // safety net: only the Stuck module holds the player; if it is off, nothing may keep teleporting the player back
+      if (onStuck && !wtf.moonlight.Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.movement.Stuck.class).isEnabled()) {
+         setStuck(false, false);
+      }
+
       if (onStuck) {
          mc.player.setPos(x, y, z);
          mc.player.setDeltaMovement(0.0, 0.0, 0.0);

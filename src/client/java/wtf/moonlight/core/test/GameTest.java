@@ -119,6 +119,7 @@ public final class GameTest {
                 case "debug" -> this.debugTest(mc);
                 case "gapple" -> this.gappleTest(mc);
                 case "fix" -> this.fixTest(mc);
+                case "stuckmod" -> this.stuckModTest(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
                 case "notifbig" -> {
@@ -517,6 +518,31 @@ public final class GameTest {
         this.steps.add(new Step("rh-gone", 40, () -> {
         }, () -> false));
         this.steps.add(new Step("rh-goneshot", 1, () -> this.shot(mc, "realhand-gone"), () -> true));
+    }
+
+    // ---- Stuck module: a setback (S08) turns it off and the player is free again
+    private void stuckModTest(Minecraft mc) {
+        Runnable report = () -> log("stuckmod on=" + Client.INSTANCE.getModuleManager().getModule("Stuck").isEnabled()
+            + " component=" + wtf.moonlight.component.StuckComponent.getStuckState()
+            + String.format(" pos=%.3f %.3f %.3f yaw=%.1f", mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYRot()));
+        this.steps.add(new Step("sm-setup", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("gamemode survival");
+            cmd("tp @s 0.5 201 0.5 0 0");
+        }, () -> false));
+        this.steps.add(new Step("sm-on", 10, () -> this.enable("Stuck", true), () -> false));
+        this.steps.add(new Step("sm-onrep", 1, report, () -> true));
+        this.steps.add(new Step("sm-tp", 10, () -> cmd("tp @s 3.5 201 0.5 90 0"), () -> false));
+        this.steps.add(new Step("sm-tprep", 1, report, () -> true));
+        this.steps.add(new Step("sm-walk", 20, () -> {
+            mc.player.setYRot(45.0F);
+            wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUp), true);
+        }, () -> false));
+        this.steps.add(new Step("sm-walkrep", 1, () -> {
+            wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUp), false);
+            report.run();
+        }, () -> true));
     }
 
     // ---- first-person block animation (KillAura blocking) + ChestStealer Silent hides the chest screen

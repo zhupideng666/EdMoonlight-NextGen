@@ -40,12 +40,20 @@ public class Stuck extends Module {
 
    @EventTarget
    public void onPacket(PacketEvent event) {
-      if (!StuckComponent.getStuckState()) {
-         StuckComponent.setStuck(true, false);
+      // 26.2: packets arrive on the netty thread. The setback (S08) disables this module, but the event manager may still
+      // deliver this packet / the next ones to the handler; re-arming the stuck state then left the player frozen in
+      // place (teleported back every tick, yaw reset by the server) with the module already off.
+      if (!this.isEnabled()) {
+         return;
       }
 
       if (event.getPacket() instanceof ClientboundPlayerPositionPacket) {
          this.toggle();
+         return;
+      }
+
+      if (!StuckComponent.getStuckState()) {
+         StuckComponent.setStuck(true, false);
       }
 
       if (this.disableOnHurt.get() && mc.player.hurtTime == 1) {
