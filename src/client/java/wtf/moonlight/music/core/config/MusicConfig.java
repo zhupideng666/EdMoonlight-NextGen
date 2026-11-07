@@ -32,14 +32,16 @@ public final class MusicConfig {
       TIME
    }
 
-   /** 快捷键动作名 → 键码（LWJGL2 / lwjglx Keyboard 键码，0 = 未绑定）。 */
+   /** 快捷键动作名 → 键码（26.2：GLFW 键码，0 = 未绑定；keybindVersion 缺失的是 1.8 的 LWJGL2 键码，读取时转换）。 */
    public static final String OPEN_PANEL = "openPanel";
    public static final String TOGGLE_PLAY = "togglePlay";
    public static final String NEXT = "next";
    public static final String PREV = "prev";
    public static final String VOL_UP = "volUp";
    public static final String VOL_DOWN = "volDown";
-   private static final int KEY_M = 50;
+   private static final int KEY_M = org.lwjgl.glfw.GLFW.GLFW_KEY_M;
+   /** 1 = hotkeys are GLFW codes. 1.8 saved LWJGL2 codes (M = 50, which is '2' in GLFW). */
+   private static final int GLFW_KEYBIND_VERSION = 1;
    private static final Logger LOGGER = LogManager.getLogger("MoonlightMusic");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -52,6 +54,8 @@ public final class MusicConfig {
    public boolean hotkeysEnabled = true;
    public boolean openPanelKeyEnabled = true;
    public Map<String, Integer> hotkeys = defaultHotkeys();
+   /** Missing (0) in configs written by 1.8 or before this fix: hotkeys are LWJGL2 codes. */
+   public int keybindVersion = GLFW_KEYBIND_VERSION;
 
    private transient Path file;
 
@@ -70,7 +74,11 @@ public final class MusicConfig {
       MusicConfig config = null;
       if (Files.isRegularFile(file)) {
          try {
-            config = GSON.fromJson(new String(Files.readAllBytes(file), StandardCharsets.UTF_8), MusicConfig.class);
+            String json = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+            config = GSON.fromJson(json, MusicConfig.class);
+            if (config != null && !json.contains("\"keybindVersion\"")) {
+               config.keybindVersion = 0;
+            }
          } catch (IOException | JsonParseException e) {
             LOGGER.warn("Music config is unreadable, using defaults", e);
          }
@@ -82,6 +90,12 @@ public final class MusicConfig {
 
       config.file = file;
       config.fillDefaults();
+      if (config.keybindVersion < GLFW_KEYBIND_VERSION) {
+         config.hotkeys.replaceAll((k, v) -> v == null || v <= 0 ? 0 : wtf.moonlight.config.impl.ModuleConfig.lwjgl2ToGlfw(v));
+         config.keybindVersion = GLFW_KEYBIND_VERSION;
+         config.save();
+         LOGGER.info("Music hotkeys converted from 1.8 key codes: {}", config.hotkeys);
+      }
       return config;
    }
 
