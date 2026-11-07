@@ -24,6 +24,11 @@ loom {
 			if (project.hasProperty('gtGui')) vmArg "-Dedmoonlight.gametest.gui=${project.property('gtGui')}"
 			if (project.hasProperty('gtEnable')) vmArg "-Dedmoonlight.gametest.enable=${project.property('gtEnable')}"
 			if (project.hasProperty('debugUse')) vmArg '-Dedmoonlight.debugUse=true'
+			// -PgtUser=EdTest : fixed offline name (op on the local Grim test server _tmp/grimsrv)
+			if (project.hasProperty('gtUser')) programArgs '--username', project.property('gtUser')
+			// -PgtServer=127.0.0.1:25598,755 : join that server (ViaFabricPlus target protocol) instead of singleplayer
+			if (project.hasProperty('gtMods')) vmArg "-Dedmoonlight.gametest.grimmods=${project.property('gtMods')}"
+			if (project.hasProperty('gtServer')) vmArg "-Dedmoonlight.gametest.server=${project.property('gtServer')}"
 		}
 	}
 	accessWidenerPath = file("src/client/resources/edmoonlight.classtweaker")

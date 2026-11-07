@@ -29,6 +29,10 @@ public abstract class KeyboardInputMixin extends ClientInput {
             event.isSneaking(),
             keys.sprint()
         );
-        this.moveVector = new Vec2(event.getStrafe(), event.getForward()).normalized();
+        // 1.21.5+ normalizes the input vector; older clients pass the raw -1/0/1 values (diagonal W+A = (1, 1), and the
+        // 0.98 and friction scaling in travel give a ~2% faster diagonal). ViaFabricPlus redirects vanilla's normalized()
+        // for <= 1.21.4 targets; this rebuild has to follow the same rule, or Grim flags every diagonal move (Simulation).
+        Vec2 move = new Vec2(event.getStrafe(), event.getForward());
+        this.moveVector = wtf.moonlight.util.ProtocolUtil.targetVersion().olderThanOrEqualTo(wtf.moonlight.util.ProtocolUtil.Version.v1_21_4) ? move : move.normalized();
     }
 }

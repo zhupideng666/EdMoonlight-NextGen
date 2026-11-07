@@ -122,6 +122,7 @@ public final class GameTest {
                 case "stuckmod" -> this.stuckModTest(mc);
                 case "norotate" -> this.noRotateTest(mc);
                 case "usermods" -> this.userModsTest(mc);
+                case "grim" -> this.grimTest(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
                 case "notifbig" -> {
@@ -149,6 +150,25 @@ public final class GameTest {
     }
 
     private void join(Minecraft mc) {
+        String server = System.getProperty("edmoonlight.gametest.server");
+        if (server != null && !server.isBlank()) {
+            String[] parts = server.split(",");
+            if (parts.length > 1) {
+                try {
+                    Class<?> pv = Class.forName("com.viaversion.viaversion.api.protocol.version.ProtocolVersion");
+                    Object version = pv.getMethod("getProtocol", int.class).invoke(null, Integer.parseInt(parts[1].trim()));
+                    Object api = Class.forName("com.viaversion.viafabricplus.ViaFabricPlus").getMethod("api").invoke(null);
+                    api.getClass().getMethod("setTargetVersion", pv).invoke(api, version);
+                    log("server target " + version);
+                } catch (ReflectiveOperationException e) {
+                    log("set target version failed " + e);
+                }
+            }
+            net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), mc,
+                net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(parts[0].trim()),
+                new net.minecraft.client.multiplayer.ServerData("edtest", parts[0].trim(), net.minecraft.client.multiplayer.ServerData.Type.OTHER), false, null);
+            return;
+        }
         if (mc.getLevelSource().levelExists(WORLD)) {
             mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new TitleScreen()));
         } else {
@@ -649,6 +669,110 @@ public final class GameTest {
         }
         this.steps.add(new Step("nr-abs", 6, () -> cmd("tp @s 0.5 201 0.5 90 0"), () -> false));
         this.steps.add(new Step("nr-absrep", 1, report, () -> true));
+    }
+
+    // ---- Grim (local Paper + Grim + Via, joined through ViaFabricPlus): plain movement, then each movement module
+    private int setbacks;
+    private boolean setbackHooked;
+    private int sprintFlips;
+    private boolean lastSprint;
+
+    private void grimRun(Minecraft mc, String name, String[] mods, boolean fwd, boolean left, boolean jump, boolean sprint, int ticks, Runnable extra) {
+        this.steps.add(new Step(name + "-tp", 30, () -> {
+            for (Module m : Client.INSTANCE.getModuleManager().getModules()) {
+                if (m.isEnabled() && m.getCategory() != wtf.moonlight.module.Categor.Display && m.getCategory() != wtf.moonlight.module.Categor.Visual
+                    && !m.getName().equals("ClickGUI") && !m.getName().equals("Debug")) {
+                    m.setEnabled(false);
+                }
+            }
+            for (String n : mods) {
+                this.enable(n, true);
+            }
+            keys(mc, false, false, false, false);
+            cmd("tp @s 0.5 101 0.5 0 0");
+        }, () -> false));
+        this.steps.add(new Step(name + "-go", ticks, () -> {
+            this.setbacks = 0;
+            this.sprintFlips = 0;
+            log("grim START " + name + " mods=" + String.join("+", mods));
+            if (extra != null) {
+                extra.run();
+            }
+            keys(mc, fwd, left, jump, sprint);
+        }, () -> {
+            boolean sp = mc.player.isSprinting();
+            if (sp != this.lastSprint) {
+                this.sprintFlips++;
+                this.lastSprint = sp;
+            }
+            return false;
+        }));
+        this.steps.add(new Step(name + "-end", 1, () -> {
+            keys(mc, false, false, false, false);
+            log("grim END " + name + " setbacks=" + this.setbacks + " sprintFlips=" + this.sprintFlips + " sprinting=" + mc.player.isSprinting());
+        }, () -> true));
+    }
+
+    private static void keys(Minecraft mc, boolean fwd, boolean left, boolean jump, boolean sprint) {
+        wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUp), fwd);
+        wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyLeft), left);
+        wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyJump), jump);
+        wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keySprint), sprint);
+    }
+
+    private void grimTest(Minecraft mc) {
+        this.steps.add(new Step("grim-setup", 60, () -> {
+            Client.INSTANCE.getConfigManager().loadConfig(new wtf.moonlight.config.impl.ModuleConfig("usercfg"));
+            if (!this.setbackHooked) {
+                this.setbackHooked = true;
+                Client.INSTANCE.getEventManager().register(new Object() {
+                    @com.cubk.EventTarget
+                    public void onPacket(wtf.moonlight.events.packet.PacketEvent e) {
+                        if (e.getPacket() instanceof net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket) {
+                            GameTest.this.setbacks++;
+                        }
+                    }
+                });
+            }
+            cmd("gamemode survival");
+            cmd("fill -30 100 -30 30 100 30 minecraft:stone");
+            cmd("fill -30 101 -30 30 104 30 minecraft:air");
+            cmd("fill -30 105 -30 30 108 30 minecraft:air");
+            cmd("effect give @s minecraft:resistance infinite 255 true");
+            cmd("effect give @s minecraft:saturation infinite 255 true");
+            cmd("clear");
+            cmd("item replace entity @s hotbar.0 with minecraft:diamond_sword");
+            cmd("item replace entity @s hotbar.1 with minecraft:bread 32");
+            cmd("item replace entity @s hotbar.2 with minecraft:golden_apple 32");
+        }, () -> false));
+        String[] none = {};
+        if (System.getProperty("edmoonlight.gametest.grimmods") == null) {
+        this.grimRun(mc, "stand", none, false, false, false, false, 40, null);
+        this.grimRun(mc, "walk", none, true, false, false, false, 60, null);
+        this.grimRun(mc, "sprint", none, true, false, false, true, 60, null);
+        this.grimRun(mc, "sprintjump", none, true, false, true, true, 80, null);
+        this.grimRun(mc, "strafejump", none, true, true, true, true, 80, null);
+        this.grimRun(mc, "fall", none, false, false, false, false, 60, () -> cmd("tp @s 0.5 108 0.5 0 0"));
+        this.grimRun(mc, "eatwalk", none, true, false, false, false, 60, () -> {
+            mc.player.getInventory().setSelectedSlot(1);
+            wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUse), true);
+        });
+        this.steps.add(new Step("eat-off", 1, () -> {
+            wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUse), false);
+            mc.player.getInventory().setSelectedSlot(0);
+        }, () -> true));
+        }
+        String only = System.getProperty("edmoonlight.gametest.grimmods", "KeepSprint,MoreKB,NoWeb,FastLadder,AntiFall,Clutch,Disabler,Velocity,TargetStrafe,InvMove");
+        for (String mod : only.split(",")) {
+            this.grimRun(mc, "ctrl-before-" + mod, none, true, true, true, true, 80, null);
+            this.grimRun(mc, "mod-" + mod, new String[]{mod}, true, true, true, true, 80, null);
+        }
+        this.grimRun(mc, "mod-NoSlowdown", new String[]{"NoSlowdown"}, true, false, false, false, 60, () -> {
+            mc.player.getInventory().setSelectedSlot(1);
+            wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUse), true);
+        });
+        this.steps.add(new Step("eat-off2", 1, () -> wtf.moonlight.util.input.Keys.setState(wtf.moonlight.util.input.Keys.code(mc.options.keyUse), false), () -> true));
+        this.grimRun(mc, "mod-Speed", new String[]{"Speed"}, true, false, false, true, 80, null);
     }
 
     // ---- Stuck module: a setback (S08) turns it off and the player is free again
