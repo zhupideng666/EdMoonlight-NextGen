@@ -22,7 +22,6 @@ import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.util.FormattedCharSequence;
-import wtf.moonlight.gui.main.JoinView;
 import wtf.moonlight.gui.main.MainMenu;
 import wtf.moonlight.gui.main.MenuSky;
 import wtf.moonlight.gui.main.MenuStyle;
@@ -47,7 +46,9 @@ public final class MenuScreens {
 
    /** Vanilla (and mod) screens out of world; the client's own screens draw themselves. */
    public static boolean managed(Screen screen) {
-      return screen != null && MenuSky.active() && !(screen instanceof MainMenu) && !(screen instanceof LegacyScreen)
+      // 1.8 GuiDownloadTerrain: the world loading screen stays in the menu sky while joining (the level already exists then)
+      boolean sky = MenuSky.active() || MenuSky.joining() && screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
+      return screen != null && sky && !(screen instanceof MainMenu) && !(screen instanceof LegacyScreen)
          && !screen.getClass().getName().startsWith("wtf.moonlight.");
    }
 
@@ -62,6 +63,10 @@ public final class MenuScreens {
    }
 
    private static MenuPage create(Screen screen) {
+      if (JoinPage.handles(screen)) {
+         return new JoinPage(screen);
+      }
+
       if (screen instanceof OptionsScreen options) {
          return new OptionsHomePage(options);
       }
@@ -91,10 +96,6 @@ public final class MenuScreens {
    // ---------------------------------------------------------------- screen
 
    public static boolean render(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-      if (managed(screen) && loadingView(screen, g)) {
-         return true;
-      }
-
       MenuPage page = activePage(screen);
       if (page == null) {
          return false;
@@ -104,46 +105,12 @@ public final class MenuScreens {
       quietText++;
       try {
          g.nextStratum();
-         MenuSky.drawScene(screen.width, screen.height);
-         g.nextStratum();
+         if (!(page instanceof JoinPage)) {
+            // the join view draws the sky itself (1.8 JoinView.draw)
+            MenuSky.drawScene(screen.width, screen.height);
+            g.nextStratum();
+         }
          page.extractRenderState(g, mouseX, mouseY, partialTick);
-      } finally {
-         quietText--;
-         RenderContext.pop(prev);
-      }
-
-      return true;
-   }
-
-   /**
-    * 1.8 LoadingScreenRenderer out of world: saving / quitting and progress messages sit on the orbit (JoinView), the
-    * current step in the middle; the heading is the line below when it differs from the step.
-    */
-   private static boolean loadingView(Screen screen, GuiGraphicsExtractor g) {
-      String main;
-      String sub = "";
-      int progress = -1;
-      if (screen instanceof net.minecraft.client.gui.screens.GenericMessageScreen) {
-         main = screen.getTitle().getString();
-      } else if (screen instanceof net.minecraft.client.gui.screens.ProgressScreen) {
-         wtf.moonlight.mixin.gui.ProgressScreenAccessor p = (wtf.moonlight.mixin.gui.ProgressScreenAccessor) screen;
-         String header = p.ed$header() == null ? "" : p.ed$header().getString();
-         String stage = p.ed$stage() == null ? "" : p.ed$stage().getString();
-         boolean hasStep = !stage.isEmpty();
-         main = hasStep ? stage : header;
-         sub = hasStep && !header.equals(stage) ? header : "";
-         progress = p.ed$progress() > 0 ? p.ed$progress() : -1;
-      } else {
-         return false;
-      }
-
-      GuiGraphicsExtractor prev = RenderContext.push(g);
-      quietText++;
-      try {
-         g.nextStratum();
-         JoinView.idle();
-         JoinView.status(main, sub, progress);
-         JoinView.draw(screen.width, screen.height);
       } finally {
          quietText--;
          RenderContext.pop(prev);

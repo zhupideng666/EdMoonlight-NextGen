@@ -128,10 +128,17 @@ public class OrbitWidgetPage implements MenuPage {
    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
       this.refresh();
       this.targets.clear();
-      MenuStyle.title(this.screen.getTitle().getString(), 16.0F, 22.0F);
+      if (this.drawsTitle()) {
+         MenuStyle.title(this.screen.getTitle().getString(), 16.0F, 22.0F);
+      }
       this.drawOrbit(g, mouseX, mouseY, partialTick);
       this.drawBars(g, mouseX, mouseY, partialTick);
       this.drawExtra(g, mouseX, mouseY, partialTick);
+   }
+
+   /** Page title at the top left (the join view has its own). */
+   protected boolean drawsTitle() {
+      return true;
    }
 
    protected int count() {

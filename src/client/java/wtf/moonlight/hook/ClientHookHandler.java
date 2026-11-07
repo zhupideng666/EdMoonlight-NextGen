@@ -294,6 +294,11 @@ public final class ClientHookHandler implements HookHandler {
 
     @Override
     public void screenChanged() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level != null && mc.gui.screen() == null && wtf.moonlight.gui.main.MenuSky.joining()) {
+            // 1.8 GuiDownloadTerrain.onGuiClosed: in the world, the next return to the menu moves the camera again
+            wtf.moonlight.gui.main.MenuSky.endJoin();
+        }
         wtf.moonlight.ingameime.Hooks.postDisplayScreen();
     }
 
@@ -475,6 +480,13 @@ public final class ClientHookHandler implements HookHandler {
     @Override
     public boolean screenRender(net.minecraft.client.gui.screens.Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         return wtf.moonlight.gui.main.vanilla.MenuScreens.render(screen, graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public void menuJoin(boolean singleplayer, String title, String subtitle) {
+        // 1.8 Minecraft.launchIntegratedServer / GuiConnecting: the title before the first loading frame
+        wtf.moonlight.gui.main.JoinView.begin(title, subtitle);
+        this.menuJoin(singleplayer);
     }
 
     @Override

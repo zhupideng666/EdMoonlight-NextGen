@@ -294,6 +294,11 @@ public interface HookHandler {
     default void menuJoin(boolean singleplayer) {
     }
 
+    /** Same, with the loading view's title (world / server name) and subtitle (1.8 JoinView.begin). */
+    default void menuJoin(boolean singleplayer, String title, String subtitle) {
+        this.menuJoin(singleplayer);
+    }
+
     /** true = the client drew the whole screen (orbit page). */
     default boolean screenRender(net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         return false;

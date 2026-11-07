@@ -115,6 +115,7 @@ public final class GameTest {
                 case "acctop" -> this.accTop(mc);
                 case "realhand" -> this.realHand(mc);
                 case "saving" -> this.savingShot(mc);
+                case "joinview" -> this.joinViewShots(mc);
                 case "notif" -> {
                     this.notifShot(mc, "Southside");
                     this.notifShot(mc, "Naven");
@@ -304,6 +305,55 @@ public final class GameTest {
             log("Telly " + (this.tellyMaxY > 201.5 ? "PASS" : "FAIL") + ": max y=" + String.format("%.2f", this.tellyMaxY));
             this.enable("Scaffold", false);
         }, () -> true));
+    }
+
+    // ---- Entering: world loading, connecting and disconnect screens on the orbit (1.8 JoinView)
+    private int joinShots;
+    private int joinTick;
+
+    private void joinViewShots(Minecraft mc) {
+        this.steps.add(new Step("jv-quit", 1, () -> mc.disconnectWithSavingScreen(), () -> true));
+        this.steps.add(new Step("jv-title", 80, () -> {
+        }, () -> mc.level == null && mc.gui.screen() instanceof wtf.moonlight.gui.main.MainMenu));
+        this.steps.add(new Step("jv-join", 1, () -> {
+            this.joinShots = 0;
+            mc.gui.setScreen(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(mc.gui.screen()));
+            wtf.moonlight.hook.Hooks.handler().menuJoin(true, "edtest", net.minecraft.client.resources.language.I18n.get("menu.singleplayer"));
+            mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new TitleScreen()));
+        }, () -> true));
+        this.steps.add(new Step("jv-loading", 600, () -> {
+        }, () -> {
+            var s = mc.gui.screen();
+            this.joinTick++;
+            if (s != null && this.joinShots < 6 && this.joinTick % 4 == 0) {
+                if ((++this.joinShots) <= 6) {
+                    log("joinview frame " + this.joinShots + " screen=" + s.getClass().getSimpleName() + " level=" + (mc.level != null)
+                        + " joining=" + wtf.moonlight.gui.main.MenuSky.joining());
+                    this.shot(mc, "join-" + this.joinShots + "-" + s.getClass().getSimpleName());
+                }
+            }
+            return mc.player != null && s == null;
+        }));
+        this.steps.add(new Step("jv-in", 20, () -> log("joinview in world, joining=" + wtf.moonlight.gui.main.MenuSky.joining()), () -> false));
+        // a connection that fails: connecting screen, then the disconnected screen
+        this.steps.add(new Step("jv-quit2", 1, () -> mc.disconnectWithSavingScreen(), () -> true));
+        this.steps.add(new Step("jv-title2", 80, () -> {
+        }, () -> mc.level == null && mc.gui.screen() instanceof wtf.moonlight.gui.main.MainMenu));
+        this.steps.add(new Step("jv-connect", 3, () -> {
+            net.minecraft.client.multiplayer.ServerData data = new net.minecraft.client.multiplayer.ServerData("Test Server", "127.0.0.1:1",
+                net.minecraft.client.multiplayer.ServerData.Type.OTHER);
+            net.minecraft.client.gui.screens.Screen list = new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(mc.gui.screen());
+            mc.gui.setScreen(list);
+            wtf.moonlight.hook.Hooks.handler().menuJoin(false, data.name, data.ip);
+            net.minecraft.client.gui.screens.ConnectScreen.startConnecting(list, mc, net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(data.ip),
+                data, false, null);
+        }, () -> false));
+        this.steps.add(new Step("jv-connectshot", 1, () -> this.shot(mc, "connect-" + mc.gui.screen().getClass().getSimpleName()), () -> true));
+        this.steps.add(new Step("jv-fail", 200, () -> {
+        }, () -> mc.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen));
+        this.steps.add(new Step("jv-failwait", 50, () -> {
+        }, () -> false));
+        this.steps.add(new Step("jv-failshot", 1, () -> this.shot(mc, "disconnected-" + mc.gui.screen().getClass().getSimpleName()), () -> true));
     }
 
     // ---- Save and quit: the "Saving world" message out of world (1.8 LoadingScreenRenderer on the orbit)
