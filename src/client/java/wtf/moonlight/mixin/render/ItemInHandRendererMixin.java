@@ -1,10 +1,20 @@
 package wtf.moonlight.mixin.render;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import wtf.moonlight.hook.Hooks;
 import wtf.moonlight.component.SpoofSlotComponent;
 
 /**
@@ -20,5 +30,26 @@ public abstract class ItemInHandRendererMixin {
         }
         ItemStack spoofed = SpoofSlotComponent.getSpoofedStack();
         return spoofed == null ? ItemStack.EMPTY : spoofed;
+    }
+
+    @Shadow private float mainHandHeight;
+
+    /**
+     * Animations / KillAura blocking display (1.8 ItemRenderer.renderItemInFirstPerson): the right main hand with an item
+     * is drawn by the client with the 1.8 transforms; maps and the bare arm stay vanilla.
+     */
+    @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
+    private void ed$firstPerson(AbstractClientPlayer player, float frameInterp, float xRot, InteractionHand hand, float attack, ItemStack stack,
+                                float inverseArmHeight, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
+        if (player.isScoping() || hand != InteractionHand.MAIN_HAND || player.getMainArm() != HumanoidArm.RIGHT
+            || stack.isEmpty() || stack.has(DataComponents.MAP_ID)) {
+            return;
+        }
+        pose.pushPose();
+        boolean drawn = Hooks.handler().renderFirstPersonItem(player, stack, frameInterp, inverseArmHeight, this.mainHandHeight, attack, pose, collector, light);
+        pose.popPose();
+        if (drawn) {
+            ci.cancel();
+        }
     }
 }

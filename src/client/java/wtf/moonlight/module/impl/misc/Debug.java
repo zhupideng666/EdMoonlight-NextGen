@@ -52,6 +52,10 @@ public class Debug extends Module {
       return m == null ? null : m.debugValue();
    });
    private final BoolValue spammer = this.target("Spammer", false, () -> option(Spammer.class, "Debug"));
+   /** Screen / camera / player state, logged when it changes and when F2 is pressed ([StateDbg] in latest.log). */
+   private final BoolValue stateProbe = new BoolValue("Screen State", true, this);
+   private String lastState = "";
+   private boolean f2Down;
 
    private BoolValue target(String name, boolean on, Supplier<BoolValue> option) {
       BoolValue toggle = new BoolValue(name, on, this);
@@ -94,6 +98,32 @@ public class Debug extends Module {
    @EventTarget
    public void onTick(TickEvent event) {
       this.apply();
+      if (this.stateProbe.get()) {
+         this.probe();
+      }
+   }
+
+   private void probe() {
+      net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+      net.minecraft.client.player.LocalPlayer p = mc.player;
+      net.minecraft.client.Camera cam = mc.gameRenderer.mainCamera();
+      net.minecraft.client.gui.screens.Screen screen = mc.gui.screen();
+      String state = "screen=" + (screen == null ? "-" : screen.getClass().getName())
+         + " overlay=" + (mc.gui.overlay() == null ? "-" : mc.gui.overlay().getClass().getSimpleName())
+         + " level=" + (mc.level != null)
+         + (p == null ? " player=-" : " hp=" + Math.round(p.getHealth()) + " dead=" + p.isDeadOrDying() + " mode=" + mc.gameMode.getPlayerMode()
+            + " camEntity=" + (mc.getCameraEntity() == p ? "self" : mc.getCameraEntity() == null ? "-" : mc.getCameraEntity().getClass().getSimpleName())
+            + " inWall=" + p.isInWall() + " camType=" + mc.options.getCameraType())
+         + " hudHidden=" + mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden + " fov=" + Math.round(cam.getFov())
+         + " fluid=" + cam.getFluidInCamera() + " joining=" + wtf.moonlight.gui.main.MenuSky.joining();
+      long window = mc.getWindow().handle();
+      boolean f2 = org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_F2) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+      boolean shot = f2 && !this.f2Down;
+      this.f2Down = f2;
+      if (shot || !state.equals(this.lastState)) {
+         this.lastState = state;
+         wtf.moonlight.Client.LOGGER.info("[StateDbg]{} {}", shot ? " (F2)" : "", state);
+      }
    }
 
    private void apply() {

@@ -121,8 +121,16 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
             double dz = motion.getZ() - this.zLast;
             double dYaw = yaw - this.yRotLast;
             double dPitch = pitch - this.xRotLast;
-            this.positionReminder++;
-            boolean move = Mth.lengthSquared(dx, dy, dz) > Mth.square(2.0E-4) || this.positionReminder >= 20;
+            // ViaFabricPlus patches vanilla sendPosition, which this method replaces, so its three changes are repeated here:
+            // <= 1.18 moves count from 0.03 blocks, <= 1.8 sends the reminder position every 21 ticks and an idle C03 every tick.
+            wtf.moonlight.util.ProtocolUtil.Version target = wtf.moonlight.util.ProtocolUtil.targetVersion();
+            boolean legacy18 = target.olderThanOrEqualTo(wtf.moonlight.util.ProtocolUtil.Version.v1_8);
+            // VFP: olderThanOrEqualTo(1.18) = protocol <= 757 = older than 1.18.2 (758)
+            double threshold = target.olderThan(wtf.moonlight.util.ProtocolUtil.Version.v1_18_2) ? 9.0E-4 : Mth.square(2.0E-4);
+            if (!legacy18) {
+                this.positionReminder++;
+            }
+            boolean move = Mth.lengthSquared(dx, dy, dz) > threshold || this.positionReminder >= 20;
             boolean rot = dYaw != 0.0 || dPitch != 0.0;
             Vec3 position = new Vec3(motion.getX(), motion.getY(), motion.getZ());
             boolean hc = self.horizontalCollision;
@@ -132,8 +140,11 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
                 this.connection.send(new ServerboundMovePlayerPacket.Pos(position, onGround, hc));
             } else if (rot) {
                 this.connection.send(new ServerboundMovePlayerPacket.Rot(yaw, pitch, onGround, hc));
-            } else if (this.lastOnGround != onGround || this.lastHorizontalCollision != hc) {
+            } else if (legacy18 || this.lastOnGround != onGround || this.lastHorizontalCollision != hc) {
                 this.connection.send(new ServerboundMovePlayerPacket.StatusOnly(onGround, hc));
+            }
+            if (legacy18) {
+                this.positionReminder++;
             }
             if (move) {
                 this.xLast = motion.getX();
@@ -167,8 +178,10 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
     @Inject(method = "aiStep", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;noPhysics:Z", ordinal = 0))
     private void ed$slowDown(CallbackInfo ci) {
         LocalPlayer self = this.ed$self();
-        if (self.isUsingItem() && !self.isPassenger()) {
-            float itemSpeed = this.itemUseSpeedMultiplier();
+        // 1.8 EntityPlayerSP: KillAura Slowdown slows like a real block (0.2) while it holds a packet-only block
+        boolean auraSlow = !self.isUsingItem() && Hooks.handler().auraBlockSlow();
+        if ((self.isUsingItem() || auraSlow) && !self.isPassenger()) {
+            float itemSpeed = auraSlow ? 0.2F : this.itemUseSpeedMultiplier();
             SlowDownEvent event = Hooks.call(new SlowDownEvent(itemSpeed, itemSpeed, self.isSprinting()));
             Vec2 move = this.input.getMoveVector();
             this.input.moveVector = new Vec2(move.x * event.getStrafe(), move.y * event.getForward());

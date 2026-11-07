@@ -523,6 +523,13 @@ public class AutoGapple extends Module {
                return;
             }
 
+            // 服务器最后收到的朝向：空中卡包释放时第一个包用它。以前只在吃的期间记录，开吃后没转头就是开吃前很久的朝向
+            // （甚至是 0/0），服务器被转到那个方向再回拉 = 落地时"转视角 + 弹"。
+            if (!this.eating && packet instanceof ServerboundMovePlayerPacket c03 && c03.hasRot) {
+               this.lastYaw = c03.yRot;
+               this.lastPitch = c03.xRot;
+            }
+
             if (!(packet instanceof ServerboundSetCarriedItemPacket)
                && !(packet instanceof ServerboundContainerClickPacket && !queueNextClick)
                && !(packet instanceof ServerboundClientCommandPacket)

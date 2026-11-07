@@ -117,6 +117,8 @@ public final class GameTest {
                 case "camera" -> this.cameraTest(mc);
                 case "inv" -> this.invTest(mc);
                 case "debug" -> this.debugTest(mc);
+                case "gapple" -> this.gappleTest(mc);
+                case "fix" -> this.fixTest(mc);
                 case "saving" -> this.savingShot(mc);
                 case "joinview" -> this.joinViewShots(mc);
                 case "notifbig" -> {
@@ -515,6 +517,109 @@ public final class GameTest {
         this.steps.add(new Step("rh-gone", 40, () -> {
         }, () -> false));
         this.steps.add(new Step("rh-goneshot", 1, () -> this.shot(mc, "realhand-gone"), () -> true));
+    }
+
+    // ---- first-person block animation (KillAura blocking) + ChestStealer Silent hides the chest screen
+    private void fixTest(Minecraft mc) {
+        this.steps.add(new Step("fx-setup", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("clear");
+            cmd("gamemode survival");
+            cmd("tp @s 0.5 201 0.5 0 20");
+            cmd("item replace entity @s hotbar.0 with minecraft:diamond_sword");
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        }, () -> false));
+        this.steps.add(new Step("fx-plain", 1, () -> this.shot(mc, "fix-hand-plain"), () -> true));
+        this.steps.add(new Step("fx-block", 10, () -> {
+            wtf.moonlight.module.impl.combat.KillAura aura = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
+            aura.isBlocking = true;
+            aura.renderBlocking = true;
+        }, () -> {
+            wtf.moonlight.module.impl.combat.KillAura aura = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
+            aura.isBlocking = true;
+            aura.renderBlocking = true;
+            return false;
+        }));
+        this.steps.add(new Step("fx-blockshot", 1, () -> this.shot(mc, "fix-hand-block"), () -> true));
+        this.steps.add(new Step("fx-anim", 10, () -> {
+            Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class).isBlocking = false;
+            this.enable("Animations", true);
+        }, () -> {
+            Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class).isBlocking = true;
+            return false;
+        }));
+        this.steps.add(new Step("fx-animshot", 1, () -> {
+            this.shot(mc, "fix-hand-anim-block");
+            Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class).isBlocking = false;
+        }, () -> true));
+        this.steps.add(new Step("fx-chest", 20, () -> {
+            cmd("setblock 2 201 0 minecraft:chest");
+            cmd("item replace block 2 201 0 container.0 with minecraft:diamond 5");
+            cmd("item replace block 2 201 0 container.1 with minecraft:iron_ingot 7");
+            cmd("tp @s 0.5 201 0.5 -90 30");
+            wtf.moonlight.module.impl.player.ChestStealer cs = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.player.ChestStealer.class);
+            cs.silent.set(true);
+            this.enable("ChestStealer", true);
+        }, () -> false));
+        this.steps.add(new Step("fx-open", 3, () -> mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+            new net.minecraft.world.phys.BlockHitResult(new net.minecraft.world.phys.Vec3(2.0, 201.5, 0.5), net.minecraft.core.Direction.WEST, new net.minecraft.core.BlockPos(2, 201, 0), false)), () -> false));
+        this.steps.add(new Step("fx-chestshot", 1, () -> {
+            log("chest screen=" + (mc.gui.screen() == null ? "-" : mc.gui.screen().getClass().getSimpleName()));
+            this.shot(mc, "fix-chest-silent");
+        }, () -> true));
+    }
+
+    // ---- AutoGapple: progress counter while eating, standing still and in the air
+    private void gappleTest(Minecraft mc) {
+        wtf.moonlight.module.impl.combat.AutoGapple[] g = new wtf.moonlight.module.impl.combat.AutoGapple[1];
+        Runnable watch = () -> {
+            try {
+                java.lang.reflect.Field f = wtf.moonlight.module.impl.combat.AutoGapple.class.getDeclaredField("movingPackets");
+                f.setAccessible(true);
+                java.lang.reflect.Field e = wtf.moonlight.module.impl.combat.AutoGapple.class.getDeclaredField("eating");
+                e.setAccessible(true);
+                java.lang.reflect.Field q = wtf.moonlight.module.impl.combat.AutoGapple.class.getDeclaredField("packets");
+                q.setAccessible(true);
+                log("gap t=" + mc.player.tickCount + " moving=" + f.getInt(g[0]) + " eating=" + e.getBoolean(g[0]) + " queue=" + ((java.util.Collection<?>) q.get(g[0])).size()
+                    + " hp=" + mc.player.getHealth() + " y=" + String.format("%.3f", mc.player.getY()) + " yaw=" + String.format("%.1f", mc.player.getYRot()) + " ground=" + mc.player.onGround());
+            } catch (ReflectiveOperationException ex) {
+                log("gap reflect " + ex);
+            }
+        };
+        this.steps.add(new Step("gap-setup", 40, () -> {
+            this.disableAll();
+            this.arena(mc);
+            cmd("clear");
+            cmd("gamemode survival");
+            cmd("effect clear @s");
+            cmd("tp @s 0.5 201 0.5 0 20");
+            cmd("item replace entity @s hotbar.0 with minecraft:diamond_sword");
+            cmd("item replace entity @s hotbar.2 with minecraft:golden_apple 16");
+            mc.player.getInventory().setSelectedSlot(0);
+        }, () -> false));
+        this.steps.add(new Step("gap-hurt", 20, () -> cmd("damage @s 12 minecraft:generic"), () -> false));
+        this.steps.add(new Step("gap-on", 1, () -> {
+            g[0] = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.AutoGapple.class);
+            this.enable("AutoGapple", true);
+        }, () -> true));
+        this.steps.add(new Step("gap-stand", 80, () -> {
+        }, () -> {
+            watch.run();
+            return false;
+        }));
+        this.steps.add(new Step("gap-hurt2", 20, () -> cmd("damage @s 10 minecraft:generic"), () -> false));
+        this.steps.add(new Step("gap-air", 120, () -> {
+            for (wtf.moonlight.module.values.Value v : g[0].getValues()) {
+                if (v.getName().equals("Lag When In Air")) ((wtf.moonlight.module.values.impl.BoolValue) v).set(true);
+            }
+            mc.player.jumpFromGround();
+        }, () -> {
+            watch.run();
+            if (mc.player.onGround() && mc.player.tickCount % 12 == 0) mc.player.jumpFromGround();
+            return false;
+        }));
     }
 
     // ---- Misc > Debug: every entry finds its module option, and off restores it

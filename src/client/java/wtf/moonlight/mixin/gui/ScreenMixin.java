@@ -17,6 +17,12 @@ public abstract class ScreenMixin {
    /** screenRender: true = the client drew the screen (orbit page); only the deferred elements (tooltips) stay vanilla. */
    @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"), cancellable = true)
    private void ed$screenRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+      // 1.8 GuiContainer.drawScreen: ChestStealer Silent draws nothing (no chest, no dim/blur), the world stays visible
+      if ((Object)this instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && Hooks.handler().hideContainerScreen((Screen)(Object)this)) {
+         ci.cancel();
+         return;
+      }
+
       if (Hooks.handler().screenRender((Screen)(Object)this, graphics, mouseX, mouseY, a)) {
          graphics.extractDeferredElements(mouseX, mouseY, a);
          ci.cancel();

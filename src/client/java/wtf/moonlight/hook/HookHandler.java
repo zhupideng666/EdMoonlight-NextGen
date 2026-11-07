@@ -157,6 +157,11 @@ public interface HookHandler {
     }
 
     /** Container screen frame (1.8 GuiContainer.drawScreen head); true = draw nothing (ChestStealer silent). */
+    /** KillAura Slowdown: the player is slowed while KillAura holds a block it only sent as packets. */
+    default boolean auraBlockSlow() {
+        return false;
+    }
+
     default boolean hideContainerScreen(net.minecraft.client.gui.screens.Screen screen) {
         return false;
     }

@@ -219,6 +219,15 @@ public final class ClientHookHandler implements HookHandler {
     }
 
     @Override
+    public boolean auraBlockSlow() {
+        if (Client.INSTANCE.getModuleManager() == null) {
+            return false;
+        }
+        wtf.moonlight.module.impl.combat.KillAura aura = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
+        return aura.isEnabled() && aura.target != null && aura.slow.get() && aura.shouldBlock() && aura.isBlocking;
+    }
+
+    @Override
     public boolean hideContainerScreen(net.minecraft.client.gui.screens.Screen screen) {
         if (Client.INSTANCE.getModuleManager() == null) {
             return false;

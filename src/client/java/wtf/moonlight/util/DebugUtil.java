@@ -18,6 +18,12 @@ public class DebugUtil {
    }
 
    public static void sendMessage(String message) {
+      // chat lays out glyphs (font texture upload): only on the render thread; packet handlers call this from netty
+      if (!InstanceAccess.mc.isSameThread()) {
+         InstanceAccess.mc.execute(() -> sendMessage(message));
+         return;
+      }
+
       if (InstanceAccess.mc.gui != null) {
          InstanceAccess.mc.gui.hud.getChat().addClientSystemMessage(
             Component.literal(
