@@ -297,8 +297,8 @@ final class ArrayListCards implements InstanceAccess {
          case Player -> new Color(160, 230, 150).getRGB();
          case Misc -> new Color(240, 200, 120).getRGB();
          case Visual -> new Color(200, 160, 255).getRGB();
-         case Performance -> new Color(120, 230, 210).getRGB();
          case Accessories -> new Color(255, 170, 210).getRGB();
+         case Fun -> new Color(255, 150, 190).getRGB();
          default -> new Color(170, 180, 200).getRGB();
       };
    }

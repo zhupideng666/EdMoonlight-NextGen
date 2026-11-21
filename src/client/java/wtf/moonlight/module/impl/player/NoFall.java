@@ -33,12 +33,15 @@ import wtf.moonlight.util.player.RotationUtil;
    category = Categor.Player
 )
 public class NoFall extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"NoGround", "Blink", "Extra", "Water", "Grim 1.9"}, "Water", this);
-   public final SliderValue minDistance = new SliderValue("Min Distance", 3.0F, 0.0F, 8.0F, 1.0F, this, () -> !this.mode.is("NoGround") && !this.mode.is("Grim 1.9"));
+   public final ListValue mode = new ListValue("Mode", new String[]{"NoGround", "Blink", "Extra", "Water", "Grim 1.9", "Vulcan 2.7.7", "Vulcan TP 2.8.8", "Clip (Cryptix)"}, "Water", this);
+   public final SliderValue minDistance = new SliderValue("Min Distance", 3.0F, 0.0F, 8.0F, 1.0F, this, () -> !this.mode.is("NoGround") && !this.mode.is("Grim 1.9") && !this.mode.getValue().startsWith("Vulcan"));
    // RiseGrim 子模式（须声明在所有自有设置之后）
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new GrimServer19NoFall("Grim 1.9", this));
+      // LiquidBounce (CCBlueX) Vulcan 模式
+      this.riseModes.add(new wtf.moonlight.module.impl.player.nofall.VulcanNoFall("Vulcan 2.7.7", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.player.nofall.VulcanTPNoFall("Vulcan TP 2.8.8", this));
    }
    private boolean blinked = false;
    private boolean prevOnGround = false;
@@ -54,8 +57,11 @@ public class NoFall extends Module {
       }
    }
 
+   private boolean cryptixClip;
+
    @Override
    public void onDisable() {
+      this.cryptixClip = false;
       if (this.blinked) {
          BlinkComponent.dispatch();
          BlinkComponent.blinking = false;
@@ -97,6 +103,16 @@ public class NoFall extends Module {
                switch (var2) {
                   case "NoGround":
                      event.setOnGround(false);
+                     break;
+                  case "Clip (Cryptix)":
+                     // Cryptix 2.7 NoFall Clip：摔落超过 3.5 格（脚下不是虚空）后，落地那一 tick 往下挪 0.1
+                     if (mc.player.fallDistance > 3.5 && !wtf.moonlight.util.player.CryptixMove.overVoid()) {
+                        this.cryptixClip = true;
+                     } else if (this.cryptixClip && mc.player.onGround()) {
+                        mc.player.setPos(mc.player.getX(), mc.player.getY() - 0.1, mc.player.getZ());
+                        GameTimer.setSpeed(1.0F);
+                        this.cryptixClip = false;
+                     }
                      break;
                   case "Extra":
                      if (this.fallDistance >= this.minDistance.getValue().floatValue() && !this.isEnabled(Scaffold.class)) {

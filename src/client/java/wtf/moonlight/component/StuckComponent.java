@@ -39,18 +39,19 @@ public final class StuckComponent implements InstanceAccess {
       }
 
       if (onStuck) {
-         if (event.getPacket() instanceof ServerboundUseItemOnPacket || event.getPacket() instanceof ServerboundUseItemPacket) {
-            Vector2f current = new Vector2f(RotationUtil.serverRotation[0], RotationUtil.serverRotation[1]);
-            float f = mc.options.sensitivity().get().floatValue() + 0.2F;
-            float gcd = f * f * f * 1.2F;
-            current.x = current.x - current.x % gcd;
-            current.y = current.y - current.y % gcd;
-            if (rotation != null && rotation.equals(current)) {
-               return;
+         if (isInteraction(event.getPacket()) && mc.player != null) {
+            // Movement packets are cancelled while stuck, so serverRotation stays at the angle stuck began with.
+            // Send the angle the player is aiming with now (module rotation if one is active, else the camera),
+            // right before the interaction, so it happens where the player looks.
+            float[] aim = RotationUtil.currentRotation != null
+               ? RotationUtil.currentRotation
+               : new float[]{mc.player.getYRot(), mc.player.getXRot()};
+            float[] sent = RotationUtil.serverRotation;
+            if (sent.length < 2 || sent[0] != aim[0] || sent[1] != aim[1]) {
+               PacketUtils.sendPacketNoEvent(new ServerboundMovePlayerPacket.Rot(aim[0], aim[1], onGround, mc.player.horizontalCollision));
             }
 
-            rotation = current;
-            PacketUtils.sendPacketNoEvent(new ServerboundMovePlayerPacket.Rot(current.x, current.y, onGround, mc.player.horizontalCollision));
+            rotation = new Vector2f(aim[0], aim[1]);
          }
 
          if (event.getPacket() instanceof ServerboundMovePlayerPacket) {
@@ -92,6 +93,23 @@ public final class StuckComponent implements InstanceAccess {
          motionZ = mc.player.getDeltaMovement().z;
          onGround = mc.player.onGround();
       }
+   }
+
+   private static boolean isInteraction(net.minecraft.network.protocol.Packet<?> packet) {
+      if (packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
+         || packet instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket
+         || packet instanceof net.minecraft.network.protocol.game.ServerboundAttackPacket) {
+         return true;
+      }
+
+      if (packet instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket action) {
+         return switch (action.getAction()) {
+            case START_DESTROY_BLOCK, ABORT_DESTROY_BLOCK, STOP_DESTROY_BLOCK -> true;
+            default -> false;
+         };
+      }
+
+      return false;
    }
 
    public static boolean getStuckState() {

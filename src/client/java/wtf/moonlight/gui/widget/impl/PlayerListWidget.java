@@ -95,6 +95,16 @@ public class PlayerListWidget extends Widget {
       this.y = 0.3F;
    }
 
+   @Override
+   protected void updateSize() {
+      if (mc.player != null && mc.level != null && !wtf.moonlight.script.HudStyles.active("playerlist")) {
+         // layout() owns the animated panel size.  Run it before the actual
+         // draw so a row appearing/disappearing is positioned in the same
+         // frame instead of using the previous frame's bounds.
+         this.layout();
+      }
+   }
+
    /** 让一行 cap 高度在给定中线上垂直居中时 drawString 需要的 y 偏移（y = centerY + 返回值）。 */
    private static float textOffset(float size) {
       float capTop = -3.01F + 0.131F * size;
@@ -108,7 +118,6 @@ public class PlayerListWidget extends Widget {
          return;
       }
 
-      this.layout();
       this.draw(false);
    }
 
@@ -123,16 +132,25 @@ public class PlayerListWidget extends Widget {
 
    @EventTarget
    public void onWorld(WorldEvent event) {
+      this.clearRows();
+   }
+
+   private void clearRows() {
       this.rows.clear();
       this.ordered.clear();
       this.nearest = null;
       this.scroll = 0.0F;
       this.scrollTarget = 0;
+      this.lastFrame = 0;
    }
 
    @Override
    public boolean shouldRender() {
-      return this.hud().isEnabled();
+      boolean enabled = this.hud().isEnabled();
+      if (!enabled && !this.rows.isEmpty()) {
+         this.clearRows();
+      }
+      return enabled;
    }
 
    /** 聊天栏打开时，鼠标悬停在列表上滚轮按行滚动；返回 true 表示已消费，聊天记录不再滚。 */
@@ -203,8 +221,9 @@ public class PlayerListWidget extends Widget {
          double dz = player.zOld + (player.getZ() - player.zOld) * pt - selfZ;
          float yawTo = (float)Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
          row.bearing = Mth.wrapDegrees(yawTo - mc.player.yRot);
-         float hp = clamp01(player.getHealth() / Math.max(1.0F, player.getMaxHealth()));
-         row.health = row.fresh ? hp : approach(row.health, hp, k);
+         float hp = clamp01(TargetHealth.ratio(player));
+         // New rings sweep clockwise from 0 instead of snapping to the live health.
+         row.health = approach(row.health, hp, k);
          if (closest == null || row.distance < closest.distance) {
             closest = row;
          }
@@ -493,42 +512,13 @@ public class PlayerListWidget extends Widget {
     */
    private static void drawArc(float cx, float cy, float r, float stroke, float progress, Color color, float pixel) {
       float sweep = 360.0F * clamp01(progress);
-      int segments = Math.max(8, (int)Math.ceil(sweep / 6.0F));
       float half = stroke / 2.0F;
-      float feather = pixel * 0.75F;
-      float[] radii = new float[]{r - half - feather, r - half, r + half, r + half + feather};
-      float[] alphas = new float[]{0.0F, 1.0F, 1.0F, 0.0F};
-      float red = color.getRed() / 255.0F;
-      float green = color.getGreen() / 255.0F;
-      float blue = color.getBlue() / 255.0F;
-      float alpha = color.getAlpha() / 255.0F;
-      GlStateManager.enableBlend();
-      GlStateManager.disableTexture2D();
-      GlStateManager.disableCull();
-      GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-      GlStateManager.shadeModel(GL11.GL_SMOOTH);
-
-      for (int band = 0; band < 3; band++) {
-         GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-
-         for (int i = 0; i <= segments; i++) {
-            double angle = Math.toRadians(-90.0 + sweep * i / segments);
-            float cos = (float)Math.cos(angle);
-            float sin = (float)Math.sin(angle);
-            GL11.glColor4f(red, green, blue, alpha * alphas[band]);
-            GL11.glVertex2f(cx + cos * radii[band], cy + sin * radii[band]);
-            GL11.glColor4f(red, green, blue, alpha * alphas[band + 1]);
-            GL11.glVertex2f(cx + cos * radii[band + 1], cy + sin * radii[band + 1]);
-         }
-
-         GL11.glEnd();
+      // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges) instead of 3 feathered triangle-strip bands:
+      // with many players the strips were hundreds of legacy-GL triangles per ring every frame
+      if (sweep > 0.0F && color.getAlpha() > 0) {
+         wtf.moonlight.util.render.engine.Draw2D.arc(cx, cy, r + half, stroke, 0.0F, sweep, color.getRGB());
       }
 
-      GlStateManager.shadeModel(GL11.GL_FLAT);
-      GlStateManager.enableTexture2D();
-      GlStateManager.enableCull();
-      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-      GlStateManager.resetColor();
       if (sweep < 359.0F) {
          double start = Math.toRadians(-90.0);
          double end = Math.toRadians(-90.0 + sweep);
@@ -553,7 +543,7 @@ public class PlayerListWidget extends Widget {
       GlStateManager.disableAlpha();
       OpenGlHelper.glBlendFunc(770, 771, 1, 0);
       GlStateManager.shadeModel(GL11.GL_SMOOTH);
-      RenderUtil.bindTexture(((AbstractClientPlayer)player).getSkin().body().texturePath());
+      RenderUtil.bindHeadTexture(((AbstractClientPlayer)player).getSkin().body().texturePath());
       drawFaceLayer(x, y, size, 8.0F, tint, alpha, pixel);
       if (player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)) {
          drawFaceLayer(x, y, size, 40.0F, tint, alpha, pixel);

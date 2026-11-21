@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Map;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.impl.display.Interface;
+import wtf.moonlight.module.impl.display.ProgressBarHud;
 import wtf.moonlight.config.Config;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
@@ -57,6 +58,11 @@ public class ModuleConfig extends Config {
                ModuleInfo info = module.getClass().getAnnotation(ModuleInfo.class);
                if (rawDefaults && info != null && (key == -1 || key == info.key())) {
                   key = lwjgl2ToGlfw(info.key());
+                  if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT && module instanceof wtf.moonlight.module.impl.visual.ClickGUI
+                     && wtf.moonlight.util.LunarCompat.isLunar()) {
+                     // 同 ClickGUI 构造：Lunar 下默认键让出右 Shift
+                     key = org.lwjgl.glfw.GLFW.GLFW_KEY_INSERT;
+                  }
                } else if (legacyKeybinds) {
                   key = lwjgl2ToGlfw(key);
                }
@@ -74,9 +80,27 @@ public class ModuleConfig extends Config {
                for (Value value : module.getValues()) {
                   if (valuesObject.has(value.getName())) {
                      applyValue(module, value, valuesObject.get(value.getName()));
+                  } else if (module instanceof wtf.moonlight.module.impl.combat.KillAura
+                     && value.getName().equals("Swing Range") && valuesObject.has("Attack Range")) {
+                     applyValue(module, value, valuesObject.get("Attack Range"));
                   }
                }
+
+               if (!valuesObject.has("Addons")) {
+                  migrateIslandAddons(module, valuesObject, "");
+               }
+               if (module instanceof wtf.moonlight.module.impl.player.ChestStealer stealer
+                  && !valuesObject.has("Mode") && valuesObject.has("Silent") && valuesObject.get("Silent").isJsonPrimitive()) {
+                  // 旧配置的 Silent 开关 -> Mode
+                  stealer.silent.set(valuesObject.get("Silent").getAsBoolean());
+               }
+               if (module instanceof wtf.moonlight.module.impl.combat.KillAura aura
+                  && !valuesObject.has("Shield Policy") && valuesObject.has("Ignore Shield")) {
+                  aura.shieldPolicy.setValue(valuesObject.get("Ignore Shield").getAsBoolean() ? "Attack" : "Axe Only");
+               }
             }
+         } else {
+            module.setEnabled(false);
          }
       }
 
@@ -108,7 +132,12 @@ public class ModuleConfig extends Config {
          }
 
          if (value instanceof ListValue modeValue) {
-            modeValue.setValue(theValue.getAsString());
+            String mode = theValue.getAsString();
+            if (module instanceof ProgressBarHud && value.getName().equals("Style") && mode.equals("Moonlight")) {
+               mode = "EdMoonlight";
+            }
+
+            modeValue.setValue(mode);
          }
 
          if (value instanceof MultiBoolValue multiBoolValue) {
@@ -155,7 +184,7 @@ public class ModuleConfig extends Config {
     * 格式：{新模块名, 旧元素名（null = 不受 Elements 控制）, 新设置名, 旧设置名, ...}
     */
    private static final String[][] INTERFACE_SPLIT = {
-      {"Island", "Island", "Style", "Island Style", "Bounce", "Island Bounce", "Tab List", "Island Tab List", "Tab Name Colors", "Tab Name Colors", "Offset", "Island Offset"},
+      {"Island", "Island", "Style", "Island Style", "Bounce", "Island Bounce", "Offset", "Island Offset"},
       {"Key Bind", "Key Bind", "Mode", "Key Bind Mode"},
       {"PlayerList", "PlayerList", "Rows", "PlayerList Rows", "Sort", "PlayerList Sort", "Avatars", "PlayerList Avatars", "Animations", "PlayerList Animations"},
       {"Potion HUD", "Potion HUD", "Mode", "Potion Mode"},
@@ -201,12 +230,27 @@ public class ModuleConfig extends Config {
             }
          }
 
+         migrateIslandAddons(module, values, "Island ");
          if (spec[1] != null) {
             module.setEnabled(uiOn && elements.contains(spec[1]));
          }
       }
 
       Client.LOGGER.info("Migrated Interface elements into separate Display modules.");
+   }
+
+   private static void migrateIslandAddons(Module module, JsonObject values, String keyPrefix) {
+      if (!module.getName().equals("Island") || !(module.getValue("Addons") instanceof MultiBoolValue addons)) {
+         return;
+      }
+
+      String[][] options = {{"Tab List", "Tab List", "Island Tab List"}, {"Tab Name Colors", "Tab Name Colors", "Tab Name Colors"}};
+      for (String[] option : options) {
+         String legacyName = keyPrefix.isEmpty() ? option[1] : option[2];
+         if (values.has(legacyName)) {
+            addons.set(option[0], values.get(legacyName).getAsBoolean());
+         }
+      }
    }
 
    /**

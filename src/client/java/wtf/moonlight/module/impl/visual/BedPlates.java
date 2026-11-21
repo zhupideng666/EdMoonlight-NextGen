@@ -2,6 +2,8 @@ package wtf.moonlight.module.impl.visual;
 import wtf.moonlight.util.render.engine.Projection;
 import wtf.moonlight.util.render.engine.RenderContext;
 
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.ItemStack;
@@ -10,16 +12,17 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 
 import com.cubk.EventTarget;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
-import wtf.moonlight.util.render.legacy.GlStateManager;
-import wtf.moonlight.util.render.legacy.RenderHelper;
 import wtf.moonlight.events.player.UpdateEvent;
 import wtf.moonlight.events.render.Render2DEvent;
 import wtf.moonlight.gui.font.Fonts;
@@ -40,9 +43,8 @@ public class BedPlates extends Module {
    public final SliderValue layers = new SliderValue("Layers", 5.0F, 1.0F, 10.0F, 1.0F, this);
    private final BlockPos[] beds = new BlockPos[8];
    private final Set<Block>[] bedBlocks = new Set[8];
-   private final Set<BlockPos> retardedList = new HashSet<>();
    private final TimerUtil timer = new TimerUtil();
-   private final BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
+   private ClientLevel scanLevel;
    // 1.8 的 wool / stained_hardened_clay / stained_glass / planks / log / log2 是带 meta 的单个方块；
    // 1.21 拆成了按颜色/木种的多个方块，见 normalize()：统一映射回 1.8 meta 0 时显示的那个方块
    private static final Set<Block> targetBlocks = Set.of(
@@ -88,54 +90,95 @@ public class BedPlates extends Module {
    @Override
    public void onEnable() {
       this.clearBeds();
-      this.retardedList.clear();
+      this.scanLevel = null;
+   }
+
+   @Override
+   public void onDisable() {
+      this.clearBeds();
+      this.scanLevel = null;
    }
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      if (this.timer.hasTimeElapsed((double)this.updateRate.getValue().floatValue())) {
+      if (mc.player == null || mc.level == null) {
          this.clearBeds();
-         if (mc.player != null && mc.level != null) {
-            int radius = this.distance.getValue().intValue();
-            int ind = 0;
-            BlockPos center = mc.player.blockPosition();
+         this.scanLevel = null;
+         return;
+      }
 
-            for (int y = radius; y >= -radius; y--) {
-               for (int x = -radius; x <= radius; x++) {
-                  for (int z = -radius; z <= radius; z++) {
-                     this.mutable.set(center);
-                     BlockPos pos = this.mutable.move(x, y, z);
-                     Block bl = mc.level.getBlockState(pos).getBlock();
-                     if (!this.retardedList.contains(pos) && ind < 8 && bl instanceof BedBlock) {
-                        boolean found = this.find(pos.getX(), pos.getY(), pos.getZ(), ind);
-                        if (found) {
-                           this.retardedList.add(pos.north());
-                           this.retardedList.add(pos.south());
-                           this.retardedList.add(pos.east());
-                           this.retardedList.add(pos.west());
-                           ind++;
+      if (this.scanLevel != mc.level) {
+         this.scanLevel = mc.level;
+         this.scanBeds();
+         this.timer.reset();
+         return;
+      }
+
+      if (this.timer.hasTimeElapsed((double)this.updateRate.getValue().floatValue())) {
+         this.scanBeds();
+         this.timer.reset();
+      }
+   }
+
+   private void scanBeds() {
+      BlockPos center = mc.player.blockPosition();
+      int radius = this.distance.getValue().intValue();
+      int minX = center.getX() - radius, maxX = center.getX() + radius;
+      int minY = center.getY() - radius, maxY = center.getY() + radius;
+      int minZ = center.getZ() - radius, maxZ = center.getZ() + radius;
+      Set<BlockPos> candidates = new HashSet<>();
+      // Beds no longer have block entities in 26.2. Section palettes let us skip
+      // all sections without beds instead of querying millions of world positions.
+      for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
+         for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
+            var chunk = mc.level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
+            if (chunk == null) continue;
+            var sections = chunk.getSections();
+            for (int index = 0; index < sections.length; index++) {
+               int baseY = chunk.getSectionYFromSectionIndex(index) << 4;
+               if (baseY > maxY || baseY + 15 < minY) continue;
+               var section = sections[index];
+               if (section.hasOnlyAir() || !section.maybeHas(state -> state.getBlock() instanceof BedBlock)) continue;
+               for (int y = Math.max(0, minY - baseY); y <= Math.min(15, maxY - baseY); y++) {
+                  for (int x = Math.max(0, minX - (chunkX << 4)); x <= Math.min(15, maxX - (chunkX << 4)); x++) {
+                     for (int z = Math.max(0, minZ - (chunkZ << 4)); z <= Math.min(15, maxZ - (chunkZ << 4)); z++) {
+                        BlockState state = section.getBlockState(x, y, z);
+                        if (!(state.getBlock() instanceof BedBlock)) continue;
+                        BlockPos pos = new BlockPos((chunkX << 4) + x, baseY + y, (chunkZ << 4) + z);
+                        // Normalize both halves to the foot, preserving distinct adjacent beds.
+                        if (state.getValue(BedBlock.PART) == BedPart.HEAD) {
+                           pos = pos.relative(state.getValue(BedBlock.FACING).getOpposite());
                         }
+                        candidates.add(pos);
                      }
                   }
                }
             }
-
-            this.timer.reset();
          }
+      }
+      List<BlockPos> nearest = new ArrayList<>(candidates);
+      nearest.sort(Comparator.comparingDouble(pos -> mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)));
+      this.clearBeds();
+      for (int i = 0; i < Math.min(MAX_SIZE, nearest.size()); i++) {
+         BlockPos pos = nearest.get(i);
+         this.find(pos.getX(), pos.getY(), pos.getZ(), i);
       }
    }
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      int index = 0;
+      if (mc.player == null || mc.level == null) {
+         return;
+      }
 
-      for (BlockPos blockPos : this.beds) {
-         if (blockPos != null && this.beds[index] != null) {
+      for (int index = 0; index < MAX_SIZE; index++) {
+         BlockPos blockPos = this.beds[index];
+         if (blockPos != null) {
             // Projection 用绝对世界坐标（1.8 是相对 viewerPos），不需要 setupCameraTransform
             double x = blockPos.getX();
             double y = blockPos.getY();
             double z = blockPos.getZ();
-            AABB bb = new AABB(x, y - 1.0, z, x, y + 1.0, z);
+            AABB bb = new AABB(x, y, z, x + 1.0, y + 1.0, z + 1.0);
             double[][] vectors = new double[][]{
                {bb.minX, bb.minY, bb.minZ},
                {bb.minX, bb.maxY, bb.minZ},
@@ -160,8 +203,9 @@ public class BedPlates extends Module {
                }
             }
 
-            this.drawPlate(position[0], position[1], (int)getDistance(blockPos) + "m", this.bedBlocks[index]);
-            index++;
+            if (position[2] >= position[0] && position[3] >= position[1]) {
+               this.drawPlate(event.graphics(), position[0], position[1], (int)getDistance(blockPos) + "m", this.bedBlocks[index]);
+            }
          }
       }
    }
@@ -171,6 +215,13 @@ public class BedPlates extends Module {
     * HUD 坐标；ClickGUI 预览也调用它。
     */
    public void drawPlate(float x, float y, String distance, Iterable<Block> blocks) {
+      GuiGraphicsExtractor graphics = RenderContext.graphics();
+      if (graphics != null) {
+         this.drawPlate(graphics, x, y, distance, blocks);
+      }
+   }
+
+   private void drawPlate(GuiGraphicsExtractor graphics, float x, float y, String distance, Iterable<Block> blocks) {
       int count = 0;
       for (Block ignored : blocks) {
          count++;
@@ -184,30 +235,12 @@ public class BedPlates extends Module {
 
       for (Block block : blocks) {
          ItemStack stack = new ItemStack(block);
-         GlStateManager.pushMatrix();
-         RenderHelper.enableGUIStandardItemLighting();
-         GlStateManager.disableAlpha();
-         GlStateManager.clear(256);
-         GlStateManager.disableLighting();
-         GlStateManager.disableDepth();
-         GlStateManager.disableBlend();
-         GlStateManager.enableLighting();
-         GlStateManager.enableDepth();
-         GlStateManager.disableLighting();
-         GlStateManager.disableDepth();
-         GlStateManager.disableTexture2D();
-         GlStateManager.disableAlpha();
-         GlStateManager.disableBlend();
-         GlStateManager.enableBlend();
-         GlStateManager.enableAlpha();
-         GlStateManager.enableTexture2D();
-         GlStateManager.enableLighting();
-         GlStateManager.enableDepth();
-         RenderContext.graphics().item(stack, (int)curX, (int)(posY + Fonts.interMedium.get(15.0F).getHeight() + 8.0F));
-         RenderContext.graphics().itemDecorations(mc.font, stack, (int)curX, (int)(posY + Fonts.interMedium.get(15.0F).getHeight() + 8.0F), null);
-         GlStateManager.enableAlpha();
-         RenderHelper.disableStandardItemLighting();
-         GlStateManager.popMatrix();
+         int itemY = (int)(posY + Fonts.interMedium.get(15.0F).getHeight() + 8.0F);
+         // GuiGraphicsExtractor owns the 26.2 GUI pipeline and its lighting/depth state.
+         // Do not change the legacy GL emulation state here: it is shared by later HUD
+         // elements and can otherwise leak into the next world frame on Vulkan.
+         graphics.item(stack, (int)curX, itemY);
+         graphics.itemDecorations(mc.font, stack, (int)curX, itemY, null);
          curX += 20.0F;
       }
    }
@@ -217,9 +250,7 @@ public class BedPlates extends Module {
       Block bed = mc.level.getBlockState(bedPos).getBlock();
       this.bedBlocks[index].clear();
       this.beds[index] = null;
-      if (Arrays.asList(this.beds).contains(bedPos)) {
-         return false;
-      } else {
+      {
          BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
          int layer = this.layers.getValue().intValue();
 

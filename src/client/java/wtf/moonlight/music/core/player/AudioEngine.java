@@ -63,6 +63,7 @@ public final class AudioEngine implements Engine, Runnable {
    private final short[] chunk = new short[AudioOutput.BUFFER_FRAMES * AudioOutput.CHANNELS];
    private AudioOutput out;
    private Throwable ffmpegError;
+   private boolean ffmpegReady;
    private FFmpegFrameGrabber grabber;
    private long token;
    private String url;
@@ -175,13 +176,6 @@ public final class AudioEngine implements Engine, Runnable {
 
    @Override
    public void run() {
-      try {
-         avutil.av_log_set_level(avutil.AV_LOG_QUIET);
-      } catch (Throwable t) {
-         this.ffmpegError = t;
-         LOGGER.error("FFmpeg natives failed to load; music playback disabled", t);
-      }
-
       this.out = this.outputFactory.get();
       if (this.out != null) {
          this.out.setVolume(this.volume);
@@ -272,6 +266,7 @@ public final class AudioEngine implements Engine, Runnable {
          return;
       }
 
+      this.loadFFmpeg();
       if (this.ffmpegError != null) {
          this.listener.onError(this.token, new IllegalStateException("FFmpeg 不可用", this.ffmpegError));
          return;
@@ -286,6 +281,24 @@ public final class AudioEngine implements Engine, Runnable {
       } catch (Exception e) {
          this.closeGrabber();
          this.listener.onError(this.token, e);
+      }
+   }
+
+   /** FFmpeg 本地库按平台按需下载（第一次放歌时，约 20-25 MB），必须在碰 avutil / FFmpegFrameGrabber 之前。 */
+   private void loadFFmpeg() {
+      // 下载失败（断网等）下一首再试；本地库本身加载不了才永久禁用
+      if (this.ffmpegReady || this.ffmpegError != null && !(this.ffmpegError instanceof java.io.IOException)) {
+         return;
+      }
+
+      this.ffmpegError = null;
+      try {
+         FFmpegNatives.ensure();
+         avutil.av_log_set_level(avutil.AV_LOG_QUIET);
+         this.ffmpegReady = true;
+      } catch (Throwable t) {
+         this.ffmpegError = t;
+         LOGGER.error("FFmpeg natives failed to load; music playback disabled", t);
       }
    }
 

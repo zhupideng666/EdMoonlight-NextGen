@@ -174,6 +174,8 @@ final class BuiltinHuds {
    static List<HudItem> items(HudManager manager) {
       List<HudItem> list = new ArrayList<>();
       list.add(moduleItem("key-bind", "Key Bind", "Bound modules", "Key Bind", KeyBindHud.class));
+      list.add(moduleItem("keystrokes", "Keystrokes", "WASD / mouse / space", "Keystrokes", wtf.moonlight.module.impl.display.KeystrokesHud.class));
+      list.add(moduleItem("lyrics", "Lyrics", "Netease lyrics", "Lyrics", wtf.moonlight.module.impl.display.LyricsHud.class));
       list.add(moduleItem("player-list", "Player List", "Nearby players", "PlayerList", PlayerListHud.class));
       list.add(new PotionItem());
       list.add(moduleItem("armor", "Armor HUD", "Armor durability", "Armor HUD", ArmorHud.class));
@@ -211,13 +213,14 @@ final class BuiltinHuds {
 
       @Override
       public boolean movable() {
-         // Exhi 样式画在原版位置，不走 Widget
-         return !hud().mode.is("Exhi");
+         // Default / Exhi / Moon are drawn by PotionHud at their original
+         // fixed positions; only widget-owned styles can be moved here.
+         return !hud().mode.is("Default") && !hud().mode.is("Exhi") && !hud().mode.is("Moon");
       }
 
       @Override
       public String subtitle() {
-         return this.movable() ? "Active effects" : "Exhi style is fixed";
+         return this.movable() ? "Active effects" : "This style is fixed";
       }
 
       @Override
@@ -493,16 +496,25 @@ final class BuiltinHuds {
       }
    }
 
+   /** 侧边栏记分板：ScoreboardWidget 画，默认在原版位置（右侧居中），可拖动/缩放。没有记分板时编辑器里画示例。 */
    private static final class ScoreboardItem extends Builtin {
       ScoreboardItem() {
-         super(
-            "scoreboard", "Scoreboard", "Vanilla position", () -> new ArrayList<>(Client.INSTANCE.getModuleManager().getModule(ScoreboardMod.class).getValues())
-         );
+         super("scoreboard", "Scoreboard", "Sidebar", () -> {
+            List<Value> list = new ArrayList<>();
+            Widget w = widget("Scoreboard");
+            if (w != null) {
+               list.add(w.scaleValue);
+            }
+
+            list.addAll(Client.INSTANCE.getModuleManager().getModule(ScoreboardMod.class).getValues());
+            return list;
+         });
       }
 
       @Override
-      public boolean movable() {
-         return false;
+      public String subtitle() {
+         Widget w = widget("Scoreboard");
+         return w instanceof wtf.moonlight.gui.widget.impl.ScoreboardWidget sb && sb.isPreview() ? "Sidebar (preview)" : "Sidebar";
       }
 
       @Override
@@ -517,7 +529,15 @@ final class BuiltinHuds {
 
       @Override
       public float[] bounds() {
-         return null;
+         return widgetBounds(widget("Scoreboard"));
+      }
+
+      @Override
+      public void moveTo(float x, float y) {
+         Widget w = widget("Scoreboard");
+         if (w != null) {
+            w.moveTo(x, y);
+         }
       }
    }
 }

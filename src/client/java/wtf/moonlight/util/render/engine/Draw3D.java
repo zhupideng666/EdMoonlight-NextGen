@@ -41,11 +41,15 @@ public final class Draw3D {
 
     private static final ByteBufferBuilder BYTES = new ByteBufferBuilder(1 << 18);
     private static BufferBuilder builder;
-    private static RenderPipeline pipeline = FILLED_THROUGH_WALLS;
     private static Vec3 cameraPos = Vec3.ZERO;
     private static final Matrix4f modelView = new Matrix4f();
     private static final Vector3f cameraLook = new Vector3f(0, 0, -1);
     private static boolean depthTest;
+    // state of the batch being built: state setters only record the wanted state, the batch is flushed when geometry
+    // with a different state is added (legacy GL toggles blend/depth around every primitive; flushing on each toggle
+    // opened one render pass per particle, which is expensive on Vulkan)
+    private static boolean batchDepth, batchAdditive;
+    private static net.minecraft.client.gui.render.@org.jspecify.annotations.Nullable TextureSetup batchTexture;
 
     private Draw3D() {
     }
@@ -74,16 +78,19 @@ public final class Draw3D {
         modelView.identity().rotation(inverse);
         camera.rotation().transform(cameraLook.set(0, 0, -1));
         depthTest = false;
-        pipeline = FILLED_THROUGH_WALLS;
+        additive = false;
+        texture = null;
+        updatePixelScale(); // once per frame instead of a tan() + options lookup for every line / point
     }
 
     /** {@code true}: following geometry is hidden behind blocks; {@code false} (default): drawn through walls. */
     public static void depthTest(boolean enabled) {
-        if (depthTest != enabled) {
-            flush();
-            depthTest = enabled;
-            pipeline = enabled ? FILLED : FILLED_THROUGH_WALLS;
-        }
+        depthTest = enabled;
+    }
+
+    /** Camera-rotation model-view of this frame (positions are camera-relative), for custom world pipelines. */
+    public static Matrix4f modelView() {
+        return modelView;
     }
 
     public static Vec3 cameraPos() {
@@ -122,40 +129,40 @@ public final class Draw3D {
 
     /** Additive blending (glBlendFunc(SRC_ALPHA, ONE)) for following geometry. */
     public static void additive(boolean enabled) {
-        if (additive != enabled) {
-            flush();
-            additive = enabled;
-        }
+        additive = enabled;
     }
 
     private static void untextured() {
-        if (texture != null) {
-            flush();
-            texture = null;
-        }
+        texture = null;
     }
 
     /** World quad with a texture (corners a, b, c, d with uvs). Batched per texture. */
     public static void texturedQuad(net.minecraft.client.gui.render.TextureSetup tex, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float[] uv, int color) {
-        if (texture != tex) {
-            flush();
-            texture = tex;
-        }
+        texture = tex;
+        BufferBuilder buf = buffer();
         Vec3[] corners = {a, b, c, d};
         for (int i = 0; i < 4; i++) {
             Vec3 p = corners[i];
-            buffer().addVertex((float) (p.x - cameraPos.x), (float) (p.y - cameraPos.y), (float) (p.z - cameraPos.z)).setUv(uv[i * 2], uv[i * 2 + 1]).setColor(color);
+            buf.addVertex((float) (p.x - cameraPos.x), (float) (p.y - cameraPos.y), (float) (p.z - cameraPos.z)).setUv(uv[i * 2], uv[i * 2 + 1]).setColor(color);
         }
     }
 
     private static BufferBuilder buffer() {
+        if (builder != null && (batchDepth != depthTest || batchAdditive != additive
+                || !java.util.Objects.equals(batchTexture, texture))) {
+            flush();
+        }
         if (builder == null) {
+            batchDepth = depthTest;
+            batchAdditive = additive;
+            batchTexture = texture;
             builder = new BufferBuilder(BYTES, PrimitiveTopology.QUADS, texture != null ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR);
         }
         return builder;
     }
 
-    private static void vertex(double x, double y, double z, int color) {
+    /** Appends one untextured vertex to the current world batch. */
+    public static void vertex(double x, double y, double z, int color) {
         untextured();
         buffer().addVertex((float) (x - cameraPos.x), (float) (y - cameraPos.y), (float) (z - cameraPos.z)).setColor(color);
     }
@@ -206,27 +213,49 @@ public final class Draw3D {
      * World line of {@code width} pixels (approximately): a quad facing the camera.
      */
     public static void line(double x0, double y0, double z0, double x1, double y1, double z1, float width, int c0, int c1) {
-        Vector3f dir = new Vector3f((float) (x1 - x0), (float) (y1 - y0), (float) (z1 - z0));
-        if (dir.lengthSquared() < 1e-10f) return;
-        Vector3f mid = new Vector3f((float) ((x0 + x1) * 0.5 - cameraPos.x), (float) ((y0 + y1) * 0.5 - cameraPos.y), (float) ((z0 + z1) * 0.5 - cameraPos.z));
-        Vector3f side = dir.cross(mid.lengthSquared() > 1e-6f ? mid : cameraLook, new Vector3f());
-        if (side.lengthSquared() < 1e-10f) return;
-        float distance = Math.max(0.05f, mid.length());
+        // no temporary vectors: particle trails / grids draw thousands of lines per frame
+        float dx = (float) (x1 - x0), dy = (float) (y1 - y0), dz = (float) (z1 - z0);
+        if (dx * dx + dy * dy + dz * dz < 1e-10f) return;
+        float ax = (float) (x0 - cameraPos.x), ay = (float) (y0 - cameraPos.y), az = (float) (z0 - cameraPos.z);
+        float bx = (float) (x1 - cameraPos.x), by = (float) (y1 - cameraPos.y), bz = (float) (z1 - cameraPos.z);
+        float mx = (ax + bx) * 0.5f, my = (ay + by) * 0.5f, mz = (az + bz) * 0.5f;
+        float midSq = mx * mx + my * my + mz * mz;
+        float vx = mx, vy = my, vz = mz;
+        if (midSq <= 1e-6f) {
+            vx = cameraLook.x;
+            vy = cameraLook.y;
+            vz = cameraLook.z;
+        }
+        // side = dir x view
+        float sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx;
+        float sideSq = sx * sx + sy * sy + sz * sz;
+        if (sideSq < 1e-10f) return;
+        float distance = Math.max(0.05f, (float) Math.sqrt(midSq));
         // world size of `width` window pixels at this distance (1.8 glLineWidth is in pixels)
         float half = width * 0.5f * pixelSize(distance);
-        side.normalize(half);
+        float k = half / (float) Math.sqrt(sideSq);
+        sx *= k;
+        sy *= k;
+        sz *= k;
         untextured();
-        buffer().addVertex((float) (x0 - cameraPos.x) + side.x, (float) (y0 - cameraPos.y) + side.y, (float) (z0 - cameraPos.z) + side.z).setColor(c0);
-        buffer().addVertex((float) (x0 - cameraPos.x) - side.x, (float) (y0 - cameraPos.y) - side.y, (float) (z0 - cameraPos.z) - side.z).setColor(c0);
-        buffer().addVertex((float) (x1 - cameraPos.x) - side.x, (float) (y1 - cameraPos.y) - side.y, (float) (z1 - cameraPos.z) - side.z).setColor(c1);
-        buffer().addVertex((float) (x1 - cameraPos.x) + side.x, (float) (y1 - cameraPos.y) + side.y, (float) (z1 - cameraPos.z) + side.z).setColor(c1);
+        BufferBuilder buf = buffer();
+        buf.addVertex(ax + sx, ay + sy, az + sz).setColor(c0);
+        buf.addVertex(ax - sx, ay - sy, az - sz).setColor(c0);
+        buf.addVertex(bx - sx, by - sy, bz - sz).setColor(c1);
+        buf.addVertex(bx + sx, by + sy, bz + sz).setColor(c1);
     }
 
     /** World size of one window pixel at {@code distance} from the camera (vertical fov of the options). */
     public static float pixelSize(float distance) {
+        return pixelScale * distance;
+    }
+
+    private static float pixelScale = 0.001F;
+
+    private static void updatePixelScale() {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         double fov = Math.toRadians(mc.options.fov().get());
-        return (float) (2.0 * Math.tan(fov / 2.0) * distance / Math.max(1, mc.getWindow().getHeight()));
+        pixelScale = (float) (2.0 * Math.tan(fov / 2.0) / Math.max(1, mc.getWindow().getHeight()));
     }
 
     /** Horizontal circle (ring) on the XZ plane. */
@@ -270,8 +299,9 @@ public final class Draw3D {
         RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-        RenderPipeline pipe = texture == null && !additive ? pipeline : variant(texture != null, depthTest, additive);
+        RenderPipeline pipe = batchTexture == null && !batchAdditive ? (batchDepth ? FILLED : FILLED_THROUGH_WALLS)
+                : variant(batchTexture != null, batchDepth, batchAdditive);
         ImmediateDraw.draw("EdMoonlight world draw", pipe, mesh, target.getColorTextureView(),
-                target.useDepth ? target.getDepthTextureView() : null, transforms, texture, null);
+                target.useDepth ? target.getDepthTextureView() : null, transforms, batchTexture, null);
     }
 }

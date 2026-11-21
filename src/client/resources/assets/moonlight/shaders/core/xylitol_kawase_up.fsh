@@ -40,5 +40,6 @@ void main() {
     smp7.rgb *= smp7.a;
     sum += smp7 * 2.0;
     vec4 result = sum / 12.0;
-    fragColor = vec4(result.rgb / result.a, mix(result.a, 1.0 - exp(-result.a * exposure), step(0.0, lastPass)));
+    vec3 unpremultiplied = result.a > 0.00001 ? result.rgb / result.a : vec3(0.0);
+    fragColor = vec4(unpremultiplied, mix(result.a, 1.0 - exp(-result.a * exposure), step(0.5, lastPass)));
 }

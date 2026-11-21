@@ -1,38 +1,28 @@
 package wtf.moonlight.script;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.InputStream;
-import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import net.minecraft.client.Minecraft;
-import org.luaj.vm2.Globals;
-import org.luaj.vm2.LoadState;
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
-import org.luaj.vm2.compiler.LuaC;
-import org.luaj.vm2.lib.Bit32Lib;
-import org.luaj.vm2.lib.CoroutineLib;
-import org.luaj.vm2.lib.PackageLib;
-import org.luaj.vm2.lib.StringLib;
-import org.luaj.vm2.lib.TableLib;
-import org.luaj.vm2.lib.jse.JseBaseLib;
-import org.luaj.vm2.lib.jse.JseIoLib;
-import org.luaj.vm2.lib.jse.JseMathLib;
-import org.luaj.vm2.lib.jse.JseOsLib;
-import org.luaj.vm2.lib.jse.LuajavaLib;
+import org.mozilla.javascript.Context;
+import org.mozilla.javascript.Function;
+import org.mozilla.javascript.ImporterTopLevel;
+import org.mozilla.javascript.RhinoException;
+import org.mozilla.javascript.Scriptable;
+import org.mozilla.javascript.ScriptableObject;
+import org.mozilla.javascript.WrappedException;
 import wtf.moonlight.Client;
 import wtf.moonlight.command.Command;
 import wtf.moonlight.module.Module;
 
 /**
- * 一个已加载的 Lua 脚本：独立的 Globals、看门狗、注册的模块 / HUD / 命令 / 定时器 / 存储。
- * 所有 Java→Lua 调用走 {@link #invoke}：加锁（网络线程只等 50ms）、限时、出错只报告不抛出。
+ * 一个已加载的 JavaScript 脚本：独立的全局作用域、看门狗、注册的模块 / HUD / 命令 / 定时器 / 存储。
+ * 所有 Java→JS 调用走 {@link #invoke}：加锁（网络线程只等 50ms）、限时、出错只报告不抛出。
  */
 public final class Script {
    static final long LOAD_BUDGET = 10_000L;
@@ -42,7 +32,11 @@ public final class Script {
    final File file;
    final String name;
    final File dir;
-   Globals globals;
+   /** 脚本的全局作用域（ImporterTopLevel：Packages / java / importClass 都能用）。 */
+   ScriptableObject scope;
+   /** invoke 出错 / 超时 / 已挂起时的返回值（和 JS 的 undefined、null 区分开）。 */
+   static final Object FAILED = new Object();
+   private static final String OWNER_KEY = "edmoonlight.script";
    ScriptWatchdog watchdog;
    final ReentrantLock lock = new ReentrantLock();
    final ScriptListeners listeners = new ScriptListeners();
@@ -75,10 +69,10 @@ public final class Script {
       this.manager = manager;
       this.file = file;
       String n = file.getName();
-      if (n.equalsIgnoreCase("main.lua") && file.getParentFile() != null) {
+      if (n.equalsIgnoreCase("main.js") && file.getParentFile() != null) {
          n = file.getParentFile().getName();
-      } else if (n.toLowerCase().endsWith(".lua")) {
-         n = n.substring(0, n.length() - 4);
+      } else if (n.toLowerCase().endsWith(".js")) {
+         n = n.substring(0, n.length() - 3);
       }
 
       this.name = n;
@@ -113,80 +107,75 @@ public final class Script {
       return this.modules;
    }
 
+   /** 最近一次运行时错误（没有时 null）。 */
+   public String getLastError() {
+      return this.lastErrorText;
+   }
+
    public List<ScriptHud> getHuds() {
       return this.huds;
    }
 
    // ---------------------------------------------------------------- 加载 / 卸载
 
-   Globals createGlobals() {
-      Globals g = new Globals();
-      g.load(new JseBaseLib());
-      g.load(new PackageLib());
-      g.load(new Bit32Lib());
-      g.load(new TableLib());
-      g.load(new StringLib());
-      g.load(new CoroutineLib());
-      g.load(new JseMathLib());
-      g.load(new JseIoLib());
-      g.load(new JseOsLib());
-      g.load(new LuajavaLib());
-      LoadState.install(g);
-      LuaC.install(g);
-      this.watchdog = new ScriptWatchdog();
-      g.load(this.watchdog);
-      // 没有控制台：读 stdin 立刻得到 EOF，不会卡死游戏；print 走聊天栏（见 ScriptApi）
-      g.STDIN = new ByteArrayInputStream(new byte[0]);
-      g.STDOUT = new PrintStream(new ScriptLog.Stream(this), true, java.nio.charset.StandardCharsets.UTF_8);
-      g.STDERR = g.STDOUT;
-      g.finder = filename -> {
-         File f = new File(filename);
-         if (!f.isAbsolute() && this.dir != null) {
-            f = new File(this.dir, filename);
-         }
-
-         try {
-            if (f.isFile()) {
-               return Files.newInputStream(f.toPath());
-            }
-         } catch (Exception ignored) {
-         }
-
+   /** 作用域所属的脚本（Rhino 从外面回调 JS 函数时用，见 {@link Js.Factory#doTopCall}）。 */
+   static Script owner(Scriptable scope) {
+      if (scope == null) {
          return null;
-      };
-      this.globals = g;
-      ScriptApi.install(this, g);
-      return g;
+      }
+
+      Scriptable top = ScriptableObject.getTopLevelScope(scope);
+      return top instanceof ScriptableObject so && so.getAssociatedValue(OWNER_KEY) instanceof Script s ? s : null;
    }
+
+   ScriptableObject createScope(Context cx) {
+      ImporterTopLevel top = new ImporterTopLevel(cx);
+      top.associateValue(OWNER_KEY, this);
+      this.watchdog = new ScriptWatchdog();
+      this.scope = top;
+      ScriptPrelude.polyfill(cx, top);
+      ScriptApi.install(this, top);
+      ScriptPrelude.run(cx, top);
+      return top;
+   }
+
+   /**
+    * 源码预处理：Rhino 1.9 还不支持 for (const x of ...)，换成 let（语义一样，循环体里本来也不能给它赋值）。
+    * 去掉 UTF-8 BOM 和 #! 行。
+    */
+   static String preprocess(String src) {
+      if (!src.isEmpty() && src.charAt(0) == 0xFEFF) {
+         src = src.substring(1);
+      }
+
+      if (src.startsWith("#!")) {
+         src = "//" + src.substring(2);
+      }
+
+      return CONST_FOR.matcher(src).replaceAll("$1let ");
+   }
+
+   private static final java.util.regex.Pattern CONST_FOR = java.util.regex.Pattern.compile("(\\bfor\\s*\\(\\s*)const\\s+");
 
    /** 编译并执行脚本文件。失败时清掉已注册的东西并记下错误。 */
    boolean load() {
       this.lastModified = this.file.lastModified();
       this.loadError = null;
       this.suspended = false;
-      // 整个加载过程持锁：网络线程上的事件分发看不到半初始化的 Globals
+      // 整个加载过程持锁：网络线程上的事件分发看不到半初始化的作用域
       this.lock.lock();
+      Context cx = Js.enter();
+      Script prev = RavenSupport.CURRENT.get();
       try {
-         byte[] src = Files.readAllBytes(this.file.toPath());
-         if (src.length >= 3 && (src[0] & 0xFF) == 0xEF && (src[1] & 0xFF) == 0xBB && (src[2] & 0xFF) == 0xBF) {
-            src = java.util.Arrays.copyOfRange(src, 3, src.length);
-         }
-
-         Globals g = this.createGlobals();
-         LuaValue chunk;
-         try (InputStream in = new ByteArrayInputStream(src)) {
-            chunk = g.load(in, this.file.getName(), "t", g);
-         }
-
+         String src = preprocess(new String(Files.readAllBytes(this.file.toPath()), StandardCharsets.UTF_8));
+         RavenSupport.CURRENT.set(this);
+         ScriptableObject top = this.createScope(cx);
          this.depth++;
          this.watchdog.arm(LOAD_BUDGET);
-         Script prev = RavenSupport.CURRENT.get();
-         RavenSupport.CURRENT.set(this);
          try {
-            chunk.call();
+            cx.evaluateString(top, src, this.file.getName(), 1, null);
             RavenRuntime.afterChunk(this);
          } finally {
-            RavenSupport.CURRENT.set(prev);
             this.watchdog.disarm();
             this.depth--;
          }
@@ -195,59 +184,59 @@ public final class Script {
          return true;
       } catch (ScriptWatchdog.Timeout t) {
          return this.fail("timed out while loading (infinite loop at top level?)");
-      } catch (LuaError e) {
-         return this.fail(e.getMessage());
+      } catch (RhinoException e) {
+         return this.fail(message(e));
       } catch (StackOverflowError e) {
          return this.fail("stack overflow while loading");
       } catch (Throwable t) {
          Client.LOGGER.error("[Script] {} failed to load", this.name, t);
          return this.fail(t.toString());
       } finally {
+         RavenSupport.CURRENT.set(prev);
+         Context.exit();
          this.lock.unlock();
       }
    }
 
-   /** 控制台脚本：只建 Globals，不读文件。 */
+   /** Rhino 错误的可读文本：消息（带 文件#行号）+ 脚本调用栈。 */
+   static String message(RhinoException e) {
+      Throwable cause = e instanceof WrappedException w ? w.getWrappedException() : null;
+      String msg = cause != null ? cause.toString() + " (" + e.sourceName() + "#" + e.lineNumber() + ")" : e.getMessage();
+      String stack = e.getScriptStackTrace();
+      if (stack != null && !stack.isBlank()) {
+         msg = msg + "\n" + stack.strip();
+      }
+
+      return msg;
+   }
+
+   /** 控制台脚本：只建作用域，不读文件。 */
    void initConsole() {
       this.lock.lock();
+      Context cx = Js.enter();
+      Script prev = RavenSupport.CURRENT.get();
       try {
-         this.createGlobals();
+         RavenSupport.CURRENT.set(this);
+         this.createScope(cx);
          this.loaded = true;
       } finally {
+         RavenSupport.CURRENT.set(prev);
+         Context.exit();
          this.lock.unlock();
       }
    }
 
-   /** 控制台：执行一段代码（先试着当表达式求值），返回结果的字符串。 */
+   /** 控制台：执行一段代码，返回结果的字符串（dump 格式化）。 */
    String eval(String code) {
-      this.lock.lock();
-      try {
-         LuaValue chunk;
-         try {
-            chunk = this.globals.load("return " + code, "console");
-         } catch (LuaError e) {
-            chunk = this.globals.load(code, "console");
-         }
-
-         Varargs r = this.invoke("console", chunk, LuaValue.NONE, CALL_BUDGET);
-         if (r == null) {
-            return null;
-         }
-
-         StringBuilder sb = new StringBuilder();
-         LuaValue tostring = this.globals.get("dump").isfunction() ? this.globals.get("dump") : this.globals.get("tostring");
-         for (int i = 1; i <= r.narg(); i++) {
-            if (i > 1) {
-               sb.append(", ");
-            }
-
-            sb.append(tostring.call(r.arg(i)).tojstring());
-         }
-
-         return sb.toString();
-      } finally {
-         this.lock.unlock();
+      String src = preprocess(code);
+      Object r = this.guarded("console", () -> Js.with(cx -> cx.evaluateString(this.scope, src, "console", 1, null)));
+      if (r == FAILED) {
+         return null;
       }
+
+      Object dump = Js.get(this.scope, "dump");
+      Object text = dump instanceof Function ? this.invoke("console", dump, null, new Object[]{r}) : r;
+      return text == FAILED ? Js.str(r) : Js.str(text);
    }
 
    private boolean fail(String error) {
@@ -263,7 +252,7 @@ public final class Script {
       boolean quiet = Module.quietToggle;
       try {
          if (this.loaded && !this.suspended) {
-            this.fire("unload", LuaValue.NONE);
+            this.fire("unload");
          }
 
          Module.quietToggle = true;
@@ -308,6 +297,10 @@ public final class Script {
       ScriptVanillaHud.release(this);
       ScriptModes.release(this);
       ScriptDraw.release(this);
+      ScriptIpc.release(this);
+      ScriptScreens.release(this);
+      ScriptSettingWatch.release(this);
+      ScriptApi.release(this);
    }
 
    // ---------------------------------------------------------------- 调用
@@ -332,16 +325,16 @@ public final class Script {
    }
 
    /**
-    * 调用一个 Lua 函数。返回结果，出错 / 超时 / 已挂起时返回 null（错误已报告）。
+    * 在脚本锁、看门狗和 Context 里执行 body。出错 / 超时 / 已挂起时返回 {@link #FAILED}（错误已报告）。
     * 嵌套调用（脚本 → Java → 脚本）共用最外层的时间预算。
     */
-   Varargs invoke(String where, LuaValue fn, Varargs args, long budgetMs) {
-      if (fn == null || !fn.isfunction() || this.suspended || this.globals == null) {
-         return null;
+   Object guarded(String where, Callable<Object> body, long budgetMs) {
+      if (this.suspended || this.scope == null) {
+         return FAILED;
       }
 
       if (!this.acquire()) {
-         return null;
+         return FAILED;
       }
 
       boolean outer = this.depth++ == 0;
@@ -352,35 +345,36 @@ public final class Script {
       ScriptWatchdog dog = this.watchdog;
       Script prev = RavenSupport.CURRENT.get();
       RavenSupport.CURRENT.set(this);
+      Js.enter();
       try {
          if (dog.killed) {
-            return null;
+            return FAILED;
          }
 
-         return fn.invoke(args);
+         return body.call();
       } catch (ScriptWatchdog.Timeout t) {
-         if (dog.killed) {
-            return null;
+         return this.timedOut(t, outer, dog, where, budgetMs);
+      } catch (RhinoException e) {
+         Throwable cause = e instanceof WrappedException w ? w.getWrappedException() : null;
+         if (cause instanceof ScriptWatchdog.Timeout t) {
+            return this.timedOut(t, outer, dog, where, budgetMs);
          }
 
-         if (outer) {
-            this.suspend(where + ": took more than " + budgetMs + " ms (infinite loop?)");
-         } else {
-            throw t;
+         this.report(where, message(e));
+         if (cause != null && !(cause instanceof RhinoException)) {
+            Client.LOGGER.warn("[Script] {} {} threw", this.name, where, cause);
          }
 
-         return null;
-      } catch (LuaError e) {
-         this.report(where, e.getMessage());
-         return null;
+         return FAILED;
       } catch (StackOverflowError e) {
          this.report(where, "stack overflow");
-         return null;
+         return FAILED;
       } catch (Throwable t) {
          this.report(where, t.toString());
          Client.LOGGER.warn("[Script] {} {} threw", this.name, where, t);
-         return null;
+         return FAILED;
       } finally {
+         Context.exit();
          RavenSupport.CURRENT.set(prev);
          if (--this.depth == 0) {
             dog.disarm();
@@ -390,11 +384,49 @@ public final class Script {
       }
    }
 
+   private Object timedOut(ScriptWatchdog.Timeout t, boolean outer, ScriptWatchdog dog, String where, long budgetMs) {
+      if (dog.killed) {
+         return FAILED;
+      }
+
+      if (!outer) {
+         throw t;
+      }
+
+      this.suspend(where + ": took more than " + budgetMs + " ms (infinite loop?)");
+      return FAILED;
+   }
+
+   Object guarded(String where, Callable<Object> body) {
+      return this.guarded(where, body, CALL_BUDGET);
+   }
+
+   /**
+    * 调用一个 JS 函数。返回结果（JS 值），出错 / 超时 / 已挂起时返回 {@link #FAILED}。
+    * self 是函数里的 this（模块 / HUD 句柄），null 时为全局作用域；args 是 Java 值（自动转换）。
+    */
+   Object invoke(String where, Object fn, Object self, Object[] args, long budgetMs) {
+      if (!(fn instanceof Function)) {
+         return FAILED;
+      }
+
+      return this.guarded(where, () -> Js.call(fn, this.scope, self, args), budgetMs);
+   }
+
+   Object invoke(String where, Object fn, Object self, Object[] args) {
+      return this.invoke(where, fn, self, args, CALL_BUDGET);
+   }
+
+   /** 调用成功且返回了真值。 */
+   static boolean ok(Object r) {
+      return r != FAILED && Js.truthy(r);
+   }
+
    /**
     * 阻塞操作（client.sleep、HTTP）：完全放开锁和看门狗，做完再拿回来并重新计时。
     * 别的线程（主线程的渲染 / tick）在这期间可以正常调用脚本。
     */
-   <T> T blocking(java.util.concurrent.Callable<T> task) throws Exception {
+   <T> T blocking(Callable<T> task) throws Exception {
       if (!this.lock.isHeldByCurrentThread()) {
          return task.call();
       }
@@ -424,43 +456,39 @@ public final class Script {
       }
    }
 
-   Varargs invoke(String where, LuaValue fn, Varargs args) {
-      return this.invoke(where, fn, args, CALL_BUDGET);
-   }
-
-   /** 脚本级事件：script.on 注册的函数 + 全局 onXxx 函数。返回 false 表示有处理函数返回了 false（取消）。 */
-   boolean fire(String event, Varargs args) {
+   /** 脚本级事件：script.on 注册的函数。返回 false 表示有处理函数返回了 false（取消）。 */
+   boolean fire(String event, Object... args) {
       boolean keep = true;
-      List<LuaValue> list = this.listeners.get(event);
+      List<Function> list = this.listeners.get(event);
       if (list != null) {
-         for (LuaValue fn : list) {
-            Varargs r = this.invoke(event, fn, args, FRAME_BUDGET);
-            keep &= r == null || r.arg1() != LuaValue.FALSE;
+         for (Function fn : list) {
+            Object r = this.invoke(event, fn, null, args, FRAME_BUDGET);
+            keep &= !Js.isFalse(r);
          }
       }
 
       return keep;
    }
 
-   /** 模块事件：m:on 注册的函数 + 句柄上的 onXxx（以 m 为 self 调用）。 */
-   boolean fireModule(ScriptModule m, String event, Varargs args) {
-      if (this.suspended || this.globals == null) {
+   /** 模块事件：m.on 注册的函数 + 句柄上的 onXxx（this = 模块句柄）。 */
+   boolean fireModule(ScriptModule m, String event, Object... args) {
+      if (this.suspended || this.scope == null) {
          return true;
       }
 
       boolean keep = true;
-      List<LuaValue> list = m.listeners.get(event);
+      List<Function> list = m.listeners.get(event);
       if (list != null) {
-         for (LuaValue fn : list) {
-            Varargs r = this.invoke(m.getName() + " " + event, fn, args, FRAME_BUDGET);
-            keep &= r == null || r.arg1() != LuaValue.FALSE;
+         for (Function fn : list) {
+            Object r = this.invoke(m.getName() + " " + event, fn, m.handle, args, FRAME_BUDGET);
+            keep &= !Js.isFalse(r);
          }
       }
 
-      LuaValue h = m.handle.rawget(ScriptListeners.handlerName(event));
-      if (h.isfunction()) {
-         Varargs r = this.invoke(m.getName() + " " + event, h, LuaValue.varargsOf(m.handle, args), FRAME_BUDGET);
-         keep &= r == null || r.arg1() != LuaValue.FALSE;
+      Object h = Js.own(m.handle, ScriptListeners.handlerName(event));
+      if (h instanceof Function) {
+         Object r = this.invoke(m.getName() + " " + event, h, m.handle, args, FRAME_BUDGET);
+         keep &= !Js.isFalse(r);
       }
 
       return keep;
@@ -477,13 +505,14 @@ public final class Script {
       }
 
       try {
+         String handler = ScriptListeners.handlerName(event);
          for (ScriptModule m : this.modules) {
-            if (m.isEnabled() && (m.listeners.has(event) || m.handle.rawget(ScriptListeners.handlerName(event)).isfunction())) {
+            if (m.isEnabled() && (m.listeners.has(event) || Js.own(m.handle, handler) instanceof Function)) {
                return true;
             }
          }
       } catch (RuntimeException ignored) {
-         // 表正被主线程修改（网络线程上读）：当作有监听，进去后加锁再看
+         // 句柄正被主线程修改（网络线程上读）：当作有监听，进去后加锁再看
          return true;
       }
 
@@ -491,7 +520,7 @@ public final class Script {
    }
 
    /** 分发一个事件给脚本和它开着的模块；返回 false 表示要取消。 */
-   boolean dispatch(String event, Varargs args) {
+   boolean dispatch(String event, Object... args) {
       if (!this.acquire()) {
          return true;
       }
@@ -502,7 +531,7 @@ public final class Script {
          }
 
          boolean keep = this.fire(event, args);
-         for (ScriptModule m : this.modules) {
+         for (ScriptModule m : this.modules.toArray(new ScriptModule[0])) {
             if (m.isEnabled() && !this.suspended) {
                keep &= this.fireModule(m, event, args);
             }

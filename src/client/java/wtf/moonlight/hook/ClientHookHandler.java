@@ -19,12 +19,16 @@ public final class ClientHookHandler implements HookHandler {
     @Override
     public void onGameLoaded() {
         Client.INSTANCE.init();
-        // 1.8: Minecraft.startGame played the splash right after the client initialised
-        wtf.moonlight.gui.SplashScreen.drawScreen();
+        // 1.8: Minecraft.startGame played the splash right after the client initialised.
+        // Lunar 下主菜单用 Lunar 自己的：开场动画是接到 EdMoonlight 主菜单的，一起跳过
+        if (!wtf.moonlight.util.LunarCompat.isLunar()) {
+            wtf.moonlight.gui.SplashScreen.drawScreen();
+        }
     }
 
     @Override
     public void onGameStop() {
+        wtf.moonlight.util.render.m3.M3WavyProgress.closeAll();
         Client.INSTANCE.onStop();
     }
 
@@ -51,9 +55,6 @@ public final class ClientHookHandler implements HookHandler {
 
     @Override
     public void beforeGuiDraw() {
-        if (Client.INSTANCE.getModuleManager() != null) {
-            Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.visual.MotionBlur.class).apply();
-        }
         BlurEngine.renderUnlessSplit();
     }
 
@@ -102,19 +103,9 @@ public final class ClientHookHandler implements HookHandler {
         if (menu) {
             // 菜单是全屏着色器夜空：不超过用户帧率上限，低端机压到 60
             int menuCap = wtf.moonlight.util.misc.Platform.isLowEnd() ? 60 : 144;
-            return wtf.moonlight.module.impl.performance.FPSReducer.limit(Math.min(userLimit, menuCap));
+            return Math.min(userLimit, menuCap);
         }
-        return wtf.moonlight.module.impl.performance.FPSReducer.limit(vanilla);
-    }
-
-    @Override
-    public boolean cullEntity(net.minecraft.world.entity.Entity entity, double camX, double camY, double camZ) {
-        return wtf.moonlight.module.impl.performance.EntityCulling.cull(entity, camX, camY, camZ);
-    }
-
-    @Override
-    public boolean cullBlockEntity(net.minecraft.world.level.block.entity.BlockEntity blockEntity, double distanceSq) {
-        return wtf.moonlight.module.impl.performance.EntityCulling.cull(blockEntity, distanceSq);
+        return vanilla;
     }
 
     @Override
@@ -128,21 +119,6 @@ public final class ClientHookHandler implements HookHandler {
                                          net.minecraft.client.renderer.SubmitNodeCollector collector, int light) {
         return Client.INSTANCE.getModuleManager() != null && Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.visual.Animations.class)
             .renderFirstPerson(player, stack, partialTicks, equipProgress, handHeight, swingProgress, poseStack, collector, light);
-    }
-
-    @Override
-    public boolean submitItemEntity(net.minecraft.client.renderer.entity.state.ItemEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack poseStack,
-                                    net.minecraft.client.renderer.SubmitNodeCollector collector) {
-        if (Client.INSTANCE.getModuleManager() == null) {
-            return false;
-        }
-        wtf.moonlight.module.impl.visual.ItemPhysic physic = wtf.moonlight.module.impl.visual.ItemPhysic.active();
-        return physic != null && physic.submit(state, poseStack, collector);
-    }
-
-    @Override
-    public boolean keepItemRotation() {
-        return Client.INSTANCE.getModuleManager() != null && wtf.moonlight.module.impl.visual.ItemPhysic.active() != null;
     }
 
     @Override
@@ -183,7 +159,13 @@ public final class ClientHookHandler implements HookHandler {
 
     @Override
     public boolean forceBlocking(net.minecraft.world.entity.Avatar avatar, net.minecraft.world.item.ItemStack stack) {
-        if (Client.INSTANCE.getModuleManager() == null || avatar != net.minecraft.client.Minecraft.getInstance().player) {
+        if (Client.INSTANCE.getModuleManager() == null) {
+            return false;
+        }
+        if (wtf.moonlight.util.LegacyCombat.isSwordBlocking(avatar, stack)) {
+            return true;
+        }
+        if (avatar != net.minecraft.client.Minecraft.getInstance().player) {
             return false;
         }
         wtf.moonlight.module.impl.combat.KillAura aura = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
@@ -201,6 +183,13 @@ public final class ClientHookHandler implements HookHandler {
     public boolean oldBlockingItem(net.minecraft.world.item.ItemStack stack) {
         wtf.moonlight.module.impl.visual.Animations a = animations();
         return a != null && a.thirdPersonBlocking.get() && wtf.moonlight.util.player.InventoryUtil.isSword(stack);
+    }
+
+    @Override
+    public boolean hideSwordBlockShield(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.item.ItemStack renderedOffhand) {
+        wtf.moonlight.module.impl.visual.Animations a = animations();
+        return entity != null && a != null
+            && wtf.moonlight.util.LegacyCombat.shouldHideOffhandShield(renderedOffhand, a.hideOffhandShield.get());
     }
 
     @Override
@@ -236,11 +225,13 @@ public final class ClientHookHandler implements HookHandler {
         if (module.canSteal()) {
             if (module.silent.get()) {
                 module.stealing = true;
-                net.minecraft.client.Minecraft.getInstance().mouseHandler.grabMouse();
+                wtf.moonlight.util.player.MouseGrab.grabForSilent();
                 return true;
             }
             if (module.freeLook.get()) {
-                net.minecraft.client.Minecraft.getInstance().mouseHandler.grabMouse();
+                // 原版 grabMouse 会 setScreen(null)：Normal 模式下箱子界面一锁鼠标就没了，窗口还开着，
+                // InvManager 5 tick 后当残留窗口关掉，结果每个箱子只拿到一个东西。
+                wtf.moonlight.util.player.MouseGrab.grabKeepingScreen();
             }
         }
         return false;
@@ -259,9 +250,7 @@ public final class ClientHookHandler implements HookHandler {
         };
         if (type != null) {
             wtf.moonlight.module.Module module = Client.INSTANCE.getModuleManager().getModule(type);
-            if (module.isEnabled()) {
-                module.toggle();
-            }
+            module.toggle();
         }
     }
 
@@ -291,11 +280,15 @@ public final class ClientHookHandler implements HookHandler {
 
     @Override
     public net.minecraft.client.gui.screens.Screen replaceScreen(net.minecraft.client.gui.screens.Screen screen) {
-        if (screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
+        if (screen instanceof net.minecraft.client.gui.screens.TitleScreen && !wtf.moonlight.util.LunarCompat.isLunar()) {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             // 1.8 displayGuiScreen(MainMenu): debug overlay off, chat cleared
             mc.debugEntries.setOverlayVisible(false);
             mc.gui.hud.getChat().clearMessages(false);
+            // 首次启动还缺资源（字体 / FFmpeg）：先显示下载进度，下完再进主菜单
+            if (wtf.moonlight.util.net.AssetDownloads.needsScreen()) {
+               return new wtf.moonlight.gui.main.AssetDownloadScreen();
+            }
             return new wtf.moonlight.gui.main.MainMenu();
         }
         return screen;
@@ -320,7 +313,7 @@ public final class ClientHookHandler implements HookHandler {
         }
     }
 
-    // ---------------------------------------------------------------- camera, zoom, brightness, atmosphere
+    // ---------------------------------------------------------------- camera, brightness, atmosphere
 
     private static <T extends wtf.moonlight.module.Module> T module(Class<T> type) {
         return Client.INSTANCE.getModuleManager() == null ? null : Client.INSTANCE.getModuleManager().getModule(type);
@@ -393,27 +386,9 @@ public final class ClientHookHandler implements HookHandler {
     }
 
     @Override
-    public double mouseSensitivityMultiplier() {
-        wtf.moonlight.module.impl.visual.Zoom zoom = module(wtf.moonlight.module.impl.visual.Zoom.class);
-        return zoom == null ? 1.0 : zoom.getSensitivityMultiplier();
-    }
-
-    @Override
-    public boolean zoomScroll(int wheel) {
-        wtf.moonlight.module.impl.visual.Zoom zoom = module(wtf.moonlight.module.impl.visual.Zoom.class);
-        return zoom != null && wheel != 0 && zoom.handleScroll(wheel);
-    }
-
-    @Override
     public float fovModifierHand(float vanilla) {
         wtf.moonlight.module.impl.visual.Camera camera = module(wtf.moonlight.module.impl.visual.Camera.class);
         return camera == null ? vanilla : camera.getFovModifierHand(vanilla);
-    }
-
-    @Override
-    public float zoomFov(float fov) {
-        wtf.moonlight.module.impl.visual.Zoom zoom = module(wtf.moonlight.module.impl.visual.Zoom.class);
-        return zoom == null ? fov : zoom.getFOVModifier(fov);
     }
 
     @Override

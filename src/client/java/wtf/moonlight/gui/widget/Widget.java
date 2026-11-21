@@ -59,26 +59,33 @@ public abstract class Widget implements InstanceAccess {
 
    public abstract boolean shouldRender();
 
+   /** Measure before alignment, clamping, drawing, or editor hit testing. */
+   protected void updateSize() {
+   }
+
    public void updatePos() {
       this.sr = new ScaledResolution(mc);
+      this.updateSize();
+      float scale = this.getScale();
+      float scaledWidth = this.width * scale;
+      float scaledHeight = this.height * scale;
       this.renderX = this.x * this.sr.getScaledWidth();
       this.renderY = this.y * this.sr.getScaledHeight();
       if (this.align != 5) {
          if ((this.align & 2) != 0) {
-            this.renderX = this.renderX - this.width;
+            this.renderX = this.renderX - scaledWidth;
          } else if ((this.align & 16) != 0) {
-            this.renderX = this.renderX - this.width / 2.0F;
+            this.renderX = this.renderX - scaledWidth / 2.0F;
          }
 
          if ((this.align & 8) != 0) {
-            this.renderY = this.renderY - this.height;
+            this.renderY = this.renderY - scaledHeight;
          } else if ((this.align & 32) != 0) {
-            this.renderY = this.renderY - this.height / 2.0F;
+            this.renderY = this.renderY - scaledHeight / 2.0F;
          }
       }
 
       // 缩放以左上角为原点，屏幕内限制按缩放后的尺寸算
-      float scale = this.getScale();
       if (this.renderX < 0.0F) {
          this.renderX = 0.0F;
       } else if (this.renderX > this.sr.getScaledWidth() - this.width * scale) {
@@ -91,8 +98,8 @@ public abstract class Widget implements InstanceAccess {
          this.renderY = Math.max(0.0F, this.sr.getScaledHeight() - this.height * scale);
       }
 
-      this.x = this.renderX / this.sr.getScaledWidth();
-      this.y = this.renderY / this.sr.getScaledHeight();
+      // x/y store the alignment anchor. Preserve it while a panel changes size;
+      // writing the clamped top-left here caused drift on every aligned frame.
    }
 
    /** HUD 编辑器里的“Scale”设置；随 elements.json 保存。 */
@@ -117,17 +124,18 @@ public abstract class Widget implements InstanceAccess {
       ScaledResolution res = new ScaledResolution(mc);
       float ax = left;
       float ay = top;
+      float scale = this.getScale();
       if (this.align != 5) {
          if ((this.align & 2) != 0) {
-            ax += this.width;
+            ax += this.width * scale;
          } else if ((this.align & 16) != 0) {
-            ax += this.width / 2.0F;
+            ax += this.width * scale / 2.0F;
          }
 
          if ((this.align & 8) != 0) {
-            ay += this.height;
+            ay += this.height * scale;
          } else if ((this.align & 32) != 0) {
-            ay += this.height / 2.0F;
+            ay += this.height * scale / 2.0F;
          }
       }
 

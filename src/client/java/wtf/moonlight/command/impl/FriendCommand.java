@@ -8,7 +8,6 @@ import wtf.moonlight.Client;
 import wtf.moonlight.command.Command;
 import wtf.moonlight.command.CommandExecutionException;
 import wtf.moonlight.config.impl.friend.Friend;
-import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.misc.InstanceAccess;
 
 public class FriendCommand extends Command {
@@ -40,53 +39,56 @@ public class FriendCommand extends Command {
    @Override
    public void execute(String[] arguments) throws CommandExecutionException {
       if (arguments.length == 1) {
-         DebugUtil.sendMessage("Usage: " + this.getUsage());
-      } else {
-         String lowerCase = arguments[1].toLowerCase();
-         if (arguments.length == 2) {
-            switch (lowerCase) {
-               case "clear":
-                  DebugUtil.sendMessage("Cleared all friended players");
-                  Client.INSTANCE.getFriendManager().getFriends().clear();
-                  break;
-               case "list":
-                  if (!Client.INSTANCE.getFriendManager().getFriends().isEmpty()) {
-                     DebugUtil.sendMessage(
-                        "Friend§7[§f"
-                           + Client.INSTANCE.getFriendManager().getFriends().size()
-                           + "§7]§f : §a"
-                           + Client.INSTANCE.getFriendManager().getFriendsName()
-                     );
-                  } else {
-                     DebugUtil.sendMessage("The friend list is empty");
-                  }
-            }
-         } else {
-            if (arguments.length != 3) {
-               throw new CommandExecutionException(this.getUsage());
-            }
+         this.usage();
+         return;
+      }
 
-            if (arguments[2].contains(InstanceAccess.mc.player.getName().getString())) {
-               DebugUtil.sendMessage("§c§lNO");
-               return;
-            }
-
-            String lowerCase2 = arguments[1].toLowerCase();
-            switch (lowerCase2) {
-               case "add":
-                  DebugUtil.sendMessage("§b" + arguments[2] + " §7has been §2friended");
-                  Client.INSTANCE.getFriendManager().add(arguments[2]);
-                  break;
-               case "remove":
-                  DebugUtil.sendMessage("§b" + arguments[2] + " §7has been §2unfriended");
-                  Client.INSTANCE.getFriendManager().remove(arguments[2]);
-            }
+      String action = arguments[1].toLowerCase();
+      if (arguments.length == 2) {
+         switch (action) {
+            case "clear":
+               Client.INSTANCE.getFriendManager().getFriends().clear();
+               this.success("已清空好友列表。");
+               break;
+            case "list":
+               if (Client.INSTANCE.getFriendManager().getFriends().isEmpty()) {
+                  this.info("好友列表为空。");
+               } else {
+                  this.info("好友列表（" + Client.INSTANCE.getFriendManager().getFriends().size() + "）：§f"
+                     + Client.INSTANCE.getFriendManager().getFriendsName());
+               }
+               break;
+            default:
+               this.usage();
          }
+         return;
+      }
+
+      if (arguments.length != 3) {
+         throw new CommandExecutionException(this.getUsage());
+      }
+
+      if (arguments[2].contains(InstanceAccess.mc.player.getName().getString())) {
+         this.error("不能将自己添加或移除为好友。");
+         return;
+      }
+
+      switch (action) {
+         case "add":
+            Client.INSTANCE.getFriendManager().add(arguments[2]);
+            this.success("已添加好友：" + arguments[2] + "。");
+            break;
+         case "remove":
+            Client.INSTANCE.getFriendManager().remove(arguments[2]);
+            this.success("已移除好友：" + arguments[2] + "。");
+            break;
+         default:
+            this.usage();
       }
    }
 
    @Override
    public String getUsage() {
-      return "friend add <name> | remove <name> | list | clear";
+      return "friend add <玩家> | friend remove <玩家> | friend list | friend clear";
    }
 }

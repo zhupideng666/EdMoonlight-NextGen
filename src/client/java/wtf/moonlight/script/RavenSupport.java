@@ -3,7 +3,6 @@ package wtf.moonlight.script;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import org.luaj.vm2.LuaError;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
@@ -30,7 +29,7 @@ public final class RavenSupport {
    static Script current() {
       Script s = CURRENT.get();
       if (s == null) {
-         throw new LuaError("no script is running on this thread");
+         throw Js.error("no script is running on this thread");
       }
 
       return s;
@@ -44,14 +43,14 @@ public final class RavenSupport {
    /** 当前脚本的 Raven 模块（第一次用时创建，名字 = 脚本名，分类 Scripts）。 */
    static ScriptModule module(Script s) {
       if (s.ravenModule == null) {
-         org.luaj.vm2.LuaTable handle = new org.luaj.vm2.LuaTable();
+         org.mozilla.javascript.Scriptable handle = Js.obj();
          ScriptModule m = new ScriptModule(s, s.name, Categor.Scripts, 0, "", handle);
          if (!Client.INSTANCE.getModuleManager().addModule(m)) {
-            throw new LuaError("a module named '" + s.name + "' already exists (rename the script file)");
+            throw Js.error("a module named '" + s.name + "' already exists (rename the script file)");
          }
 
-         handle.set("name", s.name);
-         handle.set("raw", Lua.of(m));
+         Js.set(handle, "name", s.name);
+         Js.set(handle, "raw", m);
          s.modules.add(m);
          s.ravenModule = m;
       }
@@ -168,7 +167,7 @@ public final class RavenSupport {
    }
 
    private static final java.util.concurrent.ExecutorService ASYNC_POOL = java.util.concurrent.Executors.newCachedThreadPool(r -> {
-      Thread t = new Thread(r, "EdMoonlight-Lua-Async");
+      Thread t = new Thread(r, "EdMoonlight-JS-Async");
       t.setDaemon(true);
       return t;
    });

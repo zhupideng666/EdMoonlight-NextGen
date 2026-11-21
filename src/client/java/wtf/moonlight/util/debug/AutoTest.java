@@ -99,7 +99,7 @@ public final class AutoTest {
         }));
         this.steps.add(new Step("entities", 3000L, this::shot));
         this.steps.add(new Step("modules", 500L, () -> {
-            for (String name : new String[]{"ESP2D", "Chams", "NameTags", "GlowESP", "ItemPhysic", "Animations"}) {
+            for (String name : new String[]{"ESP2D", "Chams", "NameTags", "GlowESP", "Animations"}) {
                 enable(name);
             }
         }));
@@ -125,7 +125,7 @@ public final class AutoTest {
             }
             enable("KillAura");
         }));
-        for (String name : new String[]{"TargetESP", "JumpCircles", "Particles", "FireFlies", "DashTrail", "LineGlyphs", "Health", "HitParticles", "HitBubbles", "DamageParticles", "ItemESP", "TargetHUD", "ChinaHat", "Atmosphere", "MotionBlur", "Breadcrumbs", "EnchantGlint"}) {
+        for (String name : new String[]{"TargetESP", "JumpCircles", "Particles", "FireFlies", "DashTrail", "LineGlyphs", "Health", "HitParticles", "HitBubbles", "DamageParticles", "ItemESP", "TargetHUD", "ChinaHat", "Atmosphere", "Breadcrumbs", "EnchantGlint"}) {
             this.steps.add(new Step("fx-" + name, 500L, () -> {
                 enable(name);
                 if (mc.player != null && mc.player.onGround()) mc.player.jumpFromGround();

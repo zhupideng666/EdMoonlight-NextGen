@@ -3,13 +3,13 @@ package wtf.moonlight.module.impl.visual;
 import net.minecraft.client.CameraType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import wtf.moonlight.util.render.engine.Draw3D;
-import wtf.moonlight.util.render.legacy.GlStateManager;
 
 import com.cubk.EventTarget;
 import java.awt.Color;
-import wtf.moonlight.util.render.legacy.GL11;
 import wtf.moonlight.Client;
 import wtf.moonlight.config.impl.friend.Friend;
 import wtf.moonlight.events.player.MotionEvent;
@@ -24,7 +24,6 @@ import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.MathUtil;
 import wtf.moonlight.util.render.ColorUtil;
-import wtf.moonlight.util.render.GLUtil;
 
 @ModuleInfo(
    name = "ChinaHat",
@@ -63,6 +62,10 @@ public class ChinaHat extends Module {
    public final ColorValue thirdColorValue = new ColorValue("Third Color", new Color(0, 0, 0), this, () -> this.mode.is("Blend (Xylitol)"));
    public final BoolValue target = new BoolValue("Target", true, this);
    private final double[][] positions = new double[(int)this.points.getMax() + 1][2];
+   private final double[][] transformedPositions = new double[(int)this.points.getMax() + 1][3];
+   private final Matrix4f hatTransform = new Matrix4f();
+   private final Vector3f transformScratch = new Vector3f();
+   private final double[] transformedCenter = new double[3];
    private int lastPoints;
    private double lastSize;
    // Xylitol：自己的帽子按 EventMotion 发出去的 yaw/pitch 转（prev = 上一次的值）
@@ -103,15 +106,6 @@ public class ChinaHat extends Module {
       }
    }
 
-   private void addCircleVertices(int points, Color[] colors, int alpha) {
-      for (int i = 0; i <= points; i++) {
-         double[] pos = this.positions[i];
-         Color clr = colors[i];
-         GL11.glColor4f(clr.getRed() / 255.0F, clr.getGreen() / 255.0F, clr.getBlue() / 255.0F, alpha / 255.0F);
-         GL11.glVertex3d(pos[0], 0.0, pos[1]);
-      }
-   }
-
    @EventTarget
    public void onRender3D(Render3DEvent event) {
       if (this.lastSize != this.size.getValue().floatValue() || this.lastPoints != this.points.getValue()) {
@@ -119,12 +113,15 @@ public class ChinaHat extends Module {
          this.computeChineseHatPoints(this.lastPoints = this.points.getValue().intValue(), this.lastSize);
       }
 
-      this.drawHat(event, mc.player);
+      int points = this.points.getValue().intValue();
+      boolean xylitol = this.isXylitol();
+      Color[] colors = this.frameColors(points);
+      this.drawHat(event, mc.player, colors, xylitol);
       if (!Client.INSTANCE.getFriendManager().getFriends().isEmpty()) {
          for (Friend friend : Client.INSTANCE.getFriendManager().getFriends()) {
             for (Player player : mc.level.players()) {
                if (player.getGameProfile().name().equals(friend.getUsername())) {
-                  this.drawHat(event, player);
+                  this.drawHat(event, player, colors, xylitol);
                }
             }
          }
@@ -133,90 +130,107 @@ public class ChinaHat extends Module {
       if (this.target.get() && !this.getModule(KillAura.class).targets.isEmpty()) {
          for (LivingEntity target : this.getModule(KillAura.class).targets) {
             if (target instanceof Player) {
-               this.drawHat(event, (Player)target);
+               this.drawHat(event, (Player)target, colors, xylitol);
             }
          }
       }
    }
 
    public void drawHat(Render3DEvent event, Player player) {
+      this.drawHat(event, player, this.frameColors(this.points.getValue().intValue()), this.isXylitol());
+   }
+
+   private Color[] frameColors(int points) {
+      Color[] colors = new Color[points + 1];
+      Color[] colorMode = this.palette();
+      double speed = this.offSetValue.getValue().floatValue();
+      double step = speed / points;
+      boolean rainbow = this.mode.is("Rainbow (Xylitol)");
+      if (rainbow) {
+         speed = 6000.0;
+         step = speed / points;
+      }
+
+      for (int i = 0; i <= points; i++) {
+         colors[i] = this.fadeBetween(colorMode, speed, i * step);
+      }
+      return colors;
+   }
+
+   private void drawHat(Render3DEvent event, Player player, Color[] colors, boolean xylitol) {
+      if (player == null || player.isRemoved()) {
+         return;
+      }
       if (player != mc.player || mc.options.getCameraType() != CameraType.FIRST_PERSON) {
-         GL11.glDisable(3553);
-         GL11.glDisable(2884);
-         GL11.glDepthMask(false);
-         GL11.glDisable(2929);
-         GL11.glShadeModel(7425);
-         GLUtil.startBlend();
+         boolean previousDepth = Draw3D.isDepthTest();
+         Draw3D.depthTest(false);
+         try {
          float partialTicks = event.partialTicks();
-         double rx = Draw3D.cameraPos().x;
-         double ry = Draw3D.cameraPos().y;
-         double rz = Draw3D.cameraPos().z;
-         GlStateManager.translate(-rx, -ry, -rz);
          double x = player.xOld + (player.getX() - player.xOld) * event.partialTicks();
          double y = player.yOld + (player.getY() - player.yOld) * event.partialTicks();
          double z = player.zOld + (player.getZ() - player.zOld) * event.partialTicks();
          int points = this.points.getValue().intValue();
          double radius = this.size.getValue().floatValue();
-         Color[] colors = new Color[181];
-         Color[] colorMode = this.palette();
-
-         boolean xylitol = this.isXylitol();
-
-         for (int i = 0; i < colors.length; i++) {
-            if (this.mode.is("Rainbow (Xylitol)")) {
-               // Xylitol Rainbow：固定 6000ms 一圈
-               colors[i] = this.fadeBetween(colorMode, 6000.0, i * (6000.0 / this.points.getValue().floatValue()));
-            } else {
-               colors[i] = this.fadeBetween(
-                  colorMode,
-                  this.offSetValue.getValue().floatValue(),
-                  i * ((double)this.offSetValue.getValue().floatValue() / this.points.getValue().floatValue())
-               );
-            }
-         }
-
-         GlStateManager.pushMatrix();
-         // 戴着头饰 / 肩宠时抬到饰品上方，不插进帽子里
-         GlStateManager.translate(x, y + 1.9 + wtf.moonlight.accessory.AccessoryHooks.extraTop(player), z);
+         double hatY = y + 1.9 + wtf.moonlight.accessory.AccessoryHooks.extraTop(player);
          if (player.isShiftKeyDown()) {
-            GlStateManager.translate(0.0, -0.2, 0.0);
+            hatY -= 0.2;
          }
 
          boolean motionRot = xylitol && player == mc.player;
-         // Xylitol：自己用 EventMotion 的服务端朝向（静默转头也跟着）；别人仍用其头部朝向
-         GlStateManager.rotate(
-            motionRot ? MathUtil.interpolate(this.xyPrevYaw, this.xyYaw, partialTicks) : MathUtil.interpolate(player.yHeadRotO, player.yHeadRot, partialTicks),
-            0.0F,
-            -1.0F,
-            0.0F
-         );
+         float yaw = motionRot
+            ? MathUtil.interpolate(this.xyPrevYaw, this.xyYaw, partialTicks)
+            : MathUtil.interpolate(player.yHeadRotO, player.yHeadRot, partialTicks);
          float pitch = motionRot
             ? MathUtil.interpolate(this.xyPrevPitch, this.xyPitch, partialTicks)
             : MathUtil.interpolate(player.ed().prevRotationPitchHead, player.ed().rotationPitchHead, partialTicks);
-         GlStateManager.rotate(pitch / 3.0F, 1.0F, 0.0F, 0.0F);
-         GlStateManager.translate(0.0, 0.0, pitch / 270.0F);
-         GL11.glEnable(2848);
-         GL11.glHint(3154, 4354);
-         GL11.glLineWidth(2.0F);
-         GL11.glBegin(2);
-         this.addCircleVertices(points - 1, colors, 255);
-         GL11.glEnd();
-         GL11.glDisable(2848);
-         GL11.glHint(3154, 4352);
-         GL11.glBegin(6);
-         GL11.glVertex3d(0.0, radius / 2.0, 0.0);
-         // Xylitol 锥面 alpha 85
-         this.addCircleVertices(points, colors, xylitol ? 85 : 128);
-         GL11.glEnd();
-         GlStateManager.popMatrix();
-         GlStateManager.translate(rx, ry, rz);
-         GLUtil.endBlend();
-         GL11.glDepthMask(true);
-         GL11.glShadeModel(7424);
-         GL11.glEnable(2929);
-         GL11.glEnable(2884);
-         GL11.glEnable(3553);
+
+         this.hatTransform.identity()
+            .translate((float)x, (float)hatY, (float)z)
+            .rotateY((float)Math.toRadians(-yaw))
+            .rotateX((float)Math.toRadians(pitch / 3.0F))
+            .translate(0.0F, 0.0F, pitch / 270.0F);
+         this.hatTransform.transformPosition(0.0F, (float)(radius / 2.0), 0.0F, this.transformScratch);
+         this.transformedCenter[0] = this.transformScratch.x;
+         this.transformedCenter[1] = this.transformScratch.y;
+         this.transformedCenter[2] = this.transformScratch.z;
+
+         for (int i = 0; i < points; i++) {
+            double[] pos = this.positions[i];
+            this.hatTransform.transformPosition((float)pos[0], 0.0F, (float)pos[1], this.transformScratch);
+            double[] out = this.transformedPositions[i];
+            out[0] = this.transformScratch.x;
+            out[1] = this.transformScratch.y;
+            out[2] = this.transformScratch.z;
+         }
+
+         for (int i = 0; i < points; i++) {
+            int next = (i + 1) % points;
+            double[] from = this.transformedPositions[i];
+            double[] to = this.transformedPositions[next];
+            Draw3D.line(from[0], from[1], from[2], to[0], to[1], to[2], 2.0F,
+               withAlpha(colors[i].getRGB(), 255), withAlpha(colors[next].getRGB(), 255));
+         }
+
+         // Submit the cone directly to the shared Vulkan world batch instead of converting legacy immediate-mode vertices.
+         int centerColor = withAlpha(colors[points - 1].getRGB(), 255);
+         int alpha = xylitol ? 85 : 128;
+         for (int i = 0; i < points; i++) {
+            int next = (i + 1) % points;
+            double[] from = this.transformedPositions[i];
+            double[] to = this.transformedPositions[next];
+            Draw3D.vertex(this.transformedCenter[0], this.transformedCenter[1], this.transformedCenter[2], centerColor);
+            Draw3D.vertex(from[0], from[1], from[2], withAlpha(colors[i].getRGB(), alpha));
+            Draw3D.vertex(to[0], to[1], to[2], withAlpha(colors[next].getRGB(), alpha));
+            Draw3D.vertex(to[0], to[1], to[2], withAlpha(colors[next].getRGB(), alpha));
+         }
+         } finally {
+            Draw3D.depthTest(previousDepth);
+         }
       }
+   }
+
+   private static int withAlpha(int color, int alpha) {
+      return color & 0x00FFFFFF | alpha << 24;
    }
 
    /** 当前模式的颜色表（帽子沿圆周按 Off Set 在表里渐变循环）；ClickGUI 预览也用它。 */

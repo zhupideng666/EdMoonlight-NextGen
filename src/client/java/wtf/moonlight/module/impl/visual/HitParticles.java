@@ -47,7 +47,7 @@ public class HitParticles extends Module {
    @EventTarget
    private void onUpdate(UpdateEvent event) {
       KillAura killAura = this.getModule(KillAura.class);
-      if (killAura.isEnabled() && killAura.target.hurtTime != 0) {
+      if (killAura.isEnabled() && killAura.target != null && killAura.target.hurtTime != 0) {
          for (int i = 1; i < this.amount.getValue(); i++) {
             this.particles
                .add(

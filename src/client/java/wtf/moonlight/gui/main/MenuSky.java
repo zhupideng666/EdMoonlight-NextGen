@@ -111,6 +111,8 @@ public final class MenuSky {
    private static final Pose ALT = new Pose(0.085F, 0.47F, 0.13F, Float.NaN, 0.0F, -120.0F, 120.0F);
    /** 离线登录 / Token / 微软登录：月亮在左边，输入框排在它右侧的轨道上（比账号管理推近一点） */
    private static final Pose ALT_FORM = new Pose(0.1F, 0.52F, 0.15F, Float.NaN, 0.0F, -170.0F, 140.0F);
+   /** 首次启动的资源下载：月亮在左侧，进度排在它右侧的轨道上（同进入世界的加载界面），比单人略大略近 */
+   private static final Pose DOWNLOAD = new Pose(0.11F, 0.5F, 0.17F, Float.NaN, 0.0F, -110.0F, 40.0F);
    private static final long TRANSITION_NS = 1_100_000_000L;
    private static final Color MOON = new Color(250, 247, 240);
    /** 主菜单每帧报上来的机位（取决于布局和悬停光照） */
@@ -212,6 +214,10 @@ public final class MenuSky {
          listEpoch++;
       }
 
+      if (screen instanceof AssetDownloadScreen) {
+         return "download";
+      }
+
       if (screen == null || screen instanceof MainMenu) {
          return "main";
       }
@@ -256,6 +262,7 @@ public final class MenuSky {
          case "language" -> LANGUAGE;
          case "alt" -> ALT;
          case "altForm" -> ALT_FORM;
+         case "download" -> DOWNLOAD;
          default -> mainPose;
       };
       return p.light != null ? p : new Pose(p.x, p.y, p.r, sunDir, sunPhase, p.panX, p.panY);
@@ -430,7 +437,8 @@ public final class MenuSky {
          }
       }
 
-      drawClouds(cx, cy, r, litFraction, c.light, c.panX, c.panY);
+      // The procedural cloud pass produced visible rectangular noise blocks on the Vulkan backend.
+      // The sky, stars, moon halo and meteors already provide the depth this scene needs.
    }
 
    /** 月亮前面的一层薄云（menu_cloud.frag），铺满屏幕。 */

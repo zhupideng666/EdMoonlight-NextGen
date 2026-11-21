@@ -451,7 +451,6 @@ public class Clutch extends Module {
          : new float[]{mc.player.getYRot(), mc.player.getXRot()};
       float[] rotation = RotationUtil.applyGCDFix(base, new float[]{solution.yaw, Math.max(-90.0F, Math.min(90.0F, solution.pitch))});
       this.sendPacketNoEvent(new ServerboundMovePlayerPacket.Rot(rotation[0], rotation[1], mc.player.onGround(), mc.player.horizontalCollision));
-      RotationUtil.serverRotation = new float[]{rotation[0], rotation[1]};
       StuckComponent.rotation = new org.joml.Vector2f(rotation[0], rotation[1]);
       this.spoofSlot(this.pearlSlot);
       this.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));

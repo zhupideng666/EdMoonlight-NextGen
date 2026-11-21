@@ -1,0 +1,315 @@
+   /** 控制台：执行一段代码，返回结果的字符串（dump 格式化）。 */
+   String eval(String code) {
+      String src = preprocess(code);
+      Object r = this.guarded("console", () -> Js.with(cx -> cx.evaluateString(this.scope, src, "console", 1, null)));
+      if (r == FAILED) {
+         return null;
+      }
+
+      Object dump = Js.get(this.scope, "dump");
+      Object text = dump instanceof Function ? this.invoke("console", dump, null, new Object[]{r}) : r;
+      return text == FAILED ? Js.str(r) : Js.str(text);
+   }
+
+   private boolean fail(String error) {
+      this.loadError = error;
+      this.loaded = false;
+      this.cleanup();
+      return false;
+   }
+
+   /** 卸载：先给脚本发 unload，关掉它的模块，再撤销注册。 */
+   void unload() {
+      this.lock.lock();
+      boolean quiet = Module.quietToggle;
+      try {
+         if (this.loaded && !this.suspended) {
+            this.fire("unload");
+         }
+
+         Module.quietToggle = true;
+         for (ScriptModule m : this.modules) {
+            if (m.isEnabled()) {
+               m.setEnabled(false);
+            }
+         }
+
+         this.loaded = false;
+         this.cleanup();
+      } finally {
+         Module.quietToggle = quiet;
+         this.lock.unlock();
+      }
+   }
+
+   private void cleanup() {
+      if (this.watchdog != null) {
+         // client.async 里还在跑的循环下一条指令就停
+         this.watchdog.killed = true;
+      }
+
+      this.ravenModule = null;
+      for (ScriptModule m : this.modules) {
+         Client.INSTANCE.getModuleManager().removeModule(m);
+      }
+
+      if (Client.INSTANCE.getCommandManager() != null) {
+         Client.INSTANCE.getCommandManager().cmd.removeAll(this.commands);
+      }
+
+      this.modules.clear();
+      this.huds.clear();
+      this.commands.clear();
+      this.listeners.clear();
+      this.scheduler.clear();
+      if (this.storage != null) {
+         this.storage.save();
+      }
+
+      ScriptVanillaHud.release(this);
+      ScriptModes.release(this);
+      ScriptDraw.release(this);
+      ScriptIpc.release(this);
+      ScriptScreens.release(this);
+   }
+
+   // ---------------------------------------------------------------- 调用
+
+   boolean active() {
+      return this.loaded && !this.suspended;
+   }
+
+   /** 加锁。主线程一直等；其他线程（网络）最多等 50ms，拿不到就跳过这次调用，避免和主线程互相等死。 */
+   boolean acquire() {
+      if (this.lock.isHeldByCurrentThread() || Minecraft.getInstance().isSameThread() || ASYNC.get() == this) {
+         this.lock.lock();
+         return true;
+      }
+
+      try {
+         return this.lock.tryLock(50L, TimeUnit.MILLISECONDS);
+      } catch (InterruptedException e) {
+         Thread.currentThread().interrupt();
+         return false;
+      }
+   }
+
+   /**
+    * 在脚本锁、看门狗和 Context 里执行 body。出错 / 超时 / 已挂起时返回 {@link #FAILED}（错误已报告）。
+    * 嵌套调用（脚本 → Java → 脚本）共用最外层的时间预算。
+    */
+   Object guarded(String where, Callable<Object> body, long budgetMs) {
+      if (this.suspended || this.scope == null) {
+         return FAILED;
+      }
+
+      if (!this.acquire()) {
+         return FAILED;
+      }
+
+      boolean outer = this.depth++ == 0;
+      if (outer) {
+         this.watchdog.arm(budgetMs);
+      }
+
+      ScriptWatchdog dog = this.watchdog;
+      Script prev = RavenSupport.CURRENT.get();
+      RavenSupport.CURRENT.set(this);
+      Js.enter();
+      try {
+         if (dog.killed) {
+            return FAILED;
+         }
+
+         return body.call();
+      } catch (ScriptWatchdog.Timeout t) {
+         return this.timedOut(t, outer, dog, where, budgetMs);
+      } catch (RhinoException e) {
+         Throwable cause = e instanceof WrappedException w ? w.getWrappedException() : null;
+         if (cause instanceof ScriptWatchdog.Timeout t) {
+            return this.timedOut(t, outer, dog, where, budgetMs);
+         }
+
+         this.report(where, message(e));
+         if (cause != null && !(cause instanceof RhinoException)) {
+            Client.LOGGER.warn("[Script] {} {} threw", this.name, where, cause);
+         }
+
+         return FAILED;
+      } catch (StackOverflowError e) {
+         this.report(where, "stack overflow");
+         return FAILED;
+      } catch (Throwable t) {
+         this.report(where, t.toString());
+         Client.LOGGER.warn("[Script] {} {} threw", this.name, where, t);
+         return FAILED;
+      } finally {
+         Context.exit();
+         RavenSupport.CURRENT.set(prev);
+         if (--this.depth == 0) {
+            dog.disarm();
+         }
+
+         this.lock.unlock();
+      }
+   }
+
+   private Object timedOut(ScriptWatchdog.Timeout t, boolean outer, ScriptWatchdog dog, String where, long budgetMs) {
+      if (dog.killed) {
+         return FAILED;
+      }
+
+      if (!outer) {
+         throw t;
+      }
+
+      this.suspend(where + ": took more than " + budgetMs + " ms (infinite loop?)");
+      return FAILED;
+   }
+
+   Object guarded(String where, Callable<Object> body) {
+      return this.guarded(where, body, CALL_BUDGET);
+   }
+
+   /**
+    * 调用一个 JS 函数。返回结果（JS 值），出错 / 超时 / 已挂起时返回 {@link #FAILED}。
+    * self 是函数里的 this（模块 / HUD 句柄），null 时为全局作用域；args 是 Java 值（自动转换）。
+    */
+   Object invoke(String where, Object fn, Object self, Object[] args, long budgetMs) {
+      if (!(fn instanceof Function)) {
+         return FAILED;
+      }
+
+      return this.guarded(where, () -> Js.call(fn, this.scope, self, args), budgetMs);
+   }
+
+   Object invoke(String where, Object fn, Object self, Object[] args) {
+      return this.invoke(where, fn, self, args, CALL_BUDGET);
+   }
+
+   /** 调用成功且返回了真值。 */
+   static boolean ok(Object r) {
+      return r != FAILED && Js.truthy(r);
+   }
+
+   /**
+    * 阻塞操作（client.sleep、HTTP）：完全放开锁和看门狗，做完再拿回来并重新计时。
+    * 别的线程（主线程的渲染 / tick）在这期间可以正常调用脚本。
+    */
+   <T> T blocking(Callable<T> task) throws Exception {
+      if (!this.lock.isHeldByCurrentThread()) {
+         return task.call();
+      }
+
+      int holds = this.lock.getHoldCount();
+      int savedDepth = this.depth;
+      ScriptWatchdog dog = this.watchdog;
+      this.depth = 0;
+      dog.disarm();
+      for (int i = 0; i < holds; i++) {
+         this.lock.unlock();
+      }
+
+      try {
+         return task.call();
+      } finally {
+         for (int i = 0; i < holds; i++) {
+            this.lock.lock();
+         }
+
+         this.depth = savedDepth;
+         if (dog.killed) {
+            throw new ScriptWatchdog.Timeout("script unloaded");
+         }
+
+         dog.arm(CALL_BUDGET);
+      }
+   }
+
+   /** 脚本级事件：script.on 注册的函数。返回 false 表示有处理函数返回了 false（取消）。 */
+   boolean fire(String event, Object... args) {
+      boolean keep = true;
+      List<Function> list = this.listeners.get(event);
+      if (list != null) {
+         for (Function fn : list) {
+            Object r = this.invoke(event, fn, null, args, FRAME_BUDGET);
+            keep &= !Js.isFalse(r);
+         }
+      }
+
+      return keep;
+   }
+
+   /** 模块事件：m.on 注册的函数 + 句柄上的 onXxx（this = 模块句柄）。 */
+   boolean fireModule(ScriptModule m, String event, Object... args) {
+      if (this.suspended || this.scope == null) {
+         return true;
+      }
+
+      boolean keep = true;
+      List<Function> list = m.listeners.get(event);
+      if (list != null) {
+         for (Function fn : list) {
+            Object r = this.invoke(m.getName() + " " + event, fn, m.handle, args, FRAME_BUDGET);
+            keep &= !Js.isFalse(r);
+         }
+      }
+
+      Object h = Js.own(m.handle, ScriptListeners.handlerName(event));
+      if (h instanceof Function) {
+         Object r = this.invoke(m.getName() + " " + event, h, m.handle, args, FRAME_BUDGET);
+         keep &= !Js.isFalse(r);
+      }
+
+      return keep;
+   }
+
+   /** 这个脚本（全局或开着的模块）有没有人监听 event。只读，不加锁。 */
+   boolean listens(String event) {
+      if (!this.active()) {
+         return false;
+      }
+
+      if (this.listeners.has(event)) {
+         return true;
+      }
+
+      try {
+         String handler = ScriptListeners.handlerName(event);
+         for (ScriptModule m : this.modules) {
+            if (m.isEnabled() && (m.listeners.has(event) || Js.own(m.handle, handler) instanceof Function)) {
+               return true;
+            }
+         }
+      } catch (RuntimeException ignored) {
+         // 句柄正被主线程修改（网络线程上读）：当作有监听，进去后加锁再看
+         return true;
+      }
+
+      return false;
+   }
+
+   /** 分发一个事件给脚本和它开着的模块；返回 false 表示要取消。 */
+   boolean dispatch(String event, Object... args) {
+      if (!this.acquire()) {
+         return true;
+      }
+
+      try {
+         if (!this.active()) {
+            return true;
+         }
+
+         boolean keep = this.fire(event, args);
+         for (ScriptModule m : this.modules.toArray(new ScriptModule[0])) {
+            if (m.isEnabled() && !this.suspended) {
+               keep &= this.fireModule(m, event, args);
+            }
+         }
+
+         return keep;
+      } finally {
+         this.lock.unlock();
+      }
+   }
+

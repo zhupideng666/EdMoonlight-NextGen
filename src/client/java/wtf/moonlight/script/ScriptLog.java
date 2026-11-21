@@ -7,9 +7,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import wtf.moonlight.Client;
 
-/** 脚本输出：聊天栏（带 [Lua] 前缀，限频）+ 日志。 */
+/** 脚本输出：聊天栏（带 [JS] 前缀，限频）+ 日志。 */
 final class ScriptLog {
-   static final String PREFIX = "§d[Lua] §r";
+   static final String PREFIX = "§d[JS] §r";
    private static long window;
    private static int count;
 
@@ -23,7 +23,7 @@ final class ScriptLog {
          if (mc.player != null && mc.gui != null) {
             mc.gui.hud.getChat().addClientSystemMessage(Component.literal(PREFIX + text));
          } else {
-            Client.LOGGER.info("[Lua] {}", text.replaceAll("§.", ""));
+            Client.LOGGER.info("[JS] {}", text.replaceAll("§.", ""));
          }
       };
       if (mc.isSameThread()) {
@@ -35,7 +35,7 @@ final class ScriptLog {
 
    /** 脚本 print：每秒最多 40 行进聊天栏，其余只进日志（防止每帧 print 刷屏）。 */
    static synchronized void print(Script script, String text) {
-      Client.LOGGER.info("[Lua:{}] {}", script.name, text);
+      Client.LOGGER.info("[JS:{}] {}", script.name, text);
       long now = System.currentTimeMillis();
       if (now - window > 1000L) {
          window = now;
@@ -43,9 +43,9 @@ final class ScriptLog {
       }
 
       if (++count <= 40) {
-         chat("§7" + script.name + ": §f" + text);
+         chat("§7" + script.name + "：§f" + text);
       } else if (count == 41) {
-         chat("§7" + script.name + ": §8(print spam, see log)");
+         chat("§7" + script.name + "：§8输出过于频繁，后续内容请查看日志。");
       }
    }
 

@@ -84,7 +84,7 @@ final class ScriptImages {
       Runnable r = () -> {
          e.width = img.getWidth();
          e.height = img.getHeight();
-         e.location = Legacy18.registerDynamic("lua_image", img);
+         e.location = Legacy18.registerDynamic("js_image", img);
       };
       if (Minecraft.getInstance().isSameThread()) {
          r.run();
@@ -104,7 +104,7 @@ final class ScriptImages {
       return true;
    }
 
-   /** {宽, 高}；未加载好时 nil。 */
+   /** {width, height}；未加载好时 null。 */
    static int[] size(Script script, String path) {
       Entry e = get(script, path);
       return e.location == null ? null : new int[]{e.width, e.height};

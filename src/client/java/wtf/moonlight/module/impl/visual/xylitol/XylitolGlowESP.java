@@ -73,8 +73,15 @@ public final class XylitolGlowESP implements InstanceAccess {
       PostFx.run(OUTLINE, this.outlineFrameBuffer, this.outlineParams(0.0F, 1.0F, s, w, h), false, "InSampler", mask.getColorTextureView());
       PostFx.run(OUTLINE, this.outlineFrameBuffer, this.outlineParams(1.0F, 0.0F, s, w, h), false, "InSampler", mask.getColorTextureView());
       if (s.kawaseGlow) {
-         int offset = s.offset;
-         int iterations = 3;
+         int offset = Math.max(2, Math.min(10, s.offset));
+         // A sparse outline disappears in RGBA8 when deep levels spread it over
+         // most of the screen. Keep the coarsest level large enough for a visible
+         // halo, including when a high iteration setting is loaded on a small window.
+         int maxIterations = 1;
+         while (maxIterations < 6 && (Math.min(w, h) >> (maxIterations + 1)) >= 64) {
+            maxIterations++;
+         }
+         int iterations = Math.max(1, Math.min(maxIterations, Math.max(2, s.iterations)));
          if (this.framebufferList.isEmpty() || this.currentIterations != iterations || this.framebufferList.get(0).width != w || this.framebufferList.get(0).height != h) {
             this.initFramebuffers(iterations, w, h);
             this.currentIterations = iterations;
@@ -102,6 +109,7 @@ public final class XylitolGlowESP implements InstanceAccess {
 
             this.glowFrameBuffer = null;
             this.framebufferList.clear();
+            this.currentIterations = 0;
          }
 
          this.glowFrameBuffer = PostFx.ensure(this.glowFrameBuffer, "xylitol glow", w, h);
@@ -117,11 +125,14 @@ public final class XylitolGlowESP implements InstanceAccess {
       }
 
       this.framebufferList.clear();
+      if (this.glowFrameBuffer != null && this.currentIterations == 0) {
+         this.glowFrameBuffer.destroyBuffers();
+      }
       this.glowFrameBuffer = PostFx.ensure(null, "xylitol glow", w, h);
       this.framebufferList.add(this.glowFrameBuffer);
 
       for (int i = 1; i <= iterations; i++) {
-         this.framebufferList.add(PostFx.ensure(null, "xylitol kawase " + i, (int)(w / Math.pow(2.0, i)), (int)(h / Math.pow(2.0, i))));
+         this.framebufferList.add(PostFx.ensure(null, "xylitol kawase " + i, Math.max(1, w >> i), Math.max(1, h >> i)));
       }
    }
 

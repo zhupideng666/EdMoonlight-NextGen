@@ -2,20 +2,20 @@ package wtf.moonlight.script;
 
 import java.util.Set;
 import java.util.function.Supplier;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
+import org.mozilla.javascript.Function;
 import wtf.moonlight.script.raven.Raven;
 
 /**
- * Raven B4 风格的脚本：顶层定义了 onLoad / onPreUpdate / onPacketSent ... 这些全局函数（或调用了 modules.register*），
+ * Raven 风格的脚本：顶层定义了 onLoad / onPreUpdate / onPacketSent ... 这些全局函数（或调用了 modules.register*），
  * 就会有一个以脚本名命名的模块；这些事件只在这个模块开着时调用（onLoad 除外，加载时调用一次，在里面注册设置）。
  */
 final class RavenRuntime {
    static final Set<String> EVENTS = Set.of(
-      "onLoad", "onEnable", "onDisable", "onPreUpdate", "onPreMotion", "onPostMotion", "onPrePlayerInput", "onPostPlayerInput",
+      "onLoad", "onEnable", "onDisable", "onPreUpdate", "onPostUpdate", "onPreMotion", "onPostMotion", "onPrePlayerInput", "onPostPlayerInput",
       "onPlayerMove", "onPacketSent", "onPacketReceived", "onChat", "onKeyPress", "onMouse", "onRenderTick", "onRenderWorld",
-      "onWorldJoin", "onDisconnect", "onGuiUpdate", "onAttackEntity", "onAntiCheatFlag", "getRotations"
+      "onWorldJoin", "onDisconnect", "onGuiUpdate", "onAttackEntity", "onAntiCheatFlag", "getRotations", "onSwing", "onTick"
    );
+   private static final Object[] NONE = new Object[0];
    /** client.enableMovementFix() 在本 tick 被调用过。 */
    static volatile boolean movementFix;
 
@@ -26,7 +26,7 @@ final class RavenRuntime {
    static void afterChunk(Script s) {
       boolean raven = s.ravenModule != null;
       for (String e : EVENTS) {
-         if (s.globals.rawget(e).isfunction()) {
+         if (Js.own(s.scope, e) instanceof Function) {
             raven = true;
             break;
          }
@@ -37,20 +37,20 @@ final class RavenRuntime {
       }
 
       RavenSupport.module(s);
-      LuaValue onLoad = s.globals.rawget("onLoad");
-      if (onLoad.isfunction()) {
-         onLoad.call();
+      Object onLoad = Js.own(s.scope, "onLoad");
+      if (onLoad instanceof Function) {
+         Js.call(onLoad, s.scope, null, NONE);
       }
    }
 
-   private static LuaValue handler(Script s, String event) {
+   private static Object handler(Script s, String event) {
       ScriptModule m = s.ravenModule;
       if (m == null || !m.isEnabled() || !s.active()) {
          return null;
       }
 
-      LuaValue fn = s.globals.rawget(event);
-      return fn.isfunction() ? fn : null;
+      Object fn = Js.own(s.scope, event);
+      return fn instanceof Function ? fn : null;
    }
 
    static boolean any(String event) {
@@ -68,23 +68,22 @@ final class RavenRuntime {
    }
 
    /** 调用所有开着的 Raven 模块的 event；有一个返回 false 就返回 false（取消）。参数懒创建，没人监听时不创建对象。 */
-   static boolean fire(String event, Supplier<Varargs> args) {
+   static boolean fire(String event, Supplier<Object[]> args) {
       boolean keep = true;
-      Varargs a = null;
+      Object[] a = null;
       for (Script s : ScriptManager.activeScripts()) {
          if (!s.acquire()) {
             continue;
          }
 
          try {
-            LuaValue fn = handler(s, event);
+            Object fn = handler(s, event);
             if (fn != null) {
                if (a == null) {
                   a = args.get();
                }
 
-               Varargs r = s.invoke(event, fn, a, Script.FRAME_BUDGET);
-               keep &= r == null || r.arg1() != LuaValue.FALSE;
+               keep &= !Js.isFalse(s.invoke(event, fn, null, a, Script.FRAME_BUDGET));
             }
          } finally {
             s.lock.unlock();
@@ -95,7 +94,7 @@ final class RavenRuntime {
    }
 
    static void fire0(String event) {
-      fire(event, () -> LuaValue.NONE);
+      fire(event, () -> NONE);
    }
 
    /** 模块开关时（只对脚本自己的 Raven 模块）。 */
@@ -105,38 +104,46 @@ final class RavenRuntime {
          return;
       }
 
-      LuaValue fn = s.globals.rawget(enabled ? "onEnable" : "onDisable");
-      if (fn.isfunction()) {
-         s.invoke(enabled ? "onEnable" : "onDisable", fn, LuaValue.NONE, Script.FRAME_BUDGET);
+      Object fn = Js.own(s.scope, enabled ? "onEnable" : "onDisable");
+      if (fn instanceof Function) {
+         s.invoke(enabled ? "onEnable" : "onDisable", fn, null, NONE, Script.FRAME_BUDGET);
       }
    }
 
-   /** getRotations：第一个返回 {yaw, pitch} 的脚本生效，本 tick 静默转头（enableMovementFix 时修正移动方向）。 */
+   /** getRotations：第一个返回 [yaw, pitch]（或 {yaw, pitch}）的脚本生效，本 tick 静默转头（enableMovementFix 时修正移动方向）。 */
    static float[] rotations() {
       movementFix = false;
       for (Script s : ScriptManager.activeScripts()) {
-         LuaValue fn = handler(s, "getRotations");
+         Object fn = handler(s, "getRotations");
          if (fn == null) {
             continue;
          }
 
-         Varargs r = s.invoke("getRotations", fn, LuaValue.NONE, Script.FRAME_BUDGET);
-         if (r == null || !r.arg1().istable()) {
+         Object r = s.invoke("getRotations", fn, null, NONE, Script.FRAME_BUDGET);
+         if (r == Script.FAILED || Js.isNil(r)) {
             continue;
          }
 
-         LuaValue t = r.arg1();
-         LuaValue yaw = t.get(1);
-         LuaValue pitch = t.get(2);
-         if (yaw.isnumber() && pitch.isnumber()) {
-            return new float[]{(float)yaw.todouble(), (float)pitch.todouble()};
+         Object yaw = Js.get(r, "yaw");
+         Object pitch = Js.get(r, "pitch");
+         if (!(yaw instanceof Number)) {
+            java.util.List<Object> l = Js.list(r);
+            if (l.size() >= 2) {
+               yaw = l.get(0);
+               pitch = l.get(1);
+            }
+         }
+
+         if (yaw instanceof Number y && pitch instanceof Number p) {
+            return new float[]{y.floatValue(), p.floatValue()};
          }
       }
 
       return null;
    }
 
-   static LuaValue wrap(Object o) {
-      return RavenLua.toLua(Raven.Access.wrap(o));
+   /** 原版对象 → Raven 包装（Entity、ItemStack ...）。 */
+   static Object wrap(Object o) {
+      return Raven.Access.wrap(o);
    }
 }

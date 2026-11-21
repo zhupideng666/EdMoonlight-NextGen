@@ -4,9 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
+import org.mozilla.javascript.Scriptable;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.engine.Draw3D;
 import wtf.moonlight.util.render.engine.Projection;
@@ -53,43 +51,43 @@ final class ScriptRenderLib {
       return Projection.cameraPos();
    }
 
-   static LuaTable create(Script script) {
-      LuaTable t = new LuaTable();
+   static Scriptable create(Script script) {
+      Scriptable t = Js.obj();
       // box(x1, y1, z1, x2, y2, z2, color, outline=true, fill=false)
-      t.set("box", Lua.proc("box", a -> box(
-         Lua.d(a, 1, 0), Lua.d(a, 2, 0), Lua.d(a, 3, 0), Lua.d(a, 4, 0), Lua.d(a, 5, 0), Lua.d(a, 6, 0), Lua.color(a, 7, -1), Lua.b(a, 8, true), Lua.b(a, 9, false)
-      )));
+      Js.defProc(t, "box", a -> box(
+         a.d(1, 0), a.d(2, 0), a.d(3, 0), a.d(4, 0), a.d(5, 0), a.d(6, 0), a.color(7, -1), a.b(8, true), a.b(9, false)
+      ));
       // block(x, y, z, color, outline=true, fill=true)
-      t.set("block", Lua.proc("block", a -> {
-         double x = Math.floor(Lua.d(a, 1, 0)), y = Math.floor(Lua.d(a, 2, 0)), z = Math.floor(Lua.d(a, 3, 0));
-         box(x, y, z, x + 1, y + 1, z + 1, Lua.color(a, 4, -1), Lua.b(a, 5, true), Lua.b(a, 6, true));
-      }));
+      Js.defProc(t, "block", a -> {
+         double x = Math.floor(a.d(1, 0)), y = Math.floor(a.d(2, 0)), z = Math.floor(a.d(3, 0));
+         box(x, y, z, x + 1, y + 1, z + 1, a.color(4, -1), a.b(5, true), a.b(6, true));
+      });
       // entity(entity, color, outline=true, fill=false, expand=0.1)
-      t.set("entity", Lua.proc("entity", a -> {
-         Entity e = Lua.userdata(a.arg1(), Entity.class, "entity");
+      Js.defProc(t, "entity", a -> {
+         Entity e = a.java(1, Entity.class, "entity");
          double[] p = lerp(e, partialTicks);
-         double ex = Lua.d(a, 5, 0.1), w = e.getBbWidth() / 2.0 + ex;
-         box(p[0] - w, p[1] - ex, p[2] - w, p[0] + w, p[1] + e.getBbHeight() + ex, p[2] + w, Lua.color(a, 2, -1), Lua.b(a, 3, true), Lua.b(a, 4, false));
-      }));
+         double ex = a.d(5, 0.1), w = e.getBbWidth() / 2.0 + ex;
+         box(p[0] - w, p[1] - ex, p[2] - w, p[0] + w, p[1] + e.getBbHeight() + ex, p[2] + w, a.color(2, -1), a.b(3, true), a.b(4, false));
+      });
       // line(x1, y1, z1, x2, y2, z2, width, color)
-      t.set("line", Lua.proc("line", a -> line3(
-         Lua.d(a, 1, 0), Lua.d(a, 2, 0), Lua.d(a, 3, 0), Lua.d(a, 4, 0), Lua.d(a, 5, 0), Lua.d(a, 6, 0), Lua.f(a, 7, 1.5F), Lua.color(a, 8, -1)
-      )));
+      Js.defProc(t, "line", a -> line3(
+         a.d(1, 0), a.d(2, 0), a.d(3, 0), a.d(4, 0), a.d(5, 0), a.d(6, 0), a.f(7, 1.5F), a.color(8, -1)
+      ));
       // tracer(entity | x, y, z, color, width)：从准星画到目标
-      t.set("tracer", Lua.proc("tracer", a -> {
+      Js.defProc(t, "tracer", a -> {
          double x, y, z;
          int ci;
-         if (a.arg1().isuserdata()) {
-            Entity e = Lua.userdata(a.arg1(), Entity.class, "entity");
+         if (a.isJava(1)) {
+            Entity e = a.java(1, Entity.class, "entity");
             double[] p = lerp(e, partialTicks);
             x = p[0];
             y = p[1] + e.getBbHeight() / 2.0;
             z = p[2];
             ci = 2;
          } else {
-            x = Lua.d(a, 1, 0);
-            y = Lua.d(a, 2, 0);
-            z = Lua.d(a, 3, 0);
+            x = a.d(1, 0);
+            y = a.d(2, 0);
+            z = a.d(3, 0);
             ci = 4;
          }
 
@@ -97,38 +95,57 @@ final class ScriptRenderLib {
          Entity view = mc.getCameraEntity();
          Vec3 cam = camera();
          Vec3 look = view == null ? new Vec3(0, 0, 1) : view.getViewVector(partialTicks);
-         line3(cam.x + look.x * 0.2, cam.y + look.y * 0.2, cam.z + look.z * 0.2, x, y, z, Lua.f(a, ci + 1, 1.5F), Lua.color(a, ci, -1));
-      }));
-      // project(x, y, z) / project(entity, [yOffset]) -> sx, sy 或 nil
-      t.set("project", Lua.fn("project", a -> {
+         line3(cam.x + look.x * 0.2, cam.y + look.y * 0.2, cam.z + look.z * 0.2, x, y, z, a.f(ci + 1, 1.5F), a.color(ci, -1));
+      });
+      // project(x, y, z) / project(entity, [yOffset]) -> {x, y, depth} 或 null
+      Js.def(t, "project", a -> {
          float[] s;
-         if (a.arg1().isuserdata()) {
-            Entity e = Lua.userdata(a.arg1(), Entity.class, "entity");
+         if (a.isJava(1)) {
+            Entity e = a.java(1, Entity.class, "entity");
             double[] p = lerp(e, partialTicks);
-            s = project(p[0], p[1] + Lua.d(a, 2, e.getBbHeight() + 0.3), p[2]);
+            s = project(p[0], p[1] + a.d(2, e.getBbHeight() + 0.3), p[2]);
          } else {
-            s = project(Lua.d(a, 1, 0), Lua.d(a, 2, 0), Lua.d(a, 3, 0));
+            s = project(a.d(1, 0), a.d(2, 0), a.d(3, 0));
          }
 
-         return s == null ? LuaValue.NIL : LuaValue.varargsOf(new LuaValue[]{LuaValue.valueOf(s[0]), LuaValue.valueOf(s[1]), LuaValue.valueOf(s[2])});
-      }));
-      // lerpPos(entity) -> x, y, z（按当前帧插值）
-      t.set("lerpPos", Lua.fn("lerpPos", a -> {
-         double[] p = lerp(Lua.userdata(a.arg1(), Entity.class, "entity"), partialTicks);
-         return LuaValue.varargsOf(new LuaValue[]{LuaValue.valueOf(p[0]), LuaValue.valueOf(p[1]), LuaValue.valueOf(p[2])});
-      }));
-      t.set("partialTicks", Lua.fn("partialTicks", a -> LuaValue.valueOf(partialTicks)));
-      t.set("camera", Lua.fn("camera", a -> {
+         if (s == null) {
+            return null;
+         }
+
+         Scriptable point = Js.obj();
+         Js.set(point, "x", s[0]);
+         Js.set(point, "y", s[1]);
+         Js.set(point, "depth", s[2]);
+         return point;
+      });
+      // lerpPos(entity) -> {x, y, z}（按当前帧插值）
+      Js.def(t, "lerpPos", a -> {
+         double[] p = lerp(a.java(1, Entity.class, "entity"), partialTicks);
+         Scriptable point = Js.obj();
+         Js.set(point, "x", p[0]);
+         Js.set(point, "y", p[1]);
+         Js.set(point, "z", p[2]);
+         return point;
+      });
+      Js.def(t, "partialTicks", a -> partialTicks);
+      Js.def(t, "camera", a -> {
          // 1.8 RenderManager.viewerPos* 是视点实体的脚底位置（插值后），不是眼睛
          Entity view = mc.getCameraEntity();
+         Scriptable point = Js.obj();
          if (view == null) {
             Vec3 cam = camera();
-            return LuaValue.varargsOf(new LuaValue[]{LuaValue.valueOf(cam.x), LuaValue.valueOf(cam.y), LuaValue.valueOf(cam.z)});
+            Js.set(point, "x", cam.x);
+            Js.set(point, "y", cam.y);
+            Js.set(point, "z", cam.z);
+            return point;
          }
 
          double[] p = lerp(view, partialTicks);
-         return LuaValue.varargsOf(new LuaValue[]{LuaValue.valueOf(p[0]), LuaValue.valueOf(p[1]), LuaValue.valueOf(p[2])});
-      }));
+         Js.set(point, "x", p[0]);
+         Js.set(point, "y", p[1]);
+         Js.set(point, "z", p[2]);
+         return point;
+      });
       return t;
    }
 }

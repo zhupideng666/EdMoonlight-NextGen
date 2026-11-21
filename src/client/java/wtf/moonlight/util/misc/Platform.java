@@ -2,6 +2,8 @@ package wtf.moonlight.util.misc;
 
 import java.io.File;
 import java.util.Locale;
+import com.mojang.blaze3d.systems.RenderSystem;
+import org.lwjgl.opengl.GL;
 
 /**
  * 运行环境探测：安卓 Java 启动器（FCL / PojavLauncher / Zalith / Boat 等）、GL 翻译层（gl4es / Zink / ANGLE）。
@@ -68,6 +70,21 @@ public final class Platform {
     */
    public static boolean isTranslatedGL() {
       if (glTranslated == null) {
+         // Minecraft 26.2 can run without an OpenGL context (for example on Vulkan).
+         // Do not call GL11.glGetString until the active device and thread capabilities
+         // prove that this is an OpenGL context.
+         try {
+            var device = RenderSystem.tryGetDevice();
+            if (device == null || !device.getDeviceInfo().backendName().toLowerCase(Locale.ROOT).contains("opengl")
+               || GL.getCapabilities() == null) {
+               glTranslated = false;
+               return ANDROID;
+            }
+         } catch (Throwable t) {
+            glTranslated = false;
+            return ANDROID;
+         }
+
          try {
             String renderer = String.valueOf(org.lwjgl.opengl.GL11.glGetString(7937));
             String version = String.valueOf(org.lwjgl.opengl.GL11.glGetString(7938));
@@ -86,6 +103,18 @@ public final class Platform {
 
    public static String getGLRenderer() {
       return glRenderer;
+   }
+
+   /** True only when Minecraft has selected OpenGL and this thread has an active LWJGL GL context. */
+   public static boolean isOpenGLContext() {
+      try {
+         var device = RenderSystem.tryGetDevice();
+         return device != null
+            && device.getDeviceInfo().backendName().toLowerCase(Locale.ROOT).contains("opengl")
+            && GL.getCapabilities() != null;
+      } catch (Throwable t) {
+         return false;
+      }
    }
 
    /**

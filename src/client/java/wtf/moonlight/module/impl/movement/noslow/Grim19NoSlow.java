@@ -53,19 +53,19 @@ public class Grim19NoSlow extends Mode<NoSlowdown> {
          return;
       }
 
-      if (this.getParent().foodValue.get() && mc.player.isUsingItem() && InventoryUtil.isFood(mc.player.getMainHandItem())) {
+      if (this.getParent().foodValue.get() && mc.player.isUsingItem() && InventoryUtil.isFood(mc.player.getUseItem())) {
          GrimNoSlow.cancel(event);
       }
 
-      if (this.getParent().potionValue.get() && mc.player.isUsingItem() && InventoryUtil.isPotion(mc.player.getMainHandItem())) {
+      if (this.getParent().potionValue.get() && mc.player.isUsingItem() && InventoryUtil.isPotion(mc.player.getUseItem())) {
          GrimNoSlow.cancel(event);
       }
 
-      if (this.getParent().swordValue.get() && mc.player.isUsingItem() && InventoryUtil.isSword(mc.player.getMainHandItem())) {
+      if (this.getParent().swordValue.get() && mc.player.isUsingItem() && NoSlowdown.isSwordOrShield(mc.player.getUseItem())) {
          GrimNoSlow.cancel(event);
       }
 
-      if (this.getParent().bowValue.get() && mc.player.isUsingItem() && mc.player.getMainHandItem().getItem() instanceof BowItem) {
+      if (this.getParent().bowValue.get() && mc.player.isUsingItem() && mc.player.getUseItem().getItem() instanceof BowItem) {
          GrimNoSlow.cancel(event);
       }
    }

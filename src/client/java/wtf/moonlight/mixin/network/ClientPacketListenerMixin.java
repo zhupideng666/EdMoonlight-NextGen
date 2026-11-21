@@ -2,11 +2,15 @@ package wtf.moonlight.mixin.network;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -22,6 +26,8 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import wtf.moonlight.core.ext.ClientPacketListenerExt;
 import wtf.moonlight.events.misc.SendMessageEvent;
+import wtf.moonlight.events.misc.RespawnEvent;
+import wtf.moonlight.events.packet.ContainerPacketEvent;
 import wtf.moonlight.events.player.ExplosionVelocityEvent;
 import wtf.moonlight.events.player.TeleportEvent;
 import wtf.moonlight.events.player.VelocityEvent;
@@ -32,8 +38,62 @@ import java.util.function.Consumer;
 
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin implements ClientPacketListenerExt {
+    /** A teleport's acknowledgement must echo the corrected player, never a stale silent aim. */
+    @WrapMethod(method = "handleMovePlayer")
+    private void ed$serverCorrection(ClientboundPlayerPositionPacket packet, Operation<Void> original) {
+        if (!Minecraft.getInstance().isSameThread()) {
+            original.call(packet); // Vanilla schedules the handler on the client thread.
+            return;
+        }
+        wtf.moonlight.util.player.RotationUtil.beginServerCorrection();
+        try {
+            original.call(packet);
+        } finally {
+            wtf.moonlight.util.player.RotationUtil.endServerCorrection();
+        }
+    }
     @Unique
     private PositionMoveRotation ed$teleport;
+
+    @Unique
+    private int ed$playerInventorySlots = -1;
+
+    /** Via preserves the 45-slot legacy player inventory; native offhand inventories have at least 46 slots. */
+    @Inject(method = "handleContainerContent", at = @At("TAIL"))
+    private void ed$inventoryLayout(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
+        if (packet.containerId() == 0) {
+            this.ed$playerInventorySlots = packet.items().size();
+        }
+        Hooks.call(new ContainerPacketEvent(packet));
+    }
+
+    @Inject(method = "handleOpenScreen", at = @At("TAIL"))
+    private void ed$containerOpened(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
+        Hooks.call(new ContainerPacketEvent(packet));
+    }
+
+    @Inject(method = "handleBlockEvent", at = @At("TAIL"))
+    private void ed$containerBlockEvent(ClientboundBlockEventPacket packet, CallbackInfo ci) {
+        Hooks.call(new ContainerPacketEvent(packet));
+    }
+
+    /** A proxy can move this same connection to a backend with a different inventory layout. */
+    @Inject(method = {"handleLogin", "handleRespawn"}, at = @At("TAIL"))
+    private void ed$resetInventoryLayout(CallbackInfo ci) {
+        this.ed$playerInventorySlots = -1;
+    }
+
+    @Override
+    public int edPlayerInventorySlots() {
+        return this.ed$playerInventorySlots;
+    }
+
+    // After vanilla's thread check: packet events themselves can run on the network thread.
+    @Inject(method = "handleRespawn", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/network/protocol/game/ClientboundRespawnPacket;commonPlayerSpawnInfo()Lnet/minecraft/network/protocol/game/CommonPlayerSpawnInfo;"))
+    private void ed$respawn(CallbackInfo ci) {
+        Hooks.call(new RespawnEvent());
+    }
 
     /** VelocityEvent: horizontal knockback multiplier for the local player. */
     @WrapOperation(method = "handleSetEntityMotion", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;lerpMotion(Lnet/minecraft/world/phys/Vec3;)V"))

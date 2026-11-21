@@ -11,6 +11,10 @@ import wtf.moonlight.util.misc.InstanceAccess;
 
 public class SpoofSlotComponent implements InstanceAccess {
    private static int spoofedSlot;
+   /**
+    * 1.8：spoof 期间玩家"看到"的槽位（手部/快捷栏高亮），同时也是结束后切回的槽位。玩家按数字键/滚轮改的就是它，
+    * 所以切换物品立刻能看到，真实手持槽位（发包用）不动。
+    */
    private static int prevSlot;
    private static boolean spoofing;
    private static final Map<Object, Integer> owners = new LinkedHashMap<>();
@@ -46,10 +50,11 @@ public class SpoofSlotComponent implements InstanceAccess {
          owners.clear();
          restore();
       }
+      visualOverride = null;
    }
 
    /**
-    * 玩家手动切换物品（数字键）。spoof 期间只改结束后要切回的槽位（同时也是视觉上显示的物品），
+    * 玩家手动切换物品（数字键）。spoof 期间改视觉物品和结束后切回的槽位（1.8 同一个 prevSlot），
     * 不动真实手持槽位；返回 true 表示已被 spoof 接管。
     */
    public static boolean handleUserSelect(int slot) {
@@ -57,11 +62,11 @@ public class SpoofSlotComponent implements InstanceAccess {
          return false;
       }
 
-      prevSlot = slot;
+      prevSlot = Math.floorMod(slot, 9);
       return true;
    }
 
-   /** 玩家滚轮切换物品，规则同 {@link #handleUserSelect(int)}，方向处理与 InventoryPlayer.changeCurrentItem 一致。 */
+   /** 玩家滚轮切换物品，规则同 {@link #handleUserSelect(int)}，方向与原版滚轮一致。 */
    public static boolean handleUserScroll(int direction) {
       if (!spoofing) {
          return false;
@@ -111,7 +116,7 @@ public class SpoofSlotComponent implements InstanceAccess {
 
    /**
     * 真实手持槽位：spoof 期间玩家真正持有/使用的槽位（即 {@code inventory.currentItem}）。
-    * 注意与 {@link #getSpoofedSlot()} 的区别：后者返回“视觉”上被冻结显示的槽位（切换前的 prevSlot）。
+    * 注意与 {@link #getSpoofedSlot()} 的区别：后者返回玩家看到的槽位（prevSlot）。
     */
    public static int getRealSlot() {
       return mc.player.getInventory().getSelectedSlot();
@@ -119,7 +124,7 @@ public class SpoofSlotComponent implements InstanceAccess {
 
    /**
     * 真实手持物品：spoof 期间玩家真正持有/使用的 ItemStack（{@code inventory.currentItem} 对应的物品）。
-    * 注意与 {@link #getSpoofedStack()} 的区别：后者返回第一人称手部实际渲染的“视觉”物品（切换前的物品）。
+    * 注意与 {@link #getSpoofedStack()} 的区别：后者返回第一人称手部实际渲染的视觉物品。
     */
    public static ItemStack getRealHeldItem() {
       return mc.player.getInventory().getSelectedItem();

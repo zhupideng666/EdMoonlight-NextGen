@@ -151,7 +151,7 @@ public class ScaffoldUtil implements InstanceAccess {
       int slot = -1;
       int size = 0;
       if (getBlockCount() == 0) return -1;
-      if (!Client.INSTANCE.getModuleManager().getModule(Scaffold.class).biggestStack.get()) {
+      if (!Client.INSTANCE.getModuleManager().getModule(Scaffold.class).mostBlocks()) {
          for (int i = 36; i < 45; i++) {
             Slot s = mc.player.inventoryMenu.getSlot(i);
             if (s.hasItem() && isBlockValid(s.getItem())) return i - 36;
@@ -201,7 +201,7 @@ public class ScaffoldUtil implements InstanceAccess {
       Direction[] facings = new Direction[]{Direction.EAST, Direction.WEST, Direction.NORTH, Direction.SOUTH, Direction.UP};
       BlockPos[] offsets = new BlockPos[]{new BlockPos(-1, 0, 0), new BlockPos(1, 0, 0), new BlockPos(0, 0, 1), new BlockPos(0, 0, -1), new BlockPos(0, -1, 0)};
       Scaffold module = Client.INSTANCE.getModuleManager().getModule(Scaffold.class);
-      if (module.isEnabled() && !module.smoothRotations.get() && module.previousBlock != null && module.previousBlock.getY() > mc.player.getY()) module.previousBlock = null;
+      if (module.isEnabled() && module.previousBlock != null && module.previousBlock.getY() > mc.player.getY()) module.previousBlock = null;
       for (int i = 0; i < offsets.length; i++) {
          BlockPos blockPos = pos.offset(offsets[i]);
          if (canBePlacedOn(blockPos)) return new Scaffold.PlaceData(blockPos, facings[i]);
@@ -219,7 +219,7 @@ public class ScaffoldUtil implements InstanceAccess {
          for (int ix = 0; ix < offsets.length; ix++) {
             BlockPos newPos = pos.offset(offsets[ix]);
             BlockState state = mc.level.getBlockState(newPos);
-            if (module.isEnabled() && !module.smoothRotations.get() && newPos.equals(module.previousBlock)) return new Scaffold.PlaceData(newPos, facings[ix]);
+            if (module.isEnabled() && newPos.equals(module.previousBlock)) return new Scaffold.PlaceData(newPos, facings[ix]);
             if (lastCheck != 0 && !state.canBeReplaced() && isInteractable(state.getBlock())) return new Scaffold.PlaceData(newPos, facings[ix]);
          }
       }

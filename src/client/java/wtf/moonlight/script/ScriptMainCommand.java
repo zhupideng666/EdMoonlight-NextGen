@@ -6,11 +6,11 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import org.luaj.vm2.LuaError;
+import org.mozilla.javascript.RhinoException;
 import wtf.moonlight.command.Command;
 import wtf.moonlight.command.CommandExecutionException;
 
-/** .script <list|reload|load|unload|enable|disable|info|new|folder|autoreload> 和 .lua <代码>。 */
+/** .script <list|reload|load|unload|enable|disable|info|new|folder|autoreload> 和 .js <代码>。 */
 final class ScriptMainCommand extends Command {
    private static final List<String> SUBS = List.of("list", "reload", "load", "unload", "enable", "disable", "info", "new", "folder", "prompt", "autoreload");
    private final ScriptManager manager;
@@ -26,7 +26,7 @@ final class ScriptMainCommand extends Command {
 
    @Override
    public String getUsage() {
-      return "script <list|reload [name]|load|unload|enable|disable|info <name>|new <name>|folder|prompt|autoreload [on|off]>";
+      return "script <list|reload [名称]|load|unload|enable|disable|info <名称>|new <名称>|folder|prompt|autoreload [on|off]>";
    }
 
    @Override
@@ -63,7 +63,7 @@ final class ScriptMainCommand extends Command {
       }
 
       if (s == null) {
-         throw new CommandExecutionException("no script '" + a[2] + "' in " + this.manager.dir.getAbsolutePath());
+         throw new CommandExecutionException("未找到脚本“" + a[2] + "”。脚本目录：" + this.manager.dir.getAbsolutePath());
       }
 
       return s;
@@ -91,7 +91,7 @@ final class ScriptMainCommand extends Command {
          case "autoreload" -> {
             boolean on = a.length > 2 ? a[2].equalsIgnoreCase("on") || a[2].equalsIgnoreCase("true") : !this.manager.state.autoReload();
             this.manager.state.setAutoReload(on);
-            ScriptLog.chat("auto reload " + (on ? "§aon" : "§coff"));
+            ScriptLog.chat("§7脚本自动重载已" + (on ? "§a开启" : "§c关闭") + "§7。");
          }
          default -> throw new CommandExecutionException(this.getUsage());
       }
@@ -99,59 +99,61 @@ final class ScriptMainCommand extends Command {
 
    private void list() {
       if (this.manager.scripts().isEmpty()) {
-         ScriptLog.chat("§7no scripts. Put .lua files in §f" + this.manager.dir.getAbsolutePath() + " §7(.script new <name>)");
+         ScriptLog.chat("§7当前没有脚本。请将 .js 文件放入 §f" + this.manager.dir.getAbsolutePath() + "§7，或输入 §f.script new <名称> §7创建。");
          return;
       }
 
+      ScriptLog.chat("§7脚本列表（共 §f" + this.manager.scripts().size() + " §7个）：");
       for (Script s : this.manager.scripts()) {
-         String status = s.suspended ? "§6stopped" : s.loaded ? "§aloaded" : this.manager.state.disabled(s.name) ? "§8disabled" : s.loadError != null ? "§cerror" : "§7off";
-         ScriptLog.chat("§f" + s.name + " " + status + (s.loaded ? " §7" + s.modules.size() + "m " + s.huds.size() + "h " + s.commands.size() + "c" : ""));
+         String status = s.suspended ? "§6已停止" : s.loaded ? "§a已加载" : this.manager.state.disabled(s.name) ? "§8已禁用" : s.loadError != null ? "§c加载失败" : "§7未加载";
+         String details = s.loaded ? " §8（§7" + s.modules.size() + " 个模块，" + s.huds.size() + " 个 HUD，" + s.commands.size() + " 条指令§8）" : "";
+         ScriptLog.chat("§f" + s.name + " §8— " + status + details);
       }
    }
 
    private void info(Script s) {
-      ScriptLog.chat("§f" + s.name + (s.version.isEmpty() ? "" : " §7v" + s.version) + (s.author.isEmpty() ? "" : " §7by " + s.author));
+      ScriptLog.chat("§f" + s.name + (s.version.isEmpty() ? "" : " §7v" + s.version) + (s.author.isEmpty() ? "" : " §7作者：" + s.author));
       if (!s.info.isEmpty()) {
          ScriptLog.chat("§7" + s.info);
       }
 
-      ScriptLog.chat("§7file: §f" + (s.file == null ? "-" : s.file.getAbsolutePath()));
+      ScriptLog.chat("§7文件：§f" + (s.file == null ? "-" : s.file.getAbsolutePath()));
       for (ScriptModule m : s.modules) {
-         ScriptLog.chat("§7module §f" + m.getName() + " §7(" + m.getCategory().getName() + ", " + (m.isEnabled() ? "§aon" : "§coff") + "§7)");
+         ScriptLog.chat("§7模块：§f" + m.getName() + " §8（§7" + m.getCategory().getName() + "，" + (m.isEnabled() ? "§a已开启" : "§c已关闭") + "§8）");
       }
 
       for (ScriptHud h : s.huds) {
-         ScriptLog.chat("§7hud §f" + h.name);
+         ScriptLog.chat("§7HUD：§f" + h.name);
       }
 
-      ScriptLog.chat("§7events: §f" + String.join(", ", s.listeners.names()) + " §7timers: §f" + s.scheduler.size());
+      ScriptLog.chat("§7事件：§f" + String.join(", ", s.listeners.names()) + " §7；定时器：§f" + s.scheduler.size());
       if (s.loadError != null) {
-         ScriptLog.chat("§cerror: §f" + s.loadError.split("\n", 2)[0]);
+         ScriptLog.chat("§c错误：§f" + s.loadError.split("\n", 2)[0]);
       }
    }
 
    private void create(String[] a) throws CommandExecutionException {
       if (a.length < 3 || !a[2].matches("[A-Za-z0-9_\\-]+")) {
-         throw new CommandExecutionException("script new <name> (letters, digits, _ and -)");
+         throw new CommandExecutionException("用法：.script new <名称>（仅支持字母、数字、_ 和 -）");
       }
 
-      File f = new File(this.manager.dir, a[2] + ".lua");
+      File f = new File(this.manager.dir, a[2] + ".js");
       if (f.exists()) {
-         throw new CommandExecutionException(f.getName() + " already exists");
+         throw new CommandExecutionException("脚本文件已存在：" + f.getName());
       }
 
-      try (InputStream in = ScriptMainCommand.class.getResourceAsStream(ScriptResources.ROOT + "template.lua")) {
-         String text = in == null ? "-- " + a[2] + "\n" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+      try (InputStream in = ScriptMainCommand.class.getResourceAsStream(ScriptResources.ROOT + "template.js")) {
+         String text = in == null ? "// " + a[2] + "\n" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
          Files.write(f.toPath(), text.replace("{{name}}", a[2]).getBytes(java.nio.charset.StandardCharsets.UTF_8));
       } catch (Exception e) {
-         throw new CommandExecutionException(e.toString());
+         throw new CommandExecutionException("创建脚本失败：" + e.getMessage());
       }
 
-      ScriptLog.chat("§acreated §f" + f.getAbsolutePath());
+      ScriptLog.chat("§a脚本已创建：§f" + f.getAbsolutePath());
       this.manager.reload(a[2], true);
    }
 
-   /** .lua <代码>：在控制台脚本里执行（变量保留到 .lua reset），表达式会打印结果。 */
+   /** .js <代码>：在控制台脚本里执行（变量保留到 .js reset），表达式会打印结果。 */
    static final class Eval extends Command {
       private final ScriptManager manager;
 
@@ -161,12 +163,12 @@ final class ScriptMainCommand extends Command {
 
       @Override
       public String[] getAliases() {
-         return new String[]{"lua", "eval"};
+         return new String[]{"js", "lua", "eval"};
       }
 
       @Override
       public String getUsage() {
-         return "lua <code>  (lua reset clears the console)";
+         return "js <代码> | js reset（清空控制台）";
       }
 
       @Override
@@ -181,7 +183,7 @@ final class ScriptMainCommand extends Command {
             this.manager.console = null;
             this.manager.rebuild();
             ScriptManager.refreshGui();
-            ScriptLog.chat("§7console reset");
+            ScriptLog.chat("§7脚本控制台已重置。");
             return;
          }
 
@@ -193,11 +195,11 @@ final class ScriptMainCommand extends Command {
 
          try {
             String r = this.manager.console.eval(code);
-            if (r != null && !r.isEmpty() && !r.equals("nil")) {
+            if (r != null && !r.isEmpty() && !r.equals("null") && !r.equals("undefined")) {
                ScriptLog.chat("§7= §f" + r);
             }
-         } catch (LuaError e) {
-            ScriptLog.chat("§c" + e.getMessage().split("\n", 2)[0]);
+         } catch (RhinoException e) {
+            ScriptLog.chat("§c执行失败：§f" + e.getMessage().split("\n", 2)[0]);
          }
 
          this.manager.rebuild();

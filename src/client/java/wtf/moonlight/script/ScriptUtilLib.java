@@ -12,9 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
+import org.mozilla.javascript.Scriptable;
 
 /** util.*（数学、缓动、动画、字符串、哈希、脚本目录下的文件）和 json.*。 */
 final class ScriptUtilLib {
@@ -69,28 +67,28 @@ final class ScriptUtilLib {
 
          return sb.toString();
       } catch (Exception e) {
-         throw new LuaError(e.toString());
+         throw Js.error(e.toString());
       }
    }
 
-   static LuaTable create(Script script) {
-      LuaTable t = new LuaTable();
+   static Scriptable create(Script script) {
+      Scriptable t = Js.obj();
       Map<String, double[]> anims = new HashMap<>();
-      t.set("lerp", Lua.fn("lerp", a -> LuaValue.valueOf(Lua.d(a, 1, 0) + (Lua.d(a, 2, 0) - Lua.d(a, 1, 0)) * Lua.d(a, 3, 0))));
-      t.set("clamp", Lua.fn("clamp", a -> LuaValue.valueOf(Math.max(Lua.d(a, 2, 0), Math.min(Lua.d(a, 3, 1), Lua.d(a, 1, 0))))));
+      Js.def(t, "lerp", a -> a.d(1, 0) + (a.d(2, 0) - a.d(1, 0)) * a.d(3, 0));
+      Js.def(t, "clamp", a -> Math.max(a.d(2, 0), Math.min(a.d(3, 1), a.d(1, 0))));
       // approach(current, target, maxStep)：每次最多走 maxStep
-      t.set("approach", Lua.fn("approach", a -> {
-         double c = Lua.d(a, 1, 0), g = Lua.d(a, 2, 0), s = Math.abs(Lua.d(a, 3, 1));
-         return LuaValue.valueOf(c < g ? Math.min(g, c + s) : Math.max(g, c - s));
-      }));
+      Js.def(t, "approach", a -> {
+         double c = a.d(1, 0), g = a.d(2, 0), s = Math.abs(a.d(3, 1));
+         return c < g ? Math.min(g, c + s) : Math.max(g, c - s);
+      });
       // anim(key, target, speed=10, [start])：按真实时间平滑逼近 target，和帧率无关；key 区分不同的动画
-      t.set("anim", Lua.fn("anim", a -> {
-         String key = a.checkjstring(1);
-         double target = Lua.d(a, 2, 0), speed = Lua.d(a, 3, 10);
+      Js.def(t, "anim", a -> {
+         String key = a.str(1);
+         double target = a.d(2, 0), speed = a.d(3, 10);
          long now = System.nanoTime();
          double[] st = anims.get(key);
          if (st == null) {
-            st = new double[]{Lua.d(a, 4, target), now};
+            st = new double[]{a.d(4, target), now};
             anims.put(key, st);
          }
 
@@ -101,25 +99,25 @@ final class ScriptUtilLib {
             st[0] = target;
          }
 
-         return LuaValue.valueOf(st[0]);
-      }));
-      t.set("ease", Lua.fn("ease", a -> LuaValue.valueOf(ease(Lua.s(a, 1, "linear"), Lua.d(a, 2, 0)))));
-      t.set("round", Lua.fn("round", a -> {
-         double p = Math.pow(10, Lua.i(a, 2, 0));
-         return LuaValue.valueOf(Math.round(Lua.d(a, 1, 0) * p) / p);
-      }));
-      t.set("random", Lua.fn("random", a -> LuaValue.valueOf(Lua.d(a, 1, 0) + ThreadLocalRandom.current().nextDouble() * (Lua.d(a, 2, 1) - Lua.d(a, 1, 0)))));
-      t.set("randomInt", Lua.fn("randomInt", a -> LuaValue.valueOf(ThreadLocalRandom.current().nextInt(Lua.i(a, 1, 0), Lua.i(a, 2, 1) + 1))));
-      t.set("wrapDegrees", Lua.fn("wrapDegrees", a -> LuaValue.valueOf(net.minecraft.util.Mth.wrapDegrees(Lua.d(a, 1, 0)))));
-      t.set("stripColor", Lua.fn("stripColor", a -> LuaValue.valueOf(a.checkjstring(1).replaceAll("(?i)§[0-9A-FK-OR]", ""))));
+         return st[0];
+      });
+      Js.def(t, "ease", a -> ease(a.s(1, "linear"), a.d(2, 0)));
+      Js.def(t, "round", a -> {
+         double p = Math.pow(10, a.i(2, 0));
+         return Math.round(a.d(1, 0) * p) / p;
+      });
+      Js.def(t, "random", a -> a.d(1, 0) + ThreadLocalRandom.current().nextDouble() * (a.d(2, 1) - a.d(1, 0)));
+      Js.def(t, "randomInt", a -> ThreadLocalRandom.current().nextInt(a.i(1, 0), a.i(2, 1) + 1));
+      Js.def(t, "wrapDegrees", a -> net.minecraft.util.Mth.wrapDegrees(a.d(1, 0)));
+      Js.def(t, "stripColor", a -> a.str(1).replaceAll("(?i)§[0-9A-FK-OR]", ""));
       // formatTime(ms) -> "m:ss"（超过一小时 "h:mm:ss"）
-      t.set("formatTime", Lua.fn("formatTime", a -> {
-         long s = Math.max(0L, (long)(Lua.d(a, 1, 0) / 1000.0));
-         return LuaValue.valueOf(s >= 3600 ? String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format("%d:%02d", s / 60, s % 60));
-      }));
+      Js.def(t, "formatTime", a -> {
+         long s = Math.max(0L, (long)(a.d(1, 0) / 1000.0));
+         return s >= 3600 ? String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format("%d:%02d", s / 60, s % 60);
+      });
       // split(str, sep)：按普通字符串切（不是模式）
-      t.set("split", Lua.fn("split", a -> {
-         String s = a.checkjstring(1), sep = Lua.s(a, 2, " ");
+      Js.def(t, "split", a -> {
+         String s = a.str(1), sep = a.s(2, " ");
          List<String> parts = new ArrayList<>();
          int i = 0, j;
          while (!sep.isEmpty() && (j = s.indexOf(sep, i)) >= 0) {
@@ -128,46 +126,46 @@ final class ScriptUtilLib {
          }
 
          parts.add(s.substring(i));
-         return Lua.strings(parts);
-      }));
-      t.set("trim", Lua.fn("trim", a -> LuaValue.valueOf(a.checkjstring(1).trim())));
-      t.set("startsWith", Lua.fn("startsWith", a -> LuaValue.valueOf(a.checkjstring(1).startsWith(a.checkjstring(2)))));
-      t.set("endsWith", Lua.fn("endsWith", a -> LuaValue.valueOf(a.checkjstring(1).endsWith(a.checkjstring(2)))));
-      t.set("contains", Lua.fn("contains", a -> LuaValue.valueOf(a.checkjstring(1).contains(a.checkjstring(2)))));
-      t.set("base64", Lua.fn("base64", a -> LuaValue.valueOf(Base64.getEncoder().encodeToString(a.checkjstring(1).getBytes(StandardCharsets.UTF_8)))));
-      t.set("unbase64", Lua.fn("unbase64", a -> LuaValue.valueOf(new String(Base64.getDecoder().decode(a.checkjstring(1)), StandardCharsets.UTF_8))));
-      t.set("md5", Lua.fn("md5", a -> LuaValue.valueOf(hash("MD5", a.checkjstring(1)))));
-      t.set("sha256", Lua.fn("sha256", a -> LuaValue.valueOf(hash("SHA-256", a.checkjstring(1)))));
-      t.set("uuid", Lua.fn("uuid", a -> LuaValue.valueOf(UUID.randomUUID().toString())));
+         return Js.strings(parts);
+      });
+      Js.def(t, "trim", a -> a.str(1).trim());
+      Js.def(t, "startsWith", a -> a.str(1).startsWith(a.str(2)));
+      Js.def(t, "endsWith", a -> a.str(1).endsWith(a.str(2)));
+      Js.def(t, "contains", a -> a.str(1).contains(a.str(2)));
+      Js.def(t, "base64", a -> Base64.getEncoder().encodeToString(a.str(1).getBytes(StandardCharsets.UTF_8)));
+      Js.def(t, "unbase64", a -> new String(Base64.getDecoder().decode(a.str(1)), StandardCharsets.UTF_8));
+      Js.def(t, "md5", a -> hash("MD5", a.str(1)));
+      Js.def(t, "sha256", a -> hash("SHA-256", a.str(1)));
+      Js.def(t, "uuid", a -> UUID.randomUUID().toString());
       // 文件：相对路径相对于脚本所在目录
-      t.set("readFile", Lua.fn("readFile", a -> {
-         File f = file(script, a.checkjstring(1));
+      Js.def(t, "readFile", a -> {
+         File f = file(script, a.str(1));
          try {
-            return f.isFile() ? LuaValue.valueOf(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)) : LuaValue.NIL;
+            return f.isFile() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : null;
          } catch (Exception e) {
-            throw new LuaError(e.toString());
+            throw Js.error(e.toString());
          }
-      }));
-      t.set("writeFile", Lua.proc("writeFile", a -> {
-         File f = file(script, a.checkjstring(1));
+      });
+      Js.defProc(t, "writeFile", a -> {
+         File f = file(script, a.str(1));
          try {
             if (f.getParentFile() != null) {
                f.getParentFile().mkdirs();
             }
 
-            byte[] data = a.checkjstring(2).getBytes(StandardCharsets.UTF_8);
-            if (Lua.b(a, 3, false)) {
+            byte[] data = a.str(2).getBytes(StandardCharsets.UTF_8);
+            if (a.b(3, false)) {
                Files.write(f.toPath(), data, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             } else {
                Files.write(f.toPath(), data);
             }
          } catch (Exception e) {
-            throw new LuaError(e.toString());
+            throw Js.error(e.toString());
          }
-      }));
-      t.set("exists", Lua.fn("exists", a -> LuaValue.valueOf(file(script, a.checkjstring(1)).exists())));
-      t.set("listFiles", Lua.fn("listFiles", a -> {
-         File[] fs = file(script, Lua.s(a, 1, ".")).listFiles();
+      });
+      Js.def(t, "exists", a -> file(script, a.str(1)).exists());
+      Js.def(t, "listFiles", a -> {
+         File[] fs = file(script, a.s(1, ".")).listFiles();
          List<String> names = new ArrayList<>();
          if (fs != null) {
             for (File f : fs) {
@@ -176,15 +174,15 @@ final class ScriptUtilLib {
          }
 
          names.sort(String::compareTo);
-         return Lua.strings(names);
-      }));
+         return Js.strings(names);
+      });
       return t;
    }
 
-   static LuaTable json() {
-      LuaTable t = new LuaTable();
-      t.set("encode", Lua.fn("encode", a -> LuaValue.valueOf(ScriptJson.encode(a.arg1(), Lua.b(a, 2, false)))));
-      t.set("decode", Lua.fn("decode", a -> ScriptJson.decode(a.checkjstring(1))));
+   static Scriptable json() {
+      Scriptable t = Js.obj();
+      Js.def(t, "encode", a -> ScriptJson.encode(a.arg1(), a.b(2, false)));
+      Js.def(t, "decode", a -> ScriptJson.decode(a.str(1)));
       return t;
    }
 }

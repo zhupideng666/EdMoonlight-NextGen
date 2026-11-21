@@ -34,6 +34,13 @@ public class ClickGUI extends Module {
    public final BoolValue dropdownCount = new BoolValue("Enabled Count", true, this);
    public final BoolValue dropdownSearch = new BoolValue("Search Bar", true, this);
 
+   public ClickGUI() {
+      // Lunar 的模组菜单也用右 Shift：Lunar 下默认改成 Insert（配置里保存的按键仍会覆盖这里）
+      if (wtf.moonlight.util.LunarCompat.isLunar() && this.getKeyBind() == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT) {
+         this.setKeyBind(org.lwjgl.glfw.GLFW.GLFW_KEY_INSERT);
+      }
+   }
+
    @Override
    public void onEnable() {
       mc.gui.setScreen(INSTANCE.getDropdownGUI());

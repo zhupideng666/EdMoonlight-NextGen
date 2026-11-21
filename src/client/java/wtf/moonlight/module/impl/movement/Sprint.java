@@ -30,19 +30,26 @@ public class Sprint extends Module {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      if (!this.isEnabled(Scaffold.class)) {
-         Keys.setState(Keys.code(mc.options.keySprint), true);
+      // Scaffold（Southside 底版）自己不按疾跑键，靠这里按；以前跳过 Scaffold 是因为旧 Scaffold 的 Sprint addon 自己按。
+      // 打开过界面后原版会松开所有按键，不每 tick 按回去搭路就一直不疾跑
+      // Scaffold Sprint Mode = Vulcan（OpenRise）：搭路时不疾跑
+      if (this.getModule(Scaffold.class).blocksSprint()) {
+         Keys.setState(Keys.code(mc.options.keySprint), false);
+         return;
       }
 
+      Keys.setState(Keys.code(mc.options.keySprint), true);
+      boolean scaffold = this.isEnabled(Scaffold.class);
       if (this.omni.get()) {
-         mc.player.edPlayer().omniSprint = MovementUtil.isMoving();
+         // 搭路时背对前进方向，Omni 会一直疾跑后退（Grim 只允许疾跑时前进）
+         mc.player.edPlayer().omniSprint = !scaffold && MovementUtil.isMoving();
       }
 
       if (this.silent.get()) {
          mc.player.wasSprinting = false;
       }
 
-      if (this.rotate.get()) {
+      if (this.rotate.get() && !scaffold) {
          if (this.onlyOnGround.get() && !mc.player.onGround()) {
             return;
          }

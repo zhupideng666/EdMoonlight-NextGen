@@ -25,6 +25,11 @@ public class AttackOrder {
    }
 
    public static void sendFixedAttack(Player entityIn, Entity target) {
+      if (wtf.moonlight.util.ClientVisualEntities.isVisual(target)) return;
+      if (wtf.moonlight.util.player.AuraAttackGuard.isAuraAttack(target)) {
+         attack(entityIn, target, true, false);
+         return;
+      }
       if (ProtocolUtil.isOlderThanOrEqual1_8()) {
          mc.player.swing(InteractionHand.MAIN_HAND);
          mc.gameMode.attack(entityIn, target);
@@ -35,13 +40,7 @@ public class AttackOrder {
    }
 
    public static void sendFixedAttackNoPacketEvent(Player entityIn, Entity target) {
-      if (ProtocolUtil.isOlderThanOrEqual1_8()) {
-         mc.player.swing(InteractionHand.MAIN_HAND);
-         attackNoPacketEvent(entityIn, target);
-      } else {
-         attackNoPacketEvent(entityIn, target);
-         mc.player.swing(InteractionHand.MAIN_HAND);
-      }
+      attack(entityIn, target, true, true);
    }
 
    /**
@@ -49,14 +48,45 @@ public class AttackOrder {
     * local attack. 26.2 MultiPlayerGameMode.attack also resets the attack strength ticker; done here too.
     */
    public static void attackNoPacketEvent(Player player, Entity target) {
+      attack(player, target, false, true);
+   }
+
+   private static void attack(Player player, Entity target, boolean swing, boolean noEvent) {
+      if (wtf.moonlight.util.ClientVisualEntities.isVisual(target)) return;
       if (Hooks.call(new AttackEvent(target)).isCancelled()) {
          return;
       }
+      var aura = wtf.moonlight.Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
+      if (aura.isEnabled() && wtf.moonlight.util.player.AuraAttackGuard.isAuraAttack(target) && target instanceof net.minecraft.world.entity.LivingEntity living
+         && !aura.canAttackTarget(living)) {
+         return;
+      }
       mc.gameMode.ensureHasSentCarriedItem();
-      PacketUtils.sendPacketNoEvent(PacketUtils.attackPacket(target));
+      var attack = PacketUtils.attackPacket(target);
+      if (!wtf.moonlight.util.player.AuraAttackGuard.allowReplay(attack)) return;
+      // Check AttackEvent and the final ray before either animation; an aborted gameMode.attack()
+      // used to leave sendFixedAttack() playing a swing anyway. Keep buffered attacks paired as well.
+      boolean swingFirst = ProtocolUtil.isOlderThanOrEqual1_8();
+      if (swing && swingFirst) sendSwing(noEvent);
+      if (noEvent) {
+         if (!PacketUtils.trySendPacket(attack, true)) return;
+      } else {
+         // A cancelled PacketEvent may mean AutoGapple/Blink owns the packet. Its swing must
+         // follow the same event path so that both are kept in the owner's queue.
+         PacketUtils.sendPacket(attack);
+      }
+      if (swing && !swingFirst) sendSwing(noEvent);
+      if (swing) mc.player.swing(InteractionHand.MAIN_HAND, false);
       if (!mc.gameMode.isSpectator()) {
          player.attack(target);
          player.resetAttackStrengthTicker();
       }
+   }
+
+   private static void sendSwing(boolean noEvent) {
+      var swing = new net.minecraft.network.protocol.game.ServerboundSwingPacket(InteractionHand.MAIN_HAND);
+      wtf.moonlight.util.player.AuraAttackGuard.trackCurrent(swing);
+      if (noEvent) PacketUtils.sendPacketNoEvent(swing);
+      else PacketUtils.sendPacket(swing);
    }
 }

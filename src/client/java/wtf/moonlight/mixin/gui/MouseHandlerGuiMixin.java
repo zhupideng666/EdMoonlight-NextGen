@@ -2,16 +2,13 @@ package wtf.moonlight.mixin.gui;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import wtf.moonlight.hook.Hooks;
 
@@ -39,19 +36,9 @@ public abstract class MouseHandlerGuiMixin {
    }
 
    /** onScroll: raw GLFW wheel notches (1.8 Mouse.getDWheel()). */
-   @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
+   @Inject(method = "onScroll", at = @At("HEAD"))
    private void ed$rawScroll(long handle, double xoffset, double yoffset, CallbackInfo ci) {
       Hooks.handler().onScroll(xoffset, yoffset);
-      Minecraft mc = Minecraft.getInstance();
-      if (handle == mc.getWindow().handle() && mc.gui.screen() == null && Hooks.handler().zoomScroll((int) Math.signum(yoffset))) {
-         ci.cancel(); // Zoom wheel
-      }
-   }
-
-   /** Zoom: mouse sensitivity scale (1.8 EntityRenderer.updateCameraAndRender f1 * zoom). */
-   @ModifyConstant(method = "turnPlayer", constant = @Constant(doubleValue = 8.0))
-   private double ed$sensitivity(double eight) {
-      return eight * Hooks.handler().mouseSensitivityMultiplier();
    }
 
    /** Free look turns the camera, not the player. */

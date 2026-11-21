@@ -35,6 +35,26 @@ public abstract class GameRendererMixin {
             deltaTracker.getGameTimeDeltaPartialTick(false), new ScaledResolution(this.minecraft)));
     }
 
+    /** Level drawn, depth still intact, hand not drawn yet: DreamMist volumetric mist, then Dreamcore aerial fog. */
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"))
+    private void ed$beforeHand(DeltaTracker deltaTracker, CallbackInfo ci, @Local Matrix4f projectionMatrix, @Local Matrix4fc modelViewMatrix) {
+        wtf.moonlight.Client client = wtf.moonlight.Client.INSTANCE;
+        if (client != null && client.getModuleManager() != null) {
+            client.getModuleManager().getModule(wtf.moonlight.module.impl.visual.DreamMist.class).fogPass(projectionMatrix, modelViewMatrix);
+            client.getModuleManager().getModule(wtf.moonlight.module.impl.visual.Dreamcore.class).fogPass(projectionMatrix, modelViewMatrix);
+        }
+    }
+
+    /** World (and hand) finished, before entity outlines / the GUI: colour grading leaves the HUD untouched. */
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;tryTakeScreenshotIfNeeded()V"))
+    private void ed$afterWorld(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
+        wtf.moonlight.Client client = wtf.moonlight.Client.INSTANCE;
+        if (client != null && client.getModuleManager() != null) {
+            client.getModuleManager().getModule(wtf.moonlight.module.impl.visual.Dreamcore.class).apply();
+            client.getModuleManager().getModule(wtf.moonlight.module.impl.fun.EyeCare.class).apply();
+        }
+    }
+
     /** Camera No Hurt Cam (1.8 hurtCameraEffect returns before the shake). */
     @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
     private void ed$noHurtCam(net.minecraft.client.renderer.state.level.CameraRenderState cameraState, PoseStack poseStack, CallbackInfo ci) {

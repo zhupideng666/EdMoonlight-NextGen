@@ -12,15 +12,19 @@ import wtf.moonlight.util.misc.Platform;
 public final class LowEndOptimizerComponent {
    private static final String[] HEAVY_MODULES = {
       "PostProcessing",
-      "MotionBlur",
       "Particles",
       "FireFlies",
       "DashTrail",
       "Breadcrumbs",
+      "NeonAura",
+      "NeonTrail",
+      "NeonGrid",
+      "NeonPuddles",
+      "Dreamcore",
+      "DreamMist",
       "JumpCircles",
       "DamageParticles",
       "HitParticles",
-      "ItemPhysic",
       "Atmosphere"
    };
    private boolean done;
@@ -32,7 +36,8 @@ public final class LowEndOptimizerComponent {
       }
 
       this.done = true;
-      if (!Platform.isLowEnd() && !Platform.isTranslatedGL()) {
+      boolean translatedGL = Platform.isOpenGLContext() && Platform.isTranslatedGL();
+      if (!Platform.isLowEnd() && !translatedGL) {
          return;
       }
 

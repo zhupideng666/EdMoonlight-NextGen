@@ -16,10 +16,12 @@ import wtf.moonlight.module.values.impl.ListValue;
    category = Categor.Movement
 )
 public class WallClimb extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Grim"}, "Grim", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Grim", "Vulcan 2.8.8"}, "Grim", this);
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new GrimWallClimb("Grim", this));
+      // LiquidBounce (CCBlueX) SpiderVulcan288
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.wallclimb.VulcanWallClimb("Vulcan 2.8.8", this));
    }
 
    @Override

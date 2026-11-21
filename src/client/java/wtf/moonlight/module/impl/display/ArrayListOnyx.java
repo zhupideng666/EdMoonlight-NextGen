@@ -19,6 +19,7 @@ import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
+import wtf.moonlight.util.render.m3.M3Color;
 
 /**
  * OpenOnyx（openonyx.features.hud.ArrayListModule）的 ArrayList。
@@ -49,12 +50,13 @@ final class ArrayListOnyx implements InstanceAccess {
       String suffix;
    }
 
+   // Product Sans 是随包字体里最接近 Google Sans 的
    private static FontRenderer nameFont() {
-      return Fonts.interMedium.get(22.0F);
+      return Fonts.psBold.get(21.0F);
    }
 
    private static FontRenderer suffixFont() {
-      return Fonts.interRegular.get(20.0F);
+      return Fonts.psRegular.get(20.0F);
    }
 
    private static boolean shown(ArrayListMod mod, Module module) {
@@ -238,7 +240,7 @@ final class ArrayListOnyx implements InstanceAccess {
          if (shader) {
             if (!text && mod.backgroundValue.get()) {
                if (mod.onyxStyle.is("Pills")) {
-                  RoundedUtil.drawRound(x, y, w, ROW, 8.0F, Color.BLACK);
+                  RoundedUtil.drawRound(x, y, w, ROW, ROW / 2.0F, Color.BLACK);
                } else {
                   RenderUtil.drawRect(x, y, w, ROW, Color.BLACK.getRGB());
                }
@@ -273,17 +275,19 @@ final class ArrayListOnyx implements InstanceAccess {
             suffixColor = alpha(ON_SURFACE, 0.6F);
          }
          case "Pills" -> {
+            // M3 tonal 容器：行颜色的 secondaryContainer（tone 30）+ onSecondaryContainer（tone 90），全圆角
+            int seed = color.getRGB();
+            float radius = ROW / 2.0F;
             if (mod.backgroundValue.get()) {
-               RoundedUtil.drawRound(x, y, w, ROW, 8.0F, alpha(SURFACE, 0.72F * a));
-               RoundedUtil.drawRound(x, y, w, ROW, 8.0F, alpha(color, 0.22F * a));
+               RoundedUtil.drawRound(x, y, w, ROW, radius, alpha(new Color(M3Color.tone(seed, 30, 0.6)), a));
             }
 
             if (mod.onyxOutline.get()) {
-               RoundedUtil.drawRoundOutline(x, y, w, ROW, 8.0F, 0.5F, new Color(0, 0, 0, 0), alpha(color, 0.5F * a));
+               RoundedUtil.drawRoundOutline(x, y, w, ROW, radius, 0.5F, new Color(0, 0, 0, 0), alpha(new Color(M3Color.tone(seed, 60, 0.8)), a));
             }
 
-            nameColor = color;
-            suffixColor = alpha(color, 0.6F);
+            nameColor = new Color(M3Color.tone(seed, 90, 0.6));
+            suffixColor = alpha(nameColor, 0.7F);
          }
          default -> {
             nameColor = color;

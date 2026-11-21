@@ -51,7 +51,7 @@ public class Grim30NoSlow extends Mode<NoSlowdown> {
       if (mc.player.isUsingItem() && mc.player.ed().onGroundTicks > 1 && !mc.options.keyJump.isDown()) {
          if (!mc.options.keyRight.isDown()
             && !mc.options.keyLeft.isDown()
-            && !(mc.player.getMainHandItem().getItem() instanceof BowItem)) {
+            && !(mc.player.getUseItem().getItem() instanceof BowItem)) {
             RotationUtil.setRotation(new float[]{mc.player.yRot + 45.0F, mc.player.xRot}, MovementCorrection.SILENT);
          }
       }
@@ -89,19 +89,19 @@ public class Grim30NoSlow extends Mode<NoSlowdown> {
          return;
       }
 
-      if (this.getParent().foodValue.get() && InventoryUtil.isFood(mc.player.getMainHandItem())) {
+      if (this.getParent().foodValue.get() && InventoryUtil.isFood(mc.player.getUseItem())) {
          GrimNoSlow.cancel(event);
       }
 
-      if (this.getParent().potionValue.get() && InventoryUtil.isPotion(mc.player.getMainHandItem())) {
+      if (this.getParent().potionValue.get() && InventoryUtil.isPotion(mc.player.getUseItem())) {
          GrimNoSlow.cancel(event);
       }
 
-      if (this.getParent().swordValue.get() && InventoryUtil.isSword(mc.player.getMainHandItem())) {
+      if (this.getParent().swordValue.get() && NoSlowdown.isSwordOrShield(mc.player.getUseItem())) {
          GrimNoSlow.cancel(event);
       }
 
-      if (this.getParent().bowValue.get() && mc.player.getMainHandItem().getItem() instanceof BowItem) {
+      if (this.getParent().bowValue.get() && mc.player.getUseItem().getItem() instanceof BowItem) {
          GrimNoSlow.cancel(event);
       }
    }

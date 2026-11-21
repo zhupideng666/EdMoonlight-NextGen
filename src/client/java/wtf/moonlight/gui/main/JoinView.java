@@ -42,6 +42,12 @@ public final class JoinView {
    private static boolean lineOffsetInit;
    /** 内置服务器报告的进度（准备出生点 0..100），-1 为没有；加载画面自己没有进度时用它 */
    public static int serverProgress = -1;
+   /*
+    * 进度样式：填亮部分是带柔光的渐变光带（主题色两侧取色），一道高光沿着它流动，线头是白色亮核 + 光晕；
+    * 中间那颗点是白色细环，不和光带同色。下载界面另外在轨道上标出各文件的分界（segments）。
+    */
+   /** 各文件在总进度里的分界（0..1，不含两端），画成轨道上的小刻度 */
+   public static float[] segments;
 
    private JoinView() {
    }
@@ -60,6 +66,7 @@ public final class JoinView {
       titleStart = System.currentTimeMillis();
       twoLineSticky = false;
       lineOffsetInit = false;
+      segments = null;
       MenuStyle.preload(title, subtitle);
    }
 
@@ -177,24 +184,26 @@ public final class JoinView {
       float lineGrow = MenuStyle.unfoldFront(s);
       if (!error && lineGrow > 0.0F) {
          if (progress >= 0) {
-            // 有进度：从轨道上端起填亮到当前进度，线头一颗亮点
-            float end = -full + 2.0F * full * Math.max(0.0F, Math.min(1.0F, shown / 100.0F)) * lineGrow;
-            arc(cx, cy, orbit, -full, end, accent, 0.75F, 1.5F, false);
-            dot(cx + (float)Math.cos(end) * orbit, cy + (float)Math.sin(end) * orbit, 2.0F, Color.WHITE, 0.95F * lineGrow);
+            richProgress(cx, cy, orbit, full, Math.max(0.0F, Math.min(1.0F, shown / 100.0F)) * lineGrow, now, lineGrow);
             if (shown >= 99.0F) {
                // 填满后还要等登录 / 加载渲染器：叠一道流光，不让画面看起来停在底端不动
                comet(cx, cy, orbit, full, now, Color.WHITE, 0.5F * lineGrow);
             }
          } else {
-            // 没有进度：一小段光沿轨道从上往下循环流动，经过中间那颗点
-            comet(cx, cy, orbit, full, now, accent, 0.8F * lineGrow);
+            // 没有进度：一小段光沿轨道从上往下循环流动，经过中间那颗点（光带的亮端颜色）
+            comet(cx, cy, orbit, full, now, richColors()[1], 0.85F * lineGrow);
          }
       }
 
       // 中间那颗点：先胀大再回落；进行中时轻轻呼吸
       float scale = MenuStyle.unfoldCenterScale(s);
       float breathe = error ? 1.0F : 1.0F + 0.12F * (float)Math.sin(now / 260.0);
-      dot(dotX, cy, 2.6F * scale * breathe, accent, Math.min(1.0F, scale));
+      if (!error) {
+         // 轨道中点：一道很短的横向刻度，从轨道指向文字（不再是圆点 / 圆环）
+         tick(dotX - 2.5F, dotX + 5.0F * scale, cy, 0.4F, Color.WHITE, 0.55F * Math.min(1.0F, scale));
+      } else {
+         dot(dotX, cy, 2.6F * scale * breathe, accent, Math.min(1.0F, scale));
+      }
       // 文字：最后从点旁边滑出来
       float la = MenuStyle.unfoldLabel(s);
       if (la > 0.0F) {
@@ -287,42 +296,139 @@ public final class JoinView {
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
    }
 
-   private static void dot(float x, float y, float r, Color c, float a) {
-      MenuStyle.dot(x, y, r, c, a);
-      GlStateManager.enableTexture2D();
+   /** 光带两端的颜色：主题色色相左右各偏 28°，饱和度 / 亮度抬高；主题色接近灰白时用月光蓝紫。 */
+   private static Color[] richColors() {
+      Color a = MenuStyle.accent();
+      float[] hsb = Color.RGBtoHSB(a.getRed(), a.getGreen(), a.getBlue(), null);
+      float hue = hsb[1] < 0.18F ? 0.62F : hsb[0];
+      float sat = Math.max(0.5F, Math.min(0.85F, hsb[1]));
+      return new Color[]{
+         Color.getHSBColor(hue - 28.0F / 360.0F, sat, 0.95F),
+         Color.getHSBColor(hue + 28.0F / 360.0F, sat * 0.75F, 1.0F)
+      };
    }
 
-   /** 轨道上一段主题色的弧（顶点在固定网格上，端点连续移动）；comet 为真时尾部渐隐、头部最亮。 */
-   private static void arc(float cx, float cy, float r, float a0, float a1, Color c, float alpha, float width, boolean comet) {
-      if (a1 - a0 <= 1.0E-4F || alpha <= 0.0F) {
-         return;
+   private static Color mix(Color a, Color b, float t) {
+      t = Math.max(0.0F, Math.min(1.0F, t));
+      return new Color(
+         (int)(a.getRed() + (b.getRed() - a.getRed()) * t),
+         (int)(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+         (int)(a.getBlue() + (b.getBlue() - a.getBlue()) * t)
+      );
+   }
+
+   /** 下载进度：分界刻度、柔光、渐变光带、流动高光、线头亮核。fill 为 0..1。 */
+   private static void richProgress(float cx, float cy, float r, float full, float fill, long now, float alpha) {
+      Color[] c = richColors();
+      float a0 = -full;
+      float end = -full + 2.0F * full * fill;
+      if (end - a0 > 1.0E-4F) {
+         // 高光在已填部分里从头到线头循环流动
+         float span = end - a0;
+         float shimmer = a0 + span * ((now % 1800L) / 1800.0F);
+         float shimmerW = Math.max(0.05F, Math.min(0.25F, span * 0.35F));
+         // 外层柔光（宽、淡、边缘透明），内层光带（窄、实）
+         ribbon(cx, cy, r, a0, end, 2.6F, c, 0.16F * alpha, 0.0F, shimmer, shimmerW, true);
+         ribbon(cx, cy, r, a0, end, 0.5F, c, 0.95F * alpha, 0.45F, shimmer, shimmerW, false);
       }
 
+      // 文件分界：轨道上的小刻度，已经走过的提亮（画在光带上面）
+      if (segments != null) {
+         for (float f : segments) {
+            float at = -full + 2.0F * full * f;
+            boolean passed = f <= fill;
+            float x = cx + (float)Math.cos(at) * r;
+            float y = cy + (float)Math.sin(at) * r;
+            dot(x, y, passed ? 1.0F : 0.8F, passed ? Color.WHITE : new Color(170, 175, 195), (passed ? 0.85F : 0.45F) * alpha);
+         }
+      }
+
+      // 线头：渐变终点色的光晕 + 白色亮核
+      float hx = cx + (float)Math.cos(end) * r;
+      float hy = cy + (float)Math.sin(end) * r;
+      float pulse = 0.85F + 0.15F * (float)Math.sin(now / 180.0);
+      dot(hx, hy, 5.0F * pulse, c[1], 0.1F * alpha);
+      dot(hx, hy, 2.8F, c[1], 0.3F * alpha);
+      dot(hx, hy, 1.4F, Color.WHITE, 0.98F * alpha);
+   }
+
+   /**
+    * 沿轨道的一条光带（三角形带，不依赖线宽）：颜色沿弧从 c[0] 渐变到 c[1]，尾端渐隐；
+    * soft 为真时两侧边缘透明（柔光），否则是实心带。shimmer 处叠一段提亮（white 为提亮到白色的程度）。
+    */
+   private static void ribbon(float cx, float cy, float r, float a0, float a1, float halfW, Color[] c, float alpha, float white,
+      float shimmer, float shimmerW, boolean soft) {
       float step = 1.5F / Math.max(1.0F, r);
       GlStateManager.enableBlend();
       GlStateManager.disableTexture2D();
       GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-      GL11.glEnable(GL11.GL_LINE_SMOOTH);
-      GL11.glLineWidth(width);
-      GL11.glBegin(GL11.GL_LINE_STRIP);
-      float r0 = c.getRed() / 255.0F;
-      float g0 = c.getGreen() / 255.0F;
-      float b0 = c.getBlue() / 255.0F;
-      for (float a = a0; ; a += step) {
-         float at = Math.min(a, a1);
-         float k = comet ? (at - a0) / (a1 - a0) : 1.0F;
-         GL11.glColor4f(r0, g0, b0, alpha * k * k);
-         GL11.glVertex2f(cx + (float)Math.cos(at) * r, cy + (float)Math.sin(at) * r);
-         if (at >= a1) {
-            break;
+      // soft：两条带（内边 -> 中线、中线 -> 外边），中线不透明、边缘透明
+      int passes = soft ? 2 : 1;
+      for (int pass = 0; pass < passes; pass++) {
+         GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+         for (float a = a0; ; a += step) {
+            float at = Math.min(a, a1);
+            float t = (at - a0) / Math.max(1.0E-4F, a1 - a0);
+            float d = Math.abs(at - shimmer) / shimmerW;
+            float glint = d < 1.0F ? 1.0F - d * d : 0.0F;
+            Color col = mix(mix(c[0], c[1], t), Color.WHITE, white * glint);
+            // 尾端渐隐
+            float k = Math.min(1.0F, t / 0.15F) * (0.8F + 0.2F * glint);
+            float cr = col.getRed() / 255.0F;
+            float cg = col.getGreen() / 255.0F;
+            float cb = col.getBlue() / 255.0F;
+            float cos = (float)Math.cos(at);
+            float sin = (float)Math.sin(at);
+            float inner = soft && pass == 1 ? r : r - halfW;
+            float outer = soft && pass == 0 ? r : r + halfW;
+            float ia = soft && pass == 0 ? 0.0F : alpha * k;
+            float oa = soft && pass == 1 ? 0.0F : alpha * k;
+            GL11.glColor4f(cr, cg, cb, ia);
+            GL11.glVertex2f(cx + cos * inner, cy + sin * inner);
+            GL11.glColor4f(cr, cg, cb, oa);
+            GL11.glVertex2f(cx + cos * outer, cy + sin * outer);
+            if (at >= a1) {
+               break;
+            }
          }
+
+         GL11.glEnd();
       }
 
-      GL11.glEnd();
-      GL11.glDisable(GL11.GL_LINE_SMOOTH);
-      GL11.glLineWidth(1.0F);
       GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
       GlStateManager.enableTexture2D();
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+   }
+
+   /** 一段水平细线（x0 → x1），右端渐隐。 */
+   private static void tick(float x0, float x1, float y, float halfW, Color c, float alpha) {
+      if (x1 - x0 <= 0.1F || alpha <= 0.0F) {
+         return;
+      }
+
+      float r = c.getRed() / 255.0F;
+      float g = c.getGreen() / 255.0F;
+      float b = c.getBlue() / 255.0F;
+      GlStateManager.enableBlend();
+      GlStateManager.disableTexture2D();
+      GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+      GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+      GL11.glColor4f(r, g, b, alpha);
+      GL11.glVertex2f(x0, y - halfW);
+      GL11.glColor4f(r, g, b, alpha);
+      GL11.glVertex2f(x0, y + halfW);
+      GL11.glColor4f(r, g, b, 0.0F);
+      GL11.glVertex2f(x1, y - halfW);
+      GL11.glColor4f(r, g, b, 0.0F);
+      GL11.glVertex2f(x1, y + halfW);
+      GL11.glEnd();
+      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+      GlStateManager.enableTexture2D();
+      GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+   }
+
+   private static void dot(float x, float y, float r, Color c, float a) {
+      MenuStyle.dot(x, y, r, c, a);
+      GlStateManager.enableTexture2D();
    }
 }

@@ -77,40 +77,47 @@ final class XylitolPotions implements InstanceAccess {
 
    /** onShader：占位框（随聊天栏弹出缩放）+ 背景。 */
    static void shader(float x0, float y0) {
-      RenderUtil.scaleStart(x0 + 50.0F, y0 + 15.0F, (float)animation.getOutput());
-      RoundedUtil.drawRound(x0, y0, 100.0F, 30.0F, 0.0F, new Color(0, 0, 0, 255));
-      RenderUtil.scaleEnd();
+      if (effects.isEmpty() && animation.getOutput() > 0.01) {
+         RenderUtil.scaleStart(x0 + 50.0F, y0 + 15.0F, (float)animation.getOutput());
+         RoundedUtil.drawRound(x0, y0, 100.0F, 30.0F, 0.0F, Color.BLACK);
+         RenderUtil.scaleEnd();
+      }
       int x = (int)x0;
       int y = (int)y0;
       Gui.drawRect2(x, y, (int)widthanimation.getOutput(), (int)heightanimation.getOutput(), new Color(0, 0, 0, 255).getRGB());
    }
 
-   /** onRender2D。 */
-   static void render(String mode, float x0, float y0) {
-      Interface hud = Client.INSTANCE.getModuleManager().getModule(Interface.class);
+   /** Prepare both drawing and masks before Widget alignment is applied. */
+   static void update() {
       effects = mc.player.getActiveEffects().stream().sorted(Comparator.comparingInt(it -> arial18().getStringWidth(get(it)))).collect(Collectors.toList());
-      int x = (int)x0;
-      int y = (int)y0;
-      int offsetX = 21;
-      int offsetY = 14;
-      int i2 = 16;
       float width = effects.isEmpty()
          ? 0.0F
          : (float)Math.max(50 + arial18().getStringWidth(get(effects.get(effects.size() - 1))), 60 + arial18().getStringWidth(get(effects.get(effects.size() - 1))));
       float height = effects.size() * 25;
       widthanimation.animate(width, 20);
       heightanimation.animate(height, 20);
-      if (mc.gui.screen() instanceof ChatScreen && effects.isEmpty()) {
+      if ((mc.gui.screen() instanceof ChatScreen || wtf.moonlight.gui.click.dropdown.HudEditor.isEditing()) && effects.isEmpty()) {
          animation.setDirection(Direction.FORWARDS);
-      } else if (!(mc.gui.screen() instanceof ChatScreen)) {
+      } else {
          animation.setDirection(Direction.BACKWARDS);
       }
+   }
 
-      RenderUtil.scaleStart(x + 50, y + 15, (float)animation.getOutput());
-      arial18().drawStringWithShadow(
-         "Potion Example", x + 52.0F - arial18().getStringWidth("Potion Example") / 2, (float)(y + 18 - arial18().getHeight() / 2), new Color(255, 255, 255, 60).getRGB()
-      );
-      RenderUtil.scaleEnd();
+   /** onRender2D。 */
+   static void render(String mode, float x0, float y0) {
+      Interface hud = Client.INSTANCE.getModuleManager().getModule(Interface.class);
+      int x = (int)x0;
+      int y = (int)y0;
+      int offsetX = 21;
+      int offsetY = 14;
+      int i2 = 16;
+      if (effects.isEmpty() && animation.getOutput() > 0.01) {
+         RenderUtil.scaleStart(x + 50, y + 15, (float)animation.getOutput());
+         arial18().drawStringWithShadow(
+            "Potion Example", x + 52.0F - arial18().getStringWidth("Potion Example") / 2, (float)(y + 18 - arial18().getHeight() / 2), new Color(255, 255, 255, 60).getRGB()
+         );
+         RenderUtil.scaleEnd();
+      }
       if (!effects.isEmpty()) {
          GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
          GlStateManager.disableLighting();

@@ -6,8 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaValue;
+import org.mozilla.javascript.Function;
 
 /** 某个作用域（整个脚本或一个脚本模块）上用 on(name, fn) 注册的事件处理函数。 */
 final class ScriptListeners {
@@ -16,7 +15,8 @@ final class ScriptListeners {
       "tick", "update", "preMotion", "postMotion", "move", "moveInput", "strafe", "jump", "attack",
       "packetSend", "packetReceive", "chat", "sendMessage", "key", "mouse",
       "render2D", "render3D", "shader2D", "nameTag", "worldChange", "teleport", "screen",
-      "enable", "disable", "load", "unload"
+      "enable", "disable", "load", "unload",
+      "moduleToggle", "settingChange", "message", "death", "respawn", "damage"
    );
    private static final Map<String, String> CANONICAL = new ConcurrentHashMap<>();
    private static final Map<String, String> HANDLER = new ConcurrentHashMap<>();
@@ -32,12 +32,12 @@ final class ScriptListeners {
       CANONICAL.put("motion", "preMotion");
    }
 
-   private final Map<String, List<LuaValue>> map = new ConcurrentHashMap<>();
+   private final Map<String, List<Function>> map = new ConcurrentHashMap<>();
 
    static String canonical(String name) {
       String c = CANONICAL.get(name.toLowerCase(Locale.ROOT));
       if (c == null) {
-         throw new LuaError("unknown event '" + name + "'. Events: " + String.join(", ", EVENTS));
+         throw Js.error("unknown event '" + name + "'. Events: " + String.join(", ", EVENTS));
       }
 
       return c;
@@ -48,15 +48,19 @@ final class ScriptListeners {
       return HANDLER.get(event);
    }
 
-   void add(String event, LuaValue fn) {
-      this.map.computeIfAbsent(canonical(event), k -> new CopyOnWriteArrayList<>()).add(fn);
+   void add(String event, Object fn) {
+      if (!(fn instanceof Function)) {
+         throw Js.error("function expected for event '" + event + "'");
+      }
+
+      this.map.computeIfAbsent(canonical(event), k -> new CopyOnWriteArrayList<>()).add((Function)fn);
    }
 
    /** fn 为 nil 时去掉该事件的全部处理函数。 */
-   void remove(String event, LuaValue fn) {
-      List<LuaValue> list = this.map.get(canonical(event));
+   void remove(String event, Object fn) {
+      List<Function> list = this.map.get(canonical(event));
       if (list != null) {
-         if (fn == null || fn.isnil()) {
+         if (!(fn instanceof Function)) {
             list.clear();
          } else {
             list.remove(fn);
@@ -64,13 +68,13 @@ final class ScriptListeners {
       }
    }
 
-   List<LuaValue> get(String event) {
-      List<LuaValue> list = this.map.get(event);
+   List<Function> get(String event) {
+      List<Function> list = this.map.get(event);
       return list == null || list.isEmpty() ? null : list;
    }
 
    boolean has(String event) {
-      List<LuaValue> list = this.map.get(event);
+      List<Function> list = this.map.get(event);
       return list != null && !list.isEmpty();
    }
 

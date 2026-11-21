@@ -130,6 +130,8 @@ public final class ArmorBreakerServerModel {
       int grim = ArmorBreakerGrimReach.onAttack(target);
       wireHits.add(new float[]{target.getId(), amount, nextOwn ? 1.0F : 0.0F, wireTick});
       nextOwn = false;
+      ArmorBreakerDebugStats.onAttack(target.getId(), amount, predictAmount(attr, false, wireHeld(player), target), crit,
+         predictAmount(0.0F, false, wireHeld(player), target) > 0.0F);
       ArmorBreakerTrace.onWireAttack(c02, target.getId(), attr, crit, predictAmount(0.0F, false, wireHeld(player), target), amount,
          grim, aim, ArmorBreakerGrimReach.buffer);
    }

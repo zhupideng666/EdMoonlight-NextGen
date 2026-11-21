@@ -230,8 +230,7 @@ public final class ModuleManager {
          RealHandItemOverlay.class,
          NoRender.class,
          Zoom.class,
-         wtf.moonlight.module.impl.performance.FPSReducer.class,
-         wtf.moonlight.module.impl.performance.EntityCulling.class
+         wtf.moonlight.module.impl.performance.FPSReducer.class
       );
       Client.INSTANCE.getEventManager().register(this);
    }

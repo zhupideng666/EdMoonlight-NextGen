@@ -18,7 +18,7 @@ import wtf.moonlight.util.render.RenderUtil;
 
 /**
  * 饰品选择器：名称 + 数量，搜索框，固定高度、可独立滚动的缩略图网格（第一格是 None），底部是当前选中 / 加载状态。
- * 头饰与翅膀的缩略图是实时 3D 模型（悬停时旋转），披风与宠物用预览图。
+ * 头饰与翅膀的缩略图是实时 3D 模型（悬停时旋转），动态披风播放原始帧动画，其余披风与宠物用预览图。
  */
 public class CatalogComponent extends Component {
    private static final float LABEL_H = 14.0F;

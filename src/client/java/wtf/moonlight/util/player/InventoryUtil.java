@@ -25,10 +25,13 @@ import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.EnderpearlItem;
 import net.minecraft.world.item.ExperienceBottleItem;
 import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.FlintAndSteelItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ShearsItem;
 import net.minecraft.world.item.SnowballItem;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -44,6 +47,7 @@ import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.world.entity.player.Input;
 import wtf.moonlight.Client;
+import wtf.moonlight.util.ProtocolUtil;
 import wtf.moonlight.module.impl.player.InvManager;
 import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.packet.PacketUtils;
@@ -263,9 +267,19 @@ public class InventoryUtil implements InstanceAccess {
       InvManager var2 = INSTANCE.getModuleManager().getModule(InvManager.class);
       if (var1 instanceof BucketItem) return var2.isEnabled() && var2.keepBucket.get();
       if (var1 instanceof ExperienceBottleItem) return false;
-      if ((var1 instanceof EggItem || var1 instanceof SnowballItem) && !var2.keepProjectiles.get()) return false;
-      if (var1 instanceof FishingRodItem && !var2.keepFishingRod.get()) return false;
-      return !(var1 instanceof BlockItem blockItem && blockItem.getBlock() instanceof SkullBlock);
+      // 以前只在不保留时返回 false，保留时落到最后的兜底规则，又被判成垃圾（ChestStealer 因此从不拿雪球/鸡蛋）
+      if (var1 instanceof EggItem || var1 instanceof SnowballItem) return var2 != null && var2.isEnabled() && var2.keepProjectiles.get();
+      if (var1 instanceof FishingRodItem) return var2 != null && var2.isEnabled() && var2.keepFishingRod.get();
+      if (var1 instanceof net.minecraft.world.item.WindChargeItem) return var2 != null && var2.isEnabled() && var2.keepProjectiles.get();
+      // 箭数量由 Keep Arrows 控制；以前落到下面的兜底规则直接判为垃圾，所以箭永远被丢
+      if (var0.is(ItemTags.ARROWS)) return true;
+      // 1.9+ 物品：不死图腾/盾牌/弩/三叉戟/重锤（老版本服务器上不会出现）
+      if (var2 != null && var2.isEnabled() && var2.keepsModernItem(var0)) return true;
+      if (var1 instanceof BlockItem blockItem && blockItem.getBlock() instanceof SkullBlock) return false;
+      // 兜底规则：不在前面明确规则（剑、斧、药水、食物、方块、弓、工具、珍珠、上述物品）中的，
+      // 只认游戏内可直接使用的工具类（钓鱼竿、剪刀、打火石被前面拦过）或消耗品（瓶子、刷怪蛋），
+      // 其他一律算垃圾（时钟、指南针、空地图、绊线钩、拴绳、马铠等）。
+      return var1 instanceof ShearsItem || var1 instanceof FlintAndSteelItem || var1 instanceof SpawnEggItem;
    }
 
    public static boolean isBestArmor(ItemStack var0) {
@@ -337,7 +351,15 @@ public class InventoryUtil implements InstanceAccess {
    public static double getArmorScore(ItemStack var0) {
       double durability = var0.getMaxDamage() == 0 ? 0.0 : (double)var0.getDamageValue() / var0.getMaxDamage();
       ItemAttributeModifiers modifiers = var0.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
-      double armor = modifiers.compute(Attributes.ARMOR, 0.0, var0.get(DataComponents.EQUIPPABLE).slot()) - durability;
+      EquipmentSlot slot = var0.get(DataComponents.EQUIPPABLE).slot();
+      double armor = modifiers.compute(Attributes.ARMOR, 0.0, slot);
+      // <=1.8 has no generic.armor attribute. Via removes it from translated stacks,
+      // so all undamaged armor otherwise scores zero and an equipped piece is never upgraded.
+      if (armor == 0.0 && ProtocolUtil.isOlderThanOrEqual1_8()) {
+         armor = var0.getItem().components().getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
+            .compute(Attributes.ARMOR, 0.0, slot);
+      }
+      armor -= durability;
       if (var0.isEnchanted()) armor += enchantLevel(var0, Enchantments.PROTECTION) * 0.25;
       return armor;
    }

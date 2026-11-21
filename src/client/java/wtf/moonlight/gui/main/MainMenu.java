@@ -196,7 +196,7 @@ public class MainMenu extends LegacyScreen {
          MenuSky.drawMoon(
             this.itemX[i], this.itemY[i], (1.6F + 1.4F * h) * dot, new float[]{0.0F, 0.0F, 1.0F}, 1.0F, dotColor, (0.55F + 0.45F * h) * Math.min(1.0F, dot), false, null
          );
-         float a = (0.38F + 0.62F * h) * show;
+         float a = (0.68F + 0.32F * h) * show;
          // 字体渲染器把 alpha=0 当不透明，太淡（不到 1%）时不画；
          // 关掉 alpha 测试（默认丢弃 < 10% 的像素），淡入从 0 开始，不会从 10% 跳出来
          if (a >= 0.01F) {
@@ -233,24 +233,29 @@ public class MainMenu extends LegacyScreen {
    }
 
    private void drawFooter() {
+      drawFooter(this.width, this.height, true);
+   }
+
+   /** 页脚：左下角客户端名（启动衔接时由启动画面的名字落下来），右下角用户名。启动下载界面也画它（不画用户名）。 */
+   public static void drawFooter(float width, float height, boolean showUser) {
       // 启动衔接：启动画面的客户端名缩小落到这里，最后和页脚文字交叉淡化
-      float show = SplashScreen.drawHandoffName(this.width, this.height, this.height - 14.0F);
+      float show = SplashScreen.drawHandoffName(width, height, height - 14.0F);
       float userShow = ease(clamp01((SplashScreen.intro() - 0.6F) / 0.4F));
       FontRenderer font = Fonts.interSemiBold.get(14.0F);
       String name = clientName();
       int split = splitPoint(name);
       Color accent = new Color(Client.INSTANCE.getModuleManager().getModule(Interface.class).color(0) | 0xFF000000, true);
-      float y = this.height - 14.0F + SplashScreen.textOffset(14.0F);
+      float y = height - 14.0F + SplashScreen.textOffset(14.0F);
       // 字体渲染器把 alpha=0 当不透明，太淡时不画
       if (0.45F * show >= 0.05F) {
          font.drawString(name.substring(0, split), 12.0F, y, withAlpha(accent, 0.7F * show).getRGB());
          font.drawString(name.substring(split), 12.0F + font.getStringWidth(name.substring(0, split)), y, withAlpha(Color.WHITE, 0.45F * show).getRGB());
       }
 
-      if (0.3F * userShow >= 0.05F) {
+      if (showUser && 0.3F * userShow >= 0.05F) {
          FontRenderer small = Fonts.interMedium.get(14.0F);
          String user = Minecraft.getInstance().getUser().getName();
-         small.drawString(user, this.width - 12.0F - small.getStringWidth(user), y, withAlpha(Color.WHITE, 0.3F * userShow).getRGB());
+         small.drawString(user, width - 12.0F - small.getStringWidth(user), y, withAlpha(Color.WHITE, 0.3F * userShow).getRGB());
       }
    }
 

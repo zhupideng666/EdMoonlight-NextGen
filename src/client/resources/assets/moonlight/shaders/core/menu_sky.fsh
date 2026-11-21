@@ -30,46 +30,25 @@ float hash(vec2 p) {
     return fract(p.x * p.y);
 }
 
-float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-
-float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 5; i++) {
-        v += a * noise(p);
-        p = p * 2.03 + vec2(17.1, 9.2);
-        a *= 0.5;
-    }
-    return v;
-}
-
-// 一层星：每个网格最多一颗，位置/亮度/色温/闪烁相位都由格子哈希决定
+// 一层星：每个网格最多一颗，位置/亮度/色温/闪烁相位都由格子哈希决定。
+// 星点与网格边缘保持足够距离，无需为每个像素重复计算周围 3x3 个网格。
 vec3 stars(vec2 p, float cell, float density, float size, float bright, float seed) {
     vec2 g = p / cell;
-    vec2 id = floor(g);
-    vec3 col = vec3(0.0);
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 c = id + vec2(float(x), float(y));
-            float h = hash(c + seed);
-            if (h < density) {
-                vec2 pos = c + vec2(hash(c + seed + 3.1), hash(c + seed + 7.7));
-                float d = length(g - pos) * cell;
-                float mag = pow(hash(c + seed + 11.3), 3.0);
-                float core = exp(-d * d / (size * size * (0.35 + mag)));
-                float tw = 0.75 + 0.25 * sin(time * (0.6 + 1.8 * hash(c + seed + 5.5)) + h * 40.0);
-                float t = hash(c + seed + 13.9);
-                vec3 tint = t < 0.25 ? vec3(0.72, 0.82, 1.0) : (t > 0.85 ? vec3(1.0, 0.86, 0.7) : vec3(1.0));
-                col += tint * core * (0.25 + 0.75 * mag) * tw * bright;
-            }
-        }
+    vec2 c = floor(g);
+    float h = hash(c + seed);
+    if (h >= density) {
+        return vec3(0.0);
     }
-    return col;
+
+    float margin = min(0.45, 2.0 * size / cell);
+    vec2 pos = c + margin + (1.0 - 2.0 * margin) * vec2(hash(c + seed + 3.1), hash(c + seed + 7.7));
+    float d = length(g - pos) * cell;
+    float mag = pow(hash(c + seed + 11.3), 3.0);
+    float core = exp(-d * d / (size * size * (0.35 + mag)));
+    float tw = 0.75 + 0.25 * sin(time * (0.6 + 1.8 * hash(c + seed + 5.5)) + h * 40.0);
+    float t = hash(c + seed + 13.9);
+    vec3 tint = t < 0.25 ? vec3(0.72, 0.82, 1.0) : (t > 0.85 ? vec3(1.0, 0.86, 0.7) : vec3(1.0));
+    return tint * core * (0.25 + 0.75 * mag) * tw * bright;
 }
 
 void main() {
@@ -80,12 +59,12 @@ void main() {
     sky += vec3(0.05, 0.035, 0.08) * pow(1.0 - uv.y, 3.0);
 
     vec2 p = (frag + drift + pan * 0.35) / scale;
-    // 银河：沿对角线的一条宽带，用低频噪声扰动边缘，里面是更密的暗星和暗尘
+    // 银河：沿对角线的一条连续宽带。低频 fbm 会把网格单元放大成可见矩形，
+    // 因此这里只保留平滑的带状光，不把离散噪声直接叠到整屏背景上。
     vec2 q = (frag + pan * 0.2) / res.y;
     float axis = dot(q - vec2(0.9, 0.5), normalize(vec2(0.82, -0.57)));
-    float band = exp(-axis * axis * 9.0) * (0.55 + 0.9 * fbm(p * 0.012));
-    float dust = smoothstep(0.45, 0.75, fbm(p * 0.03 + 4.0));
-    sky += vec3(0.11, 0.12, 0.2) * band * (1.0 - 0.6 * dust) * 0.55;
+    float band = exp(-axis * axis * 10.0);
+    sky += vec3(0.09, 0.105, 0.18) * band * 0.42;
 
     vec3 col = stars(p, 7.0, 0.35, 0.55, 0.45, 1.0) * (0.35 + 1.4 * band);
     col += stars((frag + drift + pan * 0.6) / scale, 26.0, 0.55, 0.75, 0.75, 17.0);

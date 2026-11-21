@@ -6,14 +6,14 @@ import java.nio.file.Files;
 import wtf.moonlight.Client;
 
 /**
- * 把 jar 里的文档和示例放到 scripts 目录：API.md 和 library/edmoonlight.lua（编辑器补全）每次都更新；
- * examples/ 下的示例缺了才写（用户改过的不覆盖）；第一次运行时把 hello.lua 放进 scripts 让分类里有个可以看的例子。
+ * 把 jar 里的文档和示例放到 scripts 目录：API.md 每次都更新；
+ * examples/ 下的示例缺了才写（用户改过的不覆盖）；第一次运行时把 hello.js 放进 scripts 让分类里有个可以看的例子。
  */
 final class ScriptResources {
-   static final String ROOT = "/assets/minecraft/moonlight/scripts/";
+   static final String ROOT = "/assets/" + Client.RESOURCE_ID + "/scripts/";
    static final String[] EXAMPLES = {
-      "hello.lua", "targethud.lua", "keystrokes.lua", "vanilla_hud.lua", "esp.lua", "auto_gg.lua", "speed_graph.lua", "packet_logger.lua",
-      "block_anim.lua", "scaffold_counter.lua", "raven_style.lua", "chest_view.lua", "hud_styles.lua"
+      "hello.js", "targethud.js", "keystrokes.js", "vanilla_hud.js", "esp.js", "auto_gg.js", "speed_graph.js", "packet_logger.js",
+      "block_anim.js", "scaffold_counter.js", "raven_style.js", "chest_view.js", "hud_styles.js"
    };
 
    private ScriptResources() {
@@ -53,7 +53,7 @@ final class ScriptResources {
 
       File marker = new File(dir, "data/.installed");
       if (!marker.exists()) {
-         copy("examples/hello.lua", new File(dir, "hello.lua"), false);
+         copy("examples/hello.js", new File(dir, "hello.js"), false);
          try {
             marker.getParentFile().mkdirs();
             Files.write(marker.toPath(), new byte[0]);

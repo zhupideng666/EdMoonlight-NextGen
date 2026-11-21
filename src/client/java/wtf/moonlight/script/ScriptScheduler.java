@@ -3,7 +3,6 @@ package wtf.moonlight.script;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import org.luaj.vm2.LuaValue;
 
 /** timer.after / timer.every：主线程上每 tick 和每帧检查一次（菜单里也跑）。 */
 final class ScriptScheduler {
@@ -13,12 +12,12 @@ final class ScriptScheduler {
 
    private static final class Task {
       final int id;
-      final LuaValue fn;
+      final Object fn;
       final long period;
       long due;
       boolean dead;
 
-      Task(int id, LuaValue fn, long due, long period) {
+      Task(int id, Object fn, long due, long period) {
          this.id = id;
          this.fn = fn;
          this.due = due;
@@ -30,7 +29,7 @@ final class ScriptScheduler {
       this.script = script;
    }
 
-   synchronized int add(LuaValue fn, long delayMs, long periodMs) {
+   synchronized int add(Object fn, long delayMs, long periodMs) {
       Task t = new Task(this.nextId++, fn, System.currentTimeMillis() + Math.max(0L, delayMs), periodMs);
       this.tasks.add(t);
       return t.id;
@@ -100,7 +99,7 @@ final class ScriptScheduler {
             }
 
             if (t.period <= 0L || !t.dead) {
-               this.script.invoke("timer", t.fn, LuaValue.valueOf(t.id), Script.FRAME_BUDGET);
+               this.script.invoke("timer", t.fn, null, new Object[]{t.id}, Script.FRAME_BUDGET);
             }
          }
       }

@@ -8,13 +8,12 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
 
-/** Lua 表 ↔ JSON。1..n 连续整数键的表编码成数组；空表编码成 {}。 */
+/** JS 对象 / 数组 ↔ JSON；JSON 读取结果是 Map / List 等普通 Java 数据，再由 Js.of 转成当前作用域的 JS 值。 */
 final class ScriptJson {
    static final Gson PRETTY = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
    static final Gson COMPACT = new GsonBuilder().disableHtmlEscaping().create();
@@ -22,96 +21,97 @@ final class ScriptJson {
    private ScriptJson() {
    }
 
-   static JsonElement toJson(LuaValue v) {
+   static JsonElement toJson(Object v) {
       return toJson(v, 0);
    }
 
-   private static JsonElement toJson(LuaValue v, int depth) {
+   private static JsonElement toJson(Object v, int depth) {
       if (depth > 64) {
-         throw new LuaError("json: table nested too deep (cycle?)");
+         throw Js.error("json: object nested too deep (cycle?)");
       }
 
-      switch (v.type()) {
-         case LuaValue.TNIL:
-            return JsonNull.INSTANCE;
-         case LuaValue.TBOOLEAN:
-            return new JsonPrimitive(v.toboolean());
-         case LuaValue.TNUMBER:
-            return v.isint() ? new JsonPrimitive(v.toint()) : (v.islong() ? new JsonPrimitive(v.tolong()) : new JsonPrimitive(v.todouble()));
-         case LuaValue.TSTRING:
-            return new JsonPrimitive(v.tojstring());
-         case LuaValue.TTABLE: {
-            LuaTable t = (LuaTable)v;
-            int n = t.length();
-            int keys = 0;
-            for (Varargs k = t.next(LuaValue.NIL); !k.arg1().isnil(); k = t.next(k.arg1())) {
-               keys++;
-            }
+      if (Js.isNil(v)) {
+         return JsonNull.INSTANCE;
+      }
 
-            if (n > 0 && keys == n) {
-               JsonArray a = new JsonArray();
-               for (int i = 1; i <= n; i++) {
-                  a.add(toJson(t.get(i), depth + 1));
-               }
+      if (v instanceof Boolean b) {
+         return new JsonPrimitive(b);
+      }
 
-               return a;
-            }
+      if (v instanceof Number n) {
+         return new JsonPrimitive(n);
+      }
 
-            JsonObject o = new JsonObject();
-            for (Varargs k = t.next(LuaValue.NIL); !k.arg1().isnil(); k = t.next(k.arg1())) {
-               o.add(k.arg1().tojstring(), toJson(k.arg(2), depth + 1));
-            }
+      if (v instanceof CharSequence s) {
+         return new JsonPrimitive(s.toString());
+      }
 
-            return o;
+      if (Js.isArr(v)) {
+         JsonArray a = new JsonArray();
+         for (Object x : Js.list(v)) {
+            a.add(toJson(x, depth + 1));
          }
-         default:
-            return new JsonPrimitive(v.tojstring());
+
+         return a;
       }
+
+      if (Js.isObj(v)) {
+         JsonObject o = new JsonObject();
+         for (Object k : Js.keys(v)) {
+            String key = String.valueOf(k);
+            o.add(key, toJson(Js.get(v, key), depth + 1));
+         }
+
+         return o;
+      }
+
+      return new JsonPrimitive(Js.str(v));
    }
 
-   static LuaValue toLua(JsonElement e) {
+   static Object toJava(JsonElement e) {
       if (e == null || e.isJsonNull()) {
-         return LuaValue.NIL;
+         return null;
       }
 
       if (e.isJsonPrimitive()) {
          JsonPrimitive p = e.getAsJsonPrimitive();
          if (p.isBoolean()) {
-            return LuaValue.valueOf(p.getAsBoolean());
+            return p.getAsBoolean();
          }
 
          if (p.isNumber()) {
-            double d = p.getAsDouble();
-            return d == Math.rint(d) && Math.abs(d) < Integer.MAX_VALUE ? LuaValue.valueOf((int)d) : LuaValue.valueOf(d);
+            return p.getAsDouble();
          }
 
-         return LuaValue.valueOf(p.getAsString());
+         return p.getAsString();
       }
 
-      LuaTable t = new LuaTable();
       if (e.isJsonArray()) {
-         int i = 1;
+         List<Object> out = new ArrayList<>();
          for (JsonElement x : e.getAsJsonArray()) {
-            t.set(i++, toLua(x));
+            out.add(toJava(x));
          }
-      } else {
-         for (Map.Entry<String, JsonElement> x : e.getAsJsonObject().entrySet()) {
-            t.set(x.getKey(), toLua(x.getValue()));
-         }
+
+         return out;
       }
 
-      return t;
+      Map<String, Object> out = new LinkedHashMap<>();
+      for (Map.Entry<String, JsonElement> x : e.getAsJsonObject().entrySet()) {
+         out.put(x.getKey(), toJava(x.getValue()));
+      }
+
+      return out;
    }
 
-   static String encode(LuaValue v, boolean pretty) {
+   static String encode(Object v, boolean pretty) {
       return (pretty ? PRETTY : COMPACT).toJson(toJson(v));
    }
 
-   static LuaValue decode(String s) {
+   static Object decode(String s) {
       try {
-         return toLua(new JsonParser().parse(s));
+         return Js.of(toJava(new JsonParser().parse(s)));
       } catch (Exception e) {
-         throw new LuaError("json: " + e.getMessage());
+         throw Js.error("json: " + e.getMessage());
       }
    }
 }

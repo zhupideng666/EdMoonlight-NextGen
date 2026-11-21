@@ -11,12 +11,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import org.luaj.vm2.LuaValue;
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.hud.HudItem;
 
 /**
- * Lua 脚本系统入口：EdMoonlight/scripts 下的 *.lua（或 子目录/main.lua）各是一个脚本。
+ * JavaScript 脚本系统入口：EdMoonlight/scripts 下的 *.js（或 子目录/main.js）各是一个脚本。
  * 负责加载 / 卸载 / 热重载、保存脚本模块和 HUD 的状态（scripts/scripts-state.json）、把客户端事件转给脚本。
  */
 public final class ScriptManager {
@@ -58,6 +57,23 @@ public final class ScriptManager {
       return out;
    }
 
+   /** ipc.set 写的共享值（Java 数据：Map / List / 原始值）；测试和别的 Java 代码读脚本结果用。 */
+   public static Object sharedValue(String key) {
+      return ScriptIpc.shared(key);
+   }
+
+   /** .js 控制台求值（测试用）：返回结果字符串，出错时 null。 */
+   public static String consoleEval(String code) {
+      ScriptManager m = get();
+      if (m.console == null) {
+         m.console = new Script(m, "console", m.dir);
+         m.console.initConsole();
+         m.rebuild();
+      }
+
+      return m.console.eval(code);
+   }
+
    /** 游戏退出：脚本收到 unload，状态写盘。 */
    public static void shutdownIfLoaded() {
       if (instance != null && instance.initialized) {
@@ -84,7 +100,7 @@ public final class ScriptManager {
       }
 
       this.rebuild();
-      Client.LOGGER.info("[Script] {} of {} Lua script(s) loaded from {}", ok, this.scripts.size(), this.dir.getAbsolutePath());
+      Client.LOGGER.info("[Script] {} of {} JavaScript script(s) loaded from {}", ok, this.scripts.size(), this.dir.getAbsolutePath());
    }
 
    static String key(String name) {
@@ -128,10 +144,10 @@ public final class ScriptManager {
 
       Arrays.sort(fs);
       for (File f : fs) {
-         if (f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".lua")) {
+         if (f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".js")) {
             out.add(f);
          } else if (f.isDirectory() && !RESERVED.contains(f.getName().toLowerCase(Locale.ROOT))) {
-            File main = new File(f, "main.lua");
+            File main = new File(f, "main.js");
             if (main.isFile()) {
                out.add(main);
             }
@@ -172,7 +188,7 @@ public final class ScriptManager {
          try {
             new ProcessBuilder(System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? "explorer" : "xdg-open", dir.getAbsolutePath()).start();
          } catch (Exception e) {
-            ScriptLog.chat("§7folder: §f" + dir.getAbsolutePath());
+            ScriptLog.chat("§c无法自动打开脚本文件夹，请手动访问：§f" + dir.getAbsolutePath());
          }
       }, "EdMoonlight-OpenFolder");
       t.setDaemon(true);
@@ -193,10 +209,10 @@ public final class ScriptManager {
          String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
          net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(text);
          wtf.moonlight.gui.notification.NotificationManager.post(
-            wtf.moonlight.gui.notification.NotificationType.OKAY, "AI prompt copied", "Paste it into your AI chat, then describe the script you want"
+            wtf.moonlight.gui.notification.NotificationType.OKAY, "AI 提示词已复制", "粘贴到 AI 对话中，再描述需要创建的脚本"
          );
       } catch (Exception e) {
-         ScriptLog.chat("§cno " + f.getAbsolutePath() + " (" + e.getMessage() + ")");
+         ScriptLog.chat("§c无法读取 §f" + f.getAbsolutePath() + " §c（" + e.getMessage() + "）");
       }
    }
 
@@ -215,7 +231,7 @@ public final class ScriptManager {
 
       boolean ok = s.load();
       if (!ok) {
-         ScriptLog.chat("§c" + s.name + " failed to load: §f" + String.valueOf(s.loadError).split("\n", 2)[0]);
+         ScriptLog.chat("§c脚本 " + s.name + " 加载失败：§f" + String.valueOf(s.loadError).split("\n", 2)[0]);
          Client.LOGGER.warn("[Script] {} failed to load: {}", s.name, s.loadError);
          this.rebuild();
          refreshGui();
@@ -225,10 +241,10 @@ public final class ScriptManager {
       this.state.apply(s);
       ScriptRegister.moduleCommands(s);
       this.rebuild();
-      s.fire("load", LuaValue.NONE);
+      s.fire("load");
       refreshGui();
       if (announce) {
-         ScriptLog.chat("§a" + s.name + " loaded§7 (" + s.modules.size() + " modules, " + s.huds.size() + " huds)");
+         ScriptLog.chat("§a脚本 " + s.name + " 已加载 §7（" + s.modules.size() + " 个模块，" + s.huds.size() + " 个 HUD）");
       }
 
       return true;
@@ -245,7 +261,7 @@ public final class ScriptManager {
       refreshGui();
       this.state.save();
       if (announce) {
-         ScriptLog.chat("§7" + s.name + " unloaded");
+         ScriptLog.chat("§7脚本 " + s.name + " 已卸载。");
       }
    }
 
@@ -258,7 +274,7 @@ public final class ScriptManager {
       }
 
       if (s == null || s.file == null) {
-         ScriptLog.chat("§cno script '" + name + "'");
+         ScriptLog.chat("§c未找到脚本：" + name + "。");
          return false;
       }
 
@@ -287,7 +303,7 @@ public final class ScriptManager {
          }
       }
 
-      ScriptLog.chat("§a" + ok + "§7/" + this.scripts.size() + " scripts loaded");
+      ScriptLog.chat("§7脚本重载完成：§a" + ok + "§7/" + this.scripts.size() + " 个加载成功。");
    }
 
    /** disabled = 不自动加载（持久保存）。 */

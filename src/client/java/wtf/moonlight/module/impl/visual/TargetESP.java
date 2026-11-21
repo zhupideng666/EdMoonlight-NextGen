@@ -23,6 +23,7 @@ import wtf.moonlight.events.render.Render3DEvent;
 import wtf.moonlight.events.render.Shader2DEvent;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
+import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.module.values.impl.BoolValue;
@@ -41,7 +42,13 @@ import wtf.moonlight.util.render.animations.advanced.impl.DecelerateAnimation;
    category = Categor.Visual
 )
 public class TargetESP extends Module {
-   private final ListValue mode = new ListValue("Mark Mode", new String[]{"Points", "Ghost", "Image", "Exhi", "Circle"}, "Points", this);
+   private final ListValue mode = new ListValue("Mark Mode", new String[]{"Points", "Ghost", "Image", "Exhi", "Circle", "Box (Remix)", "Circle (Remix)", "Fire Fly (Remix)", "Nurik Zapen (Remix)"}, "Points", this);
+   // Remix (NTE) TargetMarker settings
+   private final ListValue remixColor = new ListValue("Remix Color Mode", new String[]{"Sync", "Rainbow", "White"}, "Sync", this, () -> this.mode.is("Nurik Zapen (Remix)"));
+   private final SliderValue remixLength = new SliderValue("Remix Length", 14.0F, 1.0F, 40.0F, 1.0F, this, () -> this.mode.is("Fire Fly (Remix)"));
+   private final SliderValue remixFactor = new SliderValue("Remix Factor", 8.0F, 1.0F, 20.0F, 1.0F, this, () -> this.mode.is("Fire Fly (Remix)"));
+   private final SliderValue remixShaking = new SliderValue("Remix Shaking", 1.8F, 1.5F, 10.0F, 0.1F, this, () -> this.mode.is("Fire Fly (Remix)"));
+   private final SliderValue remixAmplitude = new SliderValue("Remix Amplitude", 3.0F, 0.1F, 8.0F, 0.1F, this, () -> this.mode.is("Fire Fly (Remix)"));
    private final ListValue imageMode = new ListValue(
       "Image Mode", new String[]{"Rectangle", "QuadStapple", "TriangleStapple", "TriangleStipple"}, "Rectangle", this, () -> this.mode.is("Image")
    );
@@ -80,6 +87,7 @@ public class TargetESP extends Module {
 
    @EventTarget
    public void onRender3D(Render3DEvent event) {
+      RemixTargetMarker.tick3D(this.mode.getValue());
       if (this.target != null) {
          if (this.mode.is("Points")) {
             this.points();
@@ -293,6 +301,15 @@ public class TargetESP extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
+      if (RemixTargetMarker.is(this.mode.getValue())) {
+         // Remix 跟 KillAura 当前目标；没开 KillAura 时用最近攻击的目标
+         KillAura aura = this.getModule(KillAura.class);
+         LivingEntity t = aura != null && aura.isEnabled() && aura.target != null ? aura.target : this.target;
+         RemixTargetMarker.render2D(this.mode.getValue(), t, event.partialTicks(), this.remixColor.getValue(),
+            this.remixLength.getValue().intValue(), this.remixFactor.getValue().intValue(), this.remixShaking.getValue(), this.remixAmplitude.getValue());
+         return;
+      }
+
       int index = 3;
       if (this.imageMode.canDisplay() && this.target != null) {
          float dst = getSmoothDistanceToEntity(mc.player, this.target);

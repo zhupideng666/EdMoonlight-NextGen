@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import org.joml.Matrix4f;
@@ -30,6 +31,7 @@ public final class MaskCapture {
     private static final List<ShapeElement> shapes = new ArrayList<>();
     private static @Nullable ProjectionMatrixBuffer projectionBuffer;
     private static @Nullable ByteBufferBuilder bytes;
+    private static @Nullable ScreenRectangle bounds;
     private static boolean collecting;
 
     private MaskCapture() {
@@ -41,6 +43,7 @@ public final class MaskCapture {
 
     public static void begin() {
         shapes.clear();
+        bounds = null;
         collecting = true;
     }
 
@@ -54,10 +57,15 @@ public final class MaskCapture {
         if (shapes.isEmpty()) {
             return false;
         }
+        bounds = bounds(shapes);
         PostFx.clear(target);
-        rasterize(new ArrayList<>(shapes), target, "EdMoonlight mask");
+        rasterize(shapes, target, "EdMoonlight mask");
         shapes.clear();
         return true;
+    }
+
+    public static @Nullable ScreenRectangle bounds() {
+        return bounds;
     }
 
     /** Draws GUI shape elements into {@code target} with the GUI projection (same as GuiRenderer.draw). */
@@ -82,11 +90,12 @@ public final class MaskCapture {
                 BufferBuilder builder = new BufferBuilder(bytes, PrimitiveTopology.QUADS, first.pipeline().getVertexFormatBinding(0));
                 int j = i;
                 while (j < elements.size() && elements.get(j).pipeline() == first.pipeline()
-                        && Objects.equals(elements.get(j).textureSetup(), first.textureSetup())) {
+                        && Objects.equals(elements.get(j).textureSetup(), first.textureSetup())
+                        && Objects.equals(elements.get(j).scissorArea(), first.scissorArea())) {
                     elements.get(j).buildVertices(builder);
                     j++;
                 }
-                draw(label, first.pipeline(), first.textureSetup(), builder.build(), target);
+                draw(label, first.pipeline(), first.textureSetup(), first.scissorArea(), builder.build(), target);
                 i = j;
             }
         } finally {
@@ -96,9 +105,48 @@ public final class MaskCapture {
         }
     }
 
-    private static void draw(String label, RenderPipeline pipeline, TextureSetup texture, @Nullable MeshData mesh, RenderTarget target) {
+    private static void draw(String label, RenderPipeline pipeline, TextureSetup texture, @Nullable ScreenRectangle scissor,
+                             @Nullable MeshData mesh, RenderTarget target) {
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .writeTransform(new Matrix4f().setTranslation(0.0F, 0.0F, -11000.0F), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
-        ImmediateDraw.draw(label, pipeline, mesh, target.getColorTextureView(), null, transforms, texture, null);
+        java.util.function.Consumer<com.mojang.blaze3d.systems.RenderPass> clip = null;
+        if (scissor != null) {
+            // same as GuiRenderer.enableScissor: shapes under a scissor (scrolled lists ...) only mark their visible part
+            int scale = Minecraft.getInstance().getWindow().getGuiScale();
+            int tw = target.width, th = target.height;
+            int left = Math.max(0, Math.min(tw, scissor.left() * scale));
+            int right = Math.max(left, Math.min(tw, scissor.right() * scale));
+            int top = Math.max(0, Math.min(th, scissor.top() * scale));
+            int bottom = Math.max(top, Math.min(th, scissor.bottom() * scale));
+            if (right <= left || bottom <= top) {
+                if (mesh != null) mesh.close();
+                return;
+            }
+            clip = pass -> pass.enableScissor(left, th - bottom, right - left, bottom - top);
+        }
+        ImmediateDraw.draw(label, pipeline, mesh, target.getColorTextureView(), null, transforms, texture, clip);
+    }
+
+    private static @Nullable ScreenRectangle bounds(List<ShapeElement> elements) {
+        if (elements.isEmpty()) {
+            return null;
+        }
+        int left = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
+        int right = Integer.MIN_VALUE;
+        int bottom = Integer.MIN_VALUE;
+        for (ShapeElement element : elements) {
+            ScreenRectangle rect = element.bounds();
+            if (rect == null) {
+                continue;
+            }
+            left = Math.min(left, rect.left());
+            top = Math.min(top, rect.top());
+            right = Math.max(right, rect.right());
+            bottom = Math.max(bottom, rect.bottom());
+        }
+        return left == Integer.MAX_VALUE
+                ? null
+                : new ScreenRectangle(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
     }
 }

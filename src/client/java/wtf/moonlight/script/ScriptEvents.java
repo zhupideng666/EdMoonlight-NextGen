@@ -5,8 +5,6 @@ import com.cubk.impl.Cancellable;
 import com.cubk.impl.Event;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
 import wtf.moonlight.util.input.Mouse;
 import wtf.moonlight.events.misc.KeyPressEvent;
 import wtf.moonlight.events.misc.SendMessageEvent;
@@ -27,8 +25,8 @@ import wtf.moonlight.events.render.RenderNameTagEvent;
 import wtf.moonlight.events.render.Shader2DEvent;
 
 /**
- * 客户端事件 → 脚本事件。没有脚本监听某个事件时不创建任何 Lua 对象。
- * 处理函数返回 false 会取消可取消的事件（和 e:setCancelled(true) 一样）。
+ * 客户端事件 → 脚本事件。没有脚本监听某个事件时不创建任何 JS 对象。
+ * 处理函数返回 false 会取消可取消的事件（和 e.setCancelled(true) 一样）。
  */
 final class ScriptEvents {
    private static final Minecraft mc = Minecraft.getInstance();
@@ -42,13 +40,15 @@ final class ScriptEvents {
    }
 
    /** 分发给所有监听 name 的脚本；参数懒创建。返回 false = 有人要取消。 */
-   private boolean fire(String name, Supplier<Varargs> args) {
+   private static final Object[] NONE = new Object[0];
+
+   private boolean fire(String name, Supplier<Object[]> args) {
       Script[] list = this.manager.active();
       if (list.length == 0) {
          return true;
       }
 
-      Varargs a = null;
+      Object[] a = null;
       boolean keep = true;
       for (Script s : list) {
          if (s.listens(name)) {
@@ -64,7 +64,7 @@ final class ScriptEvents {
    }
 
    private void simple(String name, Event e) {
-      if (!this.fire(name, () -> Lua.of(e)) && e instanceof Cancellable c) {
+      if (!this.fire(name, () -> new Object[]{e}) && e instanceof Cancellable c) {
          c.setCancelled(true);
       }
    }
@@ -96,13 +96,13 @@ final class ScriptEvents {
       if (!java.util.Objects.equals(screen, this.lastScreen)) {
          String old = this.lastScreen;
          this.lastScreen = screen;
-         this.fire("screen", () -> LuaValue.varargsOf(screen == null ? LuaValue.NIL : LuaValue.valueOf(screen), old == null ? LuaValue.NIL : LuaValue.valueOf(old)));
+         this.fire("screen", () -> new Object[]{screen, old});
          if (old != null) {
-            RavenRuntime.fire("onGuiUpdate", () -> LuaValue.varargsOf(LuaValue.valueOf(old), LuaValue.FALSE));
+            RavenRuntime.fire("onGuiUpdate", () -> new Object[]{old, false});
          }
 
          if (screen != null) {
-            RavenRuntime.fire("onGuiUpdate", () -> LuaValue.varargsOf(LuaValue.valueOf(screen), LuaValue.TRUE));
+            RavenRuntime.fire("onGuiUpdate", () -> new Object[]{screen, true});
          }
       }
 
@@ -110,12 +110,42 @@ final class ScriptEvents {
          wtf.moonlight.script.raven.Raven.Access.resetCache(true);
       }
 
-      this.fire("tick", () -> LuaValue.NONE);
+      this.fire("tick", () -> NONE);
+      ScriptSettingWatch.tick();
+      this.lifeEvents();
+   }
+
+   private float lastHealth = -1.0F;
+   private boolean wasDead;
+
+   /** damage(amount, health) / death() / respawn()：按本地玩家血量每 tick 对比（服务器同步血量后才算）。 */
+   private void lifeEvents() {
+      if (mc.player == null) {
+         this.lastHealth = -1.0F;
+         this.wasDead = false;
+         return;
+      }
+
+      float hp = mc.player.getHealth();
+      boolean dead = hp <= 0.0F || mc.player.isDeadOrDying();
+      if (this.lastHealth >= 0.0F && hp < this.lastHealth && !dead) {
+         float amount = this.lastHealth - hp;
+         this.fire("damage", () -> new Object[]{amount, hp});
+      }
+
+      if (dead && !this.wasDead) {
+         this.fire("death", () -> NONE);
+      } else if (!dead && this.wasDead) {
+         this.fire("respawn", () -> NONE);
+      }
+
+      this.wasDead = dead;
+      this.lastHealth = hp;
    }
 
    @EventTarget
    public void onUpdate(UpdateEvent e) {
-      this.fire("update", () -> LuaValue.NONE);
+      this.fire("update", () -> NONE);
       RavenRuntime.fire0("onPreUpdate");
       float[] rot = RavenRuntime.rotations();
       if (rot != null) {
@@ -139,7 +169,7 @@ final class ScriptEvents {
          );
          boolean sprint = st.isSprinting;
          boolean sneak = st.isSneaking;
-         RavenRuntime.fire("onPreMotion", () -> RavenLua.toLua(st));
+         RavenRuntime.fire("onPreMotion", () -> new Object[]{st});
          e.setX(st.x);
          e.setY(st.y);
          e.setZ(st.z);
@@ -161,7 +191,7 @@ final class ScriptEvents {
       this.simple("move", e);
       if (RavenRuntime.any("onPlayerMove")) {
          wtf.moonlight.script.raven.Raven.Vec3 v = new wtf.moonlight.script.raven.Raven.Vec3(e.x, e.y, e.z);
-         RavenRuntime.fire("onPlayerMove", () -> RavenLua.toLua(v));
+         RavenRuntime.fire("onPlayerMove", () -> new Object[]{v});
          e.x = v.x;
          e.y = v.y;
          e.z = v.z;
@@ -173,7 +203,7 @@ final class ScriptEvents {
       this.simple("moveInput", e);
       if (RavenRuntime.any("onPrePlayerInput")) {
          wtf.moonlight.script.raven.Raven.MovementInput in = new wtf.moonlight.script.raven.Raven.MovementInput(e.getForward(), e.getStrafe(), e.isJumping(), e.isSneaking());
-         RavenRuntime.fire("onPrePlayerInput", () -> RavenLua.toLua(in));
+         RavenRuntime.fire("onPrePlayerInput", () -> new Object[]{in});
          e.setForward(in.forward);
          e.setStrafe(in.strafe);
          e.setJumping(in.jump);
@@ -193,11 +223,11 @@ final class ScriptEvents {
 
    @EventTarget
    public void onAttack(AttackEvent e) {
-      if (!this.fire("attack", () -> LuaValue.varargsOf(Lua.of(e.getTargetEntity()), Lua.of(e)))) {
+      if (!this.fire("attack", () -> new Object[]{e.getTargetEntity(), e})) {
          e.setCancelled(true);
       }
 
-      if (!RavenRuntime.fire("onAttackEntity", () -> LuaValue.varargsOf(RavenRuntime.wrap(e.getTargetEntity()), RavenRuntime.wrap(mc.player)))) {
+      if (!RavenRuntime.fire("onAttackEntity", () -> new Object[]{RavenRuntime.wrap(e.getTargetEntity()), RavenRuntime.wrap(mc.player)})) {
          e.setCancelled(true);
       }
    }
@@ -209,7 +239,7 @@ final class ScriptEvents {
 
    @EventTarget
    public void onNameTag(RenderNameTagEvent e) {
-      if (!this.fire("nameTag", () -> LuaValue.varargsOf(Lua.of(e.getEntity()), Lua.of(e)))) {
+      if (!this.fire("nameTag", () -> new Object[]{e.getEntity(), e})) {
          e.setCancelled(true);
       }
    }
@@ -217,7 +247,7 @@ final class ScriptEvents {
    @EventTarget
    public void onWorld(WorldEvent e) {
       java.util.Arrays.fill(this.mouse, false);
-      this.fire("worldChange", () -> LuaValue.varargsOf(Lua.of(e.newWorld()), Lua.of(e.oldWorld())));
+      this.fire("worldChange", () -> new Object[]{e.newWorld(), e.oldWorld()});
       if (e.newWorld() == null && e.oldWorld() != null) {
          RavenRuntime.fire0("onDisconnect");
       }
@@ -229,21 +259,19 @@ final class ScriptEvents {
       boolean in = e.getState() == PacketEvent.State.INCOMING;
       net.minecraft.network.chat.Component chat = in ? Legacy18.chatComponent(e.getPacket()) : null;
       if (chat != null) {
-         if (!this.fire("chat", () -> LuaValue.varargsOf(
-            LuaValue.valueOf(Legacy18.plain(chat)), LuaValue.valueOf(Legacy18.formatted(chat)), Lua.of(e)
-         ))) {
+         if (!this.fire("chat", () -> new Object[]{Legacy18.plain(chat), Legacy18.formatted(chat), e})) {
             e.setCancelled(true);
          }
       }
 
-      if (!this.fire(in ? "packetReceive" : "packetSend", () -> LuaValue.varargsOf(Lua.of(e.getPacket()), Lua.of(e)))) {
+      if (!this.fire(in ? "packetReceive" : "packetSend", () -> new Object[]{e.getPacket(), e})) {
          e.setCancelled(true);
       }
 
       String ev = in ? "onPacketReceived" : "onPacketSent";
       if (!e.isCancelled() && RavenRuntime.any(ev)) {
          Object wrapped = in ? wtf.moonlight.script.raven.Raven.Access.received(e.getPacket()) : wtf.moonlight.script.raven.Raven.Access.sent(e.getPacket());
-         if (wrapped != null && !RavenRuntime.fire(ev, () -> RavenLua.toLua(wrapped))) {
+         if (wrapped != null && !RavenRuntime.fire(ev, () -> new Object[]{wrapped})) {
             e.setCancelled(true);
          }
       }
@@ -251,7 +279,7 @@ final class ScriptEvents {
 
    @EventTarget
    public void onSendMessage(SendMessageEvent e) {
-      if (!this.fire("sendMessage", () -> LuaValue.varargsOf(LuaValue.valueOf(e.getMessage()), Lua.of(e)))) {
+      if (!this.fire("sendMessage", () -> new Object[]{e.getMessage(), e})) {
          e.setCancelled(true);
       }
    }
@@ -260,13 +288,13 @@ final class ScriptEvents {
    public void onKey(KeyPressEvent e) {
       // 脚本拿到的是 1.8 LWJGL 键码（和 input.keyCode("R") 一样）
       int key = Legacy18.toLwjgl(e.getKey());
-      if (!this.fire("key", () -> LuaValue.varargsOf(LuaValue.valueOf(key), Lua.of(e)))) {
+      if (!this.fire("key", () -> new Object[]{key, e})) {
          e.setCancelled(true);
       }
 
       if (RavenRuntime.any("onKeyPress")) {
          char c = Legacy18.keyChar(e.getKey());
-         if (!RavenRuntime.fire("onKeyPress", () -> LuaValue.varargsOf(LuaValue.valueOf(String.valueOf(c)), LuaValue.valueOf(key)))) {
+         if (!RavenRuntime.fire("onKeyPress", () -> new Object[]{String.valueOf(c), key})) {
             e.setCancelled(true);
          }
       }
@@ -292,12 +320,12 @@ final class ScriptEvents {
             if (down != this.mouse[b]) {
                this.mouse[b] = down;
                int button = b;
-               this.fire("mouse", () -> LuaValue.varargsOf(LuaValue.valueOf(button), LuaValue.valueOf(down)));
+               this.fire("mouse", () -> new Object[]{button, down});
             }
          }
       }
 
-      if (mc.getDebugOverlay().showDebugScreen()) {
+      if (mc.debugEntries.isOverlayVisible()) {
          return;
       }
 
@@ -314,7 +342,7 @@ final class ScriptEvents {
       if (RavenRuntime.any("onRenderTick")) {
          ScriptDraw.beginLocal(0.0F, 0.0F, 1.0F);
          try {
-            RavenRuntime.fire("onRenderTick", () -> LuaValue.valueOf(e.partialTicks()));
+            RavenRuntime.fire("onRenderTick", () -> new Object[]{e.partialTicks()});
          } finally {
             ScriptDraw.endLocal();
          }
@@ -324,8 +352,7 @@ final class ScriptEvents {
          if (s.listens("render2D")) {
             ScriptDraw.beginLocal(0.0F, 0.0F, 1.0F);
             try {
-               s.dispatch("render2D", LuaValue.varargsOf(LuaValue.valueOf(e.partialTicks()),
-                  LuaValue.valueOf(e.scaledResolution().getScaledWidth()), LuaValue.valueOf(e.scaledResolution().getScaledHeight())));
+               s.dispatch("render2D", e.partialTicks(), e.scaledResolution().getScaledWidth(), e.scaledResolution().getScaledHeight());
             } finally {
                ScriptDraw.endLocal();
             }
@@ -339,8 +366,8 @@ final class ScriptEvents {
          return;
       }
 
-      LuaValue fn = h.drawFn();
-      if (!fn.isfunction()) {
+      Object fn = h.drawFn();
+      if (!Js.isFn(fn)) {
          return;
       }
 
@@ -348,7 +375,7 @@ final class ScriptEvents {
       h.lastBounds = b;
       ScriptDraw.beginLocal(b[0], b[1], h.scale.getValue());
       try {
-         s.invoke("hud " + h.name, fn, LuaValue.varargsOf(new LuaValue[]{h.handle, LuaValue.valueOf(h.width()), LuaValue.valueOf(h.height()), LuaValue.valueOf(e.partialTicks())}), Script.FRAME_BUDGET);
+         s.invoke("hud " + h.name, fn, h.handle, new Object[]{h.width(), h.height(), e.partialTicks()}, Script.FRAME_BUDGET);
       } finally {
          ScriptDraw.endLocal();
       }
@@ -361,7 +388,7 @@ final class ScriptEvents {
          if (s.listens("render3D")) {
             wtf.moonlight.util.render.legacy.GlStateManager.pushMatrix();
             try {
-               s.dispatch("render3D", LuaValue.valueOf(e.partialTicks()));
+               s.dispatch("render3D", e.partialTicks());
             } finally {
                wtf.moonlight.util.render.legacy.GlStateManager.popMatrix();
                wtf.moonlight.util.render.legacy.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
@@ -372,7 +399,7 @@ final class ScriptEvents {
       if (RavenRuntime.any("onRenderWorld")) {
          wtf.moonlight.util.render.legacy.GlStateManager.pushMatrix();
          try {
-            RavenRuntime.fire("onRenderWorld", () -> LuaValue.valueOf(e.partialTicks()));
+            RavenRuntime.fire("onRenderWorld", () -> new Object[]{e.partialTicks()});
          } finally {
             wtf.moonlight.util.render.legacy.GlStateManager.popMatrix();
             wtf.moonlight.util.render.legacy.GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
@@ -393,7 +420,7 @@ final class ScriptEvents {
          if (s.listens("shader2D")) {
             ScriptDraw.beginLocal(0.0F, 0.0F, 1.0F);
             try {
-               s.dispatch("shader2D", LuaValue.valueOf(blur ? "blur" : "shadow"));
+               s.dispatch("shader2D", blur ? "blur" : "shadow");
             } finally {
                ScriptDraw.endLocal();
             }

@@ -8,25 +8,35 @@ import com.google.gson.JsonParser;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import wtf.moonlight.Client;
 import wtf.moonlight.config.impl.AccountConfig;
 import wtf.moonlight.config.impl.ModuleConfig;
 import wtf.moonlight.config.impl.WidgetConfig;
 
 public class ConfigManager {
-   private final ModuleConfig setting = new ModuleConfig("default");
+   private static final String DEFAULT_CONFIG = "default";
+   private static final String CURRENT_CONFIG_FILE = "current";
+   private ModuleConfig setting;
    private final WidgetConfig elements = new WidgetConfig("elements");
    private final AccountConfig account = new AccountConfig("account");
    private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
-   private String currentConfig = "default";
+   private String currentConfig = DEFAULT_CONFIG;
 
    public ConfigManager() {
+      this.currentConfig = this.readCurrentConfig();
+      this.setting = new ModuleConfig(this.currentConfig);
       this.loadConfigs();
    }
 
    public boolean loadConfig(Config config) {
       if (config == null) {
          Client.LOGGER.warn("Attempted to load a null configuration.");
+         return false;
+      } else if (!config.getFile().isFile()) {
+         // 首次启动还没有这个配置文件，属于正常情况（不打堆栈）
+         Client.LOGGER.info("Config {} not found yet, using defaults", config.getName());
          return false;
       } else {
          try {
@@ -67,51 +77,88 @@ public class ConfigManager {
       if (config == null) {
          Client.LOGGER.warn("Attempted to save a null configuration.");
          return false;
-      } else {
+      }
+
+      try {
          JsonObject jsonObject = config.saveConfig();
          String jsonString = gson.toJson((JsonElement)jsonObject);
-
-         try {
-            boolean var5;
-            try (FileWriter writer = new FileWriter(config.getFile(), java.nio.charset.StandardCharsets.UTF_8)) {
-               writer.write(jsonString);
-               Client.LOGGER.info("Saved config: {}", config.getName());
-               var5 = true;
-            }
-
-            return var5;
-         } catch (IOException var9) {
-            Client.LOGGER.error("Failed to save config: {}", config.getName(), var9);
-            return false;
+         try (FileWriter writer = new FileWriter(config.getFile(), StandardCharsets.UTF_8)) {
+            writer.write(jsonString);
          }
+
+         Client.LOGGER.info("Saved config: {}", config.getName());
+         return true;
+      } catch (Exception e) {
+         Client.LOGGER.error("Failed to save config: {}", config.getName(), e);
+         return false;
       }
    }
 
-   public void saveConfigs() {
+   public boolean saveModuleConfig(String name) {
+      if (!this.saveConfig(new ModuleConfig(name))) {
+         return false;
+      }
+
+      this.setCurrentConfig(name);
+      return true;
+   }
+
+   public boolean saveConfigs() {
+      boolean success = true;
       if (!this.saveConfig(this.setting)) {
-         Client.LOGGER.warn("Failed to save setting config.");
+         Client.LOGGER.warn("Failed to save module config: {}", this.currentConfig);
+         success = false;
       }
 
       if (!this.saveConfig(this.elements)) {
          Client.LOGGER.warn("Failed to save elements config.");
+         success = false;
       }
 
       if (!this.saveConfig(this.account)) {
-         Client.LOGGER.warn("Failed to save elements config.");
+         Client.LOGGER.warn("Failed to save account config.");
+         success = false;
       }
+
+      return this.saveCurrentConfig() && success;
    }
 
    public void loadConfigs() {
-      if (!this.loadConfig(this.setting)) {
+      if (!this.loadConfig(this.setting) && this.setting.getFile().isFile()) {
          Client.LOGGER.warn("Failed to load setting config.");
       }
 
-      if (!this.loadConfig(this.elements)) {
+      if (!this.loadConfig(this.elements) && this.elements.getFile().isFile()) {
          Client.LOGGER.warn("Failed to load elements config.");
       }
 
-      if (!this.loadConfig(this.account)) {
-         Client.LOGGER.warn("Failed to load elements config.");
+      if (!this.loadConfig(this.account) && this.account.getFile().isFile()) {
+         Client.LOGGER.warn("Failed to load account config.");
+      }
+   }
+
+   private String readCurrentConfig() {
+      java.io.File file = new java.io.File(Client.INSTANCE.getConfigDir(), CURRENT_CONFIG_FILE);
+      if (!file.isFile()) {
+         return DEFAULT_CONFIG;
+      }
+
+      try {
+         String name = Files.readString(file.toPath(), StandardCharsets.UTF_8).trim();
+         return name.isEmpty() ? DEFAULT_CONFIG : name;
+      } catch (IOException e) {
+         Client.LOGGER.warn("Failed to read the current config selection; using {}.", DEFAULT_CONFIG, e);
+         return DEFAULT_CONFIG;
+      }
+   }
+
+   private boolean saveCurrentConfig() {
+      try {
+         Files.writeString(new java.io.File(Client.INSTANCE.getConfigDir(), CURRENT_CONFIG_FILE).toPath(), this.currentConfig, StandardCharsets.UTF_8);
+         return true;
+      } catch (IOException e) {
+         Client.LOGGER.error("Failed to save the current config selection: {}", this.currentConfig, e);
+         return false;
       }
    }
 
@@ -132,6 +179,8 @@ public class ConfigManager {
    }
 
    public void setCurrentConfig(String currentConfig) {
-      this.currentConfig = currentConfig;
+      this.currentConfig = currentConfig == null || currentConfig.isBlank() ? DEFAULT_CONFIG : currentConfig;
+      this.setting = new ModuleConfig(this.currentConfig);
+      this.saveCurrentConfig();
    }
 }

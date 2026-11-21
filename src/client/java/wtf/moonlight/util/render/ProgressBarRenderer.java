@@ -48,6 +48,20 @@ public class ProgressBarRenderer {
       REGISTRY.sort(Comparator.comparingInt(r -> -r.priority));
    }
 
+   /** 不进注册表的行：HUD 编辑器里没有模块开启时用来预览样式。 */
+   public ProgressBarRenderer(String title, float progress) {
+      this.priority = 0;
+      this.title = title;
+      this.progress = progress;
+      this.fill = progress;
+      this.appear = 1.0F;
+   }
+
+   /** 当前是在展开（true）还是收起（false）。 */
+   public boolean isShowing() {
+      return this.target;
+   }
+
    public void submit(String title, float progress, String valueText, boolean show) {
       long now = System.currentTimeMillis();
       // 只有彻底收起后再回来才重发序号，保证“谁先开启谁在上面”，短暂停顿/快速重开不会改变顺序

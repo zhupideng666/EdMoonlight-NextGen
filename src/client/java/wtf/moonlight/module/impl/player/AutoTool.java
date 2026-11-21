@@ -25,7 +25,9 @@ public class AutoTool extends Module {
    @Override
    public void onDisable() {
       if (this.wasDigging) {
-         mc.player.getInventory().setSelectedSlot(this.oldSlot);
+         if (mc.player != null) {
+            mc.player.getInventory().setSelectedSlot(this.oldSlot);
+         }
          this.wasDigging = false;
       }
 
@@ -34,6 +36,12 @@ public class AutoTool extends Module {
 
    @EventTarget
    public void onTick(TickEvent event) {
+      if (mc.player == null || mc.level == null) {
+         this.wasDigging = false;
+         SpoofSlotComponent.stopSpoofing(this);
+         return;
+      }
+
       if (mc.options.keyAttack.isDown()
          && (this.ignoreUsingItem.get() && !mc.player.isUsingItem() || !this.ignoreUsingItem.get())
          && mc.hitResult != null

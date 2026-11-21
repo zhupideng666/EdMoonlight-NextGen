@@ -1,0 +1,22 @@
+[Unit]
+Description=EdMoonlight IRC relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=edmoonlight
+Group=edmoonlight
+Environment=IRC_HOST=127.0.0.1
+Environment=IRC_PORT=8790
+ExecStart=/usr/bin/python3 -u /opt/edmoonlight-irc/irc_server.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

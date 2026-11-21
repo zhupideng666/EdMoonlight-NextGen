@@ -6,9 +6,9 @@ import com.google.gson.JsonParser;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
+import org.mozilla.javascript.Scriptable;
 import wtf.moonlight.Client;
 
 /** storage：每个脚本一个 JSON 文件（scripts/data/<脚本名>.json），改动后 30 秒内或卸载时写盘。 */
@@ -40,12 +40,12 @@ final class ScriptStorage {
       return this.data;
    }
 
-   synchronized LuaValue get(String key) {
-      return ScriptJson.toLua(this.data().get(key));
+   synchronized Object get(String key) {
+      return Js.of(ScriptJson.toJava(this.data().get(key)));
    }
 
-   synchronized void set(String key, LuaValue v) {
-      if (v.isnil()) {
+   synchronized void set(String key, Object v) {
+      if (Js.isNil(v)) {
          this.data().remove(key);
       } else {
          this.data().add(key, ScriptJson.toJson(v));
@@ -54,13 +54,13 @@ final class ScriptStorage {
       this.markDirty();
    }
 
-   synchronized LuaTable all() {
-      LuaTable t = new LuaTable();
+   synchronized Scriptable all() {
+      Map<String, Object> values = new LinkedHashMap<>();
       for (Map.Entry<String, JsonElement> e : this.data().entrySet()) {
-         t.set(e.getKey(), ScriptJson.toLua(e.getValue()));
+         values.put(e.getKey(), ScriptJson.toJava(e.getValue()));
       }
 
-      return t;
+      return (Scriptable)Js.of(values);
    }
 
    synchronized void clear() {

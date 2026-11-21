@@ -41,6 +41,10 @@ public abstract class ItemInHandRendererMixin {
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void ed$firstPerson(AbstractClientPlayer player, float frameInterp, float xRot, InteractionHand hand, float attack, ItemStack stack,
                                 float inverseArmHeight, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
+        if (hand == InteractionHand.OFF_HAND && Hooks.handler().hideSwordBlockShield(player, stack)) {
+            ci.cancel();
+            return;
+        }
         if (player.isScoping() || hand != InteractionHand.MAIN_HAND || player.getMainArm() != HumanoidArm.RIGHT
             || stack.isEmpty() || stack.has(DataComponents.MAP_ID)) {
             return;

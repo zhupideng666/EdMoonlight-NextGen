@@ -202,6 +202,54 @@ public final class Draw2D {
                 new int[]{c0, c1, c2, c3}, new float[]{u0, v0, u1, v1, u2, v2, u3, v3}, 0, 0, 1, 1, 0, 0, 0, MODE_PLAIN, 0, 0);
     }
 
+    /**
+     * Many free-form quads (4 corners each: xy[8 per quad], uv[8 per quad], colors[4 per quad]) as one GUI element.
+     * GuiRenderState.addGuiElement scans every element already in the layer, so one element per triangle made
+     * a frame with many legacy-GL arcs quadratic. Blur/shadow/glow passes and mask capture keep the per-quad path.
+     */
+    public static void quads(@org.jspecify.annotations.Nullable TextureSetup texture, float[] xy, float[] uv, int[] colors, int quadCount) {
+        GuiGraphicsExtractor g = RenderContext.graphics();
+        if (g == null || quadCount <= 0) return;
+        if (pass != Pass.NORMAL || maskCapture != null) {
+            for (int q = 0; q < quadCount; q++) {
+                int o = q * 8, c = q * 4;
+                if (texture != null) {
+                    texturedQuad(texture, xy[o], xy[o + 1], uv[o], uv[o + 1], colors[c], xy[o + 2], xy[o + 3], uv[o + 2], uv[o + 3], colors[c + 1],
+                            xy[o + 4], xy[o + 5], uv[o + 4], uv[o + 5], colors[c + 2], xy[o + 6], xy[o + 7], uv[o + 6], uv[o + 7], colors[c + 3]);
+                } else {
+                    quad(xy[o], xy[o + 1], xy[o + 2], xy[o + 3], xy[o + 4], xy[o + 5], xy[o + 6], xy[o + 7],
+                            colors[c], colors[c + 1], colors[c + 2], colors[c + 3]);
+                }
+            }
+            return;
+        }
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        int vertices = quadCount * 4;
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        Vector2f p = new Vector2f();
+        ColorMapper mapper = COLOR_MAPPERS.peek();
+        int[] cols = java.util.Arrays.copyOf(colors, vertices);
+        for (int v = 0; v < vertices; v++) {
+            pose.transformPosition(xy[v * 2], xy[v * 2 + 1], p);
+            minX = Math.min(minX, p.x);
+            minY = Math.min(minY, p.y);
+            maxX = Math.max(maxX, p.x);
+            maxY = Math.max(maxY, p.y);
+            if (mapper != null) cols[v] = mapper.map(cols[v], p.x, p.y);
+        }
+        int x0 = (int) Math.floor(minX), y0 = (int) Math.floor(minY);
+        ScreenRectangle rect = new ScreenRectangle(x0, y0, Math.max(1, (int) Math.ceil(maxX) - x0), Math.max(1, (int) Math.ceil(maxY) - y0));
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = scissor != null ? scissor.intersection(rect) : rect;
+        if (bounds == null) return;
+        float[] clip = CLIPS.peek();
+        g.guiRenderState.addGuiElement(new QuadBatchElement(texture != null ? MoonPipelines.SHAPE_TEX : MoonPipelines.SHAPE,
+                texture != null ? texture : TextureSetup.noTexture(), pose,
+                java.util.Arrays.copyOf(xy, vertices * 2), java.util.Arrays.copyOf(uv, vertices * 2), cols, quadCount,
+                clip != null ? clip[0] : 0, clip != null ? clip[1] : 0, clip != null ? clip[2] : 0, clip != null ? clip[3] : 0,
+                clip != null ? clip[4] : 0, scissor, bounds));
+    }
+
     public static void triangle(float x0, float y0, float x1, float y1, float x2, float y2, int color) {
         quad(x0, y0, x1, y1, x2, y2, x2, y2, color, color, color, color);
     }
@@ -473,6 +521,14 @@ public final class Draw2D {
             for (int i = 0; i < 4; i++) {
                 pose.transformPosition(xs[i], ys[i], p);
                 colors[i] = mapper.map(colors[i], p.x, p.y);
+            }
+        }
+        if (pass == Pass.BLUR && MaskCapture.collecting()) {
+            // glass mask: faint panels still count as glass (old composite multiplied the mask alpha by 4); boosting per
+            // shape keeps the anti-aliased edge, so the composite can use the coverage as is
+            for (int i = 0; i < 4; i++) {
+                int al = colors[i] >>> 24;
+                colors[i] = Math.min(255, al * 4) << 24 | colors[i] & 0xFFFFFF;
             }
         }
         float[] clip = CLIPS.peek();

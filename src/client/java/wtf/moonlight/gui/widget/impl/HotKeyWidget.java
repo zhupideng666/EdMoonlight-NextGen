@@ -37,6 +37,26 @@ public class HotKeyWidget extends Widget {
    }
 
    @Override
+   protected void updateSize() {
+      FontRenderer font = this.arrayListMod.getFont();
+      this.width = 90.0F;
+      this.height = this.arrayListMod.hotkeysDisplay.get() ? 24.0F : 2.0F;
+      for (Module module : INSTANCE.getModuleManager().getModules()) {
+         module.getAnimation().setDirection(module.isEnabled() ? Direction.FORWARDS : Direction.BACKWARDS);
+         if (module.isHidden() || this.arrayListMod.importantModules.get()
+            && (module.getCategory() == Categor.Visual || module.getCategory() == Categor.Display)) {
+            continue;
+         }
+         float output = (float)module.getAnimation().getOutput();
+         if (output <= 0.0F) continue;
+         String text = module.getName() + module.getTag();
+         float textWidth = this.arrayListMod.fontMode.is("Minecraft") ? mc.font.width(text) : font.getStringWidth(text);
+         this.width = Math.max(this.width, textWidth + 112.0F);
+         this.height += output * 13.0F * this.arrayListMod.count.getValue();
+      }
+   }
+
+   @Override
    public void render() {
       this.hotKeyRender(false);
    }
@@ -101,8 +121,10 @@ public class HotKeyWidget extends Widget {
             );
          }
 
-         Fonts.interSemiBold.get(16.0F).drawStringWithShadow("HotKeys", (double)(renderx - 1 + xOffset), rendery - 18.5, -1);
-         Fonts.Icon.get(22.0F).drawStringWithShadow("W", (double)(renderx - 14 + xOffset), rendery - 18.5, NeverLose.iconRGB);
+         if (!shadow) {
+            Fonts.interSemiBold.get(16.0F).drawStringWithShadow("HotKeys", (double)(renderx - 1 + xOffset), rendery - 18.5, -1);
+            Fonts.Icon.get(22.0F).drawStringWithShadow("W", (double)(renderx - 14 + xOffset), rendery - 18.5, NeverLose.iconRGB);
+         }
       } else {
          renderx = (int)this.renderX + 60;
          rendery = (int)this.renderY + 6;
@@ -219,13 +241,6 @@ public class HotKeyWidget extends Widget {
 
                RenderUtil.scaleEnd();
                count += (int)(moduleAnimation.getOutput() * (hight * this.arrayListMod.count.getValue()));
-               if (this.arrayListMod.hotkeysDisplay.get()) {
-                  this.width = 90.0F;
-                  this.height = 15.0F;
-               } else {
-                  this.width = font.getStringWidth(displayText) + 112;
-                  this.height = count;
-               }
             }
          }
       }

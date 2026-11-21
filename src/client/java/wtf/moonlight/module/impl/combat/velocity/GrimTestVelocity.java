@@ -243,6 +243,14 @@ public final class GrimTestVelocity extends Mode<Velocity> {
       if (this.delaying && this.pendingVelocity != null) {
          HitResult movingobjectposition = mc.hitResult;
          if (movingobjectposition != null && movingobjectposition.getEntity() instanceof Player entityplayer) {
+            KillAura aura = this.getModule(KillAura.class);
+            if (aura.isEnabled() && !aura.canAttackTarget(entityplayer)) {
+               Vec3 fullVelocity = this.pendingVelocity;
+               this.endDelay(true);
+               mc.player.setDeltaMovement(fullVelocity);
+               this.velocityApplied = true;
+               return;
+            }
             // 先释放暂存的 transaction 再攻击：否则 C02 会夹在 C03 与 pong 之间，触发 PostCheck（PostCheck.java:85-90）
             Vec3 velocity = this.pendingVelocity;
             this.endDelay(true);
@@ -255,7 +263,9 @@ public final class GrimTestVelocity extends Mode<Velocity> {
                   mc.player.setSprinting(false);
                }
 
-               PlayerUtil.attack(entityplayer, true);
+               try (var ignored = wtf.moonlight.util.player.AuraAttackGuard.begin(entityplayer, aura)) {
+                  PlayerUtil.attack(entityplayer, true);
+               }
                if (slows-- > 0) {
                   d0 *= 0.6;
                }
@@ -285,6 +295,11 @@ public final class GrimTestVelocity extends Mode<Velocity> {
       }
 
       if (this.u("Reduce") && this.target != null && this.pendingAttacks > 0) {
+         KillAura aura = this.getModule(KillAura.class);
+         if (aura.isEnabled() && (!(this.target instanceof net.minecraft.world.entity.LivingEntity living) || !aura.canAttackTarget(living))) {
+            this.pendingAttacks = 0;
+            return;
+         }
          if (this.wasNotSprinting) {
             mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
          }
@@ -292,7 +307,15 @@ public final class GrimTestVelocity extends Mode<Velocity> {
          int slows = this.allowedSlows();
 
          while (this.pendingAttacks >= 1) {
-            PlayerUtil.attack(this.target, true);
+            mc.gameMode.ensureHasSentCarriedItem();
+            var attack = PacketUtils.attackPacket(this.target);
+            if (!wtf.moonlight.util.player.AuraAttackGuard.allowReplay(attack)) {
+               this.pendingAttacks = 0;
+               break;
+            }
+            // 1.8：只发 C02 + swingItem，减速在下面按 Grim 允许的次数手动做（本地攻击会再 ×0.6 一次）
+            wtf.moonlight.util.packet.PacketUtils.sendPacket(attack);
+            mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             // Grim 2.3.65 只允许 PacketPlayerAttack.java:53-73 计算出的减速次数；多出的 ×0.6 = Simulation / AntiKB
             if (slows-- > 0) {
                mc.player.setDeltaMovement(mc.player.getDeltaMovement().x * 0.6, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z * 0.6);

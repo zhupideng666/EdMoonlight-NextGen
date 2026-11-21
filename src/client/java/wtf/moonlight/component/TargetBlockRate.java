@@ -1,21 +1,17 @@
 package wtf.moonlight.component;
 
 import com.cubk.EventTarget;
-import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.events.misc.WorldEvent;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.UpdateEvent;
@@ -31,7 +27,7 @@ import wtf.moonlight.util.player.InventoryUtil;
  * S1C 实体元数据并记录到达时间，不用 EntityOtherPlayerMP.isBlocking()
  * ——那个要等下一个客户端 tick 才同步，又晚一 tick。</p>
  *
- * <p>服务端受击包（S19）是当场写出的，元数据（S1C）要到 tick 末尾才统一发，同一 tick 里刚举剑的格挡会比受击包
+ * <p>服务端受击包（DamageEvent，含 Via 翻译的旧版 S19）是当场写出的，元数据（S1C）要到 tick 末尾才统一发，同一 tick 里刚举剑的格挡会比受击包
  * 晚到一点，所以受击后再等 {@link #FLUSH_MS} 才判定：受击时或其后这一小段内处于格挡都算格挡。</p>
  *
  * <p>只统计我打的：受击前 {@link #ATTACK_WINDOW_MS} 内必须有我发给该实体的 C02 ATTACK（每次受击消耗掉窗口内的攻击，
@@ -76,19 +72,15 @@ public final class TargetBlockRate implements InstanceAccess {
 
       // 网络线程：只记 id 和到达时间，判定在主线程
       long now = System.currentTimeMillis();
-      if (event.getPacket() instanceof ClientboundEntityEventPacket status && status.getEventId() == 2) {
+      // DamageEvent is authoritative, including translated 1.8 damage. HurtAnimation is not another hit.
+      if (event.getPacket() instanceof ClientboundDamageEventPacket hurt) {
          Entity self = mc.player;
-         Entity entity = status.getEntity(mc.level);
-         if (entity == null) {
-            return;
-         }
-
-         if (self == null || entity != self) {
-            pendingHurts.add(new long[]{entity.getId(), now});
+         if (self == null || hurt.entityId() != self.getId()) {
+            pendingHurts.add(new long[]{hurt.entityId(), now});
          }
       } else if (event.getPacket() instanceof ClientboundSetEntityDataPacket meta && meta.packedItems() != null) {
          for (net.minecraft.network.syncher.SynchedEntityData.DataValue<?> obj : meta.packedItems()) {
-            if (obj.id() == 1 && obj.value() instanceof Byte flags) {
+            if (obj.id() == net.minecraft.world.entity.LivingEntity.DATA_LIVING_ENTITY_FLAGS.id() && obj.value() instanceof Byte flags) {
                long on = (flags & USING_ITEM) != 0 ? 1L : 0L;
                ArrayDeque<long[]> line = useFlag.computeIfAbsent(meta.id(), id -> new ArrayDeque<>());
                synchronized (line) {

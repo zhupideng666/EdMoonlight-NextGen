@@ -279,7 +279,8 @@ public final class DirectNeteaseApi implements NeteaseApi {
    @Override
    public CompletableFuture<Lyric> lyric(long id) {
       Function<JsonObject, Lyric> extract = json -> new Lyric(
-         NeteaseJson.str(NeteaseJson.obj(json, "lrc"), "lyric"), NeteaseJson.str(NeteaseJson.obj(json, "yrc"), "lyric")
+         NeteaseJson.str(NeteaseJson.obj(json, "lrc"), "lyric"), NeteaseJson.str(NeteaseJson.obj(json, "yrc"), "lyric"),
+         NeteaseJson.str(NeteaseJson.obj(json, "tlyric"), "lyric")
       );
       return this.chain(new ArrayList<>(), List.of(
          this.plain("song/lyric GET", "/api/song/lyric/v1?id=" + id + "&lv=-1&yv=-1&tv=-1", extract),

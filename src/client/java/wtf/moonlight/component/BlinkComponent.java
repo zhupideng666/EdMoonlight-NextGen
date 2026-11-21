@@ -82,6 +82,14 @@ public final class BlinkComponent implements InstanceAccess {
    @EventTarget
    @EventPriority(-1)
    public void onWorld(WorldEvent event) {
+      // 移动/交互包换世界后作废可以丢；KeepAlive/Pong 必须发出去，丢了的回应服务端（CubeCraft 在代理层按整条连接核对）永远等不到
+      for (Packet<?> packet : packets) {
+         if (packet instanceof net.minecraft.network.protocol.common.ServerboundPongPacket
+            || packet instanceof net.minecraft.network.protocol.common.ServerboundKeepAlivePacket) {
+            PacketUtils.sendPacketNoEvent(packet);
+         }
+      }
+
       packets.clear();
       blinking = false;
    }

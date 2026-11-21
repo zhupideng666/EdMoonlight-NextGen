@@ -18,7 +18,6 @@ import wtf.moonlight.music.core.auth.LoginManager;
 import wtf.moonlight.music.core.config.MusicConfig;
 import wtf.moonlight.music.core.player.PlaybackState;
 import wtf.moonlight.music.core.player.PlayerController;
-import wtf.moonlight.util.DebugUtil;
 
 /** `.music ...`：M1 的操作入口（M2 有完整面板后保留做快捷操作和调试）。 */
 public final class MusicCommand extends Command {
@@ -64,12 +63,12 @@ public final class MusicCommand extends Command {
    public void execute(String[] args) {
       MusicCore core = MusicCore.get();
       if (core == null) {
-         say("音乐模块未初始化，查看日志里的 MoonlightMusic 报错");
+         this.error("音乐模块未初始化，请查看日志中的 MoonlightMusic 错误。");
          return;
       }
 
       if (args.length < 2) {
-         say("用法：." + this.getUsage());
+         this.usage();
          return;
       }
 
@@ -79,7 +78,7 @@ public final class MusicCommand extends Command {
       switch (sub) {
          case "login" -> {
             if (core.login().isLoggedIn()) {
-               say("已登录：" + core.login().account().nickname());
+               this.info("当前已登录：§f" + core.login().account().nickname());
             } else {
                // 聊天框发送后会自己关掉界面：等下一 tick 再打开扫码页
                Minecraft mc = Minecraft.getInstance();
@@ -92,7 +91,7 @@ public final class MusicCommand extends Command {
          }
          case "logout" -> {
             core.login().logout();
-            say("已退出登录");
+            this.success("已退出音乐账户。");
          }
          case "status" -> this.status(core);
          case "search" -> this.search(core, args);
@@ -104,14 +103,15 @@ public final class MusicCommand extends Command {
          case "vol" -> {
             Integer v = args.length >= 3 ? parseInt(args[2]) : null;
             if (v == null || v < 0 || v > 100) {
-               say("用法：.music vol <0-100>，当前 " + Math.round(player.volume() * 100.0F));
+               this.error("音量需为 0–100 的整数，当前为 " + Math.round(player.volume() * 100.0F) + "%。");
+               this.usage("music vol <0-100>");
                return;
             }
 
             player.setVolume(v / 100.0F);
             config.volume = player.volume();
             config.save();
-            say("音乐音量 " + v);
+            this.success("音乐音量已设为 " + v + "%。");
          }
          case "mode" -> {
             PlayerController.Mode mode = args.length >= 3 ? switch (args[2].toLowerCase(Locale.ROOT)) {
@@ -121,14 +121,15 @@ public final class MusicCommand extends Command {
                default -> null;
             } : null;
             if (mode == null) {
-               say("用法：.music mode <seq|one|shuffle>");
+               this.error("未知播放模式：" + (args.length >= 3 ? args[2] : "未指定") + "。");
+               this.usage("music mode <seq|one|shuffle>");
                return;
             }
 
             player.setMode(mode);
             config.mode = mode;
             config.save();
-            say("播放模式：" + modeName(mode));
+            this.success("播放模式已设为" + modeName(mode) + "。");
          }
          case "quality" -> {
             Quality q = null;
@@ -140,25 +141,26 @@ public final class MusicCommand extends Command {
             }
 
             if (q == null) {
-               say("用法：.music quality <standard|higher|exhigh|lossless>");
+               this.error("未知音质：" + (args.length >= 3 ? args[2] : "未指定") + "。");
+               this.usage("music quality <standard|higher|exhigh|lossless>");
                return;
             }
 
             player.setQuality(q);
             config.defaultQuality = q;
             config.save();
-            say("默认音质：" + qualityName(q) + "（下一首起生效，账号没有权限时自动降级）");
+            this.success("默认音质已设为" + qualityName(q) + "。将于下一首生效；账户无权限时会自动降级。");
          }
          case "bind" -> this.bind(config, args);
          case "hotkeys" -> {
-            if (args.length < 3) {
-               say("用法：.music hotkeys <on|off>");
+            if (args.length < 3 || (!args[2].equalsIgnoreCase("on") && !args[2].equalsIgnoreCase("off"))) {
+               this.usage("music hotkeys <on|off>");
                return;
             }
 
             config.hotkeysEnabled = args[2].equalsIgnoreCase("on");
             config.save();
-            say("音乐快捷键已" + (config.hotkeysEnabled ? "开启" : "关闭"));
+            this.success("音乐快捷键已" + (config.hotkeysEnabled ? "开启" : "关闭") + "。");
          }
          case "island" -> {
             MusicConfig.IslandMode mode = args.length >= 3 ? switch (args[2].toLowerCase(Locale.ROOT)) {
@@ -168,29 +170,32 @@ public final class MusicCommand extends Command {
                default -> null;
             } : null;
             if (mode == null) {
-               say("用法：.music island <off|mini|card>");
+               this.usage("music island <off|mini|card>");
                return;
             }
 
             config.islandMode = mode;
             config.save();
-            say("Island 音乐显示：" + mode.name().toLowerCase(Locale.ROOT));
+            this.success("灵动岛音乐显示已设为" + islandModeName(mode) + "。");
          }
-         default -> say("用法：." + this.getUsage());
+         default -> {
+            this.error("未知音乐操作：" + sub + "。");
+            this.usage();
+         }
       }
    }
 
    private void search(MusicCore core, String[] args) {
       if (args.length < 3) {
-         say("用法：.music search <关键词>");
+         this.usage("music search <关键词>");
          return;
       }
 
       String keyword = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
-      say("搜索中：" + keyword);
+      this.info("正在搜索：§f" + keyword);
       core.api().search(keyword, 0, 10).whenComplete((result, error) -> onMain(() -> {
          if (error != null) {
-            say("§c搜索失败§r：" + core.api().lastSearchError());
+            this.error("搜索失败：" + core.api().lastSearchError());
             return;
          }
 
@@ -200,29 +205,30 @@ public final class MusicCommand extends Command {
 
    private void printResults(SearchResult result) {
       if (result.songs().isEmpty()) {
-         say("没有找到结果");
+         this.info("未找到匹配的歌曲。");
          return;
       }
 
       this.lastResults = result.songs();
+      this.info("搜索结果（" + result.songs().size() + " 首）：");
       for (int i = 0; i < result.songs().size(); i++) {
          Song s = result.songs().get(i);
-         say("§7" + (i + 1) + ". §f" + s.name() + " §7- " + s.artistText() + feeTag(s.fee()));
+         this.info("§f" + (i + 1) + ". " + s.name() + " §7— " + s.artistText() + feeTag(s.fee()));
       }
 
-      say("§7用 .music play <序号> 播放，会把这页结果作为播放队列");
+      this.info("输入 §f.music play <序号> §7播放，并将本页结果设为播放队列。");
    }
 
    private void play(PlayerController player, String[] args) {
       List<Song> results = this.lastResults;
       Integer n = args.length >= 3 ? parseInt(args[2]) : null;
       if (results.isEmpty()) {
-         say("先用 .music search <关键词> 搜索");
+         this.error("当前没有搜索结果，请先输入 §f.music search <关键词>§c。");
          return;
       }
 
       if (n == null || n < 1 || n > results.size()) {
-         say("序号范围 1-" + results.size());
+         this.error("歌曲序号需为 1–" + results.size() + " 的整数。");
          return;
       }
 
@@ -231,45 +237,51 @@ public final class MusicCommand extends Command {
 
    private void bind(MusicConfig config, String[] args) {
       if (args.length < 4 || !ACTIONS.contains(args[2])) {
-         say("用法：.music bind <" + String.join("|", ACTIONS) + "> <键名|none>");
+         this.usage("music bind <" + String.join("|", ACTIONS) + "> <按键|none>");
          return;
       }
 
       int code = args[3].equalsIgnoreCase("none") ? 0 : Keyboard.getKeyIndex(args[3].toUpperCase(Locale.ROOT));
       if (code == 0 && !args[3].equalsIgnoreCase("none")) {
-         say("不认识的键名：" + args[3]);
+         this.error("未知按键：" + args[3] + "。");
          return;
       }
 
       config.hotkeys.put(args[2], code);
       config.save();
-      say(args[2] + " → " + (code == 0 ? "未绑定" : Keyboard.getKeyName(code)));
+      if (code == 0) {
+         this.success("已解除音乐快捷键 " + args[2] + " 的绑定。");
+      } else {
+         this.success("已将音乐快捷键 " + args[2] + " 绑定为 " + Keyboard.getKeyName(code) + "。");
+      }
    }
 
    private void status(MusicCore core) {
       LoginManager login = core.login();
       String account = switch (login.state()) {
-         case LOGGED_IN -> "已登录：" + login.account().nickname() + (login.account().vipType() > 0 ? "（会员）" : "");
-         case EXPIRED -> "登录已过期，.music login 重新扫码";
-         case QR_WAITING, QR_SCANNED -> "扫码中";
-         default -> "未登录（只能播免费歌）";
+         case LOGGED_IN -> "账户：§f" + login.account().nickname() + (login.account().vipType() > 0 ? " §6（会员）" : "");
+         case EXPIRED -> "§c登录已过期，请输入 §f.music login §c重新扫码。";
+         case QR_WAITING, QR_SCANNED -> "账户：§f等待扫码";
+         default -> "账户：§f未登录（仅可播放免费歌曲）";
       };
-      say(account);
+      this.info(account);
       PlaybackState s = core.player().snapshot();
       if (s.hasTrack()) {
          String source = s.source() == StreamUrl.Source.OUTER ? " · 外链" : "";
          String quality = s.quality() == null ? "" : " · " + qualityName(s.quality());
-         say(statusName(s.status()) + "：" + s.song().name() + " - " + s.song().artistText() + " " + time(s.positionMs()) + "/" + time(s.durationMs()) + quality + source);
+         this.info(statusName(s.status()) + "：§f" + s.song().name() + " §7— " + s.song().artistText()
+            + " §8| §7" + time(s.positionMs()) + "/" + time(s.durationMs()) + quality + source);
       } else {
-         say("没有在播放");
+         this.info("当前没有播放歌曲。");
       }
 
       if (s.error() != null) {
-         say("§c" + s.error());
+         this.error(s.error());
       }
 
       MusicConfig c = core.config();
-      say("§7音量 " + Math.round(s.volume() * 100.0F) + " · " + modeName(s.mode()) + " · 快捷键" + (c.hotkeysEnabled ? "开" : "关"));
+      this.info("音量 §f" + Math.round(s.volume() * 100.0F) + "% §8| §7" + modeName(s.mode())
+         + " §8| §7快捷键" + (c.hotkeysEnabled ? "§a开" : "§c关"));
    }
 
    private static String feeTag(int fee) {
@@ -288,6 +300,14 @@ public final class MusicCommand extends Command {
       };
    }
 
+   private static String islandModeName(MusicConfig.IslandMode mode) {
+      return switch (mode) {
+         case OFF -> "关闭";
+         case MINI -> "迷你";
+         case AUTO_CARD -> "自动卡片";
+      };
+   }
+
    private static String qualityName(Quality q) {
       return switch (q) {
          case STANDARD -> "标准";
@@ -302,7 +322,7 @@ public final class MusicCommand extends Command {
          case LOADING -> "加载中";
          case PLAYING -> "正在播放";
          case PAUSED -> "已暂停";
-         case ERROR -> "出错";
+         case ERROR -> "播放出错";
          case IDLE -> "空闲";
       };
    }
@@ -322,9 +342,5 @@ public final class MusicCommand extends Command {
 
    private static void onMain(Runnable task) {
       Minecraft.getInstance().execute(task);
-   }
-
-   private static void say(String message) {
-      DebugUtil.sendMessage(message);
    }
 }

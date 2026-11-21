@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import com.cubk.EventTarget;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import wtf.moonlight.util.render.legacy.GlStateManager;
 import wtf.moonlight.util.render.legacy.Tessellator;
 import wtf.moonlight.util.render.legacy.Tessellator.WorldRenderer;
@@ -66,46 +67,84 @@ public class Particles extends Module {
    private final SliderValue size = new SliderValue("Size", 7.0F, 1.0F, 200.0F, this);
    private final SliderValue count = new SliderValue("Count", 100.0F, 20.0F, 1000.0F, this);
    private final ArrayList<Particles.FirePart> FIRE_PARTS_LIST = new ArrayList<>();
+   private final Random random = new Random();
    private final Tessellator tessellator = Tessellator.getInstance();
    private final WorldRenderer buffer = this.tessellator.getWorldRenderer();
+   private boolean updating;
+
+   private Interface ui;
 
    private int getPartColor(Particles.FirePart part) {
-      return this.getModule(Interface.class).color(0, (int)(part.animation.getOutput() * 255.0));
+      if (this.ui == null) this.ui = this.getModule(Interface.class);
+      return this.ui.color(0, (int)(part.animation.getOutput() * 255.0));
    }
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      if (mc.player == null || mc.level == null) {
-         this.FIRE_PARTS_LIST.clear();
+      // ShadowPlayer prediction can fire UpdateEvent recursively. The particle
+      // collection is render-thread state and must not be touched from Netty.
+      if (!mc.isSameThread() || this.updating) {
          return;
       }
 
-      if (mc.player.tickCount == 1) {
-         this.FIRE_PARTS_LIST.forEach(Particles.FirePart::setToRemove);
-      }
-
-      this.FIRE_PARTS_LIST.forEach(Particles.FirePart::updatePart);
-      this.FIRE_PARTS_LIST.removeIf(Particles.FirePart::isToRemove);
-
-      while (this.FIRE_PARTS_LIST.size() < this.count.getValue()) {
-         Vec3 spawnPos = mc.player
-            .position()
-            .add(MathUtil.randomizeDouble(-72.0, 72.0), MathUtil.randomizeDouble(-20.0, 80.0), MathUtil.randomizeDouble(-85.0, 85.0));
-         Particles.FirePart newPart;
-         if (this.physics.is("Drop")) {
-            newPart = new Particles.FirePart(spawnPos);
-            newPart.motionX = 0.0F;
-            newPart.motionZ = 0.0F;
-            newPart.motionY = (float)MathUtil.randomizeDouble(-0.08F, -0.03F);
-         } else {
-            newPart = new Particles.FirePart(spawnPos);
-            newPart.motionX = (float)MathUtil.randomizeDouble(-0.4F, 0.4F);
-            newPart.motionZ = (float)MathUtil.randomizeDouble(-0.4F, 0.4F);
-            newPart.motionY = (float)MathUtil.randomizeDouble(-0.1F, 0.1F);
+      this.updating = true;
+      try {
+         if (mc.player == null || mc.level == null) {
+            this.FIRE_PARTS_LIST.clear();
+            return;
          }
 
-         this.FIRE_PARTS_LIST.add(newPart);
+         if (mc.player.tickCount == 1) {
+            this.FIRE_PARTS_LIST.forEach(Particles.FirePart::setToRemove);
+         }
+
+         this.FIRE_PARTS_LIST.forEach(Particles.FirePart::updatePart);
+         this.FIRE_PARTS_LIST.removeIf(Particles.FirePart::isToRemove);
+
+         while (this.FIRE_PARTS_LIST.size() < this.count.getValue()) {
+            Vec3 spawnPos = mc.player
+               .position()
+               .add(MathUtil.randomizeDouble(-72.0, 72.0), MathUtil.randomizeDouble(-20.0, 80.0), MathUtil.randomizeDouble(-85.0, 85.0));
+            Particles.FirePart newPart;
+            if (this.physics.is("Drop")) {
+               newPart = new Particles.FirePart(spawnPos);
+               newPart.motionX = 0.0F;
+               newPart.motionZ = 0.0F;
+               newPart.motionY = (float)MathUtil.randomizeDouble(-0.08F, -0.03F);
+            } else {
+               newPart = new Particles.FirePart(spawnPos);
+               newPart.motionX = (float)MathUtil.randomizeDouble(-0.4F, 0.4F);
+               newPart.motionZ = (float)MathUtil.randomizeDouble(-0.4F, 0.4F);
+               newPart.motionY = (float)MathUtil.randomizeDouble(-0.1F, 0.1F);
+            }
+
+            this.FIRE_PARTS_LIST.add(newPart);
+         }
+      } finally {
+         this.updating = false;
       }
+   }
+
+   /** Particle with its trail and sparks inside the view frustum (parts spawn all around the player). */
+   private final List<Particles.FirePart> visible = new ArrayList<>();
+
+   private boolean inView(Particles.FirePart part) {
+      Vec3 p = part.getPosVec();
+      double x0 = p.x, y0 = p.y, z0 = p.z, x1 = p.x, y1 = p.y, z1 = p.z;
+      // oldest and middle trail point: the trail is a short, nearly straight path (scanning all points cost more than the test)
+      int n = part.TRAIL_PARTS.size();
+      for (int i = 0; i < 2 && n > 0; i++) {
+         Particles.TrailPart t = part.TRAIL_PARTS.get(i == 0 ? 0 : n / 2);
+         x0 = Math.min(x0, t.x);
+         y0 = Math.min(y0, t.y);
+         z0 = Math.min(z0, t.z);
+         x1 = Math.max(x1, t.x);
+         y1 = Math.max(y1, t.y);
+         z1 = Math.max(z1, t.z);
+      }
+      // sprite half size (the lighting sprite is 3x) and spark spread
+      double r = Math.max(1.5, this.size.getValue() * 0.1 * (this.lighting.get() ? 1.5 : 0.5) + 0.5);
+      return wtf.moonlight.util.render.RenderUtil.isBBInFrustum(new net.minecraft.world.phys.AABB(x0 - r, y0 - r, z0 - r, x1 + r, y1 + r, z1 + r));
    }
 
    @EventTarget
@@ -130,7 +169,26 @@ public class Particles extends Module {
                   this.bindResource(Client.id("texture/fireflies/snowflake.png"));
             }
 
-            this.FIRE_PARTS_LIST.forEach(part -> this.drawPart(part, event.partialTicks()));
+            // all trails / sparks first, then all sprites: Draw3D flushes a batch whenever blend or texture changes, and
+            // drawing part by part switched both twice per particle (one Vulkan render pass each)
+            this.visible.clear();
+            for (Particles.FirePart part : this.FIRE_PARTS_LIST) {
+               if (this.inView(part)) this.visible.add(part);
+            }
+            List<Particles.FirePart> visible = this.visible;
+            float pTicks = event.partialTicks();
+            if (this.lime.get()) {
+               GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+               for (Particles.FirePart part : visible) {
+                  int color = this.getPartColor(part);
+                  this.drawSparkPartsList(color, part, pTicks);
+                  this.drawTrailPartsList(color, part);
+               }
+               GlStateManager.tryBlendFuncSeparate(770, 1, 1, 0);
+            }
+            for (Particles.FirePart part : visible) {
+               this.drawPart(part, pTicks);
+            }
          });
       }
    }
@@ -149,14 +207,8 @@ public class Particles extends Module {
       this.tessellator.draw();
    }
 
+   /** The sprite of one particle (its sparks and trail are drawn before all sprites, see onRender3D). */
    private void drawPart(Particles.FirePart part, float pTicks) {
-      if (this.lime.get()) {
-         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-         this.drawSparkPartsList(this.getPartColor(part), part, pTicks);
-         this.drawTrailPartsList(this.getPartColor(part), part);
-         GlStateManager.tryBlendFuncSeparate(770, 1, 1, 0);
-      }
-
       Vec3 pos = part.getRenderPosVec(pTicks);
       GlStateManager.pushMatrix();
       GlStateManager.translate(pos.x, pos.y, pos.z);
@@ -165,7 +217,8 @@ public class Particles extends Module {
       GlStateManager.rotate(playerViewX(), mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT ? -1.0F : 1.0F, 0.0F, 0.0F);
       GlStateManager.scale(-0.1, -0.1, 0.1);
       float scale = this.size.getValue();
-      this.drawBindedTexture(-scale / 2.0F, -scale / 2.0F, scale / 2.0F, scale / 2.0F, this.getPartColor(part));
+      int color = this.getPartColor(part);
+      this.drawBindedTexture(-scale / 2.0F, -scale / 2.0F, scale / 2.0F, scale / 2.0F, color);
       if (this.lighting.get()) {
          float var5;
          this.drawBindedTexture(
@@ -173,7 +226,7 @@ public class Particles extends Module {
             -var5 / 2.0F,
             var5 / 2.0F,
             var5 / 2.0F,
-            ColorUtil.applyOpacity(ColorUtil.darker(this.getPartColor(part), 0.2F), (float)(part.animation.getOutput() / 7.0))
+            ColorUtil.applyOpacity(ColorUtil.darker(color, 0.2F), (float)(part.animation.getOutput() / 7.0))
          );
       }
 
@@ -352,10 +405,10 @@ public class Particles extends Module {
             this.motionX = this.motionX * (0.99F);
             this.motionZ = this.motionZ * (0.99F);
             this.motionY = this.motionY * (0.99F);
-            if (InstanceAccess.mc.level.random.nextInt(20) == 0) {
-               this.motionX = this.motionX + (InstanceAccess.mc.level.random.nextFloat() - 0.5F) * 0.02F;
-               this.motionZ = this.motionZ + (InstanceAccess.mc.level.random.nextFloat() - 0.5F) * 0.02F;
-               this.motionY = this.motionY + (InstanceAccess.mc.level.random.nextFloat() - 0.5F) * 0.01F;
+            if (Particles.this.random.nextInt(20) == 0) {
+               this.motionX = this.motionX + (Particles.this.random.nextFloat() - 0.5F) * 0.02F;
+               this.motionZ = this.motionZ + (Particles.this.random.nextFloat() - 0.5F) * 0.02F;
+               this.motionY = this.motionY + (Particles.this.random.nextFloat() - 0.5F) * 0.01F;
             }
          }
 

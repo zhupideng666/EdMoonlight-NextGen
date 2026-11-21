@@ -1,0 +1,98 @@
+   private static Scriptable settingHandle(Script script, Value v, VisibleRef vis) {
+      Scriptable h = Js.obj();
+      Js.set(h, "name", v.getName());
+      Js.set(h, "type", kind(v));
+      Js.set(h, "raw", v);
+      Js.def(h, "get", a -> get(v));
+      Js.defProc(h, "set", a -> set(v, a.arg1()));
+      Js.def(h, "is", a -> Js.str(get(v)).equalsIgnoreCase(a.str(1)));
+      Js.def(h, "visible", a -> {
+         vis.fn = a.isFn(1) ? a.arg1() : null;
+         return h;
+      });
+      // 设置变了就调用 fn(新值, 旧值)（ClickGUI、.命令、脚本自己改都算）
+      Js.def(h, "onChange", a -> {
+         ScriptSettingWatch.watch(script, v, a.fn(1));
+         return h;
+      });
+      // multi: s.has("Players")
+      Js.def(h, "has", a -> {
+         if (v instanceof MultiBoolValue m) {
+            String n = a.str(1);
+            for (BoolValue b : m.getValues()) {
+               if (b.getName().equalsIgnoreCase(n)) {
+                  return b.get();
+               }
+            }
+         }
+
+         return false;
+      });
+      return h;
+   }
+
+   /** 设置的可见条件（JS 函数）；没有函数时总是可见。 */
+   static final class VisibleRef implements Supplier<Boolean> {
+      final Script script;
+      Object fn;
+
+      VisibleRef(Script script, Object fn) {
+         this.script = script;
+         this.fn = Js.isFn(fn) ? fn : null;
+      }
+
+      @Override
+      public Boolean get() {
+         Object f = this.fn;
+         if (f == null) {
+            return true;
+         }
+
+         Object r = this.script.invoke("setting visibility", f, null, new Object[0], Script.FRAME_BUDGET);
+         return r == Script.FAILED || Js.truthy(r);
+      }
+   }
+
+   /** 位置参数或一个选项对象：m.slider("Speed", 1, 0, 5, 0.1) 等于 m.slider({name: "Speed", default: 1, min: 0, max: 5, step: 0.1})。 */
+   static final class Opts {
+      final Args a;
+      final Scriptable table;
+
+      Opts(Args a) {
+         this.a = a;
+         this.table = a.isObj(1) && !Js.isArr(a.arg1()) ? (Scriptable)a.arg1() : null;
+      }
+
+      String name() {
+         Object v = this.table != null ? Js.get(this.table, "name") : this.a.arg1();
+         if (Js.isNil(v) || Js.str(v).isEmpty()) {
+            throw Js.error("setting name expected");
+         }
+
+         return Js.str(v);
+      }
+
+      Object get(int index, String key) {
+         return this.table != null ? Js.get(this.table, key) : this.a.arg(index);
+      }
+
+      Object opt(String key) {
+         return this.table != null ? Js.get(this.table, key) : null;
+      }
+
+      float f(int index, String key, float def) {
+         Object v = this.get(index, key);
+         return v instanceof Number n ? n.floatValue() : def;
+      }
+
+      boolean b(int index, String key, boolean def) {
+         Object v = this.get(index, key);
+         return Js.isNil(v) ? def : Js.truthy(v);
+      }
+
+      String s(int index, String key, String def) {
+         Object v = this.get(index, key);
+         return Js.isNil(v) ? def : Js.str(v);
+      }
+   }
+}

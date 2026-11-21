@@ -64,7 +64,13 @@ public class Disabler extends Module {
          new BoolValue("Verus", false),
          new BoolValue("Miniblox", false),
          new BoolValue("Grim Inventory Move", false),
-         new BoolValue("Grim Spectate", false)
+         new BoolValue("Grim Spectate", false),
+         new BoolValue("Sentinel", false),
+         new BoolValue("Vulcan Scaffold", false),
+         new BoolValue("Vulcan Checks", false),
+         new BoolValue("Vulcan Riptide", false),
+         new BoolValue("Cancel C0B (Cryptix)", false),
+         new BoolValue("BlocksD (Cryptix)", false)
       ),
       this
    );
@@ -84,6 +90,14 @@ public class Disabler extends Module {
    {
       this.riseModes.add(new GrimInventoryMoveDisabler("Grim Inventory Move", this));
       this.riseModes.add(new GrimSpectateDisabler("Grim Spectate", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.SentinelDisabler("Sentinel", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.VulcanScaffoldDisabler("Vulcan Scaffold", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.RiseVulcanDisabler("Vulcan Checks", this));
+      // LiquidBounce (CCBlueX) DisablerVulcanRiptide
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.VulcanRiptideDisabler("Vulcan Riptide", this));
+      // Cryptix 2.7 Disabler
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.CryptixCancelSprintDisabler("Cancel C0B (Cryptix)", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.CryptixBlocksDDisabler("BlocksD (Cryptix)", this));
    }
    public int testTicks;
    private boolean jump = false;

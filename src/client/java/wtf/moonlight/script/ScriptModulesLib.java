@@ -1,8 +1,9 @@
 package wtf.moonlight.script;
 
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
+import java.util.ArrayList;
+import java.util.List;
+import org.mozilla.javascript.RhinoException;
+import org.mozilla.javascript.Scriptable;
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.hud.HudItem;
 import wtf.moonlight.gui.hud.HudManager;
@@ -15,12 +16,12 @@ final class ScriptModulesLib {
    private ScriptModulesLib() {
    }
 
-   static Module module(LuaValue v) {
-      if (v.isuserdata() && v.touserdata() instanceof Module m) {
+   static Module module(Object v) {
+      if (Js.isJava(v) && Js.java(v) instanceof Module m) {
          return m;
       }
 
-      String name = v.checkjstring();
+      String name = Js.str(v);
       Module m = Client.INSTANCE.getModuleManager().getModule(name);
       if (m == null) {
          for (Module x : Client.INSTANCE.getModuleManager().getModules()) {
@@ -29,7 +30,7 @@ final class ScriptModulesLib {
             }
          }
 
-         throw new LuaError("no module '" + name + "'");
+         throw Js.error("no module '" + name + "'");
       }
 
       return m;
@@ -42,84 +43,81 @@ final class ScriptModulesLib {
          }
       }
 
-      throw new LuaError(owner + " has no setting '" + name + "'");
+      throw Js.error(owner + " has no setting '" + name + "'");
    }
 
-   static LuaTable info(Module m) {
-      LuaTable t = new LuaTable();
-      t.set("name", m.getName());
-      t.set("category", m.getCategory().getName());
-      t.set("enabled", LuaValue.valueOf(m.isEnabled()));
-      t.set("key", m.getKeyBind());
-      t.set("hidden", LuaValue.valueOf(m.isHidden()));
-      t.set("script", LuaValue.valueOf(m instanceof ScriptModule));
+   static Scriptable info(Module m) {
+      Scriptable t = Js.obj();
+      Js.set(t, "name", m.getName());
+      Js.set(t, "category", m.getCategory().getName());
+      Js.set(t, "enabled", m.isEnabled());
+      Js.set(t, "key", m.getKeyBind());
+      Js.set(t, "hidden", m.isHidden());
+      Js.set(t, "script", m instanceof ScriptModule);
       return t;
    }
 
-   static LuaTable modules() {
-      LuaTable t = new LuaTable();
-      t.set("enabled", Lua.fn("enabled", a -> LuaValue.valueOf(module(a.arg1()).isEnabled())));
-      t.set("enable", Lua.proc("enable", a -> module(a.arg1()).setEnabled(true)));
-      t.set("disable", Lua.proc("disable", a -> module(a.arg1()).setEnabled(false)));
-      t.set("toggle", Lua.proc("toggle", a -> module(a.arg1()).toggle()));
-      t.set("setEnabled", Lua.proc("setEnabled", a -> module(a.arg1()).setEnabled(Lua.b(a, 2, true))));
-      t.set("exists", Lua.fn("exists", a -> {
+   static Scriptable modules() {
+      Scriptable t = Js.obj();
+      Js.def(t, "enabled", a -> module(a.arg1()).isEnabled());
+      Js.defProc(t, "enable", a -> module(a.arg1()).setEnabled(true));
+      Js.defProc(t, "disable", a -> module(a.arg1()).setEnabled(false));
+      Js.defProc(t, "toggle", a -> module(a.arg1()).toggle());
+      Js.defProc(t, "setEnabled", a -> module(a.arg1()).setEnabled(a.b(2, true)));
+      Js.def(t, "exists", a -> {
          try {
             module(a.arg1());
-            return LuaValue.TRUE;
-         } catch (LuaError e) {
-            return LuaValue.FALSE;
+            return true;
+         } catch (RhinoException e) {
+            return false;
          }
-      }));
+      });
       // list([category]) -> {{name, category, enabled, key, hidden, script}, ...}
-      t.set("list", Lua.fn("list", a -> {
-         String cat = Lua.s(a, 1, null);
-         LuaTable out = new LuaTable();
-         int i = 1;
+      Js.def(t, "list", a -> {
+         String cat = a.s(1, null);
+         List<Object> out = new ArrayList<>();
          for (Module m : Client.INSTANCE.getModuleManager().getModules()) {
             if (cat == null || m.getCategory().getName().equalsIgnoreCase(cat) || m.getCategory().name().equalsIgnoreCase(cat)) {
-               out.set(i++, info(m));
+               out.add(info(m));
             }
          }
 
-         return out;
-      }));
-      t.set("categories", Lua.fn("categories", a -> {
-         LuaTable out = new LuaTable();
-         int i = 1;
+         return Js.arr(out);
+      });
+      Js.def(t, "categories", a -> {
+         List<String> out = new ArrayList<>();
          for (Categor c : Categor.values()) {
             if (c != Categor.Search && c != Categor.Config) {
-               out.set(i++, c.getName());
+               out.add(c.getName());
             }
          }
 
-         return out;
-      }));
-      t.set("info", Lua.fn("info", a -> info(module(a.arg1()))));
+         return Js.arr(out);
+      });
+      Js.def(t, "info", a -> info(module(a.arg1())));
       // get("KillAura", "Range") / set("KillAura", "Range", 3.5)
-      t.set("get", Lua.fn("get", a -> {
+      Js.def(t, "get", a -> {
          Module m = module(a.arg1());
-         return ScriptValues.get(value(m.getValues(), m.getName(), a.checkjstring(2)));
-      }));
-      t.set("set", Lua.proc("set", a -> {
+         return ScriptValues.get(value(m.getValues(), m.getName(), a.str(2)));
+      });
+      Js.defProc(t, "set", a -> {
          Module m = module(a.arg1());
-         ScriptValues.set(value(m.getValues(), m.getName(), a.checkjstring(2)), a.arg(3));
-      }));
-      t.set("settings", Lua.fn("settings", a -> {
-         LuaTable out = new LuaTable();
-         int i = 1;
+         ScriptValues.set(value(m.getValues(), m.getName(), a.str(2)), a.arg(3));
+      });
+      Js.def(t, "settings", a -> {
+         List<Object> out = new ArrayList<>();
          for (Value v : module(a.arg1()).getValues()) {
-            out.set(i++, ScriptValues.describe(v));
+            out.add(ScriptValues.describe(v));
          }
 
-         return out;
-      }));
-      t.set("key", Lua.fn("key", a -> LuaValue.valueOf(module(a.arg1()).getKeyBind())));
-      t.set("setKey", Lua.proc("setKey", a -> module(a.arg1()).setKeyBind(a.arg(2).isnil() ? 0 : ScriptInputLib.key(a.arg(2)))));
-      t.set("setHidden", Lua.proc("setHidden", a -> module(a.arg1()).setHidden(Lua.b(a, 2, true))));
-      t.set("tag", Lua.fn("tag", a -> LuaValue.valueOf(module(a.arg1()).getTag())));
+         return Js.arr(out);
+      });
+      Js.def(t, "key", a -> module(a.arg1()).getKeyBind());
+      Js.defProc(t, "setKey", a -> module(a.arg1()).setKeyBind(a.nil(2) ? 0 : ScriptInputLib.key(a.arg(2))));
+      Js.defProc(t, "setHidden", a -> module(a.arg1()).setHidden(a.b(2, true)));
+      Js.def(t, "tag", a -> module(a.arg1()).getTag());
       // raw("KillAura") -> 模块对象本身（内置模块的公有字段 / 方法都能用）
-      t.set("raw", Lua.fn("raw", a -> Lua.of(module(a.arg1()))));
+      Js.def(t, "raw", a -> module(a.arg1()));
       return t;
    }
 
@@ -130,74 +128,81 @@ final class ScriptModulesLib {
          }
       }
 
-      throw new LuaError("no hud element '" + id + "' (see hud.list())");
+      throw Js.error("no hud element '" + id + "' (see hud.list())");
    }
 
-   static LuaTable hudInfo(HudItem i) {
-      LuaTable t = new LuaTable();
-      t.set("id", i.id());
-      t.set("title", i.title());
-      t.set("type", i.subtitle());
-      t.set("visible", LuaValue.valueOf(i.visible()));
-      t.set("custom", LuaValue.valueOf(i.custom()));
+   static Scriptable hudInfo(HudItem i) {
+      Scriptable t = Js.obj();
+      Js.set(t, "id", i.id());
+      Js.set(t, "title", i.title());
+      Js.set(t, "type", i.subtitle());
+      Js.set(t, "visible", i.visible());
+      Js.set(t, "custom", i.custom());
       float[] b = i.bounds();
       if (b != null) {
-         t.set("x", LuaValue.valueOf(b[0]));
-         t.set("y", LuaValue.valueOf(b[1]));
-         t.set("width", LuaValue.valueOf(b[2]));
-         t.set("height", LuaValue.valueOf(b[3]));
+         Js.set(t, "x", b[0]);
+         Js.set(t, "y", b[1]);
+         Js.set(t, "width", b[2]);
+         Js.set(t, "height", b[3]);
       }
 
       return t;
    }
 
-   static void installHud(Script script, LuaTable t) {
-      t.set("list", Lua.fn("list", a -> {
-         LuaTable out = new LuaTable();
-         int n = 1;
+   static void installHud(Script script, Scriptable t) {
+      Js.def(t, "list", a -> {
+         List<Object> out = new ArrayList<>();
          for (HudItem i : HudManager.get().items()) {
-            out.set(n++, hudInfo(i));
+            out.add(hudInfo(i));
          }
 
-         return out;
-      }));
-      t.set("info", Lua.fn("info", a -> hudInfo(item(a.checkjstring(1)))));
-      t.set("setVisible", Lua.proc("setVisible", a -> item(a.checkjstring(1)).setVisible(Lua.b(a, 2, true))));
-      t.set("show", Lua.proc("show", a -> item(a.checkjstring(1)).setVisible(true)));
-      t.set("hide", Lua.proc("hide", a -> item(a.checkjstring(1)).setVisible(false)));
+         return Js.arr(out);
+      });
+      Js.def(t, "info", a -> hudInfo(item(a.str(1))));
+      Js.defProc(t, "setVisible", a -> item(a.str(1)).setVisible(a.b(2, true)));
+      Js.defProc(t, "show", a -> item(a.str(1)).setVisible(true));
+      Js.defProc(t, "hide", a -> item(a.str(1)).setVisible(false));
       // move(id, x, y)：左上角移到屏幕坐标（缩放后的 GUI 像素）
-      t.set("move", Lua.proc("move", a -> item(a.checkjstring(1)).moveTo(Lua.f(a, 2, 0), Lua.f(a, 3, 0))));
-      t.set("bounds", Lua.fn("bounds", a -> {
-         float[] b = item(a.checkjstring(1)).bounds();
-         return b == null ? LuaValue.NIL : LuaValue.varargsOf(new LuaValue[]{LuaValue.valueOf(b[0]), LuaValue.valueOf(b[1]), LuaValue.valueOf(b[2]), LuaValue.valueOf(b[3])});
-      }));
-      t.set("get", Lua.fn("get", a -> {
-         HudItem i = item(a.checkjstring(1));
-         return ScriptValues.get(value(i.settings(), i.title(), a.checkjstring(2)));
-      }));
-      t.set("set", Lua.proc("set", a -> {
-         HudItem i = item(a.checkjstring(1));
-         ScriptValues.set(value(i.settings(), i.title(), a.checkjstring(2)), a.arg(3));
-      }));
-      t.set("settings", Lua.fn("settings", a -> {
-         LuaTable out = new LuaTable();
-         int n = 1;
-         for (Value v : item(a.checkjstring(1)).settings()) {
-            out.set(n++, ScriptValues.describe(v));
+      Js.defProc(t, "move", a -> item(a.str(1)).moveTo(a.f(2, 0), a.f(3, 0)));
+      Js.def(t, "bounds", a -> {
+         float[] b = item(a.str(1)).bounds();
+         if (b == null) {
+            return null;
          }
 
+         Scriptable out = Js.obj();
+         Js.set(out, "x", b[0]);
+         Js.set(out, "y", b[1]);
+         Js.set(out, "width", b[2]);
+         Js.set(out, "height", b[3]);
          return out;
-      }));
-      // vanilla("hotbar", false) 隐藏原版快捷栏；vanilla("hotbar") 查询；脚本卸载时自动恢复
-      t.set("vanilla", Lua.fn("vanilla", a -> {
-         String part = a.checkjstring(1);
-         if (a.narg() >= 2) {
-            ScriptVanillaHud.set(script, part, a.arg(2).toboolean());
-            return LuaValue.NONE;
+      });
+      Js.def(t, "get", a -> {
+         HudItem i = item(a.str(1));
+         return ScriptValues.get(value(i.settings(), i.title(), a.str(2)));
+      });
+      Js.defProc(t, "set", a -> {
+         HudItem i = item(a.str(1));
+         ScriptValues.set(value(i.settings(), i.title(), a.str(2)), a.arg(3));
+      });
+      Js.def(t, "settings", a -> {
+         List<Object> out = new ArrayList<>();
+         for (Value v : item(a.str(1)).settings()) {
+            out.add(ScriptValues.describe(v));
          }
 
-         return LuaValue.valueOf(ScriptVanillaHud.visible(part));
-      }));
-      t.set("vanillaParts", Lua.fn("vanillaParts", a -> Lua.strings(ScriptVanillaHud.NAMES)));
+         return Js.arr(out);
+      });
+      // vanilla("hotbar", false) 隐藏原版快捷栏；vanilla("hotbar") 查询；脚本卸载时自动恢复
+      Js.def(t, "vanilla", a -> {
+         String part = a.str(1);
+         if (a.n() >= 2) {
+            ScriptVanillaHud.set(script, part, Js.truthy(a.arg(2)));
+            return null;
+         }
+
+         return ScriptVanillaHud.visible(part);
+      });
+      Js.def(t, "vanillaParts", a -> Js.strings(ScriptVanillaHud.NAMES));
    }
 }

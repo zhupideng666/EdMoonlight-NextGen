@@ -8,6 +8,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import wtf.moonlight.util.render.legacy.Gui;
 import wtf.moonlight.util.render.legacy.GlStateManager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import wtf.moonlight.component.TargetBlockRate;
 import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
@@ -105,7 +106,7 @@ final class SouthsideTargets implements InstanceAccess {
    }
 
    static void render(float x, float y, Player t, float open, boolean shader) {
-      float rate = t.getHealth() / Math.max(1.0F, t.getMaxHealth());
+      float rate = TargetHealth.ratio(t);
       State s = STATES.computeIfAbsent(t, k -> new State(rate));
       KillAura aura = INSTANCE.getModuleManager().getModule(KillAura.class);
       boolean current = aura != null && aura.target == t;
@@ -166,8 +167,12 @@ final class SouthsideTargets implements InstanceAccess {
          GlStateManager.enableBlend();
          GlStateManager.blendFunc(770, 771);
          GlStateManager.color(1.0F, 1.0F, 1.0F, a);
-         RenderUtil.bindTexture(acp.getSkin().body().texturePath());
+         RenderUtil.bindHeadTexture(acp.getSkin().body().texturePath());
          Gui.drawScaledCustomSizeModalRect(hx, hy, 8.0F, 8.0F, 8, 8, hs, hs, 64.0F, 64.0F);
+         if (t.isModelPartShown(PlayerModelPart.HAT)) {
+            Gui.drawScaledCustomSizeModalRect(hx, hy, 40.0F, 8.0F, 8, 8, hs, hs, 64.0F, 64.0F);
+         }
+
          StencilUtil.uninitStencilBuffer();
          GlStateManager.resetColor();
       }

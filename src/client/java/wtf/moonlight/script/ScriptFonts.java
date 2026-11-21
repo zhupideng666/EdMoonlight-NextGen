@@ -2,12 +2,9 @@ package wtf.moonlight.script;
 
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import wtf.moonlight.util.render.legacy.GlStateManager;
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
 import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
+import wtf.moonlight.util.render.legacy.GlStateManager;
 
 /**
  * 字体：客户端自带的 TTF（Fonts 枚举，字号按 FontRenderer 的约定，16 ≈ 8 像素高）或 "minecraft" 原版字体。
@@ -55,7 +52,7 @@ final class ScriptFonts {
                }
             }
 
-            throw new LuaError("unknown font '" + name + "'. Fonts: minecraft, " + names());
+            throw Js.error("unknown font '" + name + "'. Fonts: minecraft, " + names());
       }
    }
 
@@ -80,30 +77,29 @@ final class ScriptFonts {
       String align = "left";
       String valign = "top";
 
-      /** 第 5 个参数起：选项表 / 字体句柄 / 字号 / 字体名，可以混用：draw.text(s, x, y, c, "interBold", 18)。 */
-      static Style of(LuaValue a, LuaValue b) {
+      /** 第 5 个参数起：选项对象 / 字体句柄 / 字号 / 字体名，可以混用：draw.text(s, x, y, c, "interBold", 18)。 */
+      static Style of(Object a, Object b) {
          Style s = new Style();
          s.apply(a);
          s.apply(b);
          return s;
       }
 
-      private void apply(LuaValue v) {
-         if (v.isnil()) {
+      private void apply(Object v) {
+         if (Js.isNil(v)) {
             return;
          }
 
-         if (v.type() == LuaValue.TNUMBER) {
-            this.size = (float)v.todouble();
-         } else if (v.type() == LuaValue.TSTRING) {
-            this.font = v.tojstring();
-         } else if (v.istable()) {
-            LuaTable t = (LuaTable)v;
-            this.font = Lua.s(t, "font", this.font);
-            this.size = Lua.f(t, "size", this.size);
-            this.shadow = Lua.b(t, "shadow", this.shadow);
-            this.align = Lua.s(t, "align", this.align);
-            this.valign = Lua.s(t, "valign", this.valign);
+         if (Js.isNum(v)) {
+            this.size = (float)Js.num(v);
+         } else if (Js.isStr(v)) {
+            this.font = Js.str(v);
+         } else if (Js.isObj(v)) {
+            this.font = Js.s(v, "font", this.font);
+            this.size = Js.f(v, "size", this.size);
+            this.shadow = Js.b(v, "shadow", this.shadow);
+            this.align = Js.s(v, "align", this.align);
+            this.valign = Js.s(v, "valign", this.valign);
          }
       }
 

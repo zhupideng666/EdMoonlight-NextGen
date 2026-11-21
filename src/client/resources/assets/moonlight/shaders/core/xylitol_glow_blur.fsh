@@ -36,5 +36,7 @@ void main() {
         innerColor += (colorCurrent1 + colorCurrent2) * weight(r);
     }
 
-    fragColor = vec4(innerColor.rgb / innerColor.a, mix(innerColor.a, 1.0 - exp(-innerColor.a * exposure), step(0.0, direction.y)));
+    // Keep RGB finite when the blur kernel samples only transparent pixels.
+    vec3 unpremultiplied = innerColor.a > 0.00001 ? innerColor.rgb / innerColor.a : vec3(0.0);
+    fragColor = vec4(unpremultiplied, mix(innerColor.a, 1.0 - exp(-innerColor.a * exposure), step(0.0, direction.y)));
 }

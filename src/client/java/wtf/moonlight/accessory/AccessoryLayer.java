@@ -62,8 +62,17 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
          return;
       }
 
+      // The accessory layer is attached to every AvatarRenderer, but these cosmetics
+      // are local-player-only. Avoid module and texture lookups for every remote player.
+      if (entity != Minecraft.getInstance().player) {
+         return;
+      }
+
+      // Lunar 自己画 Lunar 披风 / 肩宠 / 头饰：这里只留 Wings，避免同一件饰品画两份
+      boolean lunar = wtf.moonlight.util.LunarCompat.isLunar();
+
       try {
-         if (!AccessoryHooks.inPreview() && AccessoryHooks.hideHelmet(entity)) {
+         if (!lunar && !AccessoryHooks.inPreview() && AccessoryHooks.hideHelmet(entity)) {
             // 1.8 LayerArmorBase(armorSlot 4) 与 LayerCustomHead 都跳过：盔甲头部 + 头部物品 / 头颅
             state.headEquipment = ItemStack.EMPTY;
             state.headItem.clear();
@@ -71,7 +80,7 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
             state.wornHeadProfile = null;
          }
 
-         StripTexture cape = AccessoryHooks.inPreview() ? null : AccessoryHooks.cape(entity);
+         StripTexture cape = lunar || AccessoryHooks.inPreview() ? null : AccessoryHooks.cape(entity);
          if (cape != null) {
             Identifier tex = cape.bind();
             state.setData(CAPE, tex);
@@ -100,9 +109,14 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
 
       PlayerModel model = this.getParentModel();
       try {
-         this.headwear(poseStack, collector, light, model);
+         boolean lunar = wtf.moonlight.util.LunarCompat.isLunar();
+         if (!lunar) {
+            this.headwear(poseStack, collector, light, model);
+         }
          this.wings(poseStack, collector, light, model);
-         this.pet(poseStack, collector, light, model, target);
+         if (!lunar) {
+            this.pet(poseStack, collector, light, model, target);
+         }
       } catch (RuntimeException e) {
          AccessoryAssets.LOG.warn("[Accessories] render failed: {}", e.toString());
       }

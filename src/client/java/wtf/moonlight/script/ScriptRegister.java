@@ -1,12 +1,9 @@
 package wtf.moonlight.script;
 
+import org.mozilla.javascript.Scriptable;
 import java.util.ArrayList;
 import java.util.List;
 import wtf.moonlight.util.render.ScaledResolution;
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
 import wtf.moonlight.Client;
 import wtf.moonlight.command.impl.ModuleCommand;
 import wtf.moonlight.module.Categor;
@@ -27,123 +24,119 @@ final class ScriptRegister {
          }
       }
 
-      throw new LuaError("unknown category '" + name + "' (Combat, Movement, Player, Misc, Visual, Display, Scripts ...)");
+      throw Js.error("unknown category '" + name + "' (Combat, Movement, Player, Misc, Visual, Display, Scripts ...)");
    }
 
-   /** 选项表里的 onXxx 函数抄到句柄上（ScriptModule / ScriptHud 分发时按 handle.onXxx 查）。 */
-   private static void copyHandlers(LuaValue opts, LuaTable handle) {
-      if (!opts.istable()) {
+   /** 选项对象里的 onXxx / draw 函数抄到句柄上（ScriptModule / ScriptHud 分发时按 handle.onXxx 查）。 */
+   private static void copyHandlers(Object opts, Scriptable handle) {
+      if (!Js.isObj(opts)) {
          return;
       }
 
-      for (Varargs k = opts.next(LuaValue.NIL); !k.arg1().isnil(); k = opts.next(k.arg1())) {
-         String key = k.arg1().tojstring();
-         if ((key.startsWith("on") || key.equals("draw")) && k.arg(2).isfunction()) {
-            handle.rawset(key, k.arg(2));
+      for (Object k : Js.keys(opts)) {
+         String key = String.valueOf(k);
+         Object fn = Js.get(opts, key);
+         if ((key.startsWith("on") || key.equals("draw")) && Js.isFn(fn)) {
+            Js.set(handle, key, fn);
          }
       }
    }
 
-   /** script.module{name=, category=, key=, description=, enabled=} 或 script.module(name, category, key)。 */
-   static LuaValue module(Script script, Varargs a) {
-      LuaValue o = a.arg1().istable() ? a.arg1() : LuaValue.NIL;
-      String name = o.istable() ? o.get("name").checkjstring() : a.checkjstring(1);
-      String cat = o.istable() ? Lua.s(o, "category", null) : Lua.s(a, 2, null);
-      LuaValue keyV = o.istable() ? o.get("key") : a.arg(3);
-      int key = keyV.isnil() ? 0 : ScriptInputLib.key(keyV);
-      String desc = o.istable() ? Lua.s(o, "description", "") : "";
-      LuaTable h = new LuaTable();
+   /** script.module({name, category, key, description, enabled}) 或 script.module(name, category, key)。 */
+   static Scriptable module(Script script, Args a) {
+      Object o = a.isObj(1) ? a.arg1() : null;
+      String name = o != null ? Js.s(o, "name", null) : a.str(1);
+      if (name == null || name.isEmpty()) {
+         throw Js.error("module name expected");
+      }
+
+      String cat = o != null ? Js.s(o, "category", null) : a.s(2, null);
+      Object keyV = o != null ? Js.get(o, "key") : a.arg(3);
+      int key = Js.isNil(keyV) ? 0 : ScriptInputLib.key(keyV);
+      String desc = o != null ? Js.s(o, "description", "") : "";
+      Scriptable h = Js.obj();
       ScriptModule m = new ScriptModule(script, name, category(cat), key, desc, h);
-      m.defaultEnabled = o.istable() && Lua.b(o, "enabled", false);
+      m.defaultEnabled = o != null && Js.b(o, "enabled", false);
       if (!Client.INSTANCE.getModuleManager().addModule(m)) {
-         throw new LuaError("a module named '" + name + "' already exists");
+         throw Js.error("a module named '" + name + "' already exists");
       }
 
       script.modules.add(m);
-      h.set("name", name);
-      h.set("raw", Lua.of(m));
-      h.set("enabled", Lua.method(h, "enabled", b -> LuaValue.valueOf(m.isEnabled())));
-      h.set("setEnabled", Lua.method(h, "setEnabled", b -> {
-         m.setEnabled(Lua.b(b, 1, true));
-         return LuaValue.NONE;
-      }));
-      h.set("toggle", Lua.method(h, "toggle", b -> {
-         m.toggle();
-         return LuaValue.NONE;
-      }));
-      h.set("on", Lua.method(h, "on", b -> {
-         m.listeners.add(b.checkjstring(1), b.checkfunction(2));
+      Js.set(h, "name", name);
+      Js.set(h, "description", desc);
+      Js.set(h, "raw", m);
+      Js.def(h, "enabled", b -> m.isEnabled());
+      Js.defProc(h, "setEnabled", b -> m.setEnabled(b.b(1, true)));
+      Js.defProc(h, "toggle", b -> m.toggle());
+      Js.def(h, "on", b -> {
+         m.listeners.add(b.str(1), b.fn(2));
          return h;
-      }));
-      h.set("off", Lua.method(h, "off", b -> {
-         m.listeners.remove(b.checkjstring(1), b.arg(2));
-         return LuaValue.NONE;
-      }));
-      h.set("setTag", Lua.method(h, "setTag", b -> {
-         m.setTag(b.optjstring(1, ""));
-         return LuaValue.NONE;
-      }));
-      h.set("key", Lua.method(h, "key", b -> LuaValue.valueOf(m.getKeyBind())));
-      h.set("setKey", Lua.method(h, "setKey", b -> {
-         m.setKeyBind(b.arg1().isnil() ? 0 : ScriptInputLib.key(b.arg1()));
-         return LuaValue.NONE;
-      }));
-      // m:hud{...}：绑定到这个模块的 HUD 元素（模块开着才显示）
-      h.set("hud", Lua.method(h, "hud", b -> hud(script, b, m)));
+      });
+      Js.defProc(h, "off", b -> m.listeners.remove(b.str(1), b.arg(2)));
+      Js.defProc(h, "setTag", b -> m.setTag(b.s(1, "")));
+      Js.def(h, "tag", b -> m.getTag());
+      Js.def(h, "key", b -> m.getKeyBind());
+      Js.def(h, "keyName", b -> m.getKeyBind() <= 0 ? "" : wtf.moonlight.util.input.Keyboard.getKeyName(m.getKeyBind()));
+      Js.defProc(h, "setKey", b -> m.setKeyBind(b.nil(1) ? 0 : ScriptInputLib.key(b.arg1())));
+      Js.defProc(h, "setHidden", b -> m.setHidden(b.b(1, true)));
+      // m.hud({...})：绑定到这个模块的 HUD 元素（模块开着才显示）
+      Js.def(h, "hud", b -> hud(script, b, m));
       ScriptValues.install(script, h, m.getValues());
       copyHandlers(o, h);
       return h;
    }
 
-   /** script.hud{name=, x=, y=, width=, height=, draw=function(self, w, h) ... end} 或 script.hud(name, drawFn)。 */
-   static LuaValue hud(Script script, Varargs a, ScriptModule owner) {
-      LuaValue o = a.arg1().istable() ? a.arg1() : LuaValue.NIL;
-      String name = o.istable() ? Lua.s(o, "name", owner != null ? owner.getName() : null) : a.optjstring(1, owner != null ? owner.getName() : null);
+   /** script.hud({name, x, y, width, height, draw(w, h) {...}}) 或 script.hud(name, drawFn)。draw 里的 this 是 HUD 句柄。 */
+   static Scriptable hud(Script script, Args a, ScriptModule owner) {
+      Object o = a.isObj(1) ? a.arg1() : null;
+      String name = o != null ? Js.s(o, "name", owner != null ? owner.getName() : null) : a.s(1, owner != null ? owner.getName() : null);
       if (name == null) {
-         throw new LuaError("hud name expected");
+         throw Js.error("hud name expected");
       }
 
       for (ScriptHud x : script.huds) {
          if (x.name.equalsIgnoreCase(name)) {
-            throw new LuaError("hud '" + name + "' already exists in this script");
+            throw Js.error("hud '" + name + "' already exists in this script");
          }
       }
 
-      LuaTable h = new LuaTable();
+      Scriptable h = Js.obj();
       ScriptHud hud = new ScriptHud(script, name, h, owner);
-      hud.title = o.istable() ? Lua.s(o, "title", name) : name;
-      h.set("width", LuaValue.valueOf(o.istable() ? Lua.f(o, "width", 80) : 80));
-      h.set("height", LuaValue.valueOf(o.istable() ? Lua.f(o, "height", 20) : 20));
+      hud.title = o != null ? Js.s(o, "title", name) : name;
+      float w0 = o != null ? Js.f(o, "width", 80) : 80;
+      float h0 = o != null ? Js.f(o, "height", 20) : 20;
+      Js.set(h, "width", (double)w0);
+      Js.set(h, "height", (double)h0);
       ScaledResolution sr = ScriptDraw.res();
-      hud.x = frac(o.istable() ? Lua.f(o, "x", 4) : 4, sr.getScaledWidth(), (float)h.get("width").todouble());
-      hud.y = frac(o.istable() ? Lua.f(o, "y", 40) : 40, sr.getScaledHeight(), (float)h.get("height").todouble());
-      hud.shown = !o.istable() || Lua.b(o, "visible", true);
-      if (!o.istable() && a.arg(2).isfunction()) {
-         h.rawset("draw", a.arg(2));
+      hud.x = frac(o != null ? Js.f(o, "x", 4) : 4, sr.getScaledWidth(), w0);
+      hud.y = frac(o != null ? Js.f(o, "y", 40) : 40, sr.getScaledHeight(), h0);
+      hud.shown = o == null || Js.b(o, "visible", true);
+      if (o == null && a.isFn(2)) {
+         Js.set(h, "draw", a.arg(2));
       }
 
       copyHandlers(o, h);
-      h.set("name", name);
-      h.set("raw", Lua.of(hud));
-      h.set("pos", Lua.method(h, "pos", b -> {
+      Js.set(h, "name", name);
+      Js.set(h, "raw", hud);
+      Js.def(h, "pos", b -> {
          float[] r = hud.bounds();
-         return r == null ? LuaValue.NIL : LuaValue.varargsOf(LuaValue.valueOf(r[0]), LuaValue.valueOf(r[1]));
-      }));
-      h.set("setPos", Lua.method(h, "setPos", b -> {
-         hud.setPixel(Lua.f(b, 1, 0), Lua.f(b, 2, 0));
-         return LuaValue.NONE;
-      }));
-      h.set("setSize", Lua.method(h, "setSize", b -> {
-         h.set("width", LuaValue.valueOf(Lua.f(b, 1, 80)));
-         h.set("height", LuaValue.valueOf(Lua.f(b, 2, 20)));
-         return LuaValue.NONE;
-      }));
-      h.set("visible", Lua.method(h, "visible", b -> LuaValue.valueOf(hud.visible())));
-      h.set("setVisible", Lua.method(h, "setVisible", b -> {
-         hud.setVisible(Lua.b(b, 1, true));
-         return LuaValue.NONE;
-      }));
-      h.set("scale", Lua.method(h, "scale", b -> LuaValue.valueOf(hud.scale.getValue())));
+         if (r == null) {
+            return null;
+         }
+
+         Scriptable p = Js.obj();
+         Js.set(p, "x", (double)r[0]);
+         Js.set(p, "y", (double)r[1]);
+         return p;
+      });
+      Js.defProc(h, "setPos", b -> hud.setPixel(b.f(1, 0), b.f(2, 0)));
+      Js.defProc(h, "setSize", b -> {
+         Js.set(h, "width", (double)b.f(1, 80));
+         Js.set(h, "height", (double)b.f(2, 20));
+      });
+      Js.def(h, "visible", b -> hud.visible());
+      Js.defProc(h, "setVisible", b -> hud.setVisible(b.b(1, true)));
+      Js.def(h, "scale", b -> (double)hud.scale.getValue());
       ScriptValues.install(script, h, hud.values);
       script.huds.add(hud);
       return h;
@@ -159,32 +152,36 @@ final class ScriptRegister {
       return Math.max(0.0F, Math.min(1.0F, px / Math.max(1.0F, screen)));
    }
 
-   /** script.command{name=, aliases=, usage=, run=fn(args, line), complete=fn(args)} 或 script.command(name, fn)。 */
-   static void command(Script script, Varargs a) {
-      LuaValue o = a.arg1().istable() ? a.arg1() : LuaValue.NIL;
+   /** script.command({name, aliases: [], usage, run(args, line), complete(args)}) 或 script.command(name, fn)。 */
+   static void command(Script script, Args a) {
+      Object o = a.isObj(1) ? a.arg1() : null;
       List<String> names = new ArrayList<>();
-      names.add(o.istable() ? o.get("name").checkjstring() : a.checkjstring(1));
-      if (o.istable()) {
-         for (LuaValue v : Lua.array(o.get("aliases"))) {
-            names.add(v.tojstring());
+      names.add(o != null ? Js.s(o, "name", "") : a.str(1));
+      if (names.get(0).isEmpty()) {
+         throw Js.error("command name expected");
+      }
+
+      if (o != null) {
+         for (Object v : Js.list(Js.get(o, "aliases"))) {
+            names.add(Js.str(v));
          }
       }
 
-      LuaValue fn = o.istable() ? o.get("run") : a.arg(2);
-      if (!fn.isfunction()) {
-         throw new LuaError("command '" + names.get(0) + "' needs a run function");
+      Object fn = o != null ? Js.get(o, "run") : a.arg(2);
+      if (!Js.isFn(fn)) {
+         throw Js.error("command '" + names.get(0) + "' needs a run function");
       }
 
       for (wtf.moonlight.command.Command c : Client.INSTANCE.getCommandManager().cmd) {
          for (String alias : c.getAliases()) {
             if (names.contains(alias.toLowerCase())) {
-               throw new LuaError("command ." + alias + " already exists");
+               throw Js.error("command ." + alias + " already exists");
             }
          }
       }
 
-      String usage = o.istable() ? Lua.s(o, "usage", names.get(0)) : names.get(0);
-      ScriptCommand c = new ScriptCommand(script, names.toArray(new String[0]), usage, fn, o.istable() ? o.get("complete") : LuaValue.NIL);
+      String usage = o != null ? Js.s(o, "usage", names.get(0)) : names.get(0);
+      ScriptCommand c = new ScriptCommand(script, names.toArray(new String[0]), usage, fn, o != null ? Js.get(o, "complete") : null);
       Client.INSTANCE.getCommandManager().cmd.add(c);
       script.commands.add(c);
    }

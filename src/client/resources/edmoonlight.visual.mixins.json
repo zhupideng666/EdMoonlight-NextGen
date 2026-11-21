@@ -4,7 +4,10 @@
 	"package": "wtf.moonlight.mixin.visual",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"AvatarRendererMixin"
+		"AvatarRendererMixin",
+		"FunPoseMixin",
+		"EntityRenderDispatcherMixin",
+		"WalkAnimationStateAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

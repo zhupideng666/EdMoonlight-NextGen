@@ -102,7 +102,7 @@ public class NotificationManager implements InstanceAccess {
    }
 
    public static void publish(ScaledResolution sr, boolean shader, boolean blurPass) {
-      // Lua 脚本样式（hud.style("notifications", ...)）：脚本自己画，模糊遮罩阶段跳过
+      // JS 脚本样式（hud.style("notifications", ...)）：脚本自己画，模糊遮罩阶段跳过
       if (wtf.moonlight.script.HudStyles.active("notifications")) {
          if (!shader) {
             enforceLimit(sr);
@@ -129,6 +129,26 @@ public class NotificationManager implements InstanceAccess {
          }
 
          SouthsideNotification.publish(sr, shader);
+         return;
+      }
+
+      // Remix (NTE): Fuliki / Xylitol (Remix), top-right, removed by Remix lifetime
+      if (RemixNotification.is(hud().mode.getValue())) {
+         if (!shader) {
+            enforceLimit(sr);
+         }
+
+         RemixNotification.publish(sr, shader, hud().mode.getValue());
+         return;
+      }
+
+      // Flux：自己的滑入/堆叠动画，模糊在正常阶段直接画
+      if (hud().mode.is(FluxNotification.MODE)) {
+         if (!shader) {
+            enforceLimit(sr);
+         }
+
+         FluxNotification.publish(sr, shader);
          return;
       }
 

@@ -3,7 +3,6 @@ package wtf.moonlight.script;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import org.luaj.vm2.LuaValue;
 import wtf.moonlight.script.raven.Raven;
 
 /**
@@ -22,7 +21,7 @@ public final class RavenHooks {
       }
 
       boolean st = wheel > 0 || state;
-      return RavenRuntime.fire("onMouse", () -> LuaValue.varargsOf(LuaValue.valueOf(button), LuaValue.valueOf(st)));
+      return RavenRuntime.fire("onMouse", () -> new Object[]{button, st});
    }
 
    public static void entityJoined(Entity entity) {
@@ -31,7 +30,7 @@ public final class RavenHooks {
       }
 
       if (RavenRuntime.any("onWorldJoin")) {
-         RavenRuntime.fire("onWorldJoin", () -> RavenRuntime.wrap(entity));
+         RavenRuntime.fire("onWorldJoin", () -> new Object[]{RavenRuntime.wrap(entity)});
       }
    }
 
@@ -42,7 +41,7 @@ public final class RavenHooks {
       }
 
       String text = Legacy18.formatted(message);
-      return RavenRuntime.fire("onChat", () -> LuaValue.valueOf(text));
+      return RavenRuntime.fire("onChat", () -> new Object[]{text});
    }
 
    /** 移动输入算完之后（MovementInputFromOptions.updatePlayerMoveState 结尾）。 */
@@ -54,7 +53,7 @@ public final class RavenHooks {
 
    public static void antiCheatFlag(String check, Player player) {
       if (RavenRuntime.any("onAntiCheatFlag")) {
-         RavenRuntime.fire("onAntiCheatFlag", () -> LuaValue.varargsOf(LuaValue.valueOf(check), RavenRuntime.wrap(player)));
+         RavenRuntime.fire("onAntiCheatFlag", () -> new Object[]{check, RavenRuntime.wrap(player)});
       }
    }
 }

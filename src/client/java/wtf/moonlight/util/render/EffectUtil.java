@@ -43,4 +43,17 @@ public final class EffectUtil {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(effect.getEffect()), 0, 0, size, size);
         g.pose().popMatrix();
     }
+
+    /** 带透明度的状态图标（ARGB 颜色乘到贴图上）。 */
+    public static void drawIcon(MobEffectInstance effect, float x, float y, int size, float alpha) {
+        GuiGraphicsExtractor g = RenderContext.graphics();
+        if (g == null || alpha <= 0.0F) {
+            return;
+        }
+        int a = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(effect.getEffect()), 0, 0, size, size, (a << 24) | 0xFFFFFF);
+        g.pose().popMatrix();
+    }
 }

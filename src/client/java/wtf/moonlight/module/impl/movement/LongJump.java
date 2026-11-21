@@ -35,10 +35,17 @@ import wtf.moonlight.util.packet.PacketUtils;
 )
 public class LongJump extends Module {
    // 原 LongJump 只有火焰弹逻辑，归为默认的 "Fireball" 模式；"Grim" 为 RiseGrim 子模式
-   public final ListValue mode = new ListValue("Mode", new String[]{"Fireball", "Grim"}, "Fireball", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Fireball", "Grim", "Cubecraft", "Cubecraft 2", "NCP (NightX)", "Vulcan 2.8.9"}, "Fireball", this);
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new GrimLongJump("Grim", this));
+      // Remix 1.6.3 移植
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.CubecraftLongJump("Cubecraft", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.Cubecraft2LongJump("Cubecraft 2", this));
+      // NightX Client 移植
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.NightXNCPLongJump("NCP (NightX)", this));
+      // LiquidBounce (CCBlueX) VulcanLongJump
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.VulcanLongJump("Vulcan 2.8.9", this));
    }
    private int kbCount = 0;
    public static LinkedBlockingQueue<Packet<?>> packets = new LinkedBlockingQueue<>();

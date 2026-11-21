@@ -21,7 +21,7 @@ import wtf.moonlight.module.values.impl.SliderValue;
 )
 public class NotificationHud extends Module {
    public final ListValue mode = new ListValue(
-      "Mode", new String[]{"Default", "Test", "Type 2", "Type 3", "Type 4", "Type 5", "Test2", "Exhi", "Lettuce (Xylitol)", "Naven", "Southside"}, "Default", this
+      "Mode", new String[]{"Default", "Test", "Type 2", "Type 3", "Type 4", "Type 5", "Test2", "Exhi", "Lettuce (Xylitol)", "Naven", "Southside", "Flux", "Fuliki", "Xylitol (Remix)"}, "Default", this
    );
    public final SliderValue max = new SliderValue("Max Notifications", 5.0F, 1.0F, 10.0F, 1.0F, this);
    public final BoolValue typedIcon = new BoolValue("Typed Icon", true, this, () -> this.mode.is("Default"));

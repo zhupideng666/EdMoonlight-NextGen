@@ -18,6 +18,8 @@ public class ArmorStatusWidget extends Widget {
       super("Armor HUD");
       this.x = 20.0F;
       this.y = 200.0F;
+      this.width = 65.0F;
+      this.height = 81.0F;
    }
 
    @Override
@@ -62,7 +64,7 @@ public class ArmorStatusWidget extends Widget {
 
       for (ItemStack itemStack : armorInventory) {
          offset -= 16.0F;
-         if (itemStack != null) {
+         if (itemStack != null && !itemStack.isEmpty()) {
             // 南瓜/头颅等没有耐久的头盔只画图标，避免 0/0 得到 NaN 的耐久条
             boolean damageable = itemStack.getMaxDamage() > 0;
             if (damageable) {

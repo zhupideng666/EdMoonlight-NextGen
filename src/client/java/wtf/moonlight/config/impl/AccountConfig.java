@@ -27,6 +27,8 @@ public class AccountConfig extends Config {
          jsonObject.addProperty("username", account.getUsername());
          jsonObject.addProperty("timestamp", account.getTimestamp());
          jsonObject.addProperty("uuid", account.getUUID());
+         jsonObject.addProperty("type", account.getType());
+         jsonObject.addProperty("favorite", account.isFavorite());
          jsonArray.add(jsonObject);
       }
 
@@ -42,15 +44,16 @@ public class AccountConfig extends Config {
       if (jsonArray != null) {
          for (JsonElement jsonElement : jsonArray) {
             JsonObject jsonObject = jsonElement.getAsJsonObject();
-            accounts.add(
-               new Account(
+            Account account = new Account(
                   Optional.ofNullable(jsonObject.get("refreshToken")).map(JsonElement::getAsString).orElse(""),
                   Optional.ofNullable(jsonObject.get("accessToken")).map(JsonElement::getAsString).orElse(""),
                   Optional.ofNullable(jsonObject.get("username")).map(JsonElement::getAsString).orElse(""),
                   Optional.ofNullable(jsonObject.get("timestamp")).map(JsonElement::getAsLong).orElse(System.currentTimeMillis()),
                   Optional.ofNullable(jsonObject.get("uuid")).map(JsonElement::getAsString).orElse("")
-               )
             );
+            account.setType(Optional.ofNullable(jsonObject.get("type")).map(JsonElement::getAsString).orElse(null));
+            account.setFavorite(Optional.ofNullable(jsonObject.get("favorite")).map(JsonElement::getAsBoolean).orElse(false));
+            accounts.add(account);
          }
       }
    }
@@ -69,6 +72,22 @@ public class AccountConfig extends Config {
 
    public static int size() {
       return accounts.size();
+   }
+
+   public static java.util.List<Account> list() {
+      return accounts;
+   }
+
+   public static int indexOf(Account account) {
+      return accounts.indexOf(account);
+   }
+
+   /** Moves the account at {@code from} to {@code to}, shifting the ones in between (drag to reorder). */
+   public static void move(int from, int to) {
+      if (from == to || from < 0 || to < 0 || from >= accounts.size() || to >= accounts.size()) {
+         return;
+      }
+      accounts.add(to, accounts.remove(from));
    }
 
    public static void swap(int i, int j) {

@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.Module;
+import wtf.moonlight.util.DebugUtil;
 
 public abstract class Command {
    public abstract String[] getAliases();
@@ -20,6 +21,31 @@ public abstract class Command {
     */
    public List<String> getCompletions(String[] args) {
       return Collections.emptyList();
+   }
+
+   /** True: an ambiguous abbreviation is passed through to {@link #execute} instead of being reported. */
+   public boolean acceptsAmbiguousArguments() {
+      return false;
+   }
+
+   protected final void info(String message) {
+      DebugUtil.sendMessage("§7" + message);
+   }
+
+   protected final void success(String message) {
+      DebugUtil.sendMessage("§a" + message);
+   }
+
+   protected final void error(String message) {
+      DebugUtil.sendMessage("§c" + message);
+   }
+
+   protected final void usage() {
+      this.usage(this.getUsage());
+   }
+
+   protected final void usage(String usage) {
+      DebugUtil.sendMessage("§7用法：§f." + usage);
    }
 
    protected static List<String> moduleNames() {

@@ -8,7 +8,8 @@ public enum Categor {
    Visual("Visuals", "F"),
    Accessories("Accessories", "E"),
    Display("Display", "G"),
-   Performance("Performance", "C"),
+   // 整活模块（Remix NTE 的 MorePig / GifRenderer 等）
+   Fun("Fun", "C"),
    Scripts("Scripts", "C"),
    Config("Configs", "A"),
    Search("Search", "A");

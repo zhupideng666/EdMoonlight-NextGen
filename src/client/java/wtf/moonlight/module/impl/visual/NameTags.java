@@ -47,6 +47,7 @@ import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.module.impl.misc.ItemDetector;
 import wtf.moonlight.module.impl.visual.xylitol.XylitolNameTags;
+import wtf.moonlight.module.impl.visual.zen.ZenNameTags;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.module.values.impl.ListValue;
@@ -63,18 +64,23 @@ import wtf.moonlight.util.render.RoundedUtil;
 public class NameTags extends Module {
    // Apple：iOS 胶囊样式（新）；Modern：第一次改动前的原版样式，原样保留
    // Shit / Neon (Xylitol)：Xylitol 的两种标签（XylitolNameTags），没有可调设置
-   public final ListValue mode = new ListValue("Mode", new String[]{"Apple", "Modern", "Shit (Xylitol)", "Neon (Xylitol)"}, "Apple", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Apple", "Modern", "Shit (Xylitol)", "Neon (Xylitol)", "Zen"}, "Apple", this);
+   public final ListValue zenStyle = new ListValue("Zen Style", new String[]{"Opal", "Simple"}, "Opal", this, this::isZen);
+   public final SliderValue zenRange = new SliderValue("Max Distance", 64.0F, 8.0F, 256.0F, 1.0F, this, this::isZen);
+   public final BoolValue zenInvisibles = new BoolValue("Invisibles", false, this, this::isZen);
+   public final BoolValue zenArtifacts = new BoolValue("Show Artifacts", true, this, this::isZen);
+   public final BoolValue zenHideTeammates = new BoolValue("Hide Teammates", false, this, this::isZen);
    public final SliderValue scale = new SliderValue("Scale", 1.0F, 0.3F, 2.5F, 0.05F, this, () -> !this.isXylitol());
    public final BoolValue avatar = new BoolValue("Avatar", true, this, this::isApple);
    // 头像外圈的 Activity 风格血量环
    public final BoolValue healthRing = new BoolValue("Health Ring", true, this, this::isApple);
    public final BoolValue teamColors = new BoolValue("Team Colors", true, this, this::isApple);
    public final BoolValue distance = new BoolValue("Distance", false, this, this::isApple);
-   public final BoolValue armor = new BoolValue("Armor", true, this, () -> !this.isXylitol());
+   public final BoolValue armor = new BoolValue("Armor", true, this, () -> this.isApple() || this.isModern());
    public final BoolValue heldItem = new BoolValue("Held Item", true, this, () -> this.isApple() && this.armor.get());
-   public final BoolValue durability = new BoolValue("Durability", true, this, () -> !this.isXylitol() && this.armor.get());
-   public final BoolValue enchantLevels = new BoolValue("Enchant Levels", true, this, () -> !this.isXylitol() && this.armor.get());
-   public final BoolValue gapples = new BoolValue("Gapples", true, this, () -> !this.isXylitol() && this.armor.get());
+   public final BoolValue durability = new BoolValue("Durability", true, this, () -> (this.isApple() || this.isModern()) && this.armor.get());
+   public final BoolValue enchantLevels = new BoolValue("Enchant Levels", true, this, () -> (this.isApple() || this.isModern()) && this.armor.get());
+   public final BoolValue gapples = new BoolValue("Gapples", true, this, () -> (this.isApple() || this.isModern()) && this.armor.get());
    // 超出该距离只保留名字胶囊，避免远处一群人的装备胶囊堆成一片；当前 KillAura 目标不受限制
    public final SliderValue detailRange = new SliderValue("Detail Range", 40.0F, 8.0F, 256.0F, 4.0F, this, () -> this.isApple() && this.armor.get());
    public final BoolValue potions = new BoolValue("Potions", true, this, this::isModern);
@@ -91,6 +97,7 @@ public class NameTags extends Module {
       "Background Alpha", 215.0F, 60.0F, 255.0F, 5.0F, this, () -> this.isApple() && this.background.get()
    );
    private final Map<Player, float[]> barAnimMap = new HashMap<>();
+   private final ZenNameTags zen = new ZenNameTags(this);
    // 26.2: item components are bound with the registries (after client init), so the icons are created on first use
    private static ItemStack gappleIcon;
    private static ItemStack enchGappleIcon;
@@ -118,12 +125,17 @@ public class NameTags extends Module {
       return this.mode.is("Modern");
    }
 
+   private boolean isZen() {
+      return this.mode.is("Zen");
+   }
+
    private boolean isXylitol() {
       return this.mode.getValue().endsWith("(Xylitol)");
    }
 
    @Override
    public void onDisable() {
+      this.zen.clear();
       this.entityPosMap.clear();
       this.stateMap.clear();
       this.layout.clear();
@@ -140,6 +152,7 @@ public class NameTags extends Module {
 
    @EventTarget
    public void onWorld(WorldEvent event) {
+      this.zen.clear();
       this.entityPosMap.clear();
       this.stateMap.clear();
       this.layout.clear();
@@ -148,7 +161,11 @@ public class NameTags extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      if (this.isApple()) {
+      if (this.isZen()) {
+         for (Map.Entry<Player, float[]> entry : this.entityPosMap.entrySet()) {
+            this.zen.render(entry.getKey(), entry.getValue(), false);
+         }
+      } else if (this.isApple()) {
          this.ensureLayout();
 
          // 列表按优先级排列（KillAura 目标 > 近 > 远），倒序绘制让高优先级的标签压在最上层
@@ -172,6 +189,12 @@ public class NameTags extends Module {
 
    @EventTarget
    public void onShader2D(Shader2DEvent event) {
+      if (this.isZen()) {
+         for (Map.Entry<Player, float[]> entry : this.entityPosMap.entrySet()) {
+            this.zen.render(entry.getKey(), entry.getValue(), true);
+         }
+         return;
+      }
       if (this.isXylitol()) {
          // Xylitol EventShader：只画底板形状做模糊 / 阴影
          for (Map.Entry<Player, float[]> entry : this.entityPosMap.entrySet()) {
@@ -215,6 +238,29 @@ public class NameTags extends Module {
       this.screenHeight = event.scaledResolution().getScaledHeight();
       this.pixel = 1.0F / Math.max(1, event.scaledResolution().getScaleFactor());
       float partialTicks = event.partialTicks();
+      if (this.isZen()) {
+         if (mc.player != null && mc.level != null) {
+            for (Player player : mc.level.players()) {
+               if (!this.zen.shouldRender(player)) {
+                  continue;
+               }
+               float[] point = wtf.moonlight.util.render.engine.Projection.project2D(
+                  MathUtil.interpolate(player.xo, player.getX(), partialTicks),
+                  MathUtil.interpolate(player.yo, player.getY(), partialTicks) + player.getBbHeight() + 0.5
+                     + wtf.moonlight.accessory.AccessoryHooks.extraTop(player),
+                  MathUtil.interpolate(player.zo, player.getZ(), partialTicks)
+               );
+               if (point != null && point[2] >= 0.0F && point[2] < 1.0F) {
+                  float x = Math.round(point[0]);
+                  float y = Math.round(point[1]) - 2.0F;
+                  this.entityPosMap.put(player, new float[]{x, y, x, y});
+               }
+            }
+         }
+         this.zen.update(this.entityPosMap.keySet());
+         return;
+      }
+      this.zen.clear();
       GLUtil.beginProjectionBatch();
       try {
          this.projectPlayers(event, partialTicks);
@@ -275,8 +321,12 @@ public class NameTags extends Module {
     * 标签超过 maxW 宽或 maxH 高时以底边中点为锚整体缩小。只画前景（游戏内的模糊/阴影底由 Shader2D 另画，这里用普通背景代替）。
     */
    public void drawPreview(Player player, float[] box, float maxW, float maxH) {
-      if (this.isApple()) {
-         if (this.previewState == null || this.previewState.health <= 0.0F) {
+      if (this.isZen()) {
+         float[] size = this.zen.size(player);
+         float k = Math.min(1.0F, Math.min(maxW / Math.max(1.0F, size[0]), maxH / Math.max(1.0F, size[1] + 2.0F)));
+         this.scaled(k, (box[0] + box[2]) / 2.0F, box[1], () -> this.zen.render(player, box, false));
+      } else if (this.isApple()) {
+         if (this.previewState == null) {
             this.previewState = new NameTags.TagState(player);
          }
 
@@ -397,6 +447,10 @@ public class NameTags extends Module {
       tag.infoFont = font(Fonts.interMedium, 11.0F, s);
       String display = RenderUtil.legacyText(player.getDisplayName());
       tag.name = this.teamColors.get() ? display : ChatFormatting.stripFormatting(display);
+      String ircPrefix = wtf.moonlight.module.impl.misc.IRC.prefix(player.getGameProfile().name());
+      if (ircPrefix != null) {
+         tag.name = ircPrefix + tag.name;
+      }
       tag.nameWidth = tag.nameFont.getStringWidth(tag.name);
       // 环的缓动在这里推进，保证每帧只推进一次
       float maxHealth = Math.max(1.0F, player.getMaxHealth());
@@ -608,42 +662,13 @@ public class NameTags extends Module {
     */
    private void drawArc(float cx, float cy, float r, float stroke, float progress, Color color) {
       float sweep = 360.0F * clamp01(progress);
-      int segments = Math.max(8, (int)Math.ceil(sweep / 6.0F));
       float half = stroke / 2.0F;
-      float feather = this.pixel * 0.75F;
-      float[] radii = new float[]{r - half - feather, r - half, r + half, r + half + feather};
-      float[] alphas = new float[]{0.0F, 1.0F, 1.0F, 0.0F};
-      float red = color.getRed() / 255.0F;
-      float green = color.getGreen() / 255.0F;
-      float blue = color.getBlue() / 255.0F;
-      float alpha = color.getAlpha() / 255.0F;
-      GlStateManager.enableBlend();
-      GlStateManager.disableTexture2D();
-      GlStateManager.disableCull();
-      GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-      GlStateManager.shadeModel(GL11.GL_SMOOTH);
-
-      for (int band = 0; band < 3; band++) {
-         GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-
-         for (int i = 0; i <= segments; i++) {
-            double angle = Math.toRadians(-90.0 + sweep * i / segments);
-            float cos = (float)Math.cos(angle);
-            float sin = (float)Math.sin(angle);
-            GL11.glColor4f(red, green, blue, alpha * alphas[band]);
-            GL11.glVertex2f(cx + cos * radii[band], cy + sin * radii[band]);
-            GL11.glColor4f(red, green, blue, alpha * alphas[band + 1]);
-            GL11.glVertex2f(cx + cos * radii[band + 1], cy + sin * radii[band + 1]);
-         }
-
-         GL11.glEnd();
+      // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges) instead of 3 feathered triangle-strip bands:
+      // with many players the strips were hundreds of legacy-GL triangles per ring every frame
+      if (sweep > 0.0F && color.getAlpha() > 0) {
+         wtf.moonlight.util.render.engine.Draw2D.arc(cx, cy, r + half, stroke, 0.0F, sweep, color.getRGB());
       }
 
-      GlStateManager.shadeModel(GL11.GL_FLAT);
-      GlStateManager.enableTexture2D();
-      GlStateManager.enableCull();
-      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-      GlStateManager.resetColor();
       if (sweep < 359.0F) {
          double start = Math.toRadians(-90.0);
          double end = Math.toRadians(-90.0 + sweep);
@@ -669,7 +694,7 @@ public class NameTags extends Module {
       GlStateManager.disableAlpha();
       OpenGlHelper.glBlendFunc(770, 771, 1, 0);
       GlStateManager.shadeModel(GL11.GL_SMOOTH);
-      RenderUtil.bindTexture(((AbstractClientPlayer)player).getSkin().body().texturePath());
+      RenderUtil.bindHeadTexture(((AbstractClientPlayer)player).getSkin().body().texturePath());
       this.drawFaceLayer(x, y, size, 8.0F, tint);
       if (player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)) {
          this.drawFaceLayer(x, y, size, 40.0F, tint);
@@ -855,7 +880,8 @@ public class NameTags extends Module {
       NameTags.ModernLayout l = new NameTags.ModernLayout();
       l.font = font(Fonts.interMedium, 18.0F, s);
       float health = Math.round(Math.max(0.0F, player.getHealth()) * 10.0F) / 10.0F;
-      l.text = RenderUtil.legacyText(player.getDisplayName()) + " §fHP: " + health;
+      String ircPrefix = wtf.moonlight.module.impl.misc.IRC.prefix(player.getGameProfile().name());
+      l.text = (ircPrefix == null ? "" : ircPrefix) + RenderUtil.legacyText(player.getDisplayName()) + " §fHP: " + health;
       l.textWidth = l.font.getStringWidth(l.text);
       l.icon = 16.0F * s;
       l.gap = 4.0F * s;
@@ -1098,7 +1124,7 @@ public class NameTags extends Module {
       boolean detail = true;
 
       TagState(Player player) {
-         this.health = player.getHealth();
+         this.health = 0.0F;
       }
    }
 

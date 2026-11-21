@@ -54,10 +54,12 @@ final class FirstPersonAnimations {
          net.minecraft.client.player.LocalPlayer abstractclientplayer = mc.player;
          float var9 = Mth.sin(Mth.sqrt(swingProgress) * Mth.PI);
          boolean anim = animations.isEnabled();
-         // 1.21: swords have no use action; the 1.8 BLOCK branch is chosen by the blocking display (KillAura / spoof / using a sword)
+         // Only legacy sword use, KillAura, and visual spoofing select BLOCK; modern offhand use keeps the normal main-hand pose.
          boolean sword = this.itemToRender != null && wtf.moonlight.util.player.InventoryUtil.isSword(this.itemToRender);
          boolean auraBlock = previewBlocking == null && aura.isHoldingSword() && (aura.forceDisplayBlocking.get() && aura.renderBlocking || !aura.forceDisplayBlocking.get() && aura.isBlocking);
          boolean using = previewBlocking != null ? previewBlocking : abstractclientplayer.getUseItemRemainingTicks() > 0;
+         boolean legacySwordBlock = sword && (previewBlocking != null ? previewBlocking
+            : wtf.moonlight.util.LegacyCombat.isSwordBlocking(abstractclientplayer, this.itemToRender));
          if (previewBlocking != null) {
             spoofBlock = false;
          }
@@ -65,7 +67,7 @@ final class FirstPersonAnimations {
             return false;
          }
 
-         if (previewBlocking == null && !anim && !auraBlock && !spoofBlock && !(using && sword)) {
+         if (previewBlocking == null && !anim && !auraBlock && !spoofBlock && !legacySwordBlock) {
             return false;
          }
 
@@ -86,7 +88,7 @@ final class FirstPersonAnimations {
 
          {
             if (using || auraBlock || spoofBlock) {
-               ItemUseAnimation enumaction = sword && (auraBlock || spoofBlock || using) ? ItemUseAnimation.BLOCK : this.itemToRender.getUseAnimation();
+               ItemUseAnimation enumaction = auraBlock || spoofBlock || legacySwordBlock ? ItemUseAnimation.BLOCK : this.itemToRender.getUseAnimation();
                label134:
                switch (enumaction) {
                   case NONE:
@@ -147,6 +149,9 @@ final class FirstPersonAnimations {
                         case "1.7":
                            this.transformFirstPersonItem(equipProgress, swingProgress);
                            this.doBlockTransformations();
+                           break label134;
+                        case "Exhibition":
+                           this.renderExhibitionBlock(equipProgress, swingProgress, animations);
                            break label134;
                         case "Swing":
                            T.translate(0.015F, 0.12F, 0.0);
@@ -383,6 +388,22 @@ final class FirstPersonAnimations {
       T.rotate(30.0F, 0.0F, 1.0F, 0.0F);
       T.rotate(-80.0F, 1.0F, 0.0F, 0.0F);
       T.rotate(60.0F, 0.0F, 1.0F, 0.0F);
+   }
+
+   void renderExhibitionBlock(float equipProgress, float swingProgress, Animations animations) {
+      float sine = Mth.sin(Mth.sqrt(swingProgress) * (float)Math.PI);
+      T.translate(0.56F, -0.52F + equipProgress * -0.6F, -0.72F);
+      T.translate(0.0F, -0.1F, 0.0F);
+      T.translate(0.1F, 0.4F, -0.1F);
+      Quaternionf rotation = new Quaternionf().rotationAxis(
+         (float)Math.toRadians(-sine * 30.0F), sine / 2.0F, 0.0F, 9.0F
+      ).rotateAxis(
+         (float)Math.toRadians(-sine * 50.0F), 0.8F, sine / 2.0F, 0.0F
+      );
+      T.pose.mulPose(rotation);
+      T.translate(0.0F, animations.exhibitionY.getValue() - 0.2F, 0.0F);
+      double size = 0.4 + animations.scaleValue.getValue() * 0.01;
+      T.scale(size, size, size);
    }
 
    void transformFirstPersonItemLunar(float swingProgress) {

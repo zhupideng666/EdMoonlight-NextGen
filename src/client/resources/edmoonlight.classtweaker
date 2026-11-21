@@ -8,6 +8,7 @@ accessible method net/minecraft/world/entity/Entity setRot (FF)V
 accessible field net/minecraft/world/entity/Entity stuckSpeedMultiplier Lnet/minecraft/world/phys/Vec3;
 accessible field net/minecraft/world/entity/LivingEntity jumping Z
 accessible field net/minecraft/world/entity/LivingEntity noJumpDelay I
+accessible field net/minecraft/world/entity/LivingEntity DATA_LIVING_ENTITY_FLAGS Lnet/minecraft/network/syncher/EntityDataAccessor;
 accessible field net/minecraft/client/player/LocalPlayer xLast D
 accessible field net/minecraft/client/player/LocalPlayer yLast D
 accessible field net/minecraft/client/player/LocalPlayer zLast D
@@ -58,7 +59,7 @@ accessible field net/minecraft/client/renderer/rendertype/RenderSetup outlinePro
 accessible field net/minecraft/client/renderer/rendertype/RenderSetup affectsCrumbling Z
 accessible field net/minecraft/client/renderer/rendertype/RenderSetup sortOnUpload Z
 accessible class net/minecraft/client/renderer/rendertype/RenderSetup$TextureBinding
-# visual modules (RenderStates.firstTransform: Animations / ItemPhysic undo the 26.2 item display transform)
+# visual modules (RenderStates.firstTransform: Animations undoes the 26.2 item display transform)
 accessible field net/minecraft/client/renderer/item/ItemStackRenderState activeLayerCount I
 accessible field net/minecraft/client/renderer/item/ItemStackRenderState layers [Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
 accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState itemTransform Lnet/minecraft/client/resources/model/cuboid/ItemTransform;

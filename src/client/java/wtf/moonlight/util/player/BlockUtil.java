@@ -5,11 +5,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import java.util.List;
 import wtf.moonlight.util.misc.InstanceAccess;
 
 public class BlockUtil implements InstanceAccess {
+   private static Object cachedBlockEntityLevel;
+   private static int cachedBlockEntityTick = Integer.MIN_VALUE;
+   private static int cachedBlockEntityCenterX = Integer.MIN_VALUE;
+   private static int cachedBlockEntityCenterZ = Integer.MIN_VALUE;
+   private static int cachedBlockEntityRadius = -1;
+   private static List<BlockEntity> cachedBlockEntities = List.of();
+
    public static boolean isReplaceable(BlockPos blockPos) {
       BlockState state = getState(blockPos);
       return state != null && state.canBeReplaced();
@@ -38,19 +47,44 @@ public class BlockUtil implements InstanceAccess {
       return getState(blockPos);
    }
 
-   public static java.util.List<net.minecraft.world.level.block.entity.BlockEntity> blockEntities() {
-      java.util.List<net.minecraft.world.level.block.entity.BlockEntity> result = new java.util.ArrayList<>();
-      if (mc.level == null || mc.player == null) return result;
+   public static List<BlockEntity> blockEntities() {
+      if (mc.level == null || mc.player == null) {
+         cachedBlockEntityLevel = null;
+         cachedBlockEntityTick = Integer.MIN_VALUE;
+         cachedBlockEntityCenterX = Integer.MIN_VALUE;
+         cachedBlockEntityCenterZ = Integer.MIN_VALUE;
+         cachedBlockEntityRadius = -1;
+         cachedBlockEntities = List.of();
+         return cachedBlockEntities;
+      }
+
+      int tick = mc.player.tickCount;
       int centerX = mc.player.getBlockX() >> 4;
       int centerZ = mc.player.getBlockZ() >> 4;
       int radius = mc.options.getEffectiveRenderDistance();
+      if (cachedBlockEntityLevel == mc.level
+         && cachedBlockEntityTick == tick
+         && cachedBlockEntityCenterX == centerX
+         && cachedBlockEntityCenterZ == centerZ
+         && cachedBlockEntityRadius == radius) {
+         return cachedBlockEntities;
+      }
+
+      List<BlockEntity> result = new java.util.ArrayList<>();
       for (int x = centerX - radius; x <= centerX + radius; x++) {
          for (int z = centerZ - radius; z <= centerZ + radius; z++) {
             var chunk = mc.level.getChunkSource().getChunk(x, z, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
             if (chunk != null) result.addAll(chunk.getBlockEntities().values());
          }
       }
-      return result;
+
+      cachedBlockEntityLevel = mc.level;
+      cachedBlockEntityTick = tick;
+      cachedBlockEntityCenterX = centerX;
+      cachedBlockEntityCenterZ = centerZ;
+      cachedBlockEntityRadius = radius;
+      cachedBlockEntities = List.copyOf(result);
+      return cachedBlockEntities;
    }
 
    public static double getClutchPriority(BlockPos blockPos) {

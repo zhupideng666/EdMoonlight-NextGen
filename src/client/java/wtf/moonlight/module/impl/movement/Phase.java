@@ -112,7 +112,8 @@ public class Phase extends Module {
 
       if (this.mode.is("Blink Break") && (mc.player.onGround() || this.startBreak)) {
          PingSpoofComponent.blink();
-         if (!this.breaked) {
+         // 1.17+ sends no C03 while standing still, so nothing may be buffered yet (1.8 always had an idle C03)
+         if (!this.breaked && !PingSpoofComponent.positions.isEmpty()) {
             this.startBreak = true;
             Double[] position = PingSpoofComponent.positions.get(0);
             float[] rot = RotationUtil.getRotations(position[0].floatValue(), position[1].floatValue(), position[2].floatValue());

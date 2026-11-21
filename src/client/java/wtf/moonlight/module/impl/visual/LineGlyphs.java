@@ -195,10 +195,27 @@ public class LineGlyphs extends Module {
             int colorIndex = 0;
 
             for (LineGlyphs.GliphsVecGen filteredGen : filteredGens) {
-               LineGlyphs.GliphVecRenderer.clientColoredBegin(filteredGen, ++colorIndex, (float)filteredGen.animation.getOutput(), pTicks);
+               ++colorIndex;
+               // glyphs spawn ahead of the player but stay where they are when the camera turns: skip the ones out of view
+               if (!inView(filteredGen)) continue;
+               LineGlyphs.GliphVecRenderer.clientColoredBegin(filteredGen, colorIndex, (float)filteredGen.animation.getOutput(), pTicks);
             }
          });
       }
+   }
+
+   private static boolean inView(LineGlyphs.GliphsVecGen gen) {
+      if (gen.vecGens.isEmpty()) return false;
+      int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+      for (Vec3i v : gen.vecGens) {
+         x0 = Math.min(x0, v.getX());
+         y0 = Math.min(y0, v.getY());
+         z0 = Math.min(z0, v.getZ());
+         x1 = Math.max(x1, v.getX());
+         y1 = Math.max(y1, v.getY());
+         z1 = Math.max(z1, v.getZ());
+      }
+      return wtf.moonlight.util.render.RenderUtil.isBBInFrustum(new net.minecraft.world.phys.AABB(x0 - 0.5, y0 - 0.5, z0 - 0.5, x1 + 0.5, y1 + 0.5, z1 + 0.5));
    }
 
    @EventTarget
@@ -214,6 +231,7 @@ public class LineGlyphs extends Module {
    }
 
    private class GliphVecRenderer {
+      private static int[] colorCache = new int[32];
       private static void set3DRendering(Runnable render) {
          double glX = Draw3D.cameraPos().x;
          double glY = Draw3D.cameraPos().y;
@@ -253,11 +271,16 @@ public class LineGlyphs extends Module {
       private static float calcLineWidth(LineGlyphs.GliphsVecGen gliphVecGen) {
          // 1.8 RenderManager.renderPos = interpolated position of the view entity (feet)
          Vec3 cameraPos = viewerPos();
-         Vec3i pos = gliphVecGen.vecGens
-            .stream()
-            .sorted(Comparator.comparingDouble(vec3i -> -distanceTo(vec3i, cameraPos)))
-            .findAny()
-            .orElse(new Vec3i(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE));
+         // the farthest point (was a sorted stream per glyph per frame)
+         Vec3i pos = new Vec3i(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+         double farthest = -1.0;
+         for (Vec3i v : gliphVecGen.vecGens) {
+            double d = distanceTo(v, cameraPos);
+            if (d > farthest) {
+               farthest = d;
+               pos = v;
+            }
+         }
          double dst = getDistanceAtEyeByVec(cameraPos, InstanceAccess.mc.player, pos.getX(), pos.getY(), pos.getZ());
          return 1.0E-4F + 3.0F * (float)Mth.clamp(1.0 - dst / 20.0, 0.0, 1.0);
       }
@@ -266,30 +289,33 @@ public class LineGlyphs extends Module {
          if (gliphVecGen.vecGens.size() >= 2) {
             float lineWidth = calcLineWidth(gliphVecGen);
             GL11.glLineWidth(lineWidth);
-            LineGlyphs.tessellator.getWorldRenderer().begin(3, DefaultVertexFormats.POSITION_COLOR);
+            // positions and colours once for both the line strip and the points
+            List<Vec3> points = gliphVecGen.getPosVectors(pTicks);
+            Interface ui = Client.INSTANCE.getModuleManager().getModule(Interface.class);
+            int alpha = (int)(alphaPC * 255.0F);
+            int n = points.size();
+            if (colorCache.length < n) colorCache = new int[Math.max(n, colorCache.length * 2)];
+            int[] colors = colorCache;
             int colorIndex = objIndex;
-
-            for (Vec3 vec3d : gliphVecGen.getPosVectors(pTicks)) {
-               LineGlyphs.tessellator
-                  .getWorldRenderer()
-                  .pos(vec3d.x, vec3d.y, vec3d.z);
-               argb(LineGlyphs.tessellator.getWorldRenderer(), Client.INSTANCE.getModuleManager().getModule(Interface.class).color(colorIndex, (int)(alphaPC * 255.0F)))
-                  .endVertex();
+            for (int i = 0; i < n; i++) {
+               colors[i] = ui.color(colorIndex, alpha);
                colorIndex += 180;
+            }
+
+            LineGlyphs.tessellator.getWorldRenderer().begin(3, DefaultVertexFormats.POSITION_COLOR);
+            for (int i = 0; i < n; i++) {
+               Vec3 vec3d = points.get(i);
+               LineGlyphs.tessellator.getWorldRenderer().pos(vec3d.x, vec3d.y, vec3d.z);
+               argb(LineGlyphs.tessellator.getWorldRenderer(), colors[i]).endVertex();
             }
 
             LineGlyphs.tessellator.draw();
             GL11.glPointSize(lineWidth * 3.0F);
             LineGlyphs.tessellator.getWorldRenderer().begin(0, DefaultVertexFormats.POSITION_COLOR);
-            colorIndex = objIndex;
-
-            for (Vec3 vec3d : gliphVecGen.getPosVectors(pTicks)) {
-               LineGlyphs.tessellator
-                  .getWorldRenderer()
-                  .pos(vec3d.x, vec3d.y, vec3d.z);
-               argb(LineGlyphs.tessellator.getWorldRenderer(), Client.INSTANCE.getModuleManager().getModule(Interface.class).color(colorIndex, (int)(alphaPC * 255.0F)))
-                  .endVertex();
-               colorIndex += 180;
+            for (int i = 0; i < n; i++) {
+               Vec3 vec3d = points.get(i);
+               LineGlyphs.tessellator.getWorldRenderer().pos(vec3d.x, vec3d.y, vec3d.z);
+               argb(LineGlyphs.tessellator.getWorldRenderer(), colors[i]).endVertex();
             }
 
             LineGlyphs.tessellator.draw();

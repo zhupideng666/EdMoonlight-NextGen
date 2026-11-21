@@ -80,6 +80,7 @@ public class Client {
       ClientHookHandler handler = new ClientHookHandler();
       this.eventManager.register(handler);
       Hooks.install(this.eventManager, handler);
+      wtf.moonlight.gui.ContainerModuleControls.install();
    }
 
    public void init() {
@@ -87,6 +88,8 @@ public class Client {
       LOGGER.info("Client starting up...");
       long start = System.currentTimeMillis();
       this.setupMainDirectory();
+      // 不打包的资源（思源黑体、FFmpeg 本地库）：后台开始下载，主菜单之前由 AssetDownloadScreen 显示进度
+      wtf.moonlight.util.net.AssetDownloads.start();
       LOGGER.info("Initializing managers...");
       this.moduleManager = new ModuleManager();
       this.widgetManager = new WidgetManager();
@@ -95,11 +98,11 @@ public class Client {
       this.friendManager = new FriendManager();
       this.islandManager = new IslandManager();
       this.dropdownGUI = new DropdownGUI();
-      // Lua 脚本（EdMoonlight-NextGen/scripts）；脚本出错只影响脚本本身
+      // JavaScript 脚本（EdMoonlight-NextGen/scripts）；脚本出错只影响脚本本身
       try {
          wtf.moonlight.script.ScriptManager.get().init();
       } catch (Throwable t) {
-         LOGGER.error("Lua script system failed to start", t);
+         LOGGER.error("JavaScript script system failed to start", t);
       }
       // 网易云音乐核心：EdMoonlight-NextGen/music；失败只禁用音乐功能，不影响启动
       wtf.moonlight.music.core.MusicCore.init(new File(this.mainDir, "music").toPath().toAbsolutePath());
@@ -209,6 +212,12 @@ public class Client {
    }
 
    private void setupDiscordRPC() {
+      if (wtf.moonlight.util.LunarCompat.isLunar()) {
+         // Lunar 自己连着 Discord RPC，两个客户端会互相覆盖状态
+         LOGGER.info("Lunar Client detected: Discord Rich Presence left to Lunar.");
+         return;
+      }
+
       try {
          this.discordRP = new DiscordInfo();
          this.discordRP.init();
@@ -227,13 +236,16 @@ public class Client {
       try {
          wtf.moonlight.script.ScriptManager.shutdownIfLoaded();
       } catch (Throwable t) {
-         LOGGER.warn("Lua script shutdown failed", t);
+         LOGGER.warn("JavaScript script shutdown failed", t);
       }
 
       // Null when startup failed before the config manager was created (crash report path)
       if (this.configManager != null) {
-         this.configManager.saveConfigs();
-         LOGGER.info("All configurations saved.");
+         if (this.configManager.saveConfigs()) {
+            LOGGER.info("All configurations saved.");
+         } else {
+            LOGGER.warn("Some configurations could not be saved; check the errors above.");
+         }
       }
 
       try {

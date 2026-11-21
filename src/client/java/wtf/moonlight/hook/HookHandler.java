@@ -100,17 +100,6 @@ public interface HookHandler {
         return false;
     }
 
-    /** Dropped item rendering (ItemPhysic); return true when the client submitted it. Pose is at the entity. */
-    default boolean submitItemEntity(net.minecraft.client.renderer.entity.state.ItemEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack poseStack,
-                                     net.minecraft.client.renderer.SubmitNodeCollector collector) {
-        return false;
-    }
-
-    /** true = client-side item entities keep their own rotation when the server moves them (ItemPhysic). */
-    default boolean keepItemRotation() {
-        return false;
-    }
-
     /** Arm swing duration in ticks (Animations swing slowdown, timer speed). */
     default int swingDuration(net.minecraft.world.entity.LivingEntity entity, int vanilla) {
         return vanilla;
@@ -143,6 +132,16 @@ public interface HookHandler {
 
     /** true = rotate the blocked item like 1.8 LayerHeldItem. */
     default boolean oldBlockingItem(net.minecraft.world.item.ItemStack stack) {
+        return false;
+    }
+
+    /** Hide virtual offhand shields on legacy backends when the visual setting is enabled. */
+    default boolean hideSwordBlockShield(net.minecraft.world.entity.LivingEntity entity) {
+        return entity != null && hideSwordBlockShield(entity, entity.getOffhandItem());
+    }
+
+    /** Rendering uses the submitted stack; the entity's current offhand may already have changed. */
+    default boolean hideSwordBlockShield(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.item.ItemStack renderedOffhand) {
         return false;
     }
 
@@ -233,21 +232,8 @@ public interface HookHandler {
         return false;
     }
 
-    default double mouseSensitivityMultiplier() {
-        return 1.0;
-    }
-
-    /** Mouse wheel in game; true = consumed (Zoom). */
-    default boolean zoomScroll(int wheel) {
-        return false;
-    }
-
     default float fovModifierHand(float vanilla) {
         return vanilla;
-    }
-
-    default float zoomFov(float fov) {
-        return fov;
     }
 
     default boolean noHurtCam() {

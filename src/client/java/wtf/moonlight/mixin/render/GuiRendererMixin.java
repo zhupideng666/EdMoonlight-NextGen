@@ -57,6 +57,10 @@ public abstract class GuiRendererMixin {
 
     @Unique private final List<Integer> ed$cutDraws = new ArrayList<>();
     @Unique private final List<Runnable> ed$cutActions = new ArrayList<>();
+    /** Set while ed$draw drew the segments: the rest of vanilla draw() is skipped. */
+    @Unique private boolean ed$handled;
+    /** GUI target of the draw in progress (Lunar's HUD cache target instead of the main one when it caches). */
+    @Unique private @Nullable RenderTarget ed$target;
 
     /** Replaces both vanilla mesh passes (before / after blur) with one pass per segment. */
     @Redirect(method = "prepare", at = @At(value = "INVOKE",
@@ -75,7 +79,7 @@ public abstract class GuiRendererMixin {
         if (blur < strata) {
             cuts.add(new int[]{blur, cuts.size()});
             actions.add(() -> {
-                RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+                RenderTarget target = this.ed$target != null ? this.ed$target : Minecraft.getInstance().gameRenderer.mainRenderTarget();
                 RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(target.getDepthTexture(), 0.0);
                 Minecraft.getInstance().gameRenderer.processBlurEffect();
             });
@@ -107,34 +111,80 @@ public abstract class GuiRendererMixin {
         state.ed$forEachElement(this::addElementToMesh, from, to);
     }
 
-    /** Vanilla draw() with the segment cuts (vanilla: one range before and one after the blur). */
-    @Inject(method = "draw", at = @At("HEAD"), cancellable = true)
-    private void ed$draw(CallbackInfo ci) {
-        ci.cancel();
-        if (this.draws.isEmpty() && this.ed$cutActions.isEmpty()) {
+    /**
+     * Vanilla draw() with the segment cuts (vanilla: one range before and one after the blur).
+     *
+     * <p>Runs in the middle of vanilla draw(), after it resolved the GUI render target and the transform slice, instead of
+     * cancelling at HEAD: Lunar Client's HUD caching swaps that target (its mixin on the {@code mainRenderTarget()} call in
+     * draw) and finishes its cache at draw's return. A HEAD cancel drew the GUI straight to the main target and skipped
+     * both, so the whole GUI flickered between the cached and the fresh frame. The vanilla draws, depth clear and blur after
+     * this point are skipped with {@link #ed$handled}; the method then returns normally.</p>
+     */
+    @Inject(method = "draw", at = @At(value = "FIELD", opcode = org.objectweb.asm.Opcodes.GETFIELD, ordinal = 0,
+            target = "Lnet/minecraft/client/gui/render/GuiRenderer;firstDrawIndexAfterBlur:I"))
+    private void ed$draw(CallbackInfo ci, @com.llamalad7.mixinextras.sugar.Local RenderTarget target,
+                         @com.llamalad7.mixinextras.sugar.Local GpuBufferSlice dynamicTransforms) {
+        this.ed$handled = true;
+        this.ed$drawSegments(target, dynamicTransforms);
+    }
+
+    /** Vanilla returns at the top when there are no draws; the client split actions still have to run then. */
+    @Inject(method = "draw", at = @At("HEAD"))
+    private void ed$drawEmpty(CallbackInfo ci) {
+        if (!this.draws.isEmpty() || this.ed$cutActions.isEmpty()) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
         WindowRenderState windowState = minecraft.gameRenderer.gameRenderState().windowRenderState;
         this.guiProjection.setupOrtho(1000.0F, 11000.0F, (float) windowState.width / windowState.guiScale, (float) windowState.height / windowState.guiScale, true);
         RenderSystem.setProjectionMatrix(this.guiProjectionMatrixBuffer.getBuffer(this.guiProjection), ProjectionType.ORTHOGRAPHIC);
-        RenderTarget mainRenderTarget = minecraft.gameRenderer.mainRenderTarget();
-        GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f().setTranslation(0.0F, 0.0F, -11000.0F));
-        int start = 0;
-        for (int k = 0; k < this.ed$cutDraws.size(); k++) {
-            int end = Math.min(this.ed$cutDraws.get(k), this.draws.size());
-            if (end > start) {
-                this.executeDrawRange(() -> "GUI", mainRenderTarget, dynamicTransforms, start, end);
+        this.ed$drawSegments(minecraft.gameRenderer.mainRenderTarget(), null);
+    }
+
+    @Unique
+    private void ed$drawSegments(RenderTarget target, @Nullable GpuBufferSlice dynamicTransforms) {
+        this.ed$target = target;
+        try {
+            int start = 0;
+            for (int k = 0; k < this.ed$cutDraws.size(); k++) {
+                int end = Math.min(this.ed$cutDraws.get(k), this.draws.size());
+                if (end > start && dynamicTransforms != null) {
+                    this.executeDrawRange(() -> "GUI", target, dynamicTransforms, start, end);
+                }
+                this.ed$cutActions.get(k).run();
+                // client actions may change the projection (offscreen passes); restore the GUI one
+                RenderSystem.setProjectionMatrix(this.guiProjectionMatrixBuffer.getBuffer(this.guiProjection), ProjectionType.ORTHOGRAPHIC);
+                start = Math.max(start, end);
             }
-            this.ed$cutActions.get(k).run();
-            // client actions may change the projection (offscreen passes); restore the GUI one
-            RenderSystem.setProjectionMatrix(this.guiProjectionMatrixBuffer.getBuffer(this.guiProjection), ProjectionType.ORTHOGRAPHIC);
-            start = Math.max(start, end);
+            if (this.draws.size() > start && dynamicTransforms != null) {
+                this.executeDrawRange(() -> "GUI", target, dynamicTransforms, start, this.draws.size());
+            }
+        } finally {
+            // the cuts stay until the next prepare(): a wrapper that runs draw() again (Lunar) gets the same segments
+            this.ed$target = null;
         }
-        if (this.draws.size() > start) {
-            this.executeDrawRange(() -> "GUI", mainRenderTarget, dynamicTransforms, start, this.draws.size());
-        }
-        this.ed$cutDraws.clear();
-        this.ed$cutActions.clear();
+    }
+
+    @com.llamalad7.mixinextras.injector.v2.WrapWithCondition(method = "draw", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/render/GuiRenderer;executeDrawRange(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/pipeline/RenderTarget;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;II)V"))
+    private boolean ed$vanillaRange(GuiRenderer self, Supplier<String> label, RenderTarget target, GpuBufferSlice transforms, int from, int to) {
+        return !this.ed$handled;
+    }
+
+    @com.llamalad7.mixinextras.injector.v2.WrapWithCondition(method = "draw", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"))
+    private boolean ed$vanillaClearDepth(com.mojang.blaze3d.systems.CommandEncoder encoder, com.mojang.blaze3d.textures.GpuTexture texture, double depth) {
+        return !this.ed$handled;
+    }
+
+    @com.llamalad7.mixinextras.injector.v2.WrapWithCondition(method = "draw", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;processBlurEffect()V"))
+    private boolean ed$vanillaBlur(net.minecraft.client.renderer.GameRenderer renderer) {
+        return !this.ed$handled;
+    }
+
+    @Inject(method = "draw", at = @At("RETURN"))
+    private void ed$drawDone(CallbackInfo ci) {
+        this.ed$handled = false;
     }
 }

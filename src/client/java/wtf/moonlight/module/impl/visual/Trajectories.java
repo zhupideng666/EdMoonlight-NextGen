@@ -249,10 +249,9 @@ public class Trajectories extends Module {
       double vx = Draw3D.cameraPos().x;
       double vy = Draw3D.cameraPos().y;
       double vz = Draw3D.cameraPos().z;
-      for (Entity e : mc.level.entitiesForRendering()) {
-         if (!(e instanceof ThrowableItemProjectile) && !(e instanceof AbstractArrow)) {
-            continue;
-         }
+      AABB projectileRange = mc.player.getBoundingBox().inflate(128.0);
+      for (Entity e : mc.level.getEntities(mc.player, projectileRange,
+            candidate -> candidate instanceof ThrowableItemProjectile || candidate instanceof AbstractArrow)) {
 
          // 插在地上 / 停住的箭不算
          double speedSq = e.getDeltaMovement().x * e.getDeltaMovement().x + e.getDeltaMovement().y * e.getDeltaMovement().y + e.getDeltaMovement().z * e.getDeltaMovement().z;
@@ -478,17 +477,18 @@ public class Trajectories extends Module {
       Entity shooter = owner != null ? owner : ignore instanceof ThrowableItemProjectile t ? t.getOwner() : ignore instanceof AbstractArrow a ? a.getOwner() : null;
       HitResult best = null;
       double bestDist = Double.MAX_VALUE;
-      for (Entity e : mc.level.entitiesForRendering()) {
-         if (e == ignore || e == shooter || !(e instanceof LivingEntity) || !e.canBeHitByProjectile() || !e.isAlive()) {
+      AABB swept = new AABB(
+            Math.min(from.x, to.x), Math.min(from.y, to.y), Math.min(from.z, to.z),
+            Math.max(from.x, to.x), Math.max(from.y, to.y), Math.max(from.z, to.z)
+      ).inflate(0.3);
+      for (Entity e : mc.level.getEntities(ignore, swept,
+            candidate -> candidate instanceof LivingEntity living && living.canBeHitByProjectile() && living.isAlive())) {
+         if (e == shooter) {
             continue;
          }
 
          // 自己扔的东西不会打到自己（预测别人的弹射物时自己算目标）
          if (ignore == mc.player && e == mc.player) {
-            continue;
-         }
-
-         if (sq(e.getX() - from.x, e.getY() - from.y, e.getZ() - from.z) > 16384.0) {
             continue;
          }
 
@@ -811,7 +811,7 @@ public class Trajectories extends Module {
       GlStateManager.disableAlpha();
       OpenGlHelper.glBlendFunc(770, 771, 1, 0);
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-      RenderUtil.bindTexture(client.getSkin().body().texturePath());
+      RenderUtil.bindHeadTexture(client.getSkin().body().texturePath());
       Gui.drawScaledCustomSizeModalRect(x, y, 8.0F, 8.0F, 8, 8, size, size, 64.0F, 64.0F);
       if (player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)) {
          Gui.drawScaledCustomSizeModalRect(x, y, 40.0F, 8.0F, 8, 8, size, size, 64.0F, 64.0F);

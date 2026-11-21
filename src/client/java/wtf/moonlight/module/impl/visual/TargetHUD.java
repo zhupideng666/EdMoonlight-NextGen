@@ -5,11 +5,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 import com.cubk.EventTarget;
-import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
 import wtf.moonlight.events.misc.TickEvent;
+import wtf.moonlight.events.misc.WorldEvent;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
@@ -29,7 +30,9 @@ public class TargetHUD extends Module {
       "Mode",
       new String[]{
          "Duel",
+         "Liquid",
          "Armor",
+         "MD3 Wavy",
          "Novo 1",
          "Novo 2",
          "Novo 3",
@@ -58,10 +61,21 @@ public class TargetHUD extends Module {
          "Moon (Xylitol)",
          "Onyx",
          "Naven",
-         "Southside"
+         "Southside",
+         "Zen",
+         "Flux",
+         "Flux Classic",
+         "Remix"
       },
       "Duel",
       this
+   );
+   // Flux：TargetHUD 的 Health bar color / Current target color（HSB 0.5, 1, 1）
+   public final wtf.moonlight.module.values.impl.ColorValue fluxHealthColor = new wtf.moonlight.module.values.impl.ColorValue(
+      "Flux Health Color", java.awt.Color.getHSBColor(0.5F, 1.0F, 1.0F), this, () -> this.targetHudMode.is("Flux")
+   );
+   public final wtf.moonlight.module.values.impl.ColorValue fluxTargetColor = new wtf.moonlight.module.values.impl.ColorValue(
+      "Flux Target Color", java.awt.Color.getHSBColor(0.5F, 1.0F, 1.0F), this, () -> this.targetHudMode.is("Flux")
    );
    public final BoolValue fluidAnimations = new BoolValue(
       "Fluid Animations", false, this, () -> this.targetHudMode.getValue().startsWith("Type") || this.targetHudMode.is("Rhythm")
@@ -93,8 +107,16 @@ public class TargetHUD extends Module {
    public final BoolValue damageGhost = new BoolValue("Damage Ghost", true, this, this::modern);
    public final SliderValue lowHealth = new SliderValue("Low Health %", 30.0F, 10.0F, 60.0F, 5.0F, this, this::modern);
    public final SliderValue cardAlpha = new SliderValue("Card Alpha", 165.0F, 40.0F, 255.0F, 5.0F, this, this::modern);
-   public final SliderValue hudScale = new SliderValue("Scale", 1.0F, 0.5F, 2.0F, 0.05F, this);
-   public static final Map<Player, DecelerateAnimation> animationEntityPlayerMap = new HashMap<>();
+   public final SliderValue hudScale = new SliderValue("Scale", 1.0F, 0.3F, 2.5F, 0.05F, this);
+   public final BoolValue followTarget = new BoolValue("Follow Target", false, this);
+   public final ListValue followPosition = new ListValue(
+      "Follow Position", new String[]{"Left", "Right", "Above", "Below"}, "Right", this, () -> this.followTarget.get()
+   );
+   /**
+    * Keep KillAura's insertion order.  HUD layout and script styles both use this
+    * map as their target list, so a hash based order makes cards jump between frames.
+    */
+   public static final Map<Player, DecelerateAnimation> animationEntityPlayerMap = new LinkedHashMap<>();
 
    public boolean modern() {
       return this.targetHudMode.is("Duel") || this.targetHudMode.is("Armor");
@@ -107,16 +129,29 @@ public class TargetHUD extends Module {
    @Override
    public void onDisable() {
       animationEntityPlayerMap.clear();
+      wtf.moonlight.gui.widget.impl.TargetHUDWidget.releaseTargetResources();
       super.onDisable();
    }
 
    @EventTarget
+   public void onWorld(WorldEvent event) {
+      animationEntityPlayerMap.clear();
+      wtf.moonlight.gui.widget.impl.TargetHUDWidget.releaseTargetResources();
+   }
+
+   @EventTarget
    public void onTick(TickEvent event) {
+      if (mc.player == null || mc.level == null) {
+         animationEntityPlayerMap.clear();
+         return;
+      }
       KillAura aura = this.getModule(KillAura.class);
-      if (aura.isEnabled()) {
+      boolean editing = wtf.moonlight.gui.click.dropdown.HudEditor.isEditing();
+
+      if (aura.isEnabled() && !editing) {
          for (Entry<Player, DecelerateAnimation> entry : animationEntityPlayerMap.entrySet()) {
             Player player = entry.getKey();
-            if ((player.isRemoved() || !aura.targets.contains(player)) && player != mc.player) {
+            if (player == mc.player || player.isRemoved() || !player.isAlive() || !aura.targets.contains(player)) {
                entry.getValue().setDirection(Direction.BACKWARDS);
             }
          }
@@ -124,15 +159,13 @@ public class TargetHUD extends Module {
          animationEntityPlayerMap.entrySet().removeIf(entry -> entry.getValue().finished(Direction.BACKWARDS));
       }
 
-      for (DecelerateAnimation anim : animationEntityPlayerMap.values()) {
-         anim.setDuration(this.rhythmAnimSpeed.getValue().intValue());
-      }
-
-      if (!aura.isEnabled() && !(wtf.moonlight.gui.click.dropdown.HudEditor.isEditing())) {
+      // KillAura clears targets in onDisable, but the HUD tick can run before or
+      // after that callback.  Never re-add the old list while the aura is off.
+      if (!aura.isEnabled() && !editing) {
          this.TargetAnim();
       }
 
-      if (!aura.targets.isEmpty() && !(wtf.moonlight.gui.click.dropdown.HudEditor.isEditing())) {
+      if (aura.isEnabled() && !editing && !aura.targets.isEmpty()) {
          for (LivingEntity entity : aura.targets) {
             if (entity instanceof Player && entity != mc.player) {
                animationEntityPlayerMap.putIfAbsent((Player)entity, new DecelerateAnimation(this.rhythmAnimSpeed.getValue().intValue(), 1.0));
@@ -141,11 +174,26 @@ public class TargetHUD extends Module {
          }
       }
 
-      if (aura.isEnabled() && aura.target == null && !(wtf.moonlight.gui.click.dropdown.HudEditor.isEditing())) {
+      if (aura.isEnabled() && aura.target == null && !editing) {
          this.TargetAnim();
       }
 
-      if (wtf.moonlight.gui.click.dropdown.HudEditor.isEditing()) {
+      if (editing) {
+         // The editor uses the local player as a preview target.  Close any
+         // combat targets that may still be animating behind the preview.
+         for (Entry<Player, DecelerateAnimation> entry : animationEntityPlayerMap.entrySet()) {
+            if (entry.getKey() != mc.player) {
+               entry.getValue().setDirection(Direction.BACKWARDS);
+            }
+         }
+         animationEntityPlayerMap.entrySet().removeIf(entry -> entry.getValue().finished(Direction.BACKWARDS));
+      }
+
+      for (DecelerateAnimation anim : animationEntityPlayerMap.values()) {
+         anim.setDuration(this.rhythmAnimSpeed.getValue().intValue());
+      }
+
+      if (editing && mc.player != null) {
          animationEntityPlayerMap.putIfAbsent(mc.player, new DecelerateAnimation(this.rhythmAnimSpeed.getValue().intValue(), 1.0));
          animationEntityPlayerMap.get(mc.player).setDirection(Direction.FORWARDS);
       }

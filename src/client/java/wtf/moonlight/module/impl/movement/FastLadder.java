@@ -1,4 +1,3 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.movement;
 
 import net.minecraft.client.player.LocalPlayer;
@@ -32,9 +31,30 @@ public class FastLadder extends Module {
    public static boolean cancel = false;
    private boolean normalClimb = false;
 
+   public static boolean suppressesClimbing() {
+      if (!cancel || wtf.moonlight.Client.INSTANCE.getModuleManager() == null) {
+         return false;
+      }
+      FastLadder module = wtf.moonlight.Client.INSTANCE.getModuleManager().getModule(FastLadder.class);
+      return module != null && module.isEnabled();
+   }
+
+   private void reset() {
+      this.blockLadder.clear();
+      this.normalClimb = false;
+      cancel = false;
+   }
+
+   @Override
+   public void onDisable() {
+      this.reset();
+      super.onDisable();
+   }
+
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      if (mc.player == null || mc.getConnection() == null) {
+      if (mc.player == null || mc.level == null || mc.getConnection() == null) {
+         this.reset();
          return;
       }
 
@@ -82,7 +102,7 @@ public class FastLadder extends Module {
 
    @EventTarget
    public void onWorld(WorldEvent event) {
-      this.blockLadder.clear();
+      this.reset();
    }
 
    public Map<BlockPos, Block> searchBlocks(int radius) {

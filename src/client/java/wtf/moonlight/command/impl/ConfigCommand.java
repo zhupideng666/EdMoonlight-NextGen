@@ -1,6 +1,5 @@
 package wtf.moonlight.command.impl;
 
-import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
@@ -10,12 +9,11 @@ import java.util.Locale;
 import wtf.moonlight.Client;
 import wtf.moonlight.command.Command;
 import wtf.moonlight.config.impl.ModuleConfig;
-import wtf.moonlight.util.DebugUtil;
 
 public class ConfigCommand extends Command {
    @Override
    public String getUsage() {
-      return "config/cf/preset <load/save/list/create/remove/openfolder/current> <config>";
+      return "config <load|save|create|remove> <配置> | config list | config openfolder | config current";
    }
 
    @Override
@@ -42,56 +40,51 @@ public class ConfigCommand extends Command {
    @Override
    public void execute(String[] args) {
       if (args.length < 2) {
-         DebugUtil.sendMessage("Usage: " + this.getUsage());
-      } else {
-         ConfigCommand.Action action = ConfigCommand.Action.fromString(args[1]);
-         if (action == null) {
-            DebugUtil.sendMessage("Invalid action. Usage: " + this.getUsage());
-         } else {
-            switch (action) {
-               case LIST:
-                  this.handleList();
-                  break;
-               case OPENFOLDER:
-                  this.handleOpenFolder();
-                  break;
-               case CURRENT:
-                  this.handleCurrent();
-                  break;
-               default:
-                  if (args.length < 3) {
-                     DebugUtil.sendMessage("Action '" + action.name().toLowerCase() + "' requires an additional argument. Usage: " + this.getUsage());
-                     return;
-                  }
+         this.usage();
+         return;
+      }
 
-                  String configName = args[2];
-                  switch (action) {
-                     case LOAD:
-                        this.handleLoad(configName);
-                        break;
-                     case SAVE:
-                        this.handleSave(configName, true);
-                        break;
-                     case CREATE:
-                        this.handleCreate(configName);
-                        break;
-                     case REMOVE:
-                        this.handleRemove(configName);
-                        break;
-                     default:
-                        DebugUtil.sendMessage("Unknown action. Usage: " + this.getUsage());
-                  }
+      ConfigCommand.Action action = ConfigCommand.Action.fromString(args[1]);
+      if (action == null) {
+         this.error("未知配置操作：" + args[1] + "。");
+         this.usage();
+         return;
+      }
+
+      switch (action) {
+         case LIST:
+            this.handleList();
+            return;
+         case OPENFOLDER:
+            this.handleOpenFolder();
+            return;
+         case CURRENT:
+            this.handleCurrent();
+            return;
+         default:
+            if (args.length < 3) {
+               this.error("操作 " + action.name().toLowerCase(Locale.ROOT) + " 需要指定配置名称。");
+               this.usage("config " + action.name().toLowerCase(Locale.ROOT) + " <配置>");
+               return;
             }
-         }
+
+            String configName = args[2];
+            switch (action) {
+               case LOAD -> this.handleLoad(configName);
+               case SAVE -> this.handleSave(configName, true);
+               case CREATE -> this.handleCreate(configName);
+               case REMOVE -> this.handleRemove(configName);
+               default -> this.usage();
+            }
       }
    }
 
    private void handleList() {
       String[] configs = this.getConfigList();
       if (configs.length == 0) {
-         DebugUtil.sendMessage("No configurations found.");
+         this.info("当前没有可用配置。");
       } else {
-         DebugUtil.sendMessage("Configs: " + String.join(", ", configs));
+         this.info("配置列表（" + configs.length + "）：§f" + String.join("§7，§f", configs));
       }
    }
 
@@ -99,15 +92,15 @@ public class ConfigCommand extends Command {
       File directory = Client.INSTANCE.getConfigDir();
       // EdMoonlight 1.21: the game runs AWT headless (no java.awt.Desktop); the platform opener starts explorer
       net.minecraft.util.Util.getPlatform().openFile(directory);
-      DebugUtil.sendMessage("Opened config folder.");
+      this.success("已打开配置文件夹。");
    }
 
    private void handleCurrent() {
       String currentConfig = Client.INSTANCE.getConfigManager().getCurrentConfig();
       if (currentConfig != null) {
-         DebugUtil.sendMessage("Current config: " + currentConfig);
+         this.info("当前配置：§f" + currentConfig);
       } else {
-         DebugUtil.sendMessage("No config is currently loaded.");
+         this.info("当前未加载配置。");
       }
    }
 
@@ -115,25 +108,23 @@ public class ConfigCommand extends Command {
       ModuleConfig cfg = new ModuleConfig(configName);
       if (Client.INSTANCE.getConfigManager().loadConfig(cfg)) {
          Client.INSTANCE.getConfigManager().setCurrentConfig(configName);
-         DebugUtil.sendMessage("Loaded config: " + configName);
+         this.success("已加载配置：" + configName + "。");
       } else {
-         DebugUtil.sendMessage("Invalid config: " + configName);
+         this.error("无法加载配置：" + configName + "。");
       }
    }
 
-   private void handleSave(String configName) {
-      this.handleSave(configName, true);
-   }
-
-   private void handleSave(String configName, boolean notify) {
-      ModuleConfig cfg = new ModuleConfig(configName);
-      if (Client.INSTANCE.getConfigManager().saveConfig(cfg)) {
-         if (notify) {
-            DebugUtil.sendMessage("Saved config: " + configName);
+   private boolean handleSave(String configName, boolean notify) {
+      boolean saved = Client.INSTANCE.getConfigManager().saveModuleConfig(configName);
+      if (notify) {
+         if (saved) {
+            this.success("已保存并切换为当前配置：" + configName + "。");
+         } else {
+            this.error("保存配置失败：" + configName + "。");
          }
-      } else if (notify) {
-         DebugUtil.sendMessage("Failed to save config: " + configName);
       }
+
+      return saved;
    }
 
    private void handleCreate(String configName) {
@@ -141,29 +132,29 @@ public class ConfigCommand extends Command {
 
       try {
          if (configFile.createNewFile()) {
-            Client.INSTANCE.getConfigManager().setCurrentConfig(configName);
-            DebugUtil.sendMessage("Created config and set as current: " + configName);
-            this.handleSave(configName, false);
-            DebugUtil.sendMessage("Automatically saved config: " + configName);
+            if (this.handleSave(configName, false)) {
+               this.success("已创建配置并设为当前配置：" + configName + "。");
+            } else {
+               configFile.delete();
+               this.error("创建配置失败：" + configName + "。");
+            }
          } else {
-            DebugUtil.sendMessage("Config already exists: " + configName);
+            this.error("配置已存在：" + configName + "。");
          }
       } catch (IOException var4) {
-         DebugUtil.sendMessage("Failed to create config: " + configName);
+         this.error("创建配置失败：" + configName + "。");
          var4.printStackTrace();
       }
    }
 
    private void handleRemove(String configName) {
       File configFile = new File(Client.INSTANCE.getConfigDir(), configName + ".json");
-      if (configFile.exists()) {
-         if (configFile.delete()) {
-            DebugUtil.sendMessage("Removed config: " + configName);
-         } else {
-            DebugUtil.sendMessage("Failed to remove config: " + configName);
-         }
+      if (!configFile.exists()) {
+         this.error("配置不存在：" + configName + "。");
+      } else if (configFile.delete()) {
+         this.success("已删除配置：" + configName + "。");
       } else {
-         DebugUtil.sendMessage("Config does not exist: " + configName);
+         this.error("删除配置失败：" + configName + "。");
       }
    }
 

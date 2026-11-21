@@ -71,6 +71,10 @@ public class EventManager {
       if (methods != null && !methods.isEmpty()) {
          for (Method method : methods) {
             Object obj = this.methodObjectMap.get(method);
+            // the module was unregistered (disabled) while this event was being dispatched from another thread
+            if (obj == null) {
+               continue;
+            }
             try {
                method.invoke(obj, event);
             } catch (Exception var8) {

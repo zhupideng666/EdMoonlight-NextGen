@@ -17,7 +17,7 @@ import wtf.moonlight.util.render.RoundedUtil;
  *
  * <pre>
  *  ● Block Rate              87%
- *    Hits 7/9
+ *    Blocked · 7/9
  *  ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬░░░░░
  *  ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪ ▪
  * </pre>
@@ -134,8 +134,12 @@ public class BlockRateWidget extends Widget {
          title.drawString("Block Rate", x + PAD + 9.0F, y + PAD, fade(Color.WHITE, a).getRGB());
 
          int total = BlockRateComponent.hitsTotal();
-         String hits = total == 0 ? "No hits taken" : "Hits " + BlockRateComponent.hitsBlocked() + "/" + total;
-         sub.drawString(hits, x + PAD + 9.0F, y + PAD + 11.0F, fade(Color.WHITE, a * 0.55F).getRGB());
+         byte lastHit = BlockRateComponent.hitAt(0);
+         String hits = total == 0
+            ? "No hits taken"
+            : (lastHit == 1 ? "Blocked · " : "Not blocked · ") + BlockRateComponent.hitsBlocked() + "/" + total;
+         Color hitColor = total == 0 ? Color.WHITE : lastHit == 1 ? accent : MISS_COLOR;
+         sub.drawString(hits, x + PAD + 9.0F, y + PAD + 11.0F, fade(hitColor, a * 0.75F).getRGB());
 
          String pct = uptime < 0.0F ? "--" : Math.round(shown * 100.0F) + "%";
          big.drawString(pct, x + WIDTH - PAD - big.getStringWidth(pct), y + PAD + 1.0F, fade(Color.WHITE, a).getRGB());

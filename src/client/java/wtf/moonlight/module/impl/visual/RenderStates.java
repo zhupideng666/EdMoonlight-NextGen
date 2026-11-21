@@ -10,7 +10,7 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * 26.2 renders from extracted render states, the 1.8 renderers had the entity itself. Visual modules that need the
- * live entity (Chams team colour, ItemPhysic spin) read it back here.
+ * live entity (Chams team colour) read it back here.
  * NextGen added {@code EntityRenderState.edEntity} in the game source; on Fabric the entity is attached as render-state
  * data ({@link #ENTITY}) by the {@code EntityRenderer.extractRenderState} hook (worker render).
  */

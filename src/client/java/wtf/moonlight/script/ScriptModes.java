@@ -1,14 +1,11 @@
 package wtf.moonlight.script;
 
+import org.mozilla.javascript.Scriptable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.values.Value;
@@ -22,12 +19,12 @@ public final class ScriptModes {
    static final class Entry {
       final Script script;
       final String name;
-      final LuaValue fn;
-      final LuaTable handle = new LuaTable();
+      final Object fn;
+      final Scriptable handle = Js.obj();
       final List<Value> values = new ArrayList<>();
-      LuaTable ctx;
+      Scriptable ctx;
 
-      Entry(Script script, String name, LuaValue fn) {
+      Entry(Script script, String name, Object fn) {
          this.script = script;
          this.name = name;
          this.fn = fn;
@@ -104,18 +101,18 @@ public final class ScriptModes {
    }
 
    /** animations.block(name, fn) / scaffold.counter(name, fn)：返回模式句柄（可以加设置）。 */
-   static LuaValue register(Script s, Slot slot, Varargs a, String what) {
-      String name = a.checkjstring(1);
-      LuaValue fn = a.checkfunction(2);
+   static Scriptable register(Script s, Slot slot, Args a, String what) {
+      String name = a.str(1);
+      Object fn = a.fn(2);
       for (String b : slot.base) {
          if (b.equalsIgnoreCase(name)) {
-            throw new LuaError(what + " '" + name + "' is a built-in mode");
+            throw Js.error(what + " '" + name + "' is a built-in mode");
          }
       }
 
       Entry old = slot.entries.get(name);
       if (old != null && old.script != s) {
-         throw new LuaError(what + " '" + name + "' is already registered by " + old.script.name);
+         throw Js.error(what + " '" + name + "' is already registered by " + old.script.name);
       }
 
       if (old != null) {
@@ -125,20 +122,20 @@ public final class ScriptModes {
       Entry e = new Entry(s, name, fn);
       List<Value> target = slot.module.getValues();
       ScriptValues.install(s, e.handle, target);
-      e.handle.set("name", name);
-      e.handle.set("selected", Lua.method(e.handle, "selected", b -> LuaValue.valueOf(slot.list.is(name))));
-      e.handle.set("select", Lua.method(e.handle, "select", b -> {
+      Js.set(e.handle, "name", name);
+      Js.def(e.handle, "selected", b -> slot.list.is(name));
+      Js.def(e.handle, "select", b -> {
          slot.list.setValue(name);
-         return LuaValue.NONE;
-      }));
+         return null;
+      });
       slot.entries.put(name, e);
       s.modes.add(new Object[]{slot, e});
       // 新加的设置：只在选中这个模式时显示，保存的值读回来
       for (String m : new String[]{"slider", "bool", "mode", "text", "color", "multi", "range"}) {
-         LuaValue inner = e.handle.get(m);
-         e.handle.set(m, Lua.fn(m, b -> {
+         Object inner = Js.get(e.handle, m);
+         Js.def(e.handle, m, b -> {
             int from = target.size();
-            Varargs r = inner.invoke(b);
+            Object r = Js.call(inner, Js.scope(), e.handle, b.raw());
             for (int i = from; i < target.size(); i++) {
                Value v = target.get(i);
                java.util.function.Supplier<Boolean> own = v.visible;
@@ -148,7 +145,7 @@ public final class ScriptModes {
 
             s.manager.state.applyMode(s, slot, e);
             return r;
-         }));
+         });
       }
 
       slot.sync();
@@ -196,7 +193,7 @@ public final class ScriptModes {
          return false;
       }
 
-      LuaTable ctx = e.ctx;
+      Scriptable ctx = e.ctx;
       if (ctx == null) {
          ctx = e.ctx = ScriptModeCtx.blockAnim();
       }
@@ -204,14 +201,14 @@ public final class ScriptModes {
       // 1.8 是 pushMatrix，失败时 popMatrix；这里记下当前矩阵，失败时还原
       com.mojang.blaze3d.vertex.PoseStack.Pose before = pose.last().copy();
       ScriptModeCtx.updateBlock(ctx, r, pose, equip, swing, partialTicks);
-      Varargs res;
+      Object res;
       try {
-         res = e.script.invoke("block anim " + e.name, e.fn, LuaValue.varargsOf(ctx, e.handle), Script.FRAME_BUDGET);
+         res = e.script.invoke("block anim " + e.name, e.fn, e.handle, new Object[]{ctx, e.handle}, Script.FRAME_BUDGET);
       } finally {
          ScriptModeCtx.afterItem();
       }
 
-      if (res == null) {
+      if (res == Script.FAILED) {
          pose.last().set(before);
          return false;
       }
@@ -232,29 +229,30 @@ public final class ScriptModes {
          return null;
       }
 
-      LuaTable ctx = e.ctx;
+      Scriptable ctx = e.ctx;
       if (ctx == null) {
-         ctx = e.ctx = new LuaTable();
+         ctx = e.ctx = Js.obj();
       }
 
-      ctx.rawset("value", LuaValue.valueOf(value));
-      ctx.rawset("alpha", LuaValue.valueOf(alpha));
-      ctx.rawset("opening", LuaValue.valueOf(opening));
-      ctx.rawset("t", LuaValue.valueOf(time));
-      ctx.rawset("lidX", LuaValue.valueOf(lidX));
-      ctx.rawset("lidY", LuaValue.valueOf(lidY));
-      ctx.rawset("time", LuaValue.valueOf((double)System.currentTimeMillis()));
-      Varargs r = e.script.invoke("chest view " + e.name, e.fn, LuaValue.varargsOf(ctx, e.handle), Script.FRAME_BUDGET);
-      if (r == null || r.arg1().isnil()) {
+      Js.set(ctx, "value", value);
+      Js.set(ctx, "alpha", alpha);
+      Js.set(ctx, "opening", opening);
+      Js.set(ctx, "t", time);
+      Js.set(ctx, "lidX", lidX);
+      Js.set(ctx, "lidY", lidY);
+      Js.set(ctx, "time", (double)System.currentTimeMillis());
+      Object r = e.script.invoke("chest view " + e.name, e.fn, e.handle, new Object[]{ctx, e.handle}, Script.FRAME_BUDGET);
+      if (r == Script.FAILED || !Js.isObj(r)) {
          return null;
       }
 
-      LuaValue t = r.arg1().istable() ? r.arg1() : null;
-      float progress = (float)(t != null ? t.get("value").optdouble(value) : r.arg(1).optdouble(value));
-      float a = (float)(t != null ? t.get("alpha").optdouble(alpha) : r.arg(2).optdouble(alpha));
-      float scale = (float)(t != null ? t.get("scale").optdouble(1.0) : r.arg(3).optdouble(1.0));
-      float dx = (float)(t != null ? t.get("x").optdouble(0.0) : r.arg(4).optdouble(0.0));
-      float dy = (float)(t != null ? t.get("y").optdouble(0.0) : r.arg(5).optdouble(0.0));
+      // 返回 {value, alpha, scale, x, y}（都可省略）或数组 [value, alpha, scale, x, y]
+      boolean arr = Js.isArr(r);
+      float progress = arr ? num(Js.get(r, 0), value) : Js.f(r, "value", value);
+      float a = arr ? num(Js.get(r, 1), alpha) : Js.f(r, "alpha", alpha);
+      float scale = arr ? num(Js.get(r, 2), 1.0F) : Js.f(r, "scale", 1.0F);
+      float dx = arr ? num(Js.get(r, 3), 0.0F) : Js.f(r, "x", 0.0F);
+      float dy = arr ? num(Js.get(r, 4), 0.0F) : Js.f(r, "y", 0.0F);
       return new float[]{Math.max(0.0F, progress), Math.max(0.0F, Math.min(1.0F, a)), Math.max(0.0F, scale), dx, dy};
    }
 
@@ -266,27 +264,31 @@ public final class ScriptModes {
          return false;
       }
 
-      LuaTable ctx = e.ctx;
+      Scriptable ctx = e.ctx;
       if (ctx == null) {
-         ctx = e.ctx = new LuaTable();
+         ctx = e.ctx = Js.obj();
       }
 
-      ctx.rawset("slot", LuaValue.valueOf(slotIndex));
-      ctx.rawset("x", LuaValue.valueOf(cx));
-      ctx.rawset("y", LuaValue.valueOf(cy));
-      ctx.rawset("size", LuaValue.valueOf(size));
-      ctx.rawset("progress", LuaValue.valueOf(progress));
-      ctx.rawset("elapsed", LuaValue.valueOf((double)elapsed));
-      ctx.rawset("alpha", LuaValue.valueOf(popupAlpha));
-      ctx.rawset("item", stack == null || stack.isEmpty() ? LuaValue.NIL : ScriptInventoryLib.stack(stack));
+      Js.set(ctx, "slot", slotIndex);
+      Js.set(ctx, "x", cx);
+      Js.set(ctx, "y", cy);
+      Js.set(ctx, "size", size);
+      Js.set(ctx, "progress", progress);
+      Js.set(ctx, "elapsed", (double)elapsed);
+      Js.set(ctx, "alpha", popupAlpha);
+      Js.set(ctx, "item", stack == null || stack.isEmpty() ? null : ScriptInventoryLib.stack(stack));
       ScriptDraw.beginLocal(0.0F, 0.0F, 1.0F);
       try {
-         e.script.invoke("chest click " + e.name, e.fn, LuaValue.varargsOf(ctx, e.handle), Script.FRAME_BUDGET);
+         e.script.invoke("chest click " + e.name, e.fn, e.handle, new Object[]{ctx, e.handle}, Script.FRAME_BUDGET);
       } finally {
          ScriptDraw.endLocal();
       }
 
       return true;
+   }
+
+   private static float num(Object v, float def) {
+      return v instanceof Number n ? n.floatValue() : def;
    }
 
    // ---------------------------------------------------------------- 方块计数
@@ -313,15 +315,15 @@ public final class ScriptModes {
          return;
       }
 
-      LuaTable ctx = e.ctx;
+      Scriptable ctx = e.ctx;
       if (ctx == null) {
-         ctx = e.ctx = new LuaTable();
+         ctx = e.ctx = Js.obj();
       }
 
       ScriptModeCtx.updateCounter(ctx, sr, counterAnim, on, partialTicks);
       ScriptDraw.beginLocal(0.0F, 0.0F, 1.0F);
       try {
-         e.script.invoke("counter " + e.name, e.fn, LuaValue.varargsOf(ctx, e.handle), Script.FRAME_BUDGET);
+         e.script.invoke("counter " + e.name, e.fn, e.handle, new Object[]{ctx, e.handle}, Script.FRAME_BUDGET);
       } finally {
          ScriptDraw.endLocal();
       }

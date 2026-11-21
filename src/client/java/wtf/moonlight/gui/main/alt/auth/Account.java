@@ -9,6 +9,10 @@ public class Account {
    private String username;
    private long timestamp;
    private String uuid;
+   /** LiquidBounce AltManager: favourites are listed with a star and can be filtered. */
+   private boolean favorite;
+   /** "Microsoft", "Session" or "Cracked"; null in old configs, then derived from the tokens. */
+   private String type;
 
    public Account(String refreshToken, String accessToken, String username, long timestamp, String uuid) {
       this.accessToken = accessToken;
@@ -16,6 +20,32 @@ public class Account {
       this.username = username;
       this.timestamp = timestamp;
       this.uuid = uuid;
+   }
+
+   public boolean isFavorite() {
+      return this.favorite;
+   }
+
+   public void setFavorite(boolean favorite) {
+      this.favorite = favorite;
+   }
+
+   public String getType() {
+      if (this.type != null && !this.type.isEmpty()) {
+         return this.type;
+      }
+      if (this.refreshToken != null && !this.refreshToken.isEmpty()) {
+         return "Microsoft";
+      }
+      return this.accessToken != null && !this.accessToken.isEmpty() && !"0".equals(this.accessToken) ? "Session" : "Cracked";
+   }
+
+   public void setType(String type) {
+      this.type = type;
+   }
+
+   public boolean isPremium() {
+      return !"Cracked".equals(this.getType());
    }
 
    public String getUUID() {

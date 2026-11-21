@@ -27,6 +27,10 @@ public class IslandManager {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
+      if (InstanceAccess.mc.player == null || InstanceAccess.mc.level == null) {
+         return;
+      }
+
       if (!InstanceAccess.mc.debugEntries.isOverlayVisible()) {
          if (!net.minecraft.client.Minecraft.getInstance().getWindow().isIconified()) {
             for (Island island : this.islandList) {
@@ -40,6 +44,10 @@ public class IslandManager {
 
    @EventTarget
    public void onShader(Shader2DEvent event) {
+      if (InstanceAccess.mc.player == null || InstanceAccess.mc.level == null) {
+         return;
+      }
+
       if (!InstanceAccess.mc.debugEntries.isOverlayVisible()) {
          if (!net.minecraft.client.Minecraft.getInstance().getWindow().isIconified()) {
             for (Island island : this.islandList) {

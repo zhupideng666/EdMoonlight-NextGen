@@ -23,9 +23,9 @@ out vec4 fragColor;
 // 云量上薄下厚，标题附近基本是晴空。坐标均为帧缓冲像素。
 
 float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
 }
 
 float noise(vec2 p) {
@@ -38,9 +38,9 @@ float noise(vec2 p) {
 float fbm(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
         v += a * noise(p);
-        p = p * 2.07 + vec2(13.7, 5.1);
+        p = p * 2.03 + vec2(17.1, 9.2);
         a *= 0.5;
     }
     return v;
@@ -49,18 +49,21 @@ float fbm(vec2 p) {
 void main() {
     vec2 frag = gl_FragCoord.xy;
     vec2 uv = frag / res;
-    // 云比星星近，视差更大；GUI 像素空间，缩放无关
-    vec2 p = (frag + pan * 1.4) / scale;
-    vec2 a = p * vec2(0.0045, 0.009) + vec2(time * 0.006, time * 0.0015);
-    vec2 b = p * vec2(0.008, 0.016) + vec2(time * 0.011, -time * 0.002);
-    // 轻微的域扭曲让云边更像被风拉开的
-    vec2 warp = vec2(fbm(a * 1.7 + 3.0), fbm(a * 1.7 + 8.0)) - 0.5;
-    float n = fbm(a + warp * 0.6) * 0.65 + fbm(b + warp * 0.3) * 0.35;
-    float cover = mix(0.52, 0.38, smoothstep(0.85, 0.2, uv.y));
-    float dens = smoothstep(cover, cover + 0.2, n);
-    if (dens <= 0.001) {
-        discard;
-    }
+    // 云比星星近，视差更大；在归一化的 GUI 像素上采样，避免高分辨率下云格变成方块。
+    vec2 p = (frag + pan * 1.4) / max(scale, 1.0);
+    p *= vec2(0.0022, 0.0044);
+    vec2 drift = vec2(time * 0.0035, time * 0.0008);
+    vec2 warp = vec2(
+        fbm(p * 0.72 + drift + vec2(3.0, 1.0)),
+        fbm(p * 0.72 - drift + vec2(8.0, 5.0))
+    ) - 0.5;
+    float n = fbm(p + warp * 0.38 + drift) * 0.76;
+    n += fbm(p * 1.75 - warp * 0.18 - drift * 0.65 + 4.0) * 0.24;
+
+    // smoothstep 的边界必须递增；反向边界会产生未定义结果并在部分驱动上形成分块。
+    float lowerSky = 1.0 - smoothstep(0.18, 0.86, uv.y);
+    float cover = mix(0.76, 0.61, lowerSky);
+    float dens = smoothstep(cover, cover + 0.22, n);
 
     // 月光照在云上：离月亮越近越亮，偏向月亮被照亮的一侧
     vec2 rel = frag - moonC;
@@ -68,9 +71,9 @@ void main() {
     vec2 dir = rel / max(length(rel), 0.001);
     float side = clamp(dot(dir, normalize(moonLight.xy + vec2(1e-4))) * length(moonLight.xy) + max(moonLight.z, 0.0), 0.0, 1.0);
     float lit = exp(-md * 0.9) * (0.3 + 0.7 * moonLit) * (0.35 + 0.65 * side);
-    vec3 col = mix(vec3(0.22, 0.25, 0.38), vec3(0.88, 0.9, 0.97), clamp(lit * 1.3, 0.0, 1.0));
+    vec3 col = mix(vec3(0.16, 0.2, 0.34), vec3(0.72, 0.78, 0.92), clamp(lit * 1.3, 0.0, 1.0));
     // 云团内部略暗、边缘略亮（被月光勾出来的银边）
     float edge = 1.0 - smoothstep(0.0, 0.6, dens);
     col += vec3(0.25, 0.27, 0.32) * edge * lit;
-    fragColor = vec4(col, dens * (0.34 + 0.3 * lit));
+    fragColor = vec4(col, dens * (0.12 + 0.12 * lit));
 }

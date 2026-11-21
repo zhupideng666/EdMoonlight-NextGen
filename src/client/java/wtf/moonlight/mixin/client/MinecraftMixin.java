@@ -2,9 +2,11 @@ package wtf.moonlight.mixin.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.player.Inventory;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -15,6 +17,15 @@ import wtf.moonlight.hook.Hooks;
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
     @Shadow public @Nullable ClientLevel level;
+
+    /** While spoofing, hotbar keys only change the slot restored when spoofing ends. */
+    @Redirect(method = "handleKeybinds", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/player/Inventory;setSelectedSlot(I)V"))
+    private void ed$spoofedHotbarSelect(Inventory inventory, int slot) {
+        if (!wtf.moonlight.component.SpoofSlotComponent.handleUserSelect(slot)) {
+            inventory.setSelectedSlot(slot);
+        }
+    }
 
     /** RightClickEvent: cancel = no use/place this click. */
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)

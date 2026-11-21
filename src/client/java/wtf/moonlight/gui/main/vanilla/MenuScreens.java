@@ -46,6 +46,11 @@ public final class MenuScreens {
 
    /** Vanilla (and mod) screens out of world; the client's own screens draw themselves. */
    public static boolean managed(Screen screen) {
+      // Lunar 下世界外界面都是 Lunar 的风格（主菜单也让给 Lunar），不再换成月亮夜空
+      if (wtf.moonlight.util.LunarCompat.isLunar()) {
+         return false;
+      }
+
       // 1.8 GuiDownloadTerrain: the world loading screen stays in the menu sky while joining (the level already exists then)
       boolean sky = MenuSky.active() || MenuSky.joining() && screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
       return screen != null && sky && !(screen instanceof MainMenu) && !(screen instanceof LegacyScreen)

@@ -12,6 +12,7 @@ import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundChatPacket;
+import net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
@@ -103,6 +104,17 @@ public class AutoGapple extends Module {
    private static final double AIM_FREEZE_MARGIN = 0.15;
    private int aimWaitTicks = 0;
    private int lastAimWait = -1;
+   /**
+    * Attr freeze (Always Attack + ArmorBreaker): the last written C03 before an apple also fixes the server attackDamage for
+    * the whole apple. Only the chained burst put the best sword in that C03; the first apple and apples after a Crit/Aim wait
+    * froze whatever ArmorBreaker had staged (11-19 trace: 15 of 26 such apples at the stone sword, attr 6). Wait up to
+    * ATTR_FREEZE_MAX_WAIT ticks with the best sword in hand before starting.
+    */
+   private static final int ATTR_FREEZE_MAX_WAIT = 2;
+   private int attrWaitTicks = 0;
+   private int lastAttrWait = -1;
+   /** Set while this tick returned from a Crit/Aim/Attr wait: the next C03 may freeze attr (read by ArmorBreaker). */
+   private boolean freezeWaiting;
    /** 搭路中不开始（并中止）卡包吃苹果：卡包会把 Scaffold 的放置包扣到吃完才发，期间脚下没方块 → 掉落；
     * 爆发释放时服务器手持金苹果，扣住的放置包也会失败。 */
    private final BoolValue pauseOnScaffold = new BoolValue("Pause While Bridging", true, this);
@@ -133,6 +145,10 @@ public class AutoGapple extends Module {
     * 补一个空的 C03 进缓存，和 1.8 客户端发出的包一致（经 Via 翻译后服务端收到的也一样）。
     */
    private boolean movedThisTick;
+   /** Burst tick: this tick's own movement packet goes out directly (weapon attackDamage refresh, no extra Timer cost). */
+   private boolean passMoveThisTick;
+   /** Attacks saved during the apple, sent right after the burst tick's C03 (see passMoveThisTick). */
+   private List<Packet<?>> attacksAfterMove;
    private final ProgressBarRenderer progressBar = new ProgressBarRenderer(30);
 
    public void onDisable() {
@@ -174,6 +190,16 @@ public class AutoGapple extends Module {
     */
    public boolean freezesAttr() {
       return this.isEnabled() && this.eating && this.alwaysAttack.get();
+   }
+
+   /** This tick's C03 goes out right after the burst and is the only C03 until the next burst (it fixes attr for the next apple). */
+   public boolean freezeMoveThisTick() {
+      return this.passMoveThisTick;
+   }
+
+   /** Waiting to start an apple (Crit/Aim/Attr Freeze): this tick's C03 may be the one that freezes attr for the apple. */
+   public boolean freezeWaiting() {
+      return this.isEnabled() && this.freezeWaiting;
    }
 
    /** ArmorBreaker 规划用：吃苹果冻结 attr 时每个免疫周期最多刷新几次（0 = 没开 / 没在冻结）。 */
@@ -342,6 +368,16 @@ public class AutoGapple extends Module {
 
    @EventTarget
    public void onMotion(MotionEvent event) {
+      if (event.isPost()) {
+         this.passMoveThisTick = false;
+         if (this.attacksAfterMove != null) {
+            // no movement packet this tick after all (should not happen on 1.8): still send them
+            List<Packet<?>> attacks = this.attacksAfterMove;
+            this.attacksAfterMove = null;
+            this.sendDeferredAttacks(attacks);
+         }
+      }
+
       if (event.isPost() && this.eating) {
          if (!this.movedThisTick) {
             this.movingPackets++;
@@ -356,6 +392,7 @@ public class AutoGapple extends Module {
 
       if (event.isPre()) {
          this.movedThisTick = false;
+         this.freezeWaiting = false;
          if (mc.player == null || !mc.player.isAlive()) {
             this.eating = false;
             this.packets.clear();
@@ -417,13 +454,22 @@ public class AutoGapple extends Module {
          if (!wantEat) {
             this.critWaitTicks = 0;
             this.aimWaitTicks = 0;
+            this.attrWaitTicks = 0;
          }
 
          // 新一口的冻结点：没在吃 → 上一个写出的 C03；刚爆发完接着吃（eating && endCheck）→ 下面 endCheck 放出的队首 C03
-         if (this.slot != -1 && wantEat && (!this.eating || this.endCheck) && (this.waitCritFreeze(hp, target) || this.waitAimFreeze(hp, target))) {
+         if (this.slot != -1 && wantEat && (!this.eating || this.endCheck)
+            && (this.waitCritFreeze(hp, target) || this.waitAimFreeze(hp, target) || this.waitAttrFreeze(hp, target))) {
             if (this.eating) {
                this.eating = false;
                this.release();
+            }
+
+            // This tick's C03 may be the freeze point of the next apple: put the highest attr sword in hand before it
+            // (ArmorBreaker would otherwise stage its next attr source, often the stone sword, and the apple froze at 6)
+            this.freezeWaiting = true;
+            if (this.alwaysAttack.get() && this.isEnabled(NewArmorBreaker.class)) {
+               this.getModule(NewArmorBreaker.class).beforeAttrFreeze(true);
             }
 
             return;
@@ -439,6 +485,8 @@ public class AutoGapple extends Module {
                this.critWaitTicks = 0;
                this.lastAimWait = this.aimWaitTicks;
                this.aimWaitTicks = 0;
+               this.lastAttrWait = this.attrWaitTicks;
+               this.attrWaitTicks = 0;
             }
 
             this.eating = true;
@@ -460,9 +508,25 @@ public class AutoGapple extends Module {
                List<Packet<?>> deferredAttacks = this.release(true);
                if (this.slot != mc.player.getInventory().getSelectedSlot()) {
                   this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(mc.player.getInventory().getSelectedSlot()));
+                  // This tick's C03 (passMoveThisTick below) is the only C03 written until the next burst, so it fixes the
+                  // server attackDamage for the whole next apple: put the highest attr sword in hand first (C0E before that
+                  // C03). Without it the attr stayed at whatever ArmorBreaker last swapped in for sharpness (often the stone
+                  // sword) for the whole apple. The C08 below re-blocks, so ArmorBreaker must not block again here.
+                  if (this.freezesAttr() && this.isEnabled(NewArmorBreaker.class)) {
+                     this.getModule(NewArmorBreaker.class).beforeAttrFreeze(false);
+                  }
+                  // No extra movement packet here: a 33rd C03/C04 per apple overspends Grim Timer by one tick each
+                  // apple; after 2-3 apples Timer sets back and every attack/block is dropped until the teleport is
+                  // accepted (11-16 logs). Instead this tick's own C03 (sent right after, from sendPosition) goes out
+                  // directly instead of into the next apple's queue: it refreshes attackDamage with the weapon before
+                  // KillAura's next attack and costs no extra Timer balance.
+                  this.passMoveThisTick = true;
+                  // saved attacks resolve with the weapon only after that C03: send them right behind it
+                  this.attacksAfterMove = deferredAttacks;
+               } else {
+                  this.sendDeferredAttacks(deferredAttacks);
                }
 
-               this.sendDeferredAttacks(deferredAttacks);
                ItemStack held = mc.player.getMainHandItem();
                if (held != null && InventoryUtil.isSword(held)) {
                   if (((KillAura)this.getModule(KillAura.class)).via.get()) {
@@ -478,7 +542,8 @@ public class AutoGapple extends Module {
                      + " slot " + mc.player.getInventory().getSelectedSlot() + " gapple slot " + this.slot + " hp " + mc.player.getHealth());
                   DebugUtil.sendMessage("Ate gapple in " + (System.currentTimeMillis() - this.eatStartTime) + " ms"
                      + (this.lastCritWait > 0 ? " (crit wait " + this.lastCritWait + "t)" : "")
-                     + (this.lastAimWait > 0 ? " (aim wait " + this.lastAimWait + "t)" : ""));
+                     + (this.lastAimWait > 0 ? " (aim wait " + this.lastAimWait + "t)" : "")
+                     + (this.lastAttrWait > 0 ? " (attr wait " + this.lastAttrWait + "t)" : ""));
                }
 
                this.eatStartTime = System.currentTimeMillis();
@@ -502,7 +567,7 @@ public class AutoGapple extends Module {
                this.endCheck = false;
                // 这批放出的 C03 会把服务端 attr 定格到放包时的手持（直到下次放包）：先让 ArmorBreaker 换上 attr 最高的剑
                if (this.freezesAttr() && !this.packets.isEmpty() && this.isEnabled(NewArmorBreaker.class)) {
-                  this.getModule(NewArmorBreaker.class).beforeAttrFreeze();
+                  this.getModule(NewArmorBreaker.class).beforeAttrFreeze(true);
                }
 
                while (!this.packets.isEmpty()) {
@@ -562,6 +627,25 @@ public class AutoGapple extends Module {
       }
 
       this.aimWaitTicks++;
+      return true;
+   }
+
+   /**
+    * Wait a tick before a new apple while the last written C03 does not carry the highest attr sword: the wait branch swaps
+    * it in, so the next tick's freeze point has it. A chained apple normally passes at once (the burst swaps before its own
+    * C03); not below CRIT_FREEZE_URGENT_HP.
+    */
+   private boolean waitAttrFreeze(float hp, LivingEntity target) {
+      if (!this.alwaysAttack.get()
+         || target == null
+         || hp < CRIT_FREEZE_URGENT_HP
+         || !this.isEnabled(NewArmorBreaker.class)
+         || this.attrWaitTicks >= ATTR_FREEZE_MAX_WAIT
+         || this.getModule(NewArmorBreaker.class).attrFreezeReady()) {
+         return false;
+      }
+
+      this.attrWaitTicks++;
       return true;
    }
 
@@ -633,13 +717,34 @@ public class AutoGapple extends Module {
             if (event.isCancelled()) {
                return;
             }
-
-
+             // Always Attack 的攻击、挥手和解除格挡必须同路发送，不能只直发攻击却缓存配套动作。
+             if (this.eating && this.alwaysAttack.get()
+                && (packet instanceof ServerboundAttackPacket || packet instanceof ServerboundSwingPacket
+                   || packet instanceof ServerboundPlayerActionPacket action
+                      && action.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM)) {
+                return;
+             }
             if (!(packet instanceof ServerboundSetCarriedItemPacket)
                && !(packet instanceof ServerboundContainerClickPacket && !queueNextClick)
                && !(packet instanceof ServerboundClientCommandPacket)
                && !(packet instanceof ServerboundContainerClosePacket)
+               // Chunk batch flow control is a 26.2 client reply to the server's batch: holding it for a whole apple
+               // stalls chunk loading, and it has no movement/attack ordering to preserve (1.8.9 had no such packet).
+               && !(packet instanceof ServerboundChunkBatchReceivedPacket)
                && this.eating) {
+               if (packet instanceof ServerboundMovePlayerPacket && this.passMoveThisTick) {
+                  this.passMoveThisTick = false;
+                  this.movedThisTick = true;
+                  if (this.attacksAfterMove != null) {
+                     List<Packet<?>> attacks = this.attacksAfterMove;
+                     this.attacksAfterMove = null;
+                     event.setCancelled(true);
+                     this.sendPacketNoEvent(packet);
+                     this.sendDeferredAttacks(attacks);
+                  }
+                  return;
+               }
+
                if (packet instanceof ServerboundMovePlayerPacket c03) {
                   this.movingPackets++;
                   this.movedThisTick = true;
@@ -875,6 +980,9 @@ public class AutoGapple extends Module {
 
       boolean swingFirst = ProtocolUtil.isOlderThanOrEqual1_8();
       for (ServerboundAttackPacket attack : lastAttack.values()) {
+         if (!wtf.moonlight.util.player.AuraAttackGuard.allowReplay(attack)) {
+            continue;
+         }
          if (swingFirst) {
             this.sendPacketNoEvent(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             this.sendPacketNoEvent(attack);

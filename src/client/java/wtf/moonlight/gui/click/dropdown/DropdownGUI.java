@@ -47,7 +47,7 @@ public class DropdownGUI extends LegacyScreen {
       this.openingAnimation.setDirection(Direction.BACKWARDS);
    }
 
-   /** 运行时模块变了（Lua 脚本加载 / 卸载）：模块页重新取各分类的模块列表。 */
+   /** 运行时模块变了（JS 脚本加载 / 卸载）：模块页重新取各分类的模块列表。 */
    public void refreshModules() {
       if (this.modulesPage != null) {
          this.modulesPage.refresh();

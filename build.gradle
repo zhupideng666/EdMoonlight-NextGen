@@ -23,12 +23,27 @@ loom {
 			if (project.hasProperty('gametest')) vmArg '-Dedmoonlight.gametest.debug=true'
 			if (project.hasProperty('gtGui')) vmArg "-Dedmoonlight.gametest.gui=${project.property('gtGui')}"
 			if (project.hasProperty('gtEnable')) vmArg "-Dedmoonlight.gametest.enable=${project.property('gtEnable')}"
+			if (project.hasProperty('gtCfg')) vmArg "-Dedmoonlight.gametest.cfg=${project.property('gtCfg')}"
+			if (project.hasProperty('gtYaw')) vmArg "-Dedmoonlight.gametest.yaw=${project.property('gtYaw')}"
 			if (project.hasProperty('debugUse')) vmArg '-Dedmoonlight.debugUse=true'
 			// -PgtUser=EdTest : fixed offline name (op on the local Grim test server _tmp/grimsrv)
 			if (project.hasProperty('gtUser')) programArgs '--username', project.property('gtUser')
 			// -PgtServer=127.0.0.1:25598,755 : join that server (ViaFabricPlus target protocol) instead of singleplayer
 			if (project.hasProperty('gtMods')) vmArg "-Dedmoonlight.gametest.grimmods=${project.property('gtMods')}"
+			// -Pjfr=run/perf.jfr : Java Flight Recorder profile of the whole run
+			if (project.hasProperty('perfFakes')) vmArg "-Dedmoonlight.perf.fakes=${project.property('perfFakes')}"
+			if (project.hasProperty('perfSet')) vmArg "-Dedmoonlight.perf.set=${project.property('perfSet')}"
+			if (project.hasProperty('perfCats')) vmArg "-Dedmoonlight.perf.cats=${project.property('perfCats')}"
+			if (project.hasProperty('perfHold')) vmArg "-Dedmoonlight.perf.hold=${project.property('perfHold')}"
+			if (project.hasProperty('perfNoEach')) vmArg '-Dedmoonlight.perf.noeach=true'
+			// -PjfrOpts=,jdk.ExecutionSample#period=2ms : extra JFR options
+			if (project.hasProperty('jfr')) vmArg "-XX:StartFlightRecording=filename=${project.property('jfr')},settings=profile${project.findProperty('jfrOpts') ?: ''}"
 			if (project.hasProperty('gtServer')) vmArg "-Dedmoonlight.gametest.server=${project.property('gtServer')}"
+			// -PgtGrimDebug : /grim debug EdTest at the start of grimscaffold (per-tick prediction lines in the client chat log)
+			if (project.hasProperty('gtGrimDebug')) vmArg '-Dedmoonlight.gametest.grimdebug=true'
+			// -PgtLag=100 : crystal test holds every incoming game packet that many ms (simulated ping)
+			if (project.hasProperty('gtLag')) vmArg "-Dedmoonlight.gametest.lag=${project.property('gtLag')}"
+			if (project.hasProperty('gtCmd113')) vmArg '-Dedmoonlight.gametest.cmd113=true'
 		}
 	}
 	accessWidenerPath = file("src/client/resources/edmoonlight.classtweaker")
@@ -67,17 +82,16 @@ dependencies {
 	compileOnly 'com.viaversion:viaversion-common:5.7.2'
 
 	// Bundled client libraries (were vendored as sources in the 1.8 client)
-	embed 'org.luaj:luaj-jse:3.0.1'                          // Lua scripts
+	embed 'org.mozilla:rhino:1.9.2'                          // JavaScript scripts (Rhino, interpreted mode)
 	embed 'org.apache.httpcomponents:httpclient:4.5.14'      // alt manager / NetEase API
 	embed 'org.apache.httpcomponents:httpmime:4.5.14'
 	embed 'cn.hutool:hutool-http:5.8.32'
 	embed('net.raphimc:MinecraftAuth:5.0.1-20260217.194827-4') { exclude group: 'com.google.code.gson', module: 'gson' } // alt manager Microsoft login
-	// NetEase music / video playback decode with FFmpeg (same versions as the 1.8 client); Windows natives only
+	// NetEase music decode with FFmpeg (same versions as the 1.8 client). Only the Java classes are bundled; the
+	// per-platform natives (Windows/Linux/macOS/Android) are downloaded on first playback by FFmpegNatives.
 	embed('org.bytedeco:javacv:1.5.10') { transitive = false }
 	embed 'org.bytedeco:javacpp:1.5.10'
-	embed 'org.bytedeco:javacpp:1.5.10:windows-x86_64'
 	embed 'org.bytedeco:ffmpeg:6.1.1-1.5.10'
-	embed 'org.bytedeco:ffmpeg:6.1.1-1.5.10:windows-x86_64'
 	compileOnly 'com.viaversion:viabackwards-common:5.7.2'
 }
 

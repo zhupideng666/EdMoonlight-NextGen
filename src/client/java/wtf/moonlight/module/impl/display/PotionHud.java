@@ -25,7 +25,7 @@ import wtf.moonlight.util.render.legacy.GlStateManager;
    category = Categor.Display
 )
 public class PotionHud extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Default", "Exhi", "Moon", "Sexy", "Type 1", "Type 2", "NeverLose"}, "NeverLose", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Default", "Exhi", "Moon", "Sexy", "Type 1", "Type 2", "NeverLose", "Flux"}, "NeverLose", this);
 
    public PotionHud() {
       this.setEnabled(true);
@@ -33,6 +33,16 @@ public class PotionHud extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
+      if (mc.player == null || mc.level == null) {
+         return;
+      }
+
+      if (this.mode.is("Flux")) {
+         this.drawFlux(event.scaledResolution());
+      } else {
+         FluxHud.potionHeight = 0.0F;
+      }
+
       if (this.mode.is("Default")) {
          GlStateManager.pushMatrix();
          GlStateManager.translate(25.0F, event.scaledResolution().getScaledHeight() / 2.0F, 0.0F);
@@ -41,7 +51,7 @@ public class PotionHud extends Module {
 
          for (MobEffectInstance effect : mc.player.getActiveEffects()) {
             MobEffectInstance potion = effect;
-            String number = this.intToRomanByGreedy(effect.getAmplifier());
+            String number = effect.getAmplifier() > 0 ? this.intToRomanByGreedy(effect.getAmplifier() + 1) : "";
             String name = EffectUtil.name(potion) + " " + number;
             float stringWidth = mc.font.width(name) + mc.font.width("§f" + EffectUtil.duration(effect));
             if (width < stringWidth) {
@@ -78,12 +88,12 @@ public class PotionHud extends Module {
                potionName = potionName + " IV";
             }
 
-            if (potionEffect.getDuration() < 600 && potionEffect.getDuration() > 300) {
+            if (potionEffect.isInfiniteDuration() || potionEffect.getDuration() >= 600) {
+               type = " §7" + EffectUtil.duration(potionEffect);
+            } else if (potionEffect.getDuration() >= 300) {
                type = type + " §6" + EffectUtil.duration(potionEffect);
-            } else if (potionEffect.getDuration() < 300) {
+            } else {
                type = type + " §c" + EffectUtil.duration(potionEffect);
-            } else if (potionEffect.getDuration() > 600) {
-               type = type + " §7" + EffectUtil.duration(potionEffect);
             }
 
             GlStateManager.pushMatrix();
@@ -127,13 +137,7 @@ public class PotionHud extends Module {
                potionNamex = potionNamex + " 4";
             }
 
-            if (potionEffect.getDuration() < 600 && potionEffect.getDuration() > 300) {
-               typex = typex + " §f" + EffectUtil.duration(potionEffect);
-            } else if (potionEffect.getDuration() < 300) {
-               typex = typex + " §f" + EffectUtil.duration(potionEffect);
-            } else if (potionEffect.getDuration() > 600) {
-               typex = typex + " §f" + EffectUtil.duration(potionEffect);
-            }
+            typex += " §f" + EffectUtil.duration(potionEffect);
 
             GlStateManager.pushMatrix();
             Fonts.interMedium
@@ -171,5 +175,30 @@ public class PotionHud extends Module {
       }
 
       return stringBuilder.toString();
+   }
+
+   /** Flux-NG HudRenderer.drawPotionEffect：右下角从下往上，"名字 等级 - 时间"，药水色带阴影；高度给 Flux 通知让位。 */
+   private void drawFlux(wtf.moonlight.util.render.ScaledResolution sr) {
+      FluxHud.Font font = FluxHud.font();
+      boolean ttf = FluxHud.smooth();
+      float x = sr.getScaledWidth() - (ttf ? 2 : 0);
+      float y = sr.getScaledHeight() - font.height();
+      float height = 0.0F;
+      for (MobEffectInstance effect : mc.player.getActiveEffects()) {
+         int amp = effect.getAmplifier();
+         String amplifierName = switch (amp) {
+            case 0 -> "";
+            case 1 -> " II";
+            case 2 -> " III";
+            case 3 -> " IV";
+            default -> " " + amp;
+         };
+         String text = EffectUtil.name(effect) + "§f" + amplifierName + "§7 - " + EffectUtil.duration(effect);
+         font.draw(text, x - font.width(text.replaceAll("§.", "")), y - (ttf ? 2 : 0), EffectUtil.color(effect) | 0xFF000000, true);
+         height += font.height();
+         y -= font.height() + 1;
+      }
+
+      FluxHud.potionHeight = height;
    }
 }

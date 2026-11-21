@@ -113,7 +113,7 @@ public final class HudManager {
    // ---------------------------------------------------------------- 渲染
 
    private boolean canRender() {
-      return this.mc.player != null && this.mc.level != null && !this.mc.getDebugOverlay().showDebugScreen();
+      return this.mc.player != null && this.mc.level != null && !this.mc.debugEntries.isOverlayVisible();
    }
 
    /** 实例在屏幕上的区域（夹在屏幕内）。 */
@@ -148,6 +148,7 @@ public final class HudManager {
       }
 
       this.ensureDefaults();
+      this.syncWatermarkStyle();
       ScaledResolution sr = event.scaledResolution();
       for (HudInstance hud : this.instances) {
          if (!hud.visible()) {
@@ -222,6 +223,24 @@ public final class HudManager {
             WatermarkHud.module().setEnabled(true);
          }
       }
+   }
+
+   /** ClickGUI 的 Watermark Mode ↔ 第一个水印实例的样式；没有实例时在 ClickGUI 里改样式就建一个。 */
+   private void syncWatermarkStyle() {
+      WatermarkHud first = null;
+      for (HudInstance i : this.instances) {
+         if (i instanceof WatermarkHud w) {
+            first = w;
+            break;
+         }
+      }
+
+      if (first == null && WatermarkHud.module().styleChangedWithoutInstance()) {
+         this.createDefaultWatermark();
+         return;
+      }
+
+      WatermarkHud.module().syncStyle(first);
    }
 
    private void createDefaultWatermark() {

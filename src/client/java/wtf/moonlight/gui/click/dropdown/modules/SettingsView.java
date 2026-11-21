@@ -19,12 +19,13 @@ import wtf.moonlight.gui.click.dropdown.component.impl.MultiBooleanComponent;
 import wtf.moonlight.gui.click.dropdown.component.impl.StringComponent;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.values.Value;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.util.render.RenderUtil;
 
 /**
  * 一个模块在右栏里的设置视图（按模块缓存，切回来时滚动位置、展开状态、颜色选择器状态都保留）。
- * 设置多时（Group Settings 打开且可见项 ≥ 7）按类型分组成可折叠卡片：Modes / Toggles / Values / Colors / Text，
- * 组内保持模块里声明的顺序；设置少时只有一张不带标题的卡片，不制造多余层级。
+ * Raven registerGroup 的显式分组优先；其他模块设置多时（Group Settings 打开且可见项 ≥ 7）按类型分组成
+ * 可折叠卡片：Modes / Toggles / Values / Colors / Text，组内保持模块里声明的顺序；设置少时只有一张不带标题的卡片。
  */
 final class SettingsView {
    static final float SECTION_GAP = 6.0F;
@@ -36,7 +37,9 @@ final class SettingsView {
    final Module module;
    final List<Component> components = new ArrayList<>();
    private final List<Section> groups = new ArrayList<>();
+   private final List<Section> declaredGroups = new ArrayList<>();
    private final Section flat = new Section(null);
+   private boolean hasDeclaredGroups;
    final PreviewCard preview;
    float scroll;
    float scrollTarget;
@@ -76,6 +79,7 @@ final class SettingsView {
          this.groups.add(new Section(GROUPS[i]));
       }
 
+      Section declared = null;
       for (Value value : module.getValues()) {
          Component c = Settings.componentFor(value);
          if (c == null) {
@@ -85,6 +89,17 @@ final class SettingsView {
          this.components.add(c);
          this.flat.items.add(c);
          this.groups.get(groupOf(c)).items.add(c);
+         if (value instanceof LabelValue label && label.isHeader()) {
+            this.hasDeclaredGroups = true;
+            declared = new Section(label.getName());
+            this.declaredGroups.add(declared);
+         } else {
+            if (declared == null) {
+               declared = new Section(null);
+               this.declaredGroups.add(declared);
+            }
+            declared.items.add(c);
+         }
       }
 
       this.preview = PreviewCard.of(module);
@@ -106,10 +121,17 @@ final class SettingsView {
       return this.flat.visibleCount();
    }
 
-   /** 当前要显示的分组（空组不显示）。 */
+   /** 当前要显示的分组（空组不显示）。Raven 的显式分组不能再按控件类型拆开。 */
    List<Section> sections() {
       List<Section> out = new ArrayList<>();
-      if (DropdownStyle.setting().dropdownGroups.get() && this.visibleCount() >= GROUP_THRESHOLD) {
+      boolean grouped = DropdownStyle.setting().dropdownGroups.get();
+      if (grouped && this.hasDeclaredGroups) {
+         for (Section s : this.declaredGroups) {
+            if (s.visibleCount() > 0) {
+               out.add(s);
+            }
+         }
+      } else if (grouped && this.visibleCount() >= GROUP_THRESHOLD) {
          for (Section s : this.groups) {
             if (s.visibleCount() > 0) {
                out.add(s);

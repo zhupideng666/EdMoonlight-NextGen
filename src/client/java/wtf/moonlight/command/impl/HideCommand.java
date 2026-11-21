@@ -3,12 +3,10 @@ package wtf.moonlight.command.impl;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.ChatFormatting;
 import wtf.moonlight.Client;
 import wtf.moonlight.command.Command;
 import wtf.moonlight.command.CommandExecutionException;
 import wtf.moonlight.module.Module;
-import wtf.moonlight.util.DebugUtil;
 
 public final class HideCommand extends Command {
    @Override
@@ -32,35 +30,43 @@ public final class HideCommand extends Command {
    public void execute(String[] arguments) throws CommandExecutionException {
       if (arguments.length != 2) {
          throw new CommandExecutionException(this.getUsage());
-      } else {
-         String arg = arguments[1];
-         if (arg.equalsIgnoreCase("clear")) {
-            for (Module module : Client.INSTANCE.getModuleManager().getModules()) {
-               module.setHidden(false);
-            }
+      }
 
-            DebugUtil.sendMessage("Cleared all hidden module.");
-         } else if (arg.equalsIgnoreCase("list")) {
-            DebugUtil.sendMessage("Hidden Modules");
+      String arg = arguments[1];
+      if (arg.equalsIgnoreCase("clear")) {
+         for (Module module : Client.INSTANCE.getModuleManager().getModules()) {
+            module.setHidden(false);
+         }
 
-            for (Module module : Client.INSTANCE.getModuleManager().getModules()) {
-               if (module.isHidden()) {
-                  DebugUtil.sendMessage(ChatFormatting.GRAY + "- " + ChatFormatting.RED + module.getName());
-               }
-            }
-         } else {
-            Optional<Module> module2 = Optional.ofNullable(Client.INSTANCE.getModuleManager().getModule(arg));
-            if (module2.isPresent()) {
-               Module m = module2.get();
-               m.setHidden(!m.isHidden());
-               DebugUtil.sendMessage(m.getName() + " is now " + (m.isHidden() ? "§Chidden§7." : "§Ashown§7."));
+         this.success("已显示所有隐藏模块。");
+      } else if (arg.equalsIgnoreCase("list")) {
+         this.info("已隐藏的模块：");
+         boolean found = false;
+         for (Module module : Client.INSTANCE.getModuleManager().getModules()) {
+            if (module.isHidden()) {
+               this.info("§8- §f" + module.getName());
+               found = true;
             }
          }
+
+         if (!found) {
+            this.info("当前没有隐藏模块。");
+         }
+      } else {
+         Optional<Module> module = Optional.ofNullable(Client.INSTANCE.getModuleManager().getModule(arg));
+         if (module.isEmpty()) {
+            this.error("未找到模块：" + arg + "。");
+            return;
+         }
+
+         Module target = module.get();
+         target.setHidden(!target.isHidden());
+         this.success(target.getName() + " 已" + (target.isHidden() ? "隐藏" : "显示") + "。");
       }
    }
 
    @Override
    public String getUsage() {
-      return "hide <module> | clear | list";
+      return "hide <模块> | hide clear | hide list";
    }
 }

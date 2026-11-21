@@ -300,7 +300,9 @@ public class RealHandItemOverlay extends Module {
       ItemStack realStack = spoofing ? getRealHeldItem() : (chat || killAuraLinked ? mc.player.getMainHandItem() : null);
       ItemStack visualStack = spoofing ? SpoofSlotComponent.getSpoofedStack() : null;
 
-      boolean rawShow = realStack != null && (chat || killAuraLinked || !sameItem(realStack, visualStack));
+      // 26.2 uses ItemStack.EMPTY for an empty hand. Treat it like null so the
+      // KillAura + ArmorBreaker linked display cannot keep an empty panel alive.
+      boolean rawShow = hasItem(realStack) && (chat || killAuraLinked || !sameItem(realStack, visualStack));
       if (rawShow) {
          this.lastShowTime = now;
       }
@@ -319,11 +321,11 @@ public class RealHandItemOverlay extends Module {
             this.lastRenderStack = realStack.copy();
             // ArmorBreaker 覆盖模式：右键/C08 的 ripple 触发源已屏蔽（见 updateUseRipple/onPacket），
             // 改为只在真实手持切换（换剑/换斧）时播放一次。从空面板出现不算切换。
-            if (realStack != null && this.lastRealItem != null && this.isArmorBreakerMode()) {
+            if (hasItem(realStack) && hasItem(this.lastRealItem) && this.isArmorBreakerMode()) {
                this.addRipple(now, true);
             }
          }
-         this.lastRealItem = realStack == null ? null : realStack.copy();
+         this.lastRealItem = hasItem(realStack) ? realStack.copy() : null;
       }
 
       this.updateRipples(now);
@@ -576,8 +578,8 @@ public class RealHandItemOverlay extends Module {
       }
 
       // 隐藏动画期间真实物品可能已为空/与视觉一致，回退到最近一次显示的物品，保证平滑消失。
-      ItemStack displayStack = realStack != null ? realStack : this.lastRenderStack;
-      if (displayStack == null) {
+      ItemStack displayStack = hasItem(realStack) ? realStack : this.lastRenderStack;
+      if (!hasItem(displayStack)) {
          this.lastPanelSize = 0.0F;
          return;
       }
@@ -817,7 +819,13 @@ public class RealHandItemOverlay extends Module {
    /** 判断两个 ItemStack 是否为同一类型物品（只比较 Item，忽略耐久/数量/NBT）。
     * 用于真实手持的切换检测：攻击掉耐久不算切换。 */
    private static boolean sameItemType(ItemStack a, ItemStack b) {
-      return a == null && b == null || a != null && b != null && a.getItem() == b.getItem();
+      boolean emptyA = !hasItem(a);
+      boolean emptyB = !hasItem(b);
+      return emptyA && emptyB || !emptyA && !emptyB && a.getItem() == b.getItem();
+   }
+
+   private static boolean hasItem(ItemStack stack) {
+      return stack != null && !stack.isEmpty();
    }
 
    private static float easeOutCubic(float x) {

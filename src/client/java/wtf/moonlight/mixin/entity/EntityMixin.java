@@ -1,6 +1,7 @@
 package wtf.moonlight.mixin.entity;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -46,6 +47,11 @@ public abstract class EntityMixin implements EntityExt {
     @Override
     public EntityExt.Data ed() {
         return this.ed$data;
+    }
+
+    @ModifyReturnValue(method = {"isPickable", "isPushable", "isAttackable"}, at = @At("RETURN"))
+    private boolean ed$visualInteraction(boolean original) {
+        return original && !this.ed$data.clientVisual;
     }
 
     @Unique

@@ -24,7 +24,9 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
@@ -32,6 +34,7 @@ import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.EnderpearlItem;
+import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,6 +53,7 @@ import net.minecraft.world.level.block.HopperBlock;
 import wtf.moonlight.component.SelectorDetectionComponent;
 import wtf.moonlight.component.SpoofSlotComponent;
 import wtf.moonlight.events.misc.WorldEvent;
+import wtf.moonlight.events.misc.RespawnEvent;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.AttackEvent;
 import wtf.moonlight.events.player.MotionEvent;
@@ -83,6 +87,12 @@ public class InvManager extends Module {
    private final RangeValue throwDelay = new RangeValue("Throw Delay", 150.0F, 150.0F, 0.0F, 500.0F, this);
    private final RangeValue moveDelay = new RangeValue("Move Delay", 150.0F, 150.0F, 0.0F, 500.0F, this);
    private final RangeValue equipDelay = new RangeValue("Equip Delay", 150.0F, 150.0F, 0.0F, 500.0F, this);
+   /** Shift = 穿甲用一次 shift 点击（不经过光标）；Pickup = 左键拿起 + 放下（旧做法，放下被服务器弹回时物品留在光标上）。 */
+   private final ListValue clickMode = new ListValue("Click Mode", new String[]{"Shift", "Pickup"}, "Shift", this);
+   /** 像真人：延迟在区间内按正态分布取（不是均匀），偶尔停顿一下。 */
+   private final BoolValue humanize = new BoolValue("Humanize", false, this);
+   private final SliderValue pauseChance = new SliderValue("Pause Chance", 8.0F, 0.0F, 30.0F, 1.0F, this, this.humanize::get);
+   private final RangeValue pauseTime = new RangeValue("Pause Time", 150.0F, 350.0F, 50.0F, 1000.0F, 10.0F, this, this.humanize::get);
    private final BoolValue autoArmor = new BoolValue("AutoArmor", true, this);
    private final BoolValue noArmorNearPlayers = new BoolValue("No Armor Near Players", true, this);
    private final SliderValue noArmorRange = new SliderValue("No Armor Range", 6.0F, 1.0F, 10.0F, this, this.noArmorNearPlayers::get);
@@ -98,6 +108,8 @@ public class InvManager extends Module {
    private final BoolValue noAction = new BoolValue("No Action", false, this);
    /** 右键容器到窗口打开之间、以及关箱后这段时间不整理：窗口内容马上覆盖背包，按旧内容点击容易失步点错（同 Southside 的 Start Delay / 等窗口逻辑）。 */
    private final SliderValue startDelay = new SliderValue("Start Delay", 250.0F, 0.0F, 1000.0F, 50.0F, this);
+   /** 三个延迟都为 0 时，每 tick 最多执行几个整理动作（1 = 旧行为，每 tick 一个）。 */
+   private final SliderValue clicksPerTick = new SliderValue("Clicks Per Tick", 4.0F, 1.0F, 10.0F, 1.0F, this);
    /** 吃/喝/拉弓时暂停整理：这些状态下 Grim 会吞掉背包点击，客户端按预测继续就会丢错/换错。 */
    private final BoolValue noUsing = new BoolValue("No Using", true, this);
    /** 剧毒/虚弱/缓慢等负面药水留着扔人，不当垃圾丢。 */
@@ -113,6 +125,14 @@ public class InvManager extends Module {
    public final BoolValue keepOtherFood = new BoolValue("Keep Other Food", false, this);
    public final BoolValue keepProjectiles = new BoolValue("Keep Projectiles", false, this);
    public final BoolValue keepFishingRod = new BoolValue("Keep Fishing Rod", false, this);
+   /** 1.9+ 物品：不死图腾全部保留；盾牌/弩/三叉戟/重锤各留最好的一个。 */
+   public final BoolValue keepTotems = new BoolValue("Keep Totems", true, this);
+   public final BoolValue keepShield = new BoolValue("Keep Shield", true, this);
+   public final BoolValue keepModernWeapons = new BoolValue("Keep Crossbow/Trident/Mace", true, this);
+   /** 副手放什么。只在服务端真的有副手时生效（1.9+，且不是服务端 Via 转出来的 1.8 背包）。 */
+   private final ListValue offhandMode = new ListValue("Offhand", new String[]{"None", "Totem", "Shield", "Golden Apple"}, "None", this);
+   /** 血量（含吸收）不超过这个值时副手强制换图腾，不管 Offhand 选的是什么。0 = 关。 */
+   private final SliderValue offhandTotemHealth = new SliderValue("Offhand Totem Health", 0.0F, 0.0F, 20.0F, 1.0F, this);
    private final SliderValue keepBlocks = new SliderValue("Keep Blocks", 0.0F, 0.0F, 16.0F, this);
    public final BoolValue keepOre = new BoolValue("Keep Ore", true, this);
    public final BoolValue keepKnockbackBall = new BoolValue("Keep Knockback Ball", true, this);
@@ -130,6 +150,8 @@ public class InvManager extends Module {
    private final SliderValue potionSlot = new SliderValue("Potion Slot", 8.0F, 0.0F, 9.0F, this);
    private final SliderValue pickaxeSlot = new SliderValue("Pickaxe Slot", 8.0F, 0.0F, 9.0F, this);
    private final SliderValue axeSlot = new SliderValue("Axe Slot", 9.0F, 0.0F, 9.0F, this);
+   private final SliderValue rodSlot = new SliderValue("Rod Slot", 0.0F, 0.0F, 9.0F, this, this.keepFishingRod::get);
+   private long offhandRetryAt;
    private boolean moved;
    private boolean open;
    private long nextClick;
@@ -145,10 +167,19 @@ public class InvManager extends Module {
    private int placeTicks;
    private int usingTicks;
    private boolean startMove = false;
-   private boolean startEquip = false;
    private long actedSignature = -1L;
    private boolean pendingActionCheck;
    private int staleContainerTicks;
+   /** 拿起 + 放下被客户端预测或服务器处理打断时，记住来源槽，避免物品永久留在鼠标光标上。 */
+   private int carriedRecoverySlot = -1;
+   private boolean carriedRecoveryWaiting;
+   /** 1.8 recoverCursor: when the cursor became non-empty, whether it came from our clicks, and our last click time. */
+   private long cursorSince;
+   private boolean cursorOurs;
+   private long lastInvClickTime;
+   /** 本模块最近一次左键拿起（mode 0、光标原本为空）的物品和时间：放下被服务器弹回时光标上会是它。 */
+   private net.minecraft.world.item.Item lastPickupItem;
+   private long lastPickupTime;
    private final BoolValue stowDuplicates = new BoolValue("Stow Duplicates", true, this);
    /** 丢剑/斧时在聊天栏打印原因，排查"乱丢剑" */
    private final BoolValue debug = new BoolValue("Debug", false, this);
@@ -156,6 +187,7 @@ public class InvManager extends Module {
    private long lastStatus;
    private String lastStatusLine = "";
    private String lastThrowDbg = "";
+   private long lastThrowDbgAt;
 
    /** Debug: where each tick stops (printed when it changes) to latest.log ([InvDbg]) and chat. */
    private void gate(String reason) {
@@ -184,7 +216,7 @@ public class InvManager extends Module {
 
       this.lastStatus = System.currentTimeMillis();
       String line = "status ver=" + ProtocolUtil.targetVersion().getName() + " stateConfirm=" + usesStateConfirm()
-         + " tracks=" + this.tracksInvConfirm() + " seen=" + this.invConfirmSeen + " misses=" + this.invConfirmMisses
+         + " seen=" + this.invConfirmSeen
          + " pending=" + this.pendingInvClicks.size() + " suspect=" + Long.toHexString(this.suspectSlots)
          + " grimResync=" + wtf.moonlight.component.GrimPlaceComponent.inventoryResyncPending()
          + " menu=" + (mc.player.containerMenu == mc.player.inventoryMenu ? "inv" : mc.player.containerMenu.getClass().getSimpleName())
@@ -196,11 +228,48 @@ public class InvManager extends Module {
       }
    }
 
+   private String lastRefillDbg = "";
+
+   /** 每个容器槽（0-44）最近一次被本模块点击的时间。 */
+   private final long[] slotTouchedAt = new long[45];
+
+   /**
+    * 换甲后服务器那边还没走完的一个来回内，不丢这一格，也不丢同部位的盔甲：
+    * Equip Delay 0 时同一 tick 里先把身上的甲脱进背包空格，紧接着按客户端预测把这一格当多余的丢掉；
+    * 换上新甲的点击要是被服务器拒绝/回滚（服务端 Via），身上就空着、原来那件也丢了（"换甲时把身上的甲丢掉"）。
+    * 只等一个来回（最多 1 秒），不会一直不丢。
+    */
+   private boolean recentlyTouched(int invIndex, ItemStack stack) {
+      long window = Math.min(1000L, Math.max(200L, this.currentPing() * 2L + 150L));
+      long now = System.currentTimeMillis();
+      if (now - this.slotTouchedAt[this.slot(invIndex)] < window) {
+         return true;
+      }
+
+      int type = stack == null ? -1 : armorType(stack);
+      return type >= 0 && now - this.slotTouchedAt[this.slot(39 - type)] < window;
+   }
+
+   /** Scaffold 补方块的诊断：手上方块 <=3 却没补时写 latest.log（[InvRefill]，内容变了才记）。 */
+   private void refillDbg(String why) {
+      if (!why.equals(this.lastRefillDbg)) {
+         this.lastRefillDbg = why;
+         wtf.moonlight.Client.LOGGER.info("[InvRefill] {}", why);
+      }
+   }
+
    private void throwDbg(int invIndex, String why) {
       String key = invIndex + why;
-      if (this.debug.get() && !key.equals(this.lastThrowDbg)) {
+      long now = System.currentTimeMillis();
+      // 不开 Debug 也写进 latest.log（[InvDrop]，同一原因 1 秒最多一条），"有时候不丢"时能查到被哪条拦下
+      if ((this.debug.get() || !why.equals("Drop Items off")) && !key.equals(this.lastThrowDbg) && now - this.lastThrowDbgAt >= 1000L) {
          this.lastThrowDbg = key;
-         this.dbg("skip drop inv " + invIndex + " (" + mc.player.getInventory().getItem(invIndex).getHoverName().getString() + "): " + why);
+         this.lastThrowDbgAt = now;
+         String line = "skip drop inv " + invIndex + " (" + mc.player.getInventory().getItem(invIndex).getHoverName().getString() + "): " + why;
+         wtf.moonlight.Client.LOGGER.info("[InvDrop] {}", line);
+         if (this.debug.get()) {
+            DebugUtil.sendMessage("InvManager: " + line);
+         }
       }
    }
    /** 快捷栏锁槽记忆：换入点击被回滚的槽在此时间戳前不再作为目标。 */
@@ -230,18 +299,18 @@ public class InvManager extends Module {
    private static final long SUSPECT_TIMEOUT = 3000L;
    private static final long RESYNC_REQUEST_INTERVAL = 1000L;
    private boolean invConfirmSeen;
-   private boolean invConfirmUnsupported;
-   private int invConfirmMisses;
    /** 每个盔甲部位补碎甲的下次允许重试时间。 */
    private final long[] brokenArmorRetryAt = new long[4];
-   private boolean armorStagedThisTick;
+   /** Emergency equipment has its own clock; throwing/sorting must not delay an empty armor slot. */
+   private long nextArmorEquipAt;
+   private boolean armorChangedThisTick;
    private long lastGhostArmorRefresh;
 
    @Override
    public void onDisable() {
-      if (this.canOpenInventory()) {
-         this.closeInventory();
-      }
+      this.closeInventory();
+      this.open = false;
+      this.moved = false;
 
       this.actedSignature = -1L;
       this.pendingActionCheck = false;
@@ -251,11 +320,40 @@ public class InvManager extends Module {
       this.lastMoveTarget = -1;
       this.clearPendingInvClicks();
       this.suspectSlots = 0L;
+      this.carriedRecoverySlot = -1;
+      this.carriedRecoveryWaiting = false;
+      this.cursorSince = 0L;
+      this.cursorOurs = false;
+      this.nextClick = 0L;
+      this.startMove = false;
+      this.pendingMoveTarget = -1;
+      java.util.Arrays.fill(this.slotTouchedAt, 0L);
+      this.mainThread.clear();
+      this.nextArmorEquipAt = 0L;
+      this.armorChangedThisTick = false;
+      java.util.Arrays.fill(this.brokenArmorRetryAt, 0L);
       super.onDisable();
    }
 
    @EventTarget
    public void onWorld(WorldEvent event) {
+      this.resetWorldState();
+      if (event.oldWorld() != null && event.oldWorld() != event.newWorld()) {
+         this.setEnabled(false);
+      }
+   }
+
+   @EventTarget
+   public void onRespawn(RespawnEvent event) {
+      this.resetWorldState();
+      this.setEnabled(false);
+   }
+
+   private void resetWorldState() {
+      this.nextArmorEquipAt = 0L;
+      this.armorChangedThisTick = false;
+      java.util.Arrays.fill(this.brokenArmorRetryAt, 0L);
+      this.mainThread.clear();
       this.clearPendingInvClicks();
       this.suspectSlots = 0L;
       this.pendingActionCheck = false;
@@ -265,8 +363,9 @@ public class InvManager extends Module {
       this.waitingWindow = false;
       this.containerOpenTime = 0L;
       this.invConfirmSeen = false;
-      this.invConfirmUnsupported = false;
-      this.invConfirmMisses = 0;
+      this.carriedRecoverySlot = -1;
+      this.carriedRecoveryWaiting = false;
+      this.cursorSince = 0L;
    }
 
    private static final int LEGACY_REJECT_BIT = 1 << 30;
@@ -284,10 +383,6 @@ public class InvManager extends Module {
    }
 
    /** 旧服由 Via 将被拒绝的 S32 映射为 Ping（被接受的被丢弃）；新服用容器 stateId 和槽位/整窗同步确认。 */
-   private boolean tracksInvConfirm() {
-      return !this.invConfirmUnsupported;
-   }
-
    private static boolean usesStateConfirm() {
       return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17);
    }
@@ -308,7 +403,6 @@ public class InvManager extends Module {
       }
 
       this.invConfirmSeen = true;
-      this.invConfirmMisses = 0;
       if (!accepted) {
          // 服务器拒绝后会忽略后续点击直到收到 C0F，并自己用 S30 重发背包：这次及所有在途点击涉及的槽都不可信。
          long touched = mask == null ? 0L : mask;
@@ -325,16 +419,12 @@ public class InvManager extends Module {
    public void onInvResync() {
       this.dbg("full inventory resync (SetContent), pending=" + this.pendingInvClicks.size());
       this.suspectSlots = 0L;
-      if (usesStateConfirm()) {
-         this.invConfirmSeen = true;
-         this.invConfirmMisses = 0;
-         this.clearPendingInvClicks();
-      }
+      this.invConfirmSeen = true;
+      this.clearPendingInvClicks();
    }
 
    private void onInvStateConfirm() {
       this.invConfirmSeen = true;
-      this.invConfirmMisses = 0;
       this.clearPendingInvClicks();
    }
 
@@ -358,13 +448,11 @@ public class InvManager extends Module {
          return;
       }
 
-      // 只把与这个槽相关的在途点击涉及的槽标为可疑，其余槽不受影响。
+      // SetSlot is authoritative for this slot, and is also sent for successful armor clicks.
+      // Treating every such packet as a rollback creates a resync loop on older protocols.
+      // Explicit transaction rejections still protect all affected slots until SetContent.
       long bit = 1L << slot;
-      for (long mask : this.pendingInvSlots.values()) {
-         if ((mask & bit) != 0L) {
-            this.markSuspect(mask == -1L ? bit : mask, true);
-         }
-      }
+      this.pendingInvSlots.replaceAll((id, mask) -> mask & ~bit);
    }
 
    private void clearPendingInvClicks() {
@@ -374,18 +462,34 @@ public class InvManager extends Module {
 
    /** C0E 会改动的 inventoryContainer 槽位掩码，见 AbstractContainerMenu.slotClick。 */
    private static long touchedSlots(ServerboundContainerClickPacket click) {
-      int slot = click.slotNum();
-      int mode = click.containerInput().ordinal();
+      return touchedSlots(click.slotNum(), click.buttonNum(), click.containerInput());
+   }
+
+   private static long touchedSlots(int slot, int button, ContainerInput input) {
+      int mode = input.ordinal();
       if (mode == 1 || mode == 5 || mode == 6) {
          return -1L;
       }
 
       long mask = slot >= 0 && slot <= 44 ? 1L << slot : 0L;
-      if (mode == 2 && click.buttonNum() >= 0 && click.buttonNum() < 9) {
-         mask |= 1L << (36 + click.buttonNum());
+      if (mode == 2 && button >= 0 && button < 9) {
+         mask |= 1L << (36 + button);
       }
 
       return mask;
+   }
+
+   /** ViaFabricPlus <=1.21.4 sends clicks directly through Via, bypassing Connection's PacketEvent. */
+   public void onTranslatedInventoryClick(int containerId, int slot, int button, ContainerInput input) {
+      if (!this.isEnabled() || mc.player == null || containerId != 0
+         || !ProtocolUtil.isTranslating()
+         || ProtocolUtil.targetVersion().newerThan(ProtocolUtil.Version.v1_21_4)) {
+         return;
+      }
+
+      short id = usesStateConfirm() ? ++this.action : ProtocolUtil.actionId(mc.player.inventoryMenu);
+      this.pendingInvClicks.put(id, System.currentTimeMillis());
+      this.pendingInvSlots.put(id, touchedSlots(slot, button, input));
    }
 
    /**
@@ -426,6 +530,13 @@ public class InvManager extends Module {
       return true;
    }
 
+   /** 背包内换甲按连接上的点击顺序执行，不等待成功回包；明确拒绝/回滚的槽仍等服务器重同步。 */
+   private boolean isArmorMoveSafe(int invIndex) {
+      this.updateInvSync();
+      return (this.suspectSlots & (1L << this.slot(invIndex))) == 0L
+         && !wtf.moonlight.component.GrimPlaceComponent.inventoryResyncPending();
+   }
+
    /** 清理过期的在途点击/可疑状态，必要时请求服务器重发背包。 */
    private void updateInvSync() {
       long now = System.currentTimeMillis();
@@ -437,47 +548,117 @@ public class InvManager extends Module {
          }
 
          long timeout = Math.max(400L, Math.min(2000L, ping * 3L + 200L));
-         boolean expired = false;
-         long expiredMask = 0L;
-         // 旧服（Via）：被接受的 S32 被丢弃，一个往返内没收到拒绝就算已接受，不计为"不回确认"。
-         boolean acceptedInvisible = !usesStateConfirm();
+         // 原版现代服务端在客户端预测正确时不会回 SetSlot/SetContent；Via 也可能省略旧服的成功确认。
+         // 超时只结束丢弃前的观察期，不能把“没有成功回包”当成拒绝，否则每轮整理都会误触发重同步并卡住穿甲。
          java.util.Iterator<java.util.Map.Entry<Short, Long>> it = this.pendingInvClicks.entrySet().iterator();
          while (it.hasNext()) {
             java.util.Map.Entry<Short, Long> entry = it.next();
             if (now - entry.getValue() > timeout) {
-               Long mask = this.pendingInvSlots.remove(entry.getKey());
-               expiredMask |= mask == null ? 0L : mask;
+               this.pendingInvSlots.remove(entry.getKey());
                it.remove();
-               expired = true;
             }
-         }
-
-         if (expired && acceptedInvisible) {
-            // 已接受，什么都不用做。
-         } else if (expired && !this.invConfirmSeen && ++this.invConfirmMisses >= 2) {
-            this.invConfirmUnsupported = true;
-            this.dbg("server never confirms clicks -> confirm tracking off");
-            this.clearPendingInvClicks();
-         } else if (expired && this.invConfirmSeen && expiredMask != 0L) {
-            // （掩码为 0 的是重发请求本身——点在 slot -1，不动任何槽；它没回音不再连锁请求，交给 SUSPECT_TIMEOUT 兜底。）
-            // 这条连接平时会回 S32，这次却等不到：点击被服务器/反作弊静默吞掉（不执行、不回包、也不重发背包）。
-            // 客户端已按预测挪了物品，以后都按错的背包整理——典型是"脱甲成功、穿甲被吞"：客户端以为穿上了不再重试，
-            // 服务器那边一直光着（"只脱不穿"）。把涉及的槽标为可疑并请求重发，以服务器真实内容为准再整理。
-            this.markSuspect(expiredMask, true);
-            this.dbg("click unconfirmed after " + timeout + "ms, slots " + Long.toHexString(expiredMask) + " suspect, requesting resync");
          }
       }
 
       if (this.suspectSlots != 0L) {
-         if (now - this.suspectSince > SUSPECT_TIMEOUT || !this.tracksInvConfirm()) {
+         if (now - this.suspectSince > SUSPECT_TIMEOUT) {
             // 服务器一直不重发（插件拦截等）：不能永远不丢，放弃等待。
-            this.dbg("suspect slots given up (" + (this.tracksInvConfirm() ? "timeout" : "no tracking") + ")");
+            this.dbg("suspect slots given up (timeout)");
             this.suspectSlots = 0L;
          } else if (this.suspectNeedsRequest && this.pendingInvClicks.isEmpty()) {
             // 静默失步服务器不会自己重发；在途点击都已结算后再请求，重发的内容才包含它们的结果。
             this.requestInvResync();
          }
       }
+   }
+
+   /**
+    * 1.8 recoverCursor：光标上有物品时停止所有后续整理，先等一个来回让服务器的纠正（S2F/S30）到达，
+    * 然后放回来源槽（只在该槽空着且放得进时；pickupPlace 的目标槽被服务器换成别的物品时，
+    * 光标上是"别的物品"，来源盔甲槽放不进去，旧做法一直点这个槽、整理永远卡住），
+    * 否则放进对应盔甲槽 / 第一个空槽，都没有且是垃圾就丢掉，否则请求服务器重发背包。
+    * 返回 true 表示光标已空、可以继续整理。
+    */
+   private boolean recoverCarriedItem(boolean immediate) {
+      if (mc.player == null || mc.player.containerMenu != mc.player.inventoryMenu) {
+         return true;
+      }
+
+      net.minecraft.world.inventory.AbstractContainerMenu menu = mc.player.inventoryMenu;
+      ItemStack cursor = menu.getCarried();
+      long now = System.currentTimeMillis();
+      if (cursor.isEmpty()) {
+         this.cursorSince = 0L;
+         this.cursorOurs = false;
+         this.carriedRecoverySlot = -1;
+         this.carriedRecoveryWaiting = false;
+         return true;
+      }
+
+      boolean inGui = mc.gui.screen() instanceof InventoryScreen;
+      if (this.cursorSince == 0L) {
+         this.cursorSince = now;
+         // 刚点过、玩家没在按鼠标：是服务器把我们放下的点击弹回来了，不是玩家拿的
+         // 只认我们自己左键拿起过的那种物品：玩家刚好在自动点击后自己拿的东西不能抢
+         this.cursorOurs = !inGui || this.carriedRecoverySlot >= 0
+            || this.lastPickupItem == cursor.getItem()
+               && now - this.lastPickupTime < Math.max(2000L, this.currentPing() * 3L)
+               && !mc.mouseHandler.isLeftPressed() && !mc.mouseHandler.isRightPressed();
+      }
+
+      // 玩家自己在背包界面里拿着东西，不抢
+      if (inGui && (!this.cursorOurs || mc.mouseHandler.isLeftPressed() || mc.mouseHandler.isRightPressed())) {
+         return false;
+      }
+
+      if (!immediate && now - this.cursorSince < Math.max(150L, this.currentPing() + 100L)) {
+         return false;
+      }
+
+      int target = -1;
+      int from = this.carriedRecoverySlot;
+      if (from >= 0 && from < menu.slots.size() && menu.getSlot(from).getItem().isEmpty() && menu.getSlot(from).mayPlace(cursor)) {
+         target = from;
+      }
+
+      int type = armorType(cursor);
+      if (target == -1 && type >= 0 && mc.player.getInventory().getItem(39 - type).isEmpty()) {
+         target = 5 + type;
+      }
+
+      if (target == -1) {
+         for (int i = 9; i < 45; i++) {
+            if (menu.getSlot(i).getItem().isEmpty()) {
+               target = i;
+               break;
+            }
+         }
+      }
+
+      if (target == -1) {
+         // 换甲或回滚时光标上的旧甲不参与垃圾清理。没有空槽就等待同步，绝不能点 -999 丢出去。
+         boolean discard = type < 0 && this.wouldDiscard(cursor);
+
+         if (!this.dropItems.get() || !discard) {
+            this.requestInvResync();
+            return false;
+         }
+
+         target = -999;
+      }
+
+      this.dbg("cursor recovery: " + cursor.getHoverName().getString() + " -> slot " + target);
+      this.invClick(target, 0, 0);
+      if (menu.getCarried().isEmpty()) {
+         this.cursorSince = 0L;
+         this.carriedRecoverySlot = -1;
+         this.carriedRecoveryWaiting = false;
+         return true;
+      }
+
+      // 点了还没清空（比如被 Scaffold 方块保护跳过）：下一轮重新计时
+      this.cursorSince = now;
+      return false;
    }
 
    @EventTarget
@@ -498,11 +679,19 @@ public class InvManager extends Module {
          }
       }
 
+      // ChestStealer 的 Chest Aura 在同一个 tick 里开箱、拿完、关箱：本模块的 onMotion 看不到外部容器，
+      // containerOpenTime 不更新，立刻按客户端预测的背包整理（偷来的物品服务器还没确认），
+      // 拿起 + 放下撞上服务器实际内容，别的物品留在光标上。按发出去的外部窗口点击/关闭计时（1.8 每 tick 看 openContainer 重置 startTimer）。
+      if (var1.getState() == PacketEvent.State.OUTGOING
+         && (var1.getPacket() instanceof ServerboundContainerClickPacket other && other.containerId() != 0
+            || var1.getPacket() instanceof ServerboundContainerClosePacket close && close.getContainerId() != 0)) {
+         this.containerOpenTime = System.currentTimeMillis();
+      }
+
       // 记录所有模块（本模块、ArmorBreaker、Scaffold、AutoGapple 等）在背包窗口上的点击，丢弃前要等它们被确认。
       if (var1.getState() == PacketEvent.State.OUTGOING
          && var1.getPacket() instanceof ServerboundContainerClickPacket click
-         && click.containerId() == 0
-         && this.tracksInvConfirm()) {
+         && click.containerId() == 0) {
          short action = usesStateConfirm() ? ++this.action : nextAction(mc.player.inventoryMenu);
          this.pendingInvClicks.put(action, System.currentTimeMillis());
          this.pendingInvSlots.put(action, touchedSlots(click));
@@ -524,6 +713,19 @@ public class InvManager extends Module {
          if (window == 0 && (id & LEGACY_REJECT_BIT) != 0) {
             this.mainThread.add(() -> this.onInvConfirmTransaction((short)id, false));
          }
+      } else if (usesStateConfirm() && event.getPacket() instanceof ClientboundPingPacket ping
+         && ChestStealer.isViaRejectPing(ping.getId()) && (ping.getId() >>> 16 & 0xFF) == 0) {
+         // 1.17+ 目标版本连 <= 1.16 后端（服务端 Via）：背包点击被拒绝，服务器锁住背包直到 Pong 到达，期间的点击全被丢弃，
+         // 随后发 S30 重发背包。在 S30 到达前所有槽都可能只是预测，不能按它丢东西。
+         this.mainThread.add(() -> {
+            // 事务编号 0 也可能是反作弊计数器的起点/回绕；没有发过待处理点击时不把它当成背包拒绝。
+            if (this.pendingInvClicks.isEmpty()) {
+               return;
+            }
+            this.dbg("server rejected an inventory click (server-side Via), waiting resync");
+            this.markSuspect(-1L, false);
+            this.clearPendingInvClicks();
+         });
       } else if (event.getPacket() instanceof ClientboundContainerSetContentPacket contents && contents.containerId() == 0) {
          this.mainThread.add(this::onInvResync);
       } else if (event.getPacket() instanceof ClientboundContainerSetSlotPacket slot && slot.getContainerId() == 0) {
@@ -582,6 +784,11 @@ public class InvManager extends Module {
    @EventTarget
    public void onMotion(MotionEvent var1) {
       if (var1.isPre()) {
+         this.moved = false;
+         this.armorChangedThisTick = false;
+         if (mc.player == null || mc.level == null || !mc.player.isAlive()) {
+            return;
+         }
          this.drainMainThread();
          if (mc.player.tickCount <= 40) {
             this.gate("tickCount<=40");
@@ -593,7 +800,15 @@ public class InvManager extends Module {
          // 每 tick 结算在途点击：以前只在要丢东西/补碎甲时才顺带结算，客户端以为一切就绪（甲"已穿上"、没东西可丢）时
          // 被吞的点击永远不会被发现，也就不会请求重发。
          this.updateInvSync();
-         this.armorStagedThisTick = false;
+         // 不发关背包：光标上有东西时服务器处理 C0D 会把它丢在地上
+         if (!this.recoverCarriedItem(false)) {
+            this.gate("paused: cursor recovery");
+            return;
+         }
+         if (this.moved) {
+            this.gate("recovered cursor");
+            return;
+         }
          this.refreshGhostArmor();
 
          // openContainer 不是玩家背包时（箱子/熔炉/马匹等任何容器 GUI）也必须暂停：
@@ -625,6 +840,11 @@ public class InvManager extends Module {
          }
 
          boolean gappleSettling = System.currentTimeMillis() - this.gappleBufferTime < Math.max(300L, this.currentPing() * 2L + 100L);
+         // Empty armor slots take priority over block refills and all ordinary sorting delays.
+         if (!externalContainer && !containerSettling && !this.waitingWindow && this.equipBrokenArmor()) {
+            this.gate("equip broken armor");
+            return;
+         }
          if (!externalContainer
             && !containerSettling
             && !gappleSettling
@@ -638,6 +858,7 @@ public class InvManager extends Module {
          }
 
          if (this.noAction.get() && (this.placeTicks < 10 || this.usingTicks < 5 || this.attackTicks < 10)
+            || externalContainer
             || containerSettling
             || gappleSettling
             || usingSlowItem
@@ -675,494 +896,511 @@ public class InvManager extends Module {
          }
 
          this.gate("sorting");
-
-         // 动作失效检测：上一次点击执行后背包签名没有变化，说明点击被服务器回滚或根本没有生效。
-         // 以前连续 3 次无效就锁住整个模块 5 秒——一个永远丢不掉的物品（服务器禁止丢弃的小游戏道具）每 tick 都排在最前面，
-         // 锁一解开又是它，其他整理全被它饿死（"有时候不整理背包"）。现在只保留换槽目标的锁槽记忆。
-         long invSignature = this.inventorySignature();
-         if (this.pendingActionCheck) {
-            this.pendingActionCheck = false;
-            if (invSignature == this.actedSignature && this.lastMoveTarget >= 0 && this.lastMoveTarget < 9) {
-               // 换入快捷栏的点击被回滚：这个目标槽多半被服务器锁住，一段时间内改用替代槽位，不在同一个槽上死磕
-               this.blockedHotbarUntil[this.lastMoveTarget] = System.currentTimeMillis() + BLOCKED_SLOT_MS;
-            }
+         this.sortPass();
+         // 延迟为 0 时同一 tick 内连续整理：每次点击后按客户端预测重新规划，直到没事可做或用完本 tick 的点击数。
+         for (int pass = 1; pass < this.clicksPerTick.getValue().intValue()
+            && this.moved
+            && this.nextClick <= 0L
+            && !this.armorChangedThisTick
+            && mc.player.containerMenu == mc.player.inventoryMenu
+            && mc.player.containerMenu.getCarried().isEmpty(); pass++) {
+            this.moved = false;
+            this.sortPass();
          }
+      }
+   }
 
-         this.actedSignature = invSignature;
+   /** 一次整理规划：最多执行一个动作（点击后槽位快照失效，直接返回）。 */
+   private void sortPass() {
 
-         BestSlots best = this.precomputeBestSlots();
-         byte var6 = 40;
-         int var7 = -1;
-         int var8 = -1;
-         int var9 = -1;
-         int var10 = -1;
-         int var11 = -1;
-         int var12 = -1;
-         int var13 = -1;
-         int var14 = -1;
-         int var15 = -1;
-         int var16 = -1;
-         int var17 = -1;
-         int var18 = -1;
-         int var19 = -1;
-         int var20 = -1;
-         ArrayList<Integer> var21 = new ArrayList<>();
-         ArrayList<Integer> var22 = new ArrayList<>();
-         ArrayList<Integer> var23 = new ArrayList<>();
-         ArrayList<Integer> var24 = new ArrayList<>();
-         ArrayList<Integer> var25 = new ArrayList<>();
-         ArrayList<Integer> var26 = new ArrayList<>();
-         ArrayList<Integer> arrowSlots = new ArrayList<>();
-         ArrayList<Integer> oreSlots = new ArrayList<>();
-         ArrayList<Integer> knockbackBallSlots = new ArrayList<>();
-         ArrayList<Integer> pearlSlots = new ArrayList<>();
-         HashSet<Integer> var27 = new HashSet<>();
-
-         for (int var5 = 0; var5 < var6; var5++) {
-            ItemStack var4 = mc.player.getInventory().getItem(var5);
-            // stackSize<=0 的残留栈（Scaffold 放完最后一块后客户端不会立刻置空）当作空槽，见下方丢弃循环的说明。
-            if (var4 != null && var4.getCount() > 0) {
-               Item var3 = var4.getItem();
-               if (this.isValidFast(var4, var5, best) || this.saveArmor.get() && InventoryUtil.isArmor(var4)) {
-                  if ((this.autoArmor.get() || this.saveArmor.get()) && InventoryUtil.isArmor(var4)) {
-                     double var44 = best.armorScore[var5];
-                     switch (armorType(var4)) {
-                        case 0:
-                           var23.add(var5);
-                           if (var10 == -1 || var44 > best.armorScore[var10]) {
-                              var10 = var5;
-                           }
-                           break;
-                        case 1:
-                           var24.add(var5);
-                           if (var11 == -1 || var44 > best.armorScore[var11]) {
-                              var11 = var5;
-                           }
-                           break;
-                        case 2:
-                           var25.add(var5);
-                           if (var12 == -1 || var44 > best.armorScore[var12]) {
-                              var12 = var5;
-                           }
-                           break;
-                        case 3:
-                           var26.add(var5);
-                           if (var13 == -1 || var44 > best.armorScore[var13]) {
-                              var13 = var5;
-                           }
-                     }
-                  } else if (!var4.is(ItemTags.SHOVELS)) {
-                     if (InventoryUtil.isSword(var4)) {
-                        var21.add(var5);
-                        var14 = best.swordSlot;
-                     } else if (InventoryUtil.isPickaxe(var4)) {
-                        var16 = best.pickaxeSlot;
-                     } else if (InventoryUtil.isAxe(var4)) {
-                        var17 = best.axeSlot;
-                     } else if (this.keepOre.get() && InventoryUtil.isOre(var4)) {
-                        oreSlots.add(var5);
-                     } else if (this.keepKnockbackBall.get() && isKnockbackBall(var4)) {
-                        knockbackBallSlots.add(var5);
-                     } else if (var4.is(Items.ARROW)) {
-                        arrowSlots.add(var5);
-                     } else if (var3 instanceof EnderpearlItem) {
-                        pearlSlots.add(var5);
-                     } else if (var3 instanceof BlockItem) {
-                        if (!InventoryUtil.isOre(var4)) {
-                           var22.add(var5);
-                           if (var18 == -1) {
-                              var18 = var5;
-                           } else {
-                              ItemStack var38 = mc.player.getInventory().getItem(var18);
-                              if (var4.getCount() > var38.getCount()) {
-                                 var18 = var5;
-                              } else if (var4.getCount() == var38.getCount() && Item.getId(var4.getItem()) > Item.getId(var38.getItem())) {
-                                 var18 = var5;
-                              }
-                           }
-                        }
-                     } else if (InventoryUtil.isPotion(var4)) {
-                        if (var19 == -1) {
-                           var19 = var5;
-                        } else {
-                           ItemStack curPotionStack = mc.player.getInventory().getItem(var19);
-                           int curPotionId = firstPotionId(curPotionStack);
-                           int newPotionId = firstPotionId(var4);
-                           boolean curProvidesNewEffect = PlayerUtil.goodPotion(curPotionId) && !hasFirstPotionEffect(curPotionStack);
-                           boolean newProvidesNewEffect = PlayerUtil.goodPotion(newPotionId) && !hasFirstPotionEffect(var4);
-                           if (newProvidesNewEffect != curProvidesNewEffect) {
-                              if (newProvidesNewEffect) {
-                                 var19 = var5;
-                              }
-                           } else {
-                              int curRanking = PlayerUtil.potionRanking(curPotionId);
-                              int newRanking = PlayerUtil.potionRanking(newPotionId);
-                              if (newRanking != curRanking) {
-                                 if (newRanking > curRanking) {
-                                    var19 = var5;
-                                 }
-                              } else if (var5 == this.potionSlot.getValue() - 1.0F) {
-                                 var19 = var5;
-                              }
-                           }
-                        }
-                     } else if (InventoryUtil.isFood(var4)) {
-                        boolean var28 = InventoryUtil.isGoldenApple(var4);
-                        if (var28 || this.keepOtherFood.get()) {
-                           var27.add(var5);
-                           if (var20 == -1) {
-                              var20 = var5;
-                           } else {
-                              ItemStack curFoodStack = mc.player.getInventory().getItem(var20);
-                              int curCategory = foodCategory(curFoodStack.getItem());
-                              int newCategory = foodCategory(var3);
-                              float curSaturation = curFoodStack.get(DataComponents.FOOD).saturation();
-                              float newSaturation = var4.get(DataComponents.FOOD).saturation();
-                              boolean curInGappleSlot = var20 == this.gappleSlot.getValue() - 1.0F;
-                              boolean newInGappleSlot = var5 == this.gappleSlot.getValue() - 1.0F;
-                              if (newCategory != curCategory) {
-                                 if (newCategory > curCategory) {
-                                    var20 = var5;
-                                 }
-                              } else if (newSaturation != curSaturation) {
-                                 if (newSaturation > curSaturation) {
-                                    var20 = var5;
-                                 }
-                              } else if (newInGappleSlot != curInGappleSlot) {
-                                 if (newInGappleSlot) {
-                                    var20 = var5;
-                                 }
-                              } else if (var4.getCount() > curFoodStack.getCount()) {
-                                 var20 = var5;
-                              }
-                           }
-                        }
-                     }
-                  }
-               }
-            }
+      // 动作失效检测：上一次点击执行后背包签名没有变化，说明点击被服务器回滚或根本没有生效。
+      // 以前连续 3 次无效就锁住整个模块 5 秒——一个永远丢不掉的物品（服务器禁止丢弃的小游戏道具）每 tick 都排在最前面，
+      // 锁一解开又是它，其他整理全被它饿死（"有时候不整理背包"）。现在只保留换槽目标的锁槽记忆。
+      long invSignature = this.inventorySignature();
+      if (this.pendingActionCheck) {
+         this.pendingActionCheck = false;
+         if (invSignature == this.actedSignature && this.lastMoveTarget >= 0 && this.lastMoveTarget < 9) {
+            // 换入快捷栏的点击被回滚：这个目标槽多半被服务器锁住，一段时间内改用替代槽位，不在同一个槽上死磕
+            this.blockedHotbarUntil[this.lastMoveTarget] = System.currentTimeMillis() + BLOCKED_SLOT_MS;
          }
+      }
 
-         HashSet<Integer> var37 = new HashSet<>();
-         if (var14 != -1) {
-            var37.add(var14);
-            if (this.keepMultiSword.get()) {
-               var21.remove(Integer.valueOf(var14));
-               var21.sort((var0, var1x) -> Double.compare(best.swordScoreArr[var1x], best.swordScoreArr[var0]));
-               HashMap<Item, Integer> keptCount = new HashMap<>();
-               ItemStack bestSword = mc.player.getInventory().getItem(var14);
-               keptCount.put(bestSword.getItem(), 1);
-               // 同材质的"附魔（锋利/火焰附加，伤害更高）"与"无附魔"两种各保底留一把（各留最好的那把），不受该材质保留数量限制，
-               // ArmorBreaker 等需要在同材质的高/低伤害剑之间轮换。
-               HashSet<Integer> keptVariants = new HashSet<>();
-               keptVariants.add(swordVariant(bestSword));
+      this.actedSignature = invSignature;
 
-               for (int swordSlot : var21) {
-                  ItemStack swordStack = mc.player.getInventory().getItem(swordSlot);
-                  if (keptVariants.add(swordVariant(swordStack))) {
-                     var37.add(swordSlot);
-                     keptCount.merge(swordStack.getItem(), 1, Integer::sum);
-                  }
-               }
-
-               for (int swordSlot : var21) {
-                  if (var37.contains(swordSlot)) {
-                     continue;
-                  }
-
-                  ItemStack swordStack = mc.player.getInventory().getItem(swordSlot);
-                  Item swordItem = swordStack.getItem();
-                  int count = keptCount.getOrDefault(swordItem, 0);
-                  if (count < this.maxKeepFor(swordItem)) {
-                     var37.add(swordSlot);
-                     keptCount.put(swordItem, count + 1);
-                  }
-               }
-            }
-         }
-
-         // ArmorBreaker 在这些剑/斧之间轮换：不管 Keep Multi Sword 和每材质保留数量，一律不丢
-         NewArmorBreaker armorBreaker = this.getModule(NewArmorBreaker.class);
-         if (armorBreaker != null && armorBreaker.isEnabled()) {
-            Set<Integer> ladderSlots = armorBreaker.ladderSlots();
-            var37.addAll(ladderSlots);
-            var27.addAll(ladderSlots);
-         }
-
-         var27.addAll(var37);
-         if (this.saveArmor.get()) {
-            this.keepSpareArmor(var23, var10, 39, var27, best.armorScore);
-            this.keepSpareArmor(var24, var11, 38, var27, best.armorScore);
-            this.keepSpareArmor(var25, var12, 37, var27, best.armorScore);
-            this.keepSpareArmor(var26, var13, 36, var27, best.armorScore);
-         }
-
-         if (!var22.isEmpty()) {
-            int var42 = (int)this.keepBlocks.getValue().floatValue();
-            // Scaffold/Clutch 工作时不按 Keep Blocks 裁剪：手上那组越放越少，会被排到最后当成多余的丢掉。
-            if (var42 > 0 && var22.size() > var42 && !this.blockActionActive()) {
-               var22.sort(
-                  (var0, var1x) -> {
-                     ItemStack var2x = mc.player.getInventory().getItem(var0);
-                     ItemStack var3x = mc.player.getInventory().getItem(var1x);
-                     return var2x.getCount() != var3x.getCount()
-                        ? Integer.compare(var3x.getCount(), var2x.getCount())
-                        : Integer.compare(Item.getId(var3x.getItem()), Item.getId(var2x.getItem()));
-                  }
-               );
-               var27.addAll(var22.subList(0, var42));
-            } else {
-               var27.addAll(var22);
-            }
-         }
-
-         if (!arrowSlots.isEmpty()) {
-            int keepArrowGroups = (int)this.keepArrows.getValue().floatValue();
-            if (keepArrowGroups > 0 && arrowSlots.size() > keepArrowGroups) {
-               arrowSlots.sort(
-                  (var0, var1x) -> {
-                     ItemStack var2x = mc.player.getInventory().getItem(var0);
-                     ItemStack var3x = mc.player.getInventory().getItem(var1x);
-                     return var2x.getCount() != var3x.getCount()
-                        ? Integer.compare(var3x.getCount(), var2x.getCount())
-                        : Integer.compare(var0, var1x);
-                  }
-               );
-               var27.addAll(arrowSlots.subList(0, keepArrowGroups));
-            } else {
-               var27.addAll(arrowSlots);
-            }
-         }
-
-         if (!oreSlots.isEmpty()) {
-            int keepOreGroups = (int)this.keepOres.getValue().floatValue();
-            if (keepOreGroups > 0 && oreSlots.size() > keepOreGroups) {
-               oreSlots.sort(
-                  (var0, var1x) -> {
-                     ItemStack var2x = mc.player.getInventory().getItem(var0);
-                     ItemStack var3x = mc.player.getInventory().getItem(var1x);
-                     return var2x.getCount() != var3x.getCount()
-                        ? Integer.compare(var3x.getCount(), var2x.getCount())
-                        : Integer.compare(Item.getId(var3x.getItem()), Item.getId(var2x.getItem()));
-                  }
-               );
-               var27.addAll(oreSlots.subList(0, keepOreGroups));
-            } else {
-               var27.addAll(oreSlots);
-            }
-         }
-
-         if (!knockbackBallSlots.isEmpty()) {
-            int keepKnockbackBallGroups = (int)this.keepKnockbackBalls.getValue().floatValue();
-            if (keepKnockbackBallGroups > 0 && knockbackBallSlots.size() > keepKnockbackBallGroups) {
-               knockbackBallSlots.sort(
-                  (var0, var1x) -> {
-                     ItemStack var2x = mc.player.getInventory().getItem(var0);
-                     ItemStack var3x = mc.player.getInventory().getItem(var1x);
-                     return var2x.getCount() != var3x.getCount()
-                        ? Integer.compare(var3x.getCount(), var2x.getCount())
-                        : Integer.compare(var0, var1x);
-                  }
-               );
-               var27.addAll(knockbackBallSlots.subList(0, keepKnockbackBallGroups));
-            } else {
-               var27.addAll(knockbackBallSlots);
-            }
-         }
-
-         if (!pearlSlots.isEmpty()) {
-            int keepPearlGroups = (int)this.keepPearls.getValue().floatValue();
-            List<Integer> keptPearls;
-            if (keepPearlGroups > 0 && pearlSlots.size() > keepPearlGroups) {
-               pearlSlots.sort(
-                  (var0, var1x) -> {
-                     ItemStack var2x = mc.player.getInventory().getItem(var0);
-                     ItemStack var3x = mc.player.getInventory().getItem(var1x);
-                     return var2x.getCount() != var3x.getCount()
-                        ? Integer.compare(var3x.getCount(), var2x.getCount())
-                        : Integer.compare(var0, var1x);
-                  }
-               );
-               keptPearls = pearlSlots.subList(0, keepPearlGroups);
-            } else {
-               keptPearls = pearlSlots;
-            }
-
-            var27.addAll(keptPearls);
-
-            for (int keptSlot : keptPearls) {
-               if (var8 == -1 || keptSlot < var8) {
-                  var8 = keptSlot;
-               }
-            }
-         }
-
-         Stream.of(var10, var11, var12, var13, var14, var16, var17, var18, var19, var20).filter(var0 -> var0 != -1).forEach(var27::add);
-
-         boolean blockAction = this.blockActionActive();
-         for (int var36 = 0; var36 < var6; var36++) {
-            ItemStack var35;
-            // 1. 不丢 stackSize<=0 的残留栈：Scaffold 直接调 onPlayerRightClick 放方块，放完最后一块后客户端槽里会留一个
-            //    数量为 0 的 BlockItem（isGoodBlockStack 判无效），而服务器那边该槽已空。此时若 Scaffold/本模块刚把新的一组方块
-            //    换进这个槽，服务器按槽号执行丢弃，就把刚换进来的整组方块丢出去了（"换方块时误丢方块"）。
-            // 2. Scaffold/Clutch 工作时不丢正在手持（含 spoof 的真实槽）的方块：Scaffold 认的方块（如沙子）InvManager 可能判为无用。
-            // 36..39 是身上的盔甲：不直接丢（丢了槽位要空一个来回，"No Armor Near Players" 时还会一直空着），由 equipItem 换下来
-            if (var36 < 36
-               && !var27.contains(var36)
-               && !(var35 = mc.player.getInventory().getItem(var36)).isEmpty()
-               && var35.getCount() > 0
-               && !(blockAction && var36 == mc.player.getInventory().getSelectedSlot() && InventoryUtil.isBlock(var35))) {
-               Item var34 = var35.getItem();
-               if (InventoryUtil.isOre(var35)) {
-                  this.throwItem(var36);
-               } else if (var34 instanceof BucketItem) {
-                  if (var9 == -1) {
-                     var9 = var36;
-                     if (!this.keepBucket.get()) {
-                        this.throwItem(var36);
-                     }
-                  }
-               } else if (!(var34 instanceof SnowballItem) && !(var34 instanceof EggItem)) {
-                  if (var34 instanceof EnderpearlItem) {
-                     this.throwItem(var36);
-                  }
-
-                  if (InventoryUtil.isSword(var35)) {
-                     if (!var37.contains(var36)) {
-                        this.throwItem(var36);
-                     }
-                  } else {
-                     if (var34 instanceof BowItem) {
-                        var15 = best.bowSlot;
-                     }
-
-                     if (var34 instanceof BlockItem) {
-                        this.throwItem(var36);
-                     } else if (var35.is(Items.ARROW)) {
-                        this.throwItem(var36);
-                     } else if (var35.is(ItemTags.SHOVELS) || !this.isValidFast(var35, var36, best)) {
-                        this.throwItem(var36);
-                     } else if (InventoryUtil.isFood(var35) && !InventoryUtil.isGoldenApple(var35) && !this.keepOtherFood.get()) {
-                        this.throwItem(var36);
-                     }
-                  }
-               } else {
-                  // var7 指向的堆叠可能在本 tick 刚被 throwItem 整组丢掉（槽位已同步置空），
-                  // 直接读 stackSize 会 NPE 并被事件总线静默吞掉，导致整 tick 的移动/装备逻辑全部跳过。
-                  ItemStack curThrowable = var7 == -1 ? null : mc.player.getInventory().getItem(var7);
-                  if (var7 == -1 || curThrowable == null || var35.getCount() > curThrowable.getCount()) {
-                     var7 = var36;
-                     if (!this.keepProjectiles.get()) {
-                        this.throwItem(var36);
-                     }
-                  } else if (var35.getCount() == curThrowable.getCount() && var36 == this.throwableSlot.getValue() - 1.0F) {
-                     var7 = var36;
-                  }
-               }
-            }
-         }
-
-         if (!this.startEquip) {
-            this.nextClick = 50L;
-            this.startEquip = true;
-         }
-
-         boolean near = this.playerNearby();
-         if (this.autoArmor.get()) {
-            if (var10 != -1 && var10 != 39 && (!near || !this.isArmorSlotFilled(0))) {
-               this.equipItem(var10);
-            }
-
-            if (var11 != -1 && var11 != 38 && (!near || !this.isArmorSlotFilled(1))) {
-               this.equipItem(var11);
-            }
-
-            if (var12 != -1 && var12 != 37 && (!near || !this.isArmorSlotFilled(2))) {
-               this.equipItem(var12);
-            }
-
-            if (var13 != -1 && var13 != 36 && (!near || !this.isArmorSlotFilled(3))) {
-               this.equipItem(var13);
-            }
-         }
-
-         // 本 tick 有盔甲刚被中转进快捷栏：后面的换槽（如珍珠槽就是中转槽）会把它挤回主背包，下一 tick 又中转、又被挤走，
-         // 来回循环，这件甲就一直穿不上。等它下一 tick 穿上再做别的。
-         if (this.armorStagedThisTick) {
+      // Consolidate before enforcing stack limits, so two partial stacks are not discarded
+      // when they fit into one retained stack. A merge invalidates every planned source.
+      if (this.stackMerge.get()) {
+         this.mergeStacks();
+         if (this.moved) {
             return;
          }
+      }
 
-         if (!this.startMove) {
-            this.startMove = true;
-         }
+      // 副手（只在服务端真的有副手时）：先于丢弃，免得要放进副手的东西被当成多余的丢掉
+      this.manageOffhand();
+      if (this.moved) {
+         return;
+      }
 
-         // 同一 tick 内一个快捷栏槽位只能被一个类别占用；否则两个类别（如默认的 MobEffects Slot 与
-         // Pickaxe Slot 都是 8）会每 tick 互相把对方换出，导致 isMoved() 恒为 true 并卡死 ChestStealer。
-         HashSet<Integer> claimedHotbar = new HashSet<>();
-         this.reservedHotbar = this.reservedHotbarSlots(
-            new SliderValue[]{
-               this.swordSlot, this.bowSlot, this.pickaxeSlot, this.axeSlot, this.potionSlot,
-               this.gappleSlot, this.throwableSlot, this.bucketSlot, this.pearlSlot, this.blockSlot
-            },
-            new int[]{var14, var15, var16, var17, var19, var20, var7, var9, var8, var18}
-         );
-         if (var14 != -1) {
-            this.moveItemToSlot(var14, this.swordSlot, claimedHotbar);
-         }
+      BestSlots best = this.precomputeBestSlots();
+      byte var6 = 40;
+      int var7 = -1;
+      int var8 = -1;
+      int var9 = -1;
+      int var10 = -1;
+      int var11 = -1;
+      int var12 = -1;
+      int var13 = -1;
+      int var14 = -1;
+      int var15 = -1;
+      int var16 = -1;
+      int var17 = -1;
+      int var18 = -1;
+      int var19 = -1;
+      int var20 = -1;
+      ArrayList<Integer> var21 = new ArrayList<>();
+      ArrayList<Integer> var22 = new ArrayList<>();
+      ArrayList<Integer> var23 = new ArrayList<>();
+      ArrayList<Integer> var24 = new ArrayList<>();
+      ArrayList<Integer> var25 = new ArrayList<>();
+      ArrayList<Integer> var26 = new ArrayList<>();
+      ArrayList<Integer> arrowSlots = new ArrayList<>();
+      ArrayList<Integer> oreSlots = new ArrayList<>();
+      ArrayList<Integer> knockbackBallSlots = new ArrayList<>();
+      ArrayList<Integer> pearlSlots = new ArrayList<>();
+      HashSet<Integer> var27 = new HashSet<>();
+      int rodBest = -1;
+      HashMap<Item, Integer> modernBest = new HashMap<>();
+      // 副手（40）里的那一件也参与"只留最好的一个"：副手已有盾牌/鱼竿时背包里同类的算多余
+      ItemStack offhandStack = mc.player.getInventory().getItem(Inventory.SLOT_OFFHAND);
+      if (offhandStack.getItem() instanceof FishingRodItem && this.keepFishingRod.get()) {
+         rodBest = Inventory.SLOT_OFFHAND;
+      } else if (isModernKeepItem(offhandStack) && this.keepsModernItem(offhandStack)) {
+         modernBest.put(offhandStack.getItem(), Inventory.SLOT_OFFHAND);
+      }
 
-         if (var15 != -1) {
-            this.moveItemToSlot(var15, this.bowSlot, claimedHotbar);
-         }
-
-         if (var16 != -1) {
-            this.moveItemToSlot(var16, this.pickaxeSlot, claimedHotbar);
-         }
-
-         if (var17 != -1) {
-            this.moveItemToSlot(var17, this.axeSlot, claimedHotbar);
-         }
-
-         if (var19 != -1) {
-            this.moveItemToSlot(var19, this.potionSlot, claimedHotbar);
-         }
-
-         if (var20 != -1) {
-            this.moveItemToSlot(var20, this.gappleSlot, claimedHotbar);
-         }
-
-         if (var7 != -1) {
-            this.moveItemToSlot(var7, this.throwableSlot, claimedHotbar);
-         }
-
-         if (var9 != -1) {
-            this.moveItemToSlot(var9, this.bucketSlot, claimedHotbar);
-         }
-
-         if (var8 != -1) {
-            this.moveItemToSlot(var8, this.pearlSlot, claimedHotbar);
-         }
-
-         if (var18 != -1) {
-            if (this.isEnabled(Scaffold.class)) {
-               this.refillScaffoldBlocks(var18, claimedHotbar);
-            } else {
-               this.moveItemToSlot(var18, this.blockSlot, claimedHotbar);
+      for (int var5 = 0; var5 < var6; var5++) {
+         ItemStack var4 = mc.player.getInventory().getItem(var5);
+         // stackSize<=0 的残留栈（Scaffold 放完最后一块后客户端不会立刻置空）当作空槽，见下方丢弃循环的说明。
+         if (var4 != null && var4.getCount() > 0) {
+            Item var3 = var4.getItem();
+            if (this.isValidFast(var4, var5, best) || this.saveArmor.get() && InventoryUtil.isArmor(var4)) {
+               if ((this.autoArmor.get() || this.saveArmor.get()) && InventoryUtil.isArmor(var4)) {
+                  double var44 = best.armorScore[var5];
+                  switch (armorType(var4)) {
+                     case 0:
+                        var23.add(var5);
+                        if (var10 == -1 || var44 > best.armorScore[var10]) {
+                           var10 = var5;
+                        }
+                        break;
+                     case 1:
+                        var24.add(var5);
+                        if (var11 == -1 || var44 > best.armorScore[var11]) {
+                           var11 = var5;
+                        }
+                        break;
+                     case 2:
+                        var25.add(var5);
+                        if (var12 == -1 || var44 > best.armorScore[var12]) {
+                           var12 = var5;
+                        }
+                        break;
+                     case 3:
+                        var26.add(var5);
+                        if (var13 == -1 || var44 > best.armorScore[var13]) {
+                           var13 = var5;
+                        }
+                  }
+               } else if (!var4.is(ItemTags.SHOVELS)) {
+                  if (InventoryUtil.isSword(var4)) {
+                     var21.add(var5);
+                     var14 = best.swordSlot;
+                  } else if (InventoryUtil.isPickaxe(var4)) {
+                     var16 = best.pickaxeSlot;
+                  } else if (InventoryUtil.isAxe(var4)) {
+                     var17 = best.axeSlot;
+                  } else if (this.keepOre.get() && InventoryUtil.isOre(var4)) {
+                     oreSlots.add(var5);
+                  } else if (this.keepKnockbackBall.get() && isKnockbackBall(var4)) {
+                     knockbackBallSlots.add(var5);
+                  } else if (var4.is(ItemTags.ARROWS)) {
+                     arrowSlots.add(var5);
+                  } else if (var3 instanceof FishingRodItem) {
+                     // 只留一根：耐久最高的
+                     if (rodBest == -1 || durabilityLeft(var4) > durabilityLeft(mc.player.getInventory().getItem(rodBest))) {
+                        rodBest = var5;
+                     }
+                  } else if (var4.is(Items.TOTEM_OF_UNDYING)) {
+                     var27.add(var5);
+                  } else if (isModernKeepItem(var4)) {
+                     Integer cur = modernBest.get(var3);
+                     if (cur == null || modernScore(var4) > modernScore(mc.player.getInventory().getItem(cur))) {
+                        modernBest.put(var3, var5);
+                     }
+                  } else if (var3 instanceof EnderpearlItem) {
+                     pearlSlots.add(var5);
+                  } else if (var3 instanceof BlockItem) {
+                     if (!InventoryUtil.isOre(var4)) {
+                        var22.add(var5);
+                        if (var18 == -1) {
+                           var18 = var5;
+                        } else {
+                           ItemStack var38 = mc.player.getInventory().getItem(var18);
+                           if (var4.getCount() > var38.getCount()) {
+                              var18 = var5;
+                           } else if (var4.getCount() == var38.getCount() && Item.getId(var4.getItem()) > Item.getId(var38.getItem())) {
+                              var18 = var5;
+                           }
+                        }
+                     }
+                  } else if (InventoryUtil.isPotion(var4)) {
+                     if (var19 == -1) {
+                        var19 = var5;
+                     } else {
+                        ItemStack curPotionStack = mc.player.getInventory().getItem(var19);
+                        int curPotionId = firstPotionId(curPotionStack);
+                        int newPotionId = firstPotionId(var4);
+                        boolean curProvidesNewEffect = PlayerUtil.goodPotion(curPotionId) && !hasFirstPotionEffect(curPotionStack);
+                        boolean newProvidesNewEffect = PlayerUtil.goodPotion(newPotionId) && !hasFirstPotionEffect(var4);
+                        if (newProvidesNewEffect != curProvidesNewEffect) {
+                           if (newProvidesNewEffect) {
+                              var19 = var5;
+                           }
+                        } else {
+                           int curRanking = PlayerUtil.potionRanking(curPotionId);
+                           int newRanking = PlayerUtil.potionRanking(newPotionId);
+                           if (newRanking != curRanking) {
+                              if (newRanking > curRanking) {
+                                 var19 = var5;
+                              }
+                           } else if (var5 == this.potionSlot.getValue() - 1.0F) {
+                              var19 = var5;
+                           }
+                        }
+                     }
+                  } else if (InventoryUtil.isFood(var4)) {
+                     boolean var28 = InventoryUtil.isGoldenApple(var4);
+                     if (var28 || this.keepOtherFood.get()) {
+                        var27.add(var5);
+                        if (var20 == -1) {
+                           var20 = var5;
+                        } else {
+                           ItemStack curFoodStack = mc.player.getInventory().getItem(var20);
+                           int curCategory = foodCategory(curFoodStack.getItem());
+                           int newCategory = foodCategory(var3);
+                           float curSaturation = curFoodStack.get(DataComponents.FOOD).saturation();
+                           float newSaturation = var4.get(DataComponents.FOOD).saturation();
+                           boolean curInGappleSlot = var20 == this.gappleSlot.getValue() - 1.0F;
+                           boolean newInGappleSlot = var5 == this.gappleSlot.getValue() - 1.0F;
+                           if (newCategory != curCategory) {
+                              if (newCategory > curCategory) {
+                                 var20 = var5;
+                              }
+                           } else if (newSaturation != curSaturation) {
+                              if (newSaturation > curSaturation) {
+                                 var20 = var5;
+                              }
+                           } else if (newInGappleSlot != curInGappleSlot) {
+                              if (newInGappleSlot) {
+                                 var20 = var5;
+                              }
+                           } else if (var4.getCount() > curFoodStack.getCount()) {
+                              var20 = var5;
+                           }
+                        }
+                     }
+                  }
+               }
             }
          }
+      }
 
-         if (!this.moved && this.stackMerge.get()) {
-            this.mergeStacks();
+      HashSet<Integer> var37 = new HashSet<>();
+      if (var14 != -1) {
+         var37.add(var14);
+         if (this.keepMultiSword.get()) {
+            var21.remove(Integer.valueOf(var14));
+            var21.sort((var0, var1x) -> Double.compare(best.swordScoreArr[var1x], best.swordScoreArr[var0]));
+            HashMap<Item, Integer> keptCount = new HashMap<>();
+            ItemStack bestSword = mc.player.getInventory().getItem(var14);
+            keptCount.put(bestSword.getItem(), 1);
+            // 同材质的"附魔（锋利/火焰附加，伤害更高）"与"无附魔"两种各保底留一把（各留最好的那把），不受该材质保留数量限制，
+            // ArmorBreaker 等需要在同材质的高/低伤害剑之间轮换。
+            HashSet<Integer> keptVariants = new HashSet<>();
+            keptVariants.add(swordVariant(bestSword));
+
+            for (int swordSlot : var21) {
+               ItemStack swordStack = mc.player.getInventory().getItem(swordSlot);
+               if (keptVariants.add(swordVariant(swordStack))) {
+                  var37.add(swordSlot);
+                  keptCount.merge(swordStack.getItem(), 1, Integer::sum);
+               }
+            }
+
+            for (int swordSlot : var21) {
+               if (var37.contains(swordSlot)) {
+                  continue;
+               }
+
+               ItemStack swordStack = mc.player.getInventory().getItem(swordSlot);
+               Item swordItem = swordStack.getItem();
+               int count = keptCount.getOrDefault(swordItem, 0);
+               if (count < this.maxKeepFor(swordItem)) {
+                  var37.add(swordSlot);
+                  keptCount.put(swordItem, count + 1);
+               }
+            }
+         }
+      }
+
+      // ArmorBreaker 在这些剑/斧之间轮换：不管 Keep Multi Sword 和每材质保留数量，一律不丢
+      NewArmorBreaker armorBreaker = this.getModule(NewArmorBreaker.class);
+      if (armorBreaker != null && armorBreaker.isEnabled()) {
+         Set<Integer> ladderSlots = armorBreaker.ladderSlots();
+         var37.addAll(ladderSlots);
+         var27.addAll(ladderSlots);
+      }
+
+      var27.addAll(var37);
+      if (this.saveArmor.get()) {
+         this.keepSpareArmor(var23, var10, 39, var27, best.armorScore);
+         this.keepSpareArmor(var24, var11, 38, var27, best.armorScore);
+         this.keepSpareArmor(var25, var12, 37, var27, best.armorScore);
+         this.keepSpareArmor(var26, var13, 36, var27, best.armorScore);
+      }
+
+      if (!var22.isEmpty()) {
+         int var42 = (int)this.keepBlocks.getValue().floatValue();
+         // Scaffold/Clutch 工作时不按 Keep Blocks 裁剪：手上那组越放越少，会被排到最后当成多余的丢掉。
+         if (var42 > 0 && var22.size() > var42 && !this.blockActionActive()) {
+            var22.sort(
+               (var0, var1x) -> {
+                  ItemStack var2x = mc.player.getInventory().getItem(var0);
+                  ItemStack var3x = mc.player.getInventory().getItem(var1x);
+                  return var2x.getCount() != var3x.getCount()
+                     ? Integer.compare(var3x.getCount(), var2x.getCount())
+                     : Integer.compare(Item.getId(var3x.getItem()), Item.getId(var2x.getItem()));
+               }
+            );
+            var27.addAll(var22.subList(0, var42));
+         } else {
+            var27.addAll(var22);
+         }
+      }
+
+      if (!arrowSlots.isEmpty()) {
+         int keepArrowGroups = (int)this.keepArrows.getValue().floatValue();
+         if (keepArrowGroups > 0 && arrowSlots.size() > keepArrowGroups) {
+            arrowSlots.sort(
+               (var0, var1x) -> {
+                  ItemStack var2x = mc.player.getInventory().getItem(var0);
+                  ItemStack var3x = mc.player.getInventory().getItem(var1x);
+                  return var2x.getCount() != var3x.getCount()
+                     ? Integer.compare(var3x.getCount(), var2x.getCount())
+                     : Integer.compare(var0, var1x);
+               }
+            );
+            var27.addAll(arrowSlots.subList(0, keepArrowGroups));
+         } else {
+            var27.addAll(arrowSlots);
+         }
+      }
+
+      if (!oreSlots.isEmpty()) {
+         int keepOreGroups = (int)this.keepOres.getValue().floatValue();
+         if (keepOreGroups > 0 && oreSlots.size() > keepOreGroups) {
+            oreSlots.sort(
+               (var0, var1x) -> {
+                  ItemStack var2x = mc.player.getInventory().getItem(var0);
+                  ItemStack var3x = mc.player.getInventory().getItem(var1x);
+                  return var2x.getCount() != var3x.getCount()
+                     ? Integer.compare(var3x.getCount(), var2x.getCount())
+                     : Integer.compare(Item.getId(var3x.getItem()), Item.getId(var2x.getItem()));
+               }
+            );
+            var27.addAll(oreSlots.subList(0, keepOreGroups));
+         } else {
+            var27.addAll(oreSlots);
+         }
+      }
+
+      if (!knockbackBallSlots.isEmpty()) {
+         int keepKnockbackBallGroups = (int)this.keepKnockbackBalls.getValue().floatValue();
+         if (keepKnockbackBallGroups > 0 && knockbackBallSlots.size() > keepKnockbackBallGroups) {
+            knockbackBallSlots.sort(
+               (var0, var1x) -> {
+                  ItemStack var2x = mc.player.getInventory().getItem(var0);
+                  ItemStack var3x = mc.player.getInventory().getItem(var1x);
+                  return var2x.getCount() != var3x.getCount()
+                     ? Integer.compare(var3x.getCount(), var2x.getCount())
+                     : Integer.compare(var0, var1x);
+               }
+            );
+            var27.addAll(knockbackBallSlots.subList(0, keepKnockbackBallGroups));
+         } else {
+            var27.addAll(knockbackBallSlots);
+         }
+      }
+
+      if (!pearlSlots.isEmpty()) {
+         int keepPearlGroups = (int)this.keepPearls.getValue().floatValue();
+         List<Integer> keptPearls;
+         if (keepPearlGroups > 0 && pearlSlots.size() > keepPearlGroups) {
+            pearlSlots.sort(
+               (var0, var1x) -> {
+                  ItemStack var2x = mc.player.getInventory().getItem(var0);
+                  ItemStack var3x = mc.player.getInventory().getItem(var1x);
+                  return var2x.getCount() != var3x.getCount()
+                     ? Integer.compare(var3x.getCount(), var2x.getCount())
+                     : Integer.compare(var0, var1x);
+               }
+            );
+            keptPearls = pearlSlots.subList(0, keepPearlGroups);
+         } else {
+            keptPearls = pearlSlots;
          }
 
-         if (!this.moved && this.stowDuplicates.get()) {
-            this.stowDuplicates(claimedHotbar);
+         var27.addAll(keptPearls);
+
+         for (int keptSlot : keptPearls) {
+            if (var8 == -1 || keptSlot < var8) {
+               var8 = keptSlot;
+            }
+         }
+      }
+
+      Stream.of(var10, var11, var12, var13, var14, var16, var17, var18, var19, var20, rodBest).filter(var0 -> var0 != -1).forEach(var27::add);
+      var27.addAll(modernBest.values());
+
+      boolean blockAction = this.blockActionActive();
+      for (int var36 = 0; var36 < var6; var36++) {
+         ItemStack var35;
+         // 1. 不丢 stackSize<=0 的残留栈：Scaffold 直接调 onPlayerRightClick 放方块，放完最后一块后客户端槽里会留一个
+         //    数量为 0 的 BlockItem（isGoodBlockStack 判无效），而服务器那边该槽已空。此时若 Scaffold/本模块刚把新的一组方块
+         //    换进这个槽，服务器按槽号执行丢弃，就把刚换进来的整组方块丢出去了（"换方块时误丢方块"）。
+         // 2. Scaffold/Clutch 工作时不丢正在手持（含 spoof 的真实槽）的方块：Scaffold 认的方块（如沙子）InvManager 可能判为无用。
+         // 36..39 是身上的盔甲：不直接丢（丢了槽位要空一个来回，"No Armor Near Players" 时还会一直空着），由 equipItem 换下来
+         if (var36 < 36
+            && !var27.contains(var36)
+            && !(var35 = mc.player.getInventory().getItem(var36)).isEmpty()
+            && var35.getCount() > 0
+            && !(blockAction && var36 == mc.player.getInventory().getSelectedSlot() && InventoryUtil.isBlock(var35))) {
+            Item var34 = var35.getItem();
+            if (InventoryUtil.isOre(var35)) {
+               this.throwItem(var36);
+            } else if (var34 instanceof BucketItem) {
+               if (var9 == -1) {
+                  var9 = var36;
+                  if (!this.keepBucket.get()) {
+                     this.throwItem(var36);
+                  }
+               }
+            } else if (!(var34 instanceof SnowballItem) && !(var34 instanceof EggItem) && !(var34 instanceof net.minecraft.world.item.WindChargeItem)) {
+               if (var34 instanceof EnderpearlItem) {
+                  this.throwItem(var36);
+               }
+
+               if (InventoryUtil.isSword(var35)) {
+                  if (!var37.contains(var36)) {
+                     this.throwItem(var36);
+                  }
+               } else {
+                  if (var34 instanceof BowItem) {
+                     var15 = best.bowSlot;
+                  }
+
+                  if (var34 instanceof BlockItem) {
+                     this.throwItem(var36);
+                  } else if (var35.is(ItemTags.ARROWS)) {
+                     this.throwItem(var36);
+                  } else if (var34 instanceof FishingRodItem || isModernKeepItem(var35)) {
+                     // 多出来的鱼竿/盾牌/弩/三叉戟/重锤（最好的那个已在保留集合里）
+                     this.throwItem(var36);
+                  } else if (var35.is(ItemTags.SHOVELS) || !this.isValidFast(var35, var36, best)) {
+                     this.throwItem(var36);
+                  } else if (InventoryUtil.isFood(var35) && !InventoryUtil.isGoldenApple(var35) && !this.keepOtherFood.get()) {
+                     this.throwItem(var36);
+                  }
+               }
+            } else {
+               // var7 指向的堆叠可能在本 tick 刚被 throwItem 整组丢掉（槽位已同步置空），
+               // 直接读 stackSize 会 NPE 并被事件总线静默吞掉，导致整 tick 的移动/装备逻辑全部跳过。
+               ItemStack curThrowable = var7 == -1 ? null : mc.player.getInventory().getItem(var7);
+               if (var7 == -1 || curThrowable == null || var35.getCount() > curThrowable.getCount()) {
+                  var7 = var36;
+                  if (!this.keepProjectiles.get()) {
+                     this.throwItem(var36);
+                  }
+               } else if (var35.getCount() == curThrowable.getCount() && var36 == this.throwableSlot.getValue() - 1.0F) {
+                  var7 = var36;
+               }
+            }
+         }
+         // A successful click invalidates the source slots in this plan, even with zero delay.
+         if (this.moved) {
+            return;
+         }
+      }
+
+      boolean near = this.playerNearby();
+      if (this.autoArmor.get()) {
+         if (var10 != -1 && var10 != 39 && (!near || !this.isArmorSlotFilled(0))) {
+            this.equipItem(var10);
          }
 
-         if (this.canOpenInventory() && !this.moved) {
-            this.closeInventory();
-            this.startEquip = false;
-            this.startMove = false;
+         if (var11 != -1 && var11 != 38 && (!near || !this.isArmorSlotFilled(1))) {
+            this.equipItem(var11);
          }
+
+         if (var12 != -1 && var12 != 37 && (!near || !this.isArmorSlotFilled(2))) {
+            this.equipItem(var12);
+         }
+
+         if (var13 != -1 && var13 != 36 && (!near || !this.isArmorSlotFilled(3))) {
+            this.equipItem(var13);
+         }
+      }
+
+      // 换甲后本 tick 的槽位快照已过期；零延迟时也要下一 tick 重新规划，避免继续按旧槽号整理。
+      if (this.armorChangedThisTick) {
+         return;
+      }
+
+      if (!this.startMove) {
+         this.startMove = true;
+      }
+
+      // 同一 tick 内一个快捷栏槽位只能被一个类别占用；否则两个类别（如默认的 MobEffects Slot 与
+      // Pickaxe Slot 都是 8）会每 tick 互相把对方换出，导致 isMoved() 恒为 true 并卡死 ChestStealer。
+      HashSet<Integer> claimedHotbar = new HashSet<>();
+      SliderValue[] targets = {
+            this.swordSlot, this.bowSlot, this.pickaxeSlot, this.axeSlot, this.potionSlot,
+            this.gappleSlot, this.throwableSlot, this.bucketSlot, this.pearlSlot, this.blockSlot, this.rodSlot
+      };
+      int[] sources = {var14, var15, var16, var17, var19, var20, var7, var9, var8, var18, rodBest < 36 ? rodBest : -1};
+      this.reservedHotbar = this.reservedHotbarSlots(targets, sources);
+      for (int category = 0; category < sources.length; category++) {
+         if (sources[category] == -1) {
+            continue;
+         }
+         if (category == 9 && this.isEnabled(Scaffold.class)) {
+            this.refillScaffoldBlocks(sources[category], claimedHotbar);
+         } else {
+            this.moveItemToSlot(sources[category], targets[category], claimedHotbar);
+         }
+         if (this.moved) {
+            return;
+         }
+      }
+
+      if (!this.moved && this.stowDuplicates.get()) {
+         this.stowDuplicates(claimedHotbar);
+      }
+
+      if (this.canOpenInventory() && !this.moved) {
+         this.closeInventory();
+         this.startMove = false;
       }
    }
 
@@ -1178,10 +1416,18 @@ public class InvManager extends Module {
          return;
       }
 
-      if (++this.staleContainerTicks < 5) {
+      // ChestStealer Silent 拿箱子时没有界面，但窗口是它在用的：以前 5 tick 后就被当成残留容器关掉，
+      // 拿到一半（常在等服务器重发时）箱子被关，剩下的漏拿，再开一次才拿到。它自己会关箱，这里最多给 10 秒兜底。
+      ChestStealer stealer = this.getModule(ChestStealer.class);
+      // 不只 Silent：界面被别的东西关掉（如锁鼠标）时窗口仍由 ChestStealer 在拿，它拿完会自己关。
+      boolean silentSteal = stealer != null && stealer.isEnabled()
+         && stealer.getStealableSize(mc.player.containerMenu) > 0;
+      if (++this.staleContainerTicks < (silentSteal ? 200 : 5)) {
          return;
       }
 
+      wtf.moonlight.Client.LOGGER.info("[InvManager] close stale container {} ({}){}", mc.player.containerMenu.containerId,
+         mc.player.containerMenu.getClass().getSimpleName(), silentSteal ? " after 10s silent steal" : "");
       this.staleContainerTicks = 0;
       mc.getConnection().send(new ServerboundContainerClosePacket(mc.player.containerMenu.containerId));
       mc.player.containerMenu = mc.player.inventoryMenu;
@@ -1237,18 +1483,30 @@ public class InvManager extends Module {
     * 改成：
     * <ul>
     * <li>只在落地时补，空中不点背包；</li>
-    * <li>不往手持槽里换：放进另一个空的快捷栏槽，手上那组用完时 Scaffold 自己切过去（普通 C09）；</li>
+    * <li>Block Slot 剩 <=3 时按 Legacy 直接换上更多的一组；否则备用组放进另一个空槽，手持组用完由 Scaffold 切过去；</li>
     * <li>提前补：快捷栏里除了手上那组没有别的方块就补一组备用，不等用完。</li>
     * </ul>
     */
    private void refillScaffoldBlocks(int sourceSlot, Set<Integer> claimed) {
-      if (!mc.player.onGround()) {
+      int[] plan = this.scaffoldRefillPlan(claimed);
+      if (plan == null) {
          return;
       }
 
-      int[] plan = this.scaffoldRefillPlan(claimed);
-      if (plan != null) {
-         this.moveToHotbar(plan[0], plan[1]);
+      if (!mc.player.onGround()) {
+         this.refillDbg("waiting for ground: " + plan[0] + " -> hotbar " + plan[1]);
+         return;
+      }
+
+      if (this.moved && this.nextClick > 0L) {
+         return; // 本 tick 已发过别的点击，下一次再补
+      }
+
+      this.moveToHotbar(plan[0], plan[1]);
+      if (!this.moved) {
+         this.refillDbg("refill click not sent: " + plan[0] + " -> hotbar " + plan[1]);
+      } else {
+         this.lastRefillDbg = "";
       }
    }
 
@@ -1308,21 +1566,66 @@ public class InvManager extends Module {
       return true;
    }
 
+   private static final int BLOCK_REFILL_AT = 3;
+
    /**
-    * Scaffold 要补的一组方块：{主背包来源槽, 目标快捷栏槽}；快捷栏除手上那组外已有备用、背包里没有方块、或没地方放时为 null。
-    * 快捷栏里已有的方块槽会记进 claimed，别的类别不去占。
+    * Scaffold 要补的一组方块：{来源槽, 目标快捷栏槽}。Block Slot 剩 <=3 个时按 Legacy 行为直接换上更多的一组；
+    * 否则只在快捷栏没有备用组时提前补一组。快捷栏里已有的方块槽会记进 claimed，别的类别不去占。
     */
    private int[] scaffoldRefillPlan(Set<Integer> claimed) {
       int held = mc.player.getInventory().getSelectedSlot();
+      int real = SpoofSlotComponent.getRealSlot();
       if (wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(mc.player.getInventory().getItem(held))) {
          claimed.add(held);
       }
 
-      for (int hotbar = 0; hotbar < 9; hotbar++) {
-         if (hotbar != held && wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(mc.player.getInventory().getItem(hotbar))) {
-            claimed.add(hotbar);
-            return null; // 已有备用的一组
+      int preferred = (int)(this.blockSlot.getValue() - 1.0F);
+      // <=3 补货的目标：Scaffold 正在用的那一槽（spoof 时就是 selectedSlot）。以前只看 Block Slot 设置的槽，
+      // Scaffold（Most Blocks / 最后一个方块槽）拿的是别的槽时手上那组用到 <=3 也不补。
+      // 手上不是方块（含放完最后一块的 0 数量残留栈）时退回 Block Slot。
+      ItemStack heldStack = mc.player.getInventory().getItem(held);
+      int active = heldStack.getCount() > 0 && wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(heldStack) ? held : preferred;
+      if (active >= 0 && active < 9) {
+         ItemStack current = mc.player.getInventory().getItem(active);
+         if (current.getCount() <= 0 || wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(current)) {
+            int have = Math.max(0, current.getCount());
+            if (have <= BLOCK_REFILL_AT) {
+               int sourceSlot = -1;
+               int best = have;
+               for (int slot = 0; slot < 36; slot++) {
+                  if (slot == active || slot == held || slot == real || slot < 9 && this.isHotbarBlocked(slot)) {
+                     continue;
+                  }
+
+                  ItemStack stack = mc.player.getInventory().getItem(slot);
+                  if (wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(stack) && stack.getCount() > best) {
+                     best = stack.getCount();
+                     sourceSlot = slot;
+                  }
+               }
+
+               if (sourceSlot != -1) {
+                  claimed.add(active);
+                  return new int[]{sourceSlot, active};
+               }
+
+               this.refillDbg("hotbar " + active + " has " + have + " blocks, no bigger block stack in inventory");
+            }
          }
+      }
+
+      // 已有备用的一组：只算 >3 个的。以前快捷栏别处只剩 1、2 个方块也当成备用，背包里的整组就不补上来
+      boolean hasSpare = false;
+      for (int hotbar = 0; hotbar < 9; hotbar++) {
+         ItemStack stack = mc.player.getInventory().getItem(hotbar);
+         if (hotbar != held && wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(stack)) {
+            claimed.add(hotbar);
+            hasSpare |= stack.getCount() > BLOCK_REFILL_AT;
+         }
+      }
+
+      if (hasSpare) {
+         return null;
       }
 
       // 备用的从主背包里找最大的一组
@@ -1340,13 +1643,25 @@ public class InvManager extends Module {
          return null;
       }
 
-      int preferred = (int)(this.blockSlot.getValue() - 1.0F);
       int target = -1;
       if (preferred >= 0 && preferred < 9 && preferred != held && this.isFreeForBlocks(preferred, claimed)) {
          target = preferred;
       } else {
          for (int hotbar = 0; hotbar < 9; hotbar++) {
             if (hotbar != held && this.isFreeForBlocks(hotbar, claimed) && !this.reservedHotbar.contains(hotbar)) {
+               target = hotbar;
+               break;
+            }
+         }
+      }
+
+      if (target == -1) {
+         // 快捷栏没有空槽：用背包里的整组换掉一个只剩 <=3 个的方块槽（不是手持槽）
+         for (int hotbar = 0; hotbar < 9; hotbar++) {
+            ItemStack stack = mc.player.getInventory().getItem(hotbar);
+            if (hotbar != held && hotbar != real && !this.isHotbarBlocked(hotbar)
+               && wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(stack)
+               && stack.getCount() <= BLOCK_REFILL_AT && best > stack.getCount()) {
                target = hotbar;
                break;
             }
@@ -1491,13 +1806,22 @@ public class InvManager extends Module {
          ItemStack src = mc.player.getInventory().getItem(sourceSlot);
          ItemStack dst = hotbar >= 0 && hotbar < 9 ? mc.player.getInventory().getItem(hotbar) : null;
          int held = mc.player.getInventory().getSelectedSlot();
-         if (hotbar == held || sourceSlot == held || isWeaponStack(src) || isWeaponStack(dst)) {
+         // Scaffold 补方块（方块换进方块槽/空槽）不涉及武器，ArmorBreaker 刚换过刀也照补：
+         // 以前打完架马上搭路，手持那组剩 <=3 时补货被这里拦下，一直用到空
+         boolean blockRefill = this.isEnabled(Scaffold.class)
+            && wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(src)
+            && (dst == null || dst.getCount() <= 0 || wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(dst));
+         if (!blockRefill && (hotbar == held || sourceSlot == held || isWeaponStack(src) || isWeaponStack(dst))) {
+            if (this.isEnabled(Scaffold.class) && wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(src)) {
+               this.refillDbg("ArmorBreaker busy: " + sourceSlot + " -> hotbar " + hotbar);
+            }
+
             return;
          }
       }
 
       this.pendingMoveTarget = hotbar;
-      this.moveItem(sourceSlot, hotbar - 36);
+      this.moveItem(sourceSlot, hotbar);
       this.pendingMoveTarget = -1;
    }
 
@@ -1531,48 +1855,13 @@ public class InvManager extends Module {
                }
 
                if (this.noShiftClick() ? this.invClick(this.firstEmptyMainSlot(), hotbar, 2) : this.invClick(this.slot(hotbar), 0, 1)) {
-                  this.updateNextClick(this.moveDelay.getValue().intValue());
+                  this.updateNextClick(this.sampleDelay(this.moveDelay));
                }
 
                return;
             }
          }
       }
-   }
-
-   /** 0-35 是否有空槽（shift-click 脱下盔甲能放进去）。 */
-   private boolean hasEmptyStorageSlot() {
-      for (int i = 0; i < 36; i++) {
-         ItemStack stack = mc.player.getInventory().getItem(i);
-         if (stack == null || stack.getCount() <= 0) {
-            return true;
-         }
-      }
-
-      return false;
-   }
-
-   /** 背包满时给主背包里的新甲临时中转的快捷栏槽：不是手持/spoof 槽、不是剑槽，优先没被类别占用的。 */
-   private int armorStagingHotbar() {
-      int held = mc.player.getInventory().getSelectedSlot();
-      int realSlot = SpoofSlotComponent.getRealSlot();
-      int swordHotbar = (int)(this.swordSlot.getValue() - 1.0F);
-      int fallback = -1;
-      for (int hotbar = 8; hotbar >= 0; hotbar--) {
-         if (hotbar == held || hotbar == realSlot || hotbar == swordHotbar || this.isHotbarBlocked(hotbar)) {
-            continue;
-         }
-
-         if (!this.reservedHotbar.contains(hotbar)) {
-            return hotbar;
-         }
-
-         if (fallback == -1) {
-            fallback = hotbar;
-         }
-      }
-
-      return fallback;
    }
 
    private boolean hasEmptyMainSlot() {
@@ -1628,24 +1917,28 @@ public class InvManager extends Module {
                continue;
             }
 
-            this.doMergeClick(var0);
-            this.doMergeClick(var2);
+            if (!this.doMergeClick(var0)) {
+               return;
+            }
+            if (!mc.player.inventoryMenu.getCarried().isEmpty()) {
+               this.doMergeClick(var2);
+            }
             if (!mc.player.containerMenu.getCarried().isEmpty()) {
                this.doMergeClick(var0);
             }
 
-            this.updateNextClick(this.moveDelay.getValue().intValue());
+            this.updateNextClick(this.sampleDelay(this.moveDelay));
             return;
          }
       }
    }
 
-   private void doMergeClick(int var1) {
+   private boolean doMergeClick(int var1) {
       if (this.canOpenInventory()) {
          this.openInventory();
       }
 
-      this.invClick(this.slot(var1), 0, 0);
+      return this.invClick(this.slot(var1), 0, 0);
    }
 
    /** 单遍遍历玩家槽 0..39（容器顺序），预计算每类最优物品与评分缓存，避免逐槽重扫的 O(n²)。 */
@@ -1742,6 +2035,148 @@ public class InvManager extends Module {
       }
    }
 
+   /** 只留最好一个的 1.9+ 物品：盾牌/弩/三叉戟/重锤（不死图腾全留，不在这里）。 */
+   private static boolean isModernKeepItem(ItemStack stack) {
+      return stack != null && !stack.isEmpty()
+         && (stack.is(Items.SHIELD) || stack.is(Items.CROSSBOW) || stack.is(Items.TRIDENT) || stack.is(Items.MACE));
+   }
+
+   /** InventoryUtil.isGoodItem 用：这个 1.9+ 物品按当前设置算不算有用。 */
+   public boolean keepsModernItem(ItemStack stack) {
+      if (stack.is(Items.TOTEM_OF_UNDYING)) {
+         return this.keepTotems.get() || this.offhandMode.is("Totem") || this.offhandTotemHealth.getValue() > 0.0F;
+      } else if (stack.is(Items.SHIELD)) {
+         return this.keepShield.get() || this.offhandMode.is("Shield");
+      } else if (stack.is(Items.CROSSBOW) || stack.is(Items.TRIDENT) || stack.is(Items.MACE)) {
+         return this.keepModernWeapons.get();
+      }
+
+      return false;
+   }
+
+   private static int durabilityLeft(ItemStack stack) {
+      return stack.isDamageableItem() ? stack.getMaxDamage() - stack.getDamageValue() : Integer.MAX_VALUE;
+   }
+
+   /** 同种 1.9+ 物品之间比较：附魔总等级优先，再看剩余耐久。 */
+   private static double modernScore(ItemStack stack) {
+      int enchants = 0;
+      for (var entry : stack.getEnchantments().entrySet()) {
+         enchants += entry.getIntValue();
+      }
+
+      return enchants * 10000.0 + Math.min(9999, durabilityLeft(stack));
+   }
+
+   /**
+    * 服务端真的有副手：协议 1.9+，而且不是服务端 Via 把 1.8 背包（45 格、没有副手）转出来的。
+    * 1.8 服务器上往副手放东西只是客户端假象，服务器那边那件物品已经没了。
+    */
+   private static boolean serverHasOffhand() {
+      return ProtocolUtil.isNewerThanOrEqual1_9() && !wtf.moonlight.util.LegacyCombat.isLegacyServer();
+   }
+
+   /** 背包里（0-35）应当放进副手的那一件，没有返回 -1。 */
+   private int findOffhandSource(String want) {
+      int held = mc.player.getInventory().getSelectedSlot();
+      int real = SpoofSlotComponent.getRealSlot();
+      int bestSlot = -1;
+      double bestScore = Double.NEGATIVE_INFINITY;
+      for (int i = 0; i < 36; i++) {
+         ItemStack stack = mc.player.getInventory().getItem(i);
+         if (stack.isEmpty() || i == held || i == real) {
+            continue;
+         }
+
+         boolean match = switch (want) {
+            case "Totem" -> stack.is(Items.TOTEM_OF_UNDYING);
+            case "Shield" -> stack.is(Items.SHIELD);
+            case "Golden Apple" -> InventoryUtil.isGoldenApple(stack);
+            default -> false;
+         };
+         if (!match) {
+            continue;
+         }
+
+         double score = want.equals("Shield") ? modernScore(stack)
+            : want.equals("Golden Apple") ? (stack.is(Items.ENCHANTED_GOLDEN_APPLE) ? 1000 : 0) + stack.getCount()
+            : 0.0;
+         if (score > bestScore) {
+            bestScore = score;
+            bestSlot = i;
+         }
+      }
+
+      return bestSlot;
+   }
+
+   private static boolean offhandMatches(ItemStack offhand, String want) {
+      return switch (want) {
+         case "Totem" -> offhand.is(Items.TOTEM_OF_UNDYING);
+         case "Shield" -> offhand.is(Items.SHIELD);
+         case "Golden Apple" -> InventoryUtil.isGoldenApple(offhand);
+         default -> true;
+      };
+   }
+
+   /**
+    * 副手：血量（含吸收）<= Offhand Totem Health 时强制图腾，否则按 Offhand 设置。
+    * 1.16+ 用数字键 40（F 键交换，单次点击、服务端结果与客户端一致）；1.9-1.15 没有 40，改为拿起 → 放进副手槽（容器 45）→ 放回。
+    * 原来副手里的东西换回来源槽。正在用副手（举盾/吃副手苹果）时不换。
+    */
+   private void manageOffhand() {
+      if (!serverHasOffhand() || this.moved && this.nextClick > 0L || System.currentTimeMillis() < this.offhandRetryAt
+         || !mc.player.containerMenu.getCarried().isEmpty()) {
+         return;
+      }
+
+      if (mc.player.isUsingItem() && mc.player.getUsedItemHand() == InteractionHand.OFF_HAND) {
+         return;
+      }
+
+      float health = mc.player.getHealth() + mc.player.getAbsorptionAmount();
+      float totemHealth = this.offhandTotemHealth.getValue();
+      String want = totemHealth > 0.0F && health <= totemHealth ? "Totem" : this.offhandMode.getValue();
+      if (want.equals("None")) {
+         return;
+      }
+
+      ItemStack offhand = mc.player.getInventory().getItem(Inventory.SLOT_OFFHAND);
+      if (offhandMatches(offhand, want)) {
+         return;
+      }
+
+      int from = this.findOffhandSource(want);
+      if (from == -1 && !want.equals(this.offhandMode.getValue()) && !this.offhandMode.is("None")) {
+         // 低血量想要图腾但没有：退回 Offhand 设置
+         want = this.offhandMode.getValue();
+         if (offhandMatches(offhand, want)) {
+            return;
+         }
+
+         from = this.findOffhandSource(want);
+      }
+
+      if (from == -1 || !this.isArmorMoveSafe(from)) {
+         return;
+      }
+
+      if (this.canOpenInventory()) {
+         this.openInventory();
+      }
+
+      boolean clicked = ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_16)
+         ? this.invClick(this.slot(from), Inventory.SLOT_OFFHAND, 2)
+         : this.pickupPlace(this.slot(from), net.minecraft.world.inventory.InventoryMenu.SHIELD_SLOT);
+      if (clicked) {
+         this.offhandRetryAt = System.currentTimeMillis() + Math.max(250L, Math.min(1500L, this.currentPing() * 2L + 150L));
+         this.updateNextClick(this.sampleDelay(this.moveDelay));
+         if (this.debug.get()) {
+            this.dbg("offhand <- inv " + from + " (" + want + ")");
+         }
+      }
+   }
+
    private static boolean isKnockbackBall(ItemStack stack) {
       return stack.getItem() == Items.SLIME_BALL && InventoryUtil.enchantLevel(InventoryUtil.legacyEnchantment(19), stack) > 0;
    }
@@ -1774,23 +2209,46 @@ public class InvManager extends Module {
     * 走发包事件（不是 NoEvent），Disabler 的 BadPackets F/G 与 Grim Inventory Move 能跟踪到这两次状态切换，不会重复发。
     */
    private boolean invClick(int slotId, int button, int mode) {
-      // Scaffold 开着时，不动快捷栏里 Scaffold 正在用的方块（任何一组完整方块）：只允许把方块补进没有方块的快捷栏槽。
-      // 日志里"弹一下"都发生在这里：手上那组还剩 60 块就被换出快捷栏 / 被别的物品挤走，几 tick 后再换回一组新的——
-      // 每次换动快捷栏方块槽，客户端与服务器对"手里拿的是什么"短暂不一致，期间放的方块被服务器回滚，同一个位置反复放。
+      if (mc.player == null || mc.player.containerMenu != mc.player.inventoryMenu
+         || mode != 0 && !mc.player.inventoryMenu.getCarried().isEmpty()) {
+         return false;
+      }
+      // Scaffold 开着时通常不动快捷栏方块；唯一例外是 Block Slot <=3 的 Legacy 补货（地面执行且等待点击确认）。
       // 刚丢掉一个 Grim 的幽灵 SetSlot、正在等服务器重发背包：客户端背包可能和服务器不一致，按它点会丢错/挪错东西
-      if (wtf.moonlight.component.GrimPlaceComponent.inventoryResyncPending()) {
+      if (wtf.moonlight.component.GrimPlaceComponent.inventoryResyncPending()
+         || (this.suspectSlots & touchedSlots(slotId, button, ContainerInput.values()[mode])) != 0L) {
          this.clickDbg("SKIP (GrimPlace inventory resync pending)", slotId, button, mode);
          return false;
       }
 
       int other = mode == 2 ? button : -1;
-      if (this.touchesScaffoldBlocks(slotId) || other >= 0 && this.isScaffoldBlockSlot(other)) {
+      if ((this.touchesScaffoldBlocks(slotId) || other >= 0 && this.isScaffoldBlockSlot(other))
+         && !this.isLegacyBlockRefill(slotId, button, mode)) {
          this.clickDbg("SKIP (scaffold blocks)", slotId, button, mode);
          return false;
       }
 
+      boolean cursorWasEmpty = mc.player.containerMenu.getCarried().isEmpty();
+      this.lastInvClickTime = System.currentTimeMillis();
+      if (mode == 0 && cursorWasEmpty && slotId >= 0 && slotId < mc.player.inventoryMenu.slots.size()
+         && mc.player.inventoryMenu.getSlot(slotId).hasItem()) {
+         this.lastPickupItem = mc.player.inventoryMenu.getSlot(slotId).getItem().getItem();
+         this.lastPickupTime = this.lastInvClickTime;
+      }
+      if (slotId >= 0 && slotId < this.slotTouchedAt.length) {
+         this.slotTouchedAt[slotId] = this.lastInvClickTime;
+      }
+      if (mode == 2 && button >= 0 && button < 9) {
+         this.slotTouchedAt[button + 36] = this.lastInvClickTime;
+      }
       this.clickDbg("click", slotId, button, mode);
       InventoryUtil.windowClickNoSprint(mc.player.inventoryMenu.containerId, slotId, button, mode);
+      this.moved = true;
+      if (mode == 0 && cursorWasEmpty && !mc.player.containerMenu.getCarried().isEmpty()) {
+         this.carriedRecoverySlot = slotId;
+         this.carriedRecoveryWaiting = false;
+         this.cursorOurs = true;
+      }
       return true;
    }
 
@@ -1814,40 +2272,79 @@ public class InvManager extends Module {
       return -1;
    }
 
-   /** 把背包下标 from（0-35）的盔甲穿进空的盔甲槽 armorSlot（36-39）：快捷栏用数字键一次到位，主背包用拿起 + 放下。 */
+   /**
+    * Click Mode = Shift：盔甲槽空着时一次 shift 点击穿上（原版背包 shift 盔甲优先进盔甲槽）；
+    * 占着时快捷栏的新甲用数字键互换，主背包的新甲先 shift 把旧甲脱进背包，下一次再 shift 穿新甲。都不经过光标。
+    * 背包满、脱不下旧甲时退回 Pickup（拿起 + 放下）。
+    */
+   private boolean equipArmor(int from, int armorSlot) {
+      if (!this.clickMode.is("Shift")) {
+         return this.equipNoShift(from, armorSlot);
+      }
+
+      if (mc.player.getInventory().getItem(armorSlot).isEmpty()) {
+         return this.invClick(this.slot(from), 0, 1);
+      }
+
+      if (from < 9 && usesStateConfirm()) {
+         return this.invClick(this.slot(armorSlot), from, 2);
+      }
+
+      if (this.firstEmptyMainSlot() != -1 || this.hasEmptyHotbar()) {
+         this.dbg("shift off " + mc.player.getInventory().getItem(armorSlot).getHoverName().getString() + " before equipping");
+         return this.invClick(this.slot(armorSlot), 0, 1);
+      }
+
+      return this.equipNoShift(from, armorSlot);
+   }
+
+   private boolean hasEmptyHotbar() {
+      for (int i = 0; i < 9; i++) {
+         if (mc.player.getInventory().getItem(i).isEmpty()) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   /**
+    * 1.17+ 目标版本的 shift 点击连服务端 Via 的旧服会被拒绝并锁背包一个来回（见 noShiftClick），
+    * 这期间的点击会被丢掉：shift 之后至少等一个来回再点下一下。
+    */
+   private void paceShiftClick() {
+      if (this.noShiftClick() && this.clickMode.is("Shift")) {
+         this.nextClick = Math.max(this.nextClick, this.currentPing() * 2L + 60L);
+      }
+   }
+
+   /** 原位换甲：快捷栏用数字键互换，主背包拿起新甲、换入装备槽，再将旧甲放回来源槽。 */
    private boolean equipNoShift(int from, int armorSlot) {
-      if (from < 9) {
+      // Old SWAP returns an empty verification stack. VFP <=1.16.4 sends the old armor instead,
+      // causing a rejected transaction even when the server has already performed the swap.
+      if (from < 9 && usesStateConfirm()) {
          return this.invClick(this.slot(armorSlot), from, 2);
       }
 
       return this.pickupPlace(this.slot(from), this.slot(armorSlot));
    }
 
-   /** 脱下盔甲槽 armorSlot 的盔甲：有空快捷栏槽用数字键换过去，否则拿起放进主背包空槽（调用方已确认有空槽）。 */
-   private boolean unequipNoShift(int armorSlot) {
-      int held = mc.player.getInventory().getSelectedSlot();
-      int realSlot = SpoofSlotComponent.getRealSlot();
-      for (int hotbar = 0; hotbar < 9; hotbar++) {
-         if (hotbar != held && hotbar != realSlot && mc.player.getInventory().getItem(hotbar).isEmpty() && !this.isHotbarBlocked(hotbar)) {
-            return this.invClick(this.slot(armorSlot), hotbar, 2);
-         }
-      }
-
-      int target = this.firstEmptyMainSlot();
-      return target != -1 && this.pickupPlace(this.slot(armorSlot), target);
-   }
-
-   /** 左键拿起 from 整组、左键放进空槽 to（容器槽号）。放下没发出去时把物品放回原槽，不让它留在光标上（关背包会掉在地上）。 */
+   /** 左键拿起 from、放入 to；交换出的物品或未能放下的物品立即放回来源槽，失败则保留光标并等待同步。 */
    private boolean pickupPlace(int from, int to) {
-      if (to < 0 || !mc.player.containerMenu.getCarried().isEmpty() || !this.invClick(from, 0, 0)) {
+      if (to < 0 || !mc.player.containerMenu.getCarried().isEmpty() || !this.invClick(from, 0, 0)
+         || mc.player.containerMenu.getCarried().isEmpty()) {
          return false;
       }
 
-      if (!this.invClick(to, 0, 0) && !mc.player.containerMenu.getCarried().isEmpty()) {
-         this.invClick(from, 0, 0);
+      this.carriedRecoverySlot = from;
+      this.carriedRecoveryWaiting = false;
+      this.invClick(to, 0, 0);
+      if (!mc.player.containerMenu.getCarried().isEmpty()) {
+         this.carriedRecoveryWaiting = false;
+         this.recoverCarriedItem(true);
       }
 
-      return true;
+      return mc.player.containerMenu.getCarried().isEmpty();
    }
 
    /** 容器槽号（inventoryContainer）对应的快捷栏下标是否装着 Scaffold 会用的方块（Scaffold 开着时）。 */
@@ -1861,6 +2358,33 @@ public class InvManager extends Module {
          && hotbar < 9
          && this.isEnabled(Scaffold.class)
          && wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(mc.player.getInventory().getItem(hotbar));
+   }
+
+   /** 仅放行 Legacy 的 <=3 补货交换；普通整理仍不能挪动 Scaffold 的快捷栏方块。 */
+   private boolean isLegacyBlockRefill(int containerSlot, int hotbar, int mode) {
+      if (mode != 2 || hotbar < 0 || hotbar >= 9 || containerSlot < 9 || containerSlot > 44
+         || !this.isEnabled(Scaffold.class) || !mc.player.onGround()) {
+         return false;
+      }
+
+      ItemStack current = mc.player.getInventory().getItem(hotbar);
+      if (!wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(current) || current.getCount() > BLOCK_REFILL_AT) {
+         return false;
+      }
+
+      ItemStack source = mc.player.inventoryMenu.getSlot(containerSlot).getItem();
+      if (!wtf.moonlight.util.southside.scaffold.InventoryUtil.isFullBlock(source) || source.getCount() <= current.getCount()) {
+         return false;
+      }
+
+      if (containerSlot >= 36) {
+         int sourceHotbar = containerSlot - 36;
+         return sourceHotbar != mc.player.getInventory().getSelectedSlot()
+            && sourceHotbar != SpoofSlotComponent.getRealSlot()
+            && !this.isHotbarBlocked(sourceHotbar);
+      }
+
+      return true;
    }
 
    private String lastClickDbg = "";
@@ -1905,12 +2429,14 @@ public class InvManager extends Module {
       // Scaffold/Clutch 工作时不丢东西：日志里 Scaffold 用完快捷栏方块后，本模块丢多余的剑（快捷栏 1）→ 同一 tick
       // 又把新的一组方块换进刚空出来的这一槽 → Scaffold 立刻拿它放方块；服务器那边丢弃没生效（或剑被重新捡回）
       // 槽里仍是剑，方块全被回滚，几 tick 后槽又变回剑再丢一次，无限循环（"弹"）。搭路时丢出的东西也会落在桥上被捡回。
-      if (this.blockActionActive()) {
+      // 只拦快捷栏和方块：主背包（9-35）里的非方块垃圾 Scaffold 用不到，丢了也不会空出快捷栏槽被补方块，照丢。
+      // 以前 Scaffold 开着就什么都不丢，垃圾把背包塞满后换甲只能走满背包中转，来回换几十次。
+      ItemStack stack = mc.player.getInventory().getItem(var1);
+      if (this.blockActionActive() && (var1 < 9 || var1 >= 36 || stack == null || stack.getItem() instanceof BlockItem)) {
          this.throwDbg(var1, "Scaffold/Clutch active");
          return;
       }
 
-      ItemStack stack = mc.player.getInventory().getItem(var1);
       if (stack != null && InventoryUtil.isSword(stack)
          && (var1 == mc.player.getInventory().getSelectedSlot() || var1 == SpoofSlotComponent.getRealSlot())) {
          return;
@@ -1922,20 +2448,39 @@ public class InvManager extends Module {
          return;
       }
 
-      if (SelectorDetectionComponent.selector(var1)) {
-         this.throwDbg(var1, "server item (selector)");
-      } else if (!this.dropItems.get()) {
+      if (!this.dropItems.get()) {
          this.throwDbg(var1, "Drop Items off");
+         return;
       }
 
-      if ((!this.moved || this.nextClick <= 0L) && !SelectorDetectionComponent.selector(var1) && this.dropItems.get()) {
-         // 丢弃不可逆：这一槽还有在途点击或可能已失步时，客户端看到的内容只是预测，先跳过这一槽（其他槽照丢，等待有上限）。
-         // 光标上有物品时 mode 4 在客户端不生效、在服务器上却可能生效，同样不丢。
-         // 跳过时不置 moved，不占用本 tick 的整理（换槽/装备照常进行）。
-         if (!this.isSlotThrowSafe(var1) || !mc.player.containerMenu.getCarried().isEmpty()) {
-            this.throwDbg(var1, !mc.player.containerMenu.getCarried().isEmpty() ? "cursor not empty"
-               : "slot unconfirmed (pending=" + this.pendingInvClicks.size() + " suspect=" + Long.toHexString(this.suspectSlots) + ")");
+      // 普通垃圾仍按整理延迟清理；盔甲必须按当前背包重新判定，不能沿用换甲/回滚前的保留快照。
+      if (!this.moved || this.nextClick <= 0L) {
+         if (!mc.player.containerMenu.getCarried().isEmpty()) {
+            this.throwDbg(var1, "cursor not empty");
             return;
+         }
+
+         if (this.recentlyTouched(var1, stack)) {
+            this.throwDbg(var1, "just moved / armor swap in flight");
+            return;
+         }
+
+         if (!this.isSlotThrowSafe(var1)
+            || wtf.moonlight.component.GrimPlaceComponent.inventoryResyncPending()) {
+            this.throwDbg(var1, "inventory not settled");
+            return;
+         }
+
+         if (InventoryUtil.isArmor(stack)) {
+            int equippedSlot = 39 - armorType(stack);
+            boolean retained = this.saveArmor.get() ? this.shouldKeepArmor(stack) : InventoryUtil.isBestArmor(stack);
+            if (var1 >= 36 || this.armorChangedThisTick
+               || wtf.moonlight.component.GrimPlaceComponent.inventoryResyncPending()
+               || !this.isSlotThrowSafe(var1) || !this.isSlotThrowSafe(equippedSlot)
+               || retained) {
+               this.throwDbg(var1, "armor retained / inventory not settled");
+               return;
+            }
          }
 
          if (this.canOpenInventory()) {
@@ -1943,7 +2488,7 @@ public class InvManager extends Module {
          }
 
          if (this.invClick(this.slot(var1), 1, 4)) {
-            this.updateNextClick(this.throwDelay.getValue().intValue());
+            this.updateNextClick(this.sampleDelay(this.throwDelay));
             if (weapon && this.debug.get()) {
                NewArmorBreaker armorBreaker = this.getModule(NewArmorBreaker.class);
                DebugUtil.sendMessage(
@@ -1981,27 +2526,25 @@ public class InvManager extends Module {
       // 背包内移动不会丢物品。若服务器锁槽回滚，由动作失效检测兜底放弃。
       // Scaffold/Clutch 工作时：来源槽或目标快捷栏槽还有没被服务器确认的点击，就等确认后再换——
       // 客户端此时看到的槽内容只是预测，按预测换进来的方块服务器那边可能根本不在手上，Scaffold 拿它放的方块会被回滚。
-      int hotbarInv = var2 + 36 >= 0 && var2 + 36 < 9 ? var2 + 36 : -1;
-      if (this.blockActionActive() && (!this.isSlotThrowSafe(var1) || hotbarInv >= 0 && !this.isSlotThrowSafe(hotbarInv))) {
-         return;
-      }
-
+      // （以前 Scaffold/Clutch 开着时还要等来源/目标槽的点击被服务器确认才换，这一步不打日志直接 return，
+      //  补方块经常被它吞掉；已去掉。）
       if (!this.moved || this.nextClick <= 0L) {
          if (this.canOpenInventory()) {
             this.openInventory();
          }
 
-         if (this.invClick(this.slot(var1), this.slot(var2), 2)) {
-            this.updateNextClick(this.moveDelay.getValue().intValue());
+         boolean clicked = usesStateConfirm()
+            ? this.invClick(this.slot(var1), var2, 2)
+            : this.pickupPlace(this.slot(var1), this.slot(var2));
+         if (clicked) {
+            this.updateNextClick(this.sampleDelay(this.moveDelay));
          }
       }
    }
 
    private void equipItem(int var1) {
-      // 同 moveItem：装备护甲只是背包内移动，不需要改名保护。
-      // 已有一件甲中转进快捷栏时，本 tick 不再处理其他部位：Equip Delay 为 0 时同一 tick 会连续调用，几件甲都挑中同一个中转槽，
-      // 后一件把前一件换回主背包。头盔总是第一个处理，于是总是被挤走、永远穿不上（"有时候不穿头盔"）。
-      if (this.armorStagedThisTick) {
+      // 每 tick 只处理一件，零延迟也不能继续使用交换前的槽位快照。
+      if (this.armorChangedThisTick) {
          return;
       }
 
@@ -2011,34 +2554,22 @@ public class InvManager extends Module {
             int var3 = 39 - armorType(var2);
             ItemStack var4 = mc.player.getInventory().getItem(var3);
             if (var4.isEmpty() || !(InventoryUtil.getArmorScore(var4) >= InventoryUtil.getArmorScore(var2))) {
+               if (!mc.player.containerMenu.getCarried().isEmpty()
+                  || !this.isArmorMoveSafe(var1) || !this.isArmorMoveSafe(var3)
+                  || !mc.player.inventoryMenu.getSlot(this.slot(var3)).mayPickup(mc.player)
+                  || !mc.player.inventoryMenu.getSlot(this.slot(var3)).mayPlace(var2)) {
+                  return;
+               }
+
                if (this.canOpenInventory()) {
                   this.openInventory();
                }
 
-               boolean sent;
-               if (!var4.isEmpty() && !this.hasEmptyStorageSlot()) {
-                  // 背包满时 shift-click 脱下旧甲没地方放，服务器和客户端都不做任何事，失效检测连续三次后会把整个模块锁住。
-                  // 改用数字键交换（mode 2）：新甲在快捷栏时直接与盔甲槽互换，旧甲落回新甲原来的位置；
-                  // 新甲在主背包时先换到一个非手持的快捷栏槽，下一轮再互换。
-                  if (var1 < 9) {
-                     sent = this.invClick(this.slot(var3), var1, 2);
-                  } else {
-                     int hotbar = this.armorStagingHotbar();
-                     if (hotbar == -1) {
-                        return;
-                     }
-
-                     sent = this.invClick(this.slot(var1), hotbar, 2);
-                     this.armorStagedThisTick = sent;
-                  }
-               } else if (!var4.isEmpty()) {
-                  sent = this.noShiftClick() ? this.unequipNoShift(var3) : this.invClick(this.slot(var3), 0, 1);
-               } else {
-                  sent = this.noShiftClick() ? this.equipNoShift(var1, var3) : this.invClick(this.slot(var1), 0, 1);
-               }
-
-               if (sent) {
-                  this.updateNextClick(this.equipDelay.getValue().intValue());
+               // 新甲直接替换旧甲，旧甲回原格；背包满时也无需借用快捷栏或先脱甲。
+               this.armorChangedThisTick = true;
+               if (this.equipArmor(var1, var3)) {
+                  this.updateNextClick(this.sampleDelay(this.equipDelay));
+                  this.paceShiftClick();
                }
             }
          }
@@ -2048,7 +2579,8 @@ public class InvManager extends Module {
    /**
     * 战斗中补碎甲：某个盔甲槽为空（盔甲被打碎）且背包里有同部位盔甲时，shift-click 把最好的一件穿上。
     * 不受攻击/放置/进食暂停与 No Armor Near Players 限制（目标槽是空的，不涉及脱甲），每 tick 最多一次点击，
-    * 仍遵守点击间隔、OpenInv 模式与在途点击。盔甲槽为空时原版 shift-click 会优先把盔甲放进盔甲槽。
+    * 遵守独立的 Equip Delay、OpenInv 模式与明确拒绝后的重同步，不等待普通整理的 Throw/Move Delay 或成功回包。
+    * 盔甲槽为空时原版 shift-click 会优先把盔甲放进盔甲槽。
     * @return 本 tick 是否发出了点击
     */
    private boolean equipBrokenArmor() {
@@ -2056,7 +2588,7 @@ public class InvManager extends Module {
          return false;
       }
 
-      if (this.nextClick > 0L && !this.timerUtil.hasTimeElapsed(this.nextClick)) {
+      if (System.currentTimeMillis() < this.nextArmorEquipAt) {
          return false;
       }
 
@@ -2067,8 +2599,12 @@ public class InvManager extends Module {
       long now = System.currentTimeMillis();
       for (int armorType = 0; armorType < 4; armorType++) {
          int armorSlot = 39 - armorType;
-         if (!mc.player.getInventory().getItem(armorSlot).isEmpty() || now < this.brokenArmorRetryAt[armorType]
-            || !this.isSlotThrowSafe(armorSlot)) {
+         if (!mc.player.getInventory().getItem(armorSlot).isEmpty()) {
+            this.brokenArmorRetryAt[armorType] = 0L;
+            continue;
+         }
+         if (now < this.brokenArmorRetryAt[armorType]
+            || !this.isArmorMoveSafe(armorSlot)) {
             continue;
          }
 
@@ -2078,7 +2614,7 @@ public class InvManager extends Module {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!stack.isEmpty() && armorType(stack) == armorType) {
                double score = InventoryUtil.getArmorScore(stack);
-               if (score > bestScore && this.isSlotThrowSafe(i)) {
+               if (score > bestScore && this.isArmorMoveSafe(i)) {
                   bestScore = score;
                   bestSlot = i;
                }
@@ -2093,13 +2629,18 @@ public class InvManager extends Module {
             this.openInventory();
          }
 
-         if (!(this.noShiftClick() ? this.equipNoShift(bestSlot, armorSlot) : this.invClick(this.slot(bestSlot), 0, 1))) {
+         boolean shift = !this.noShiftClick() || this.clickMode.is("Shift");
+         if (!(shift ? this.invClick(this.slot(bestSlot), 0, 1) : this.equipNoShift(bestSlot, armorSlot))) {
             continue;
          }
 
          // 被服务器回滚（槽又变空）时不要每 tick 重试，隔一个往返再试。
          this.brokenArmorRetryAt[armorType] = now + Math.max(250L, Math.min(1500L, this.currentPing() * 2L + 100L));
-         this.nextClick = this.equipDelay.getValue().intValue();
+         this.nextClick = this.sampleDelay(this.equipDelay);
+         if (shift) {
+            this.paceShiftClick();
+         }
+         this.nextArmorEquipAt = now + this.nextClick;
          this.timerUtil.reset();
          this.moved = true;
          // 这次点击不参与整理的失效检测（盔甲槽内容变化不一定反映在签名对比上，且有自己的重试间隔）。
@@ -2219,8 +2760,19 @@ public class InvManager extends Module {
          return !this.blockActionActive()
             && InventoryUtil.isGoodBlockStack(stack)
             && this.exceedsGroupLimit(stack, s -> InventoryUtil.isBlock(s) && !InventoryUtil.isOre(s) && InventoryUtil.isGoodBlockStack(s), (int)this.keepBlocks.getValue().floatValue());
-      } else if (stack.is(Items.ARROW)) {
-         return this.exceedsGroupLimit(stack, s -> s.is(Items.ARROW), (int)this.keepArrows.getValue().floatValue());
+      } else if (stack.is(ItemTags.ARROWS)) {
+         return this.exceedsGroupLimit(stack, s -> s.is(ItemTags.ARROWS), (int)this.keepArrows.getValue().floatValue());
+      } else if (item instanceof FishingRodItem || isModernKeepItem(stack)) {
+         // 只留一个：背包/副手里已有不差于它的同种物品就是多余的
+         for (int i = 0; i <= Inventory.SLOT_OFFHAND; i++) {
+            ItemStack s = mc.player.getInventory().getItem(i);
+            if (!s.isEmpty() && s.getItem() == item
+               && (item instanceof FishingRodItem ? durabilityLeft(s) >= durabilityLeft(stack) : modernScore(s) >= modernScore(stack))) {
+               return true;
+            }
+         }
+
+         return false;
       } else if (item instanceof EnderpearlItem) {
          return this.exceedsGroupLimit(stack, s -> s.getItem() instanceof EnderpearlItem, (int)this.keepPearls.getValue().floatValue());
       } else if (InventoryUtil.isSword(stack) && this.keepMultiSword.get()) {
@@ -2301,7 +2853,7 @@ public class InvManager extends Module {
          return InventoryUtil.isBuffPotion(stack) ? 4 : -1;
       } else if (InventoryUtil.isGoldenApple(stack)) {
          return 5;
-      } else if (item instanceof SnowballItem || item instanceof EggItem) {
+      } else if (item instanceof SnowballItem || item instanceof EggItem || item instanceof net.minecraft.world.item.WindChargeItem) {
          return this.keepProjectiles.get() ? 6 : -1;
       } else if (item instanceof BucketItem) {
          return this.keepBucket.get() ? 7 : -1;
@@ -2398,9 +2950,13 @@ public class InvManager extends Module {
       int equippedSlot = 39 - armorType;
       ItemStack equipped = mc.player.getInventory().getItem(equippedSlot);
       int bestSlot = -1;
+      int candidateSlot = 40;
       double bestScore = Double.NEGATIVE_INFINITY;
       for (int slot = 0; slot < 40; slot++) {
          ItemStack current = mc.player.getInventory().getItem(slot);
+         if (current == stack) {
+            candidateSlot = slot;
+         }
          if (armorType(current) == armorType) {
             double score = InventoryUtil.getArmorScore(current);
             if (score > bestScore) {
@@ -2414,14 +2970,16 @@ public class InvManager extends Module {
          return true;
       }
 
-      // 与 keepSpareArmor 一致：身上穿的不占名额，背包最佳甲计入 N 件保留总数。
+      // 与 keepSpareArmor 的稳定排序一致：同分时槽号较小的优先。箱子/光标上的新候选排在已有同分备用甲之后。
       double score = InventoryUtil.getArmorScore(stack);
       int betterSpares = 0;
       for (int slot = 0; slot < 40; slot++) {
          ItemStack current = mc.player.getInventory().getItem(slot);
-         if (slot != equippedSlot && current != stack && armorType(current) == armorType
-            && InventoryUtil.getArmorScore(current) >= score) {
-            betterSpares++;
+         if (slot != equippedSlot && current != stack && armorType(current) == armorType) {
+            double currentScore = InventoryUtil.getArmorScore(current);
+            if (currentScore > score || currentScore == score && slot < candidateSlot) {
+               betterSpares++;
+            }
          }
       }
 
@@ -2459,6 +3017,16 @@ public class InvManager extends Module {
       }
    }
 
+   /** 一次点击后的延迟：Humanize 时在 [Low, High] 内取截断正态，再按 Pause Chance 加一段停顿。 */
+   private int sampleDelay(RangeValue range) {
+      if (!this.humanize.get()) {
+         return range.getValue().intValue();
+      }
+
+      return (int)Math.round(wtf.moonlight.util.player.HumanDelay.gaussian(range.getLow(), range.getHigh()))
+         + (int)wtf.moonlight.util.player.HumanDelay.pause(this.pauseChance.getValue(), this.pauseTime.getLow(), this.pauseTime.getHigh());
+   }
+
    private void updateNextClick(int var1) {
       // 记录这次点击换入的快捷栏槽（只有 moveToHotbar 会设置），点击失效时据此把该槽临时标记为锁槽
       this.lastMoveTarget = this.pendingMoveTarget;
@@ -2474,7 +3042,7 @@ public class InvManager extends Module {
       for (int var1 = 0; var1 < 40; var1++) {
          ItemStack var2 = mc.player.getInventory().getItem(var1);
          signature = signature * 31L
-            + (var2.isEmpty() ? 0L : ((long)Item.getId(var2.getItem()) * 31L + var2.getDamageValue()) * 31L + var2.getCount());
+            + (var2.isEmpty() ? 0L : (long)ItemStack.hashItemAndComponents(var2) * 31L + var2.getCount());
       }
 
       return signature;
@@ -2484,7 +3052,8 @@ public class InvManager extends Module {
       if (this.open) {
          // 原版服务端处理 C0D 时忽略 windowId，直接关闭当前打开的容器。
          // 此时若箱子等外部容器已打开，发 C0D 会把箱子在服务端关掉，之后 ChestStealer 的点击全部被丢弃（客户端预测已拿走 → 漏拿/幽灵物品）。
-         if (this.sendInvStatus.get() && mc.player != null && mc.player.containerMenu == mc.player.inventoryMenu) {
+         if (this.sendInvStatus.get() && mc.player != null && mc.player.containerMenu == mc.player.inventoryMenu
+            && mc.player.inventoryMenu.getCarried().isEmpty() && !(mc.gui.screen() instanceof InventoryScreen)) {
             PacketUtils.sendPacket(new ServerboundContainerClosePacket(mc.player.inventoryMenu.containerId));
          }
 

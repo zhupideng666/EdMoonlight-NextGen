@@ -23,6 +23,7 @@ public final class WatermarkHud extends HudInstance {
       this.values.add(this.style);
       this.values.add(module().nlOptions);
       this.values.add(module().edOptions);
+      this.values.add(module().fluxTabGui);
    }
 
    static Watermark module() {
@@ -84,10 +85,15 @@ public final class WatermarkHud extends HudInstance {
          } finally {
             GlStateManager.popMatrix();
          }
-      } catch (Exception var2) {
-         // 个别样式依赖服务器信息，进服前拿不到时跳过这一帧
+      } catch (Exception e) {
+         // 个别样式依赖服务器信息，进服前拿不到时跳过这一帧；每个样式第一次失败记一条日志，方便查"不显示"
+         if (LOGGED.add(this.style.getValue())) {
+            Client.LOGGER.warn("[Watermark] style {} failed to draw", this.style.getValue(), e);
+         }
       }
    }
+
+   private static final java.util.Set<String> LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
    @Override
    public void drawMask(boolean blurPass) {

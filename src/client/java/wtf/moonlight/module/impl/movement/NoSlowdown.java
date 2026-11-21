@@ -17,6 +17,7 @@ import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.EnderpearlItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.SnowballItem;
 
 import com.cubk.EventTarget;
@@ -42,7 +43,7 @@ import wtf.moonlight.util.player.MovementUtil;
    category = Categor.Movement
 )
 public class NoSlowdown extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "HYT", "Grim2365", "UpdatedNCP", "Blink", "Grim", "Grim 1.9+", "Grim 3.0"}, "Vanilla", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "HYT", "Grim2365", "UpdatedNCP", "Blink", "Grim", "Grim 1.9+", "Grim 3.0", "NCP (NightX)", "NewNCP (NightX)"}, "Vanilla", this);
    public final BoolValue sprint = new BoolValue("Sprint", false, this);
    public final BoolValue swordValue = new BoolValue("Sword", false, this);
    public final BoolValue foodValue = new BoolValue("Food", false, this);
@@ -66,11 +67,11 @@ public class NoSlowdown extends Module {
       switch (var2) {
          case "Blink":
             if (event.isPre()) {
-               if (mc.player.getMainHandItem() == null) {
+               if (mc.player.getUseItem() == null) {
                   return;
                }
 
-               ItemStack held = mc.player.getMainHandItem();
+               ItemStack held = mc.player.getUseItem();
                if (mc.player.isUsingItem()) {
                   if (InventoryUtil.isFood(held) && this.foodValue.get()
                      || InventoryUtil.isPotion(held) && this.potionValue.get()
@@ -98,16 +99,16 @@ public class NoSlowdown extends Module {
                      mc.player.stopUsingItem();
                   }
 
-                  if (mc.player.getMainHandItem() != null
-                     && InventoryUtil.isSword(mc.player.getMainHandItem())
+                  if (mc.player.getUseItem() != null
+                     && isSwordOrShield(mc.player.getUseItem())
                      && mc.player.isUsingItem()
                      && !this.getModule(KillAura.class).isBlocking) {
                      mc.getConnection()
                         .send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM, BlockPos.ZERO, Direction.DOWN));
                   }
 
-                  if (mc.player.getMainHandItem() != null
-                     && mc.player.getMainHandItem().getItem() instanceof BowItem
+                  if (mc.player.getUseItem() != null
+                     && mc.player.getUseItem().getItem() instanceof BowItem
                      && mc.player.isUsingItem()
                      && MovementUtil.isMoving()) {
                      mc.getConnection().send(new ServerboundSetCarriedItemPacket(mc.player.getInventory().getSelectedSlot() % 8 + 1));
@@ -115,8 +116,8 @@ public class NoSlowdown extends Module {
                      mc.getConnection().send(new ServerboundSetCarriedItemPacket(mc.player.getInventory().getSelectedSlot()));
                   }
                }
-            } else if (mc.player.getMainHandItem() != null
-               && InventoryUtil.isSword(mc.player.getMainHandItem())
+            } else if (mc.player.getUseItem() != null
+               && isSwordOrShield(mc.player.getUseItem())
                && mc.player.isUsingItem()
                && !this.getModule(KillAura.class).isBlocking) {
                mc.getConnection()
@@ -127,40 +128,22 @@ public class NoSlowdown extends Module {
                }
             }
             break;
-         case "Grim2365":
-            if (event.isPre() && mc.player.isUsingItem()) {
-               for (int i = 0; i < 8; i++) {
-                  if (mc.player.getInventory().getSelectedSlot() != i) {
-                     ItemStack slotStack = mc.player.getInventory().getNonEquipmentItems().get(i);
-                     Item item = slotStack.isEmpty() ? null : slotStack.getItem();
-
-                     if (!InventoryUtil.isFood(slotStack)
-                        && !InventoryUtil.isPotion(slotStack)
-                        && !InventoryUtil.isSword(slotStack)
-                        && !(item instanceof EggItem)
-                        && !(item instanceof SnowballItem)
-                        && !(item instanceof EnderpearlItem)) {
-                        this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(i));
-                        this.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
-                        this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(mc.player.getInventory().getSelectedSlot()));
-                        return;
-                     }
-                  }
-               }
-            }
+         case "NCP (NightX)":
+         case "NewNCP (NightX)":
+            this.nightXBlock(event);
             break;
          case "UpdatedNCP":
             if (this.swordValue.get()
-               && InventoryUtil.isSword(mc.player.getMainHandItem())
-               && (mc.player.isUsingItem() || this.getModule(KillAura.class).isBlocking)
+               && (mc.player.isUsingItem() && isSwordOrShield(mc.player.getUseItem())
+                  || this.getModule(KillAura.class).isBlocking && isSwordOrShield(mc.player.getMainHandItem()))
                && event.isPost()) {
                this.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
             }
 
             if ((
-                  this.bowValue.get() && mc.player.getMainHandItem().getItem() instanceof BowItem
-                     || this.foodValue.get() && InventoryUtil.isFood(mc.player.getMainHandItem())
-                     || this.potionValue.get() && InventoryUtil.isPotion(mc.player.getMainHandItem())
+                  this.bowValue.get() && mc.player.getUseItem().getItem() instanceof BowItem
+                     || this.foodValue.get() && InventoryUtil.isFood(mc.player.getUseItem())
+                     || this.potionValue.get() && InventoryUtil.isPotion(mc.player.getUseItem())
                )
                && mc.player.isUsingItem()
                && event.isPre()
@@ -177,8 +160,10 @@ public class NoSlowdown extends Module {
       Packet<?> packet = event.getPacket();
       if (mc.player != null) {
          if (this.mode.is("HYT")) {
-            ItemStack heldItem = mc.player.getMainHandItem();
-            if (heldItem != null && InventoryUtil.isFood(heldItem) && this.foodValue.get()) {
+            ItemStack heldItem = packet instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket use
+               ? mc.player.getItemInHand(use.getHand())
+               : mc.player.getUseItem();
+            if (InventoryUtil.isFood(heldItem) && this.foodValue.get()) {
                // 1.8 的"使用物品" C08（坐标 -1、朝向 255）在 1.21 是 ServerboundUseItemPacket
                if (packet instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                   && heldItem.getCount() >= 2
@@ -221,49 +206,143 @@ public class NoSlowdown extends Module {
          return;
       }
 
+      if (this.mode.is("Grim2365")) {
+         // Grim2365 targets legacy servers, including when connected through Via with a modern client protocol.
+         // Send the reset before acceleration and retain slowdown if no suitable reset slot exists.
+         if (this.isEnabledUseItem() && this.prepareGrim2365()) {
+            event.setForward(1.0F);
+            event.setStrafe(1.0F);
+            event.setSprinting(this.sprint.get()
+               && (mc.player.getFoodData().getFoodLevel() > 6 || mc.player.getAbilities().mayfly));
+         }
+         return;
+      }
+
       event.setSprinting(this.sprint.get());
       if (this.mode.is("HYT")) {
-         if (mc.player.getMainHandItem() != null && mc.player.getMainHandItem().getItem() instanceof BowItem && this.usingItemTick > 1 && this.bowValue.get()) {
+         if (mc.player.getUseItem() != null && mc.player.getUseItem().getItem() instanceof BowItem && this.usingItemTick > 1 && this.bowValue.get()) {
             event.setForward(1.0F);
             event.setStrafe(1.0F);
          }
 
-         if (mc.player.getMainHandItem() != null
-            && InventoryUtil.isFood(mc.player.getMainHandItem())
-            && mc.player.getMainHandItem().getDamageValue() == 0
+         if (mc.player.getUseItem() != null
+            && InventoryUtil.isFood(mc.player.getUseItem())
+            && mc.player.getUseItem().getDamageValue() == 0
             && this.foodValue.get()
-            && mc.player.getMainHandItem().getCount() >= 2
+            && mc.player.getUseItem().getCount() >= 2
             && isEating()
             && this.usingItemTick > 1) {
             event.setForward(1.0F);
             event.setStrafe(1.0F);
          }
 
-         if (mc.player.isUsingItem() && InventoryUtil.isSword(mc.player.getMainHandItem()) && this.swordValue.get()) {
+         if (mc.player.isUsingItem() && isSwordOrShield(mc.player.getUseItem()) && this.swordValue.get()) {
             event.setForward(1.0F);
             event.setStrafe(1.0F);
          }
       } else {
-         if (this.foodValue.get() && mc.player.isUsingItem() && InventoryUtil.isFood(mc.player.getMainHandItem())) {
+         if (this.foodValue.get() && mc.player.isUsingItem() && InventoryUtil.isFood(mc.player.getUseItem())) {
             event.setForward(1.0F);
             event.setStrafe(1.0F);
          }
 
-         if (this.potionValue.get() && mc.player.isUsingItem() && InventoryUtil.isPotion(mc.player.getMainHandItem())) {
+         if (this.potionValue.get() && mc.player.isUsingItem() && InventoryUtil.isPotion(mc.player.getUseItem())) {
             event.setForward(1.0F);
             event.setStrafe(1.0F);
          }
 
-         if (this.swordValue.get() && mc.player.isUsingItem() && InventoryUtil.isSword(mc.player.getMainHandItem())) {
+         if (this.swordValue.get() && mc.player.isUsingItem() && isSwordOrShield(mc.player.getUseItem())) {
             event.setForward(1.0F);
             event.setStrafe(1.0F);
          }
 
-         if (this.bowValue.get() && mc.player.isUsingItem() && mc.player.getMainHandItem().getItem() instanceof BowItem) {
+         if (this.bowValue.get() && mc.player.isUsingItem() && mc.player.getUseItem().getItem() instanceof BowItem) {
             event.setForward(1.0F);
             event.setStrafe(1.0F);
          }
       }
+   }
+
+   /**
+    * NightX Client NoSlow 的 NCP / NewNCP：只在格挡时生效。
+    * NCP：每 tick PRE 发 C07 松开、POST 发 C08 重新格挡；
+    * NewNCP：偶数 tick PRE 发 C07、奇数 tick POST 发 C08，两者都只在地面发。
+    */
+   private void nightXBlock(MotionEvent event) {
+      boolean blocking = mc.player.isUsingItem() && isSwordOrShield(mc.player.getUseItem())
+         || this.getModule(KillAura.class).isBlocking && isSwordOrShield(mc.player.getMainHandItem());
+      if (!blocking) {
+         return;
+      }
+
+      boolean release;
+      boolean place;
+      if (this.mode.is("NCP (NightX)")) {
+         release = true;
+         place = true;
+      } else {
+         if (!mc.player.onGround()) {
+            return;
+         }
+
+         release = mc.player.tickCount % 2 == 0;
+         place = !release;
+      }
+
+      if (release && event.isPre()) {
+         PacketUtils.sendPacket(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM, BlockPos.ZERO, Direction.DOWN));
+      }
+
+      if (place && event.isPost()) {
+         PacketUtils.sendPacket(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
+      }
+   }
+
+   public static boolean isSwordOrShield(ItemStack stack) {
+      return InventoryUtil.isSword(stack) || stack != null && stack.is(net.minecraft.world.item.Items.SHIELD);
+   }
+
+   private boolean isEnabledUseItem() {
+      if (mc.player == null || !mc.player.isUsingItem()) {
+         return false;
+      }
+      ItemStack stack = mc.player.getUseItem();
+      return this.foodValue.get() && InventoryUtil.isFood(stack)
+         || this.potionValue.get() && InventoryUtil.isPotion(stack)
+         || this.swordValue.get() && isSwordOrShield(stack)
+         || this.bowValue.get() && stack.getItem() instanceof BowItem;
+   }
+
+   private boolean prepareGrim2365() {
+      if (mc.level == null || mc.getConnection() == null) {
+         return false;
+      }
+      if (mc.hasSingleplayerServer()) {
+         return true;
+      }
+      // VFP's target is the protocol sent to the entry server, not the backend's native version.
+      // A 1.17 offhand USE_ITEM is discarded by server-side Via on a 1.8 backend. Use the main-hand reset
+      // for this mode regardless of entry protocol; Grim 1.9+ remains the mode for native modern servers.
+      if (mc.player.getUsedItemHand() != InteractionHand.MAIN_HAND) {
+         // Via's virtual shield represents the main-hand sword on a 1.8 backend. Grim does not slow
+         // modern sword users there; changing slots would remove the virtual shield and interrupt blocking.
+         return mc.player.getUseItem().is(net.minecraft.world.item.Items.SHIELD)
+            && InventoryUtil.isSword(mc.player.getMainHandItem());
+      }
+      int selected = mc.player.getInventory().getSelectedSlot();
+      for (int slot = 0; slot < 9; slot++) {
+         ItemStack stack = mc.player.getInventory().getItem(slot);
+         Item item = stack.getItem();
+         if (slot != selected && stack.getUseAnimation() == ItemUseAnimation.NONE
+            && !InventoryUtil.isFood(stack) && !InventoryUtil.isPotion(stack) && !isSwordOrShield(stack)
+            && !(item instanceof EggItem) && !(item instanceof SnowballItem) && !(item instanceof EnderpearlItem)) {
+            this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(slot));
+            this.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
+            this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(selected));
+            return true;
+         }
+      }
+      return false;
    }
 
    /** 1.8 EntityPlayer.isEating(): using a food item right now. */

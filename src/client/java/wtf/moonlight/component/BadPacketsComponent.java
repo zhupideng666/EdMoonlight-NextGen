@@ -53,6 +53,11 @@ public final class BadPacketsComponent {
       }
    }
 
+   /** A container click written straight into the translated protocol (no PacketEvent), see ProtocolUtil.sendLegacyCarriedClick. */
+   public static void markInventory() {
+      inventory = true;
+   }
+
    public static void reset() {
       slot = false;
       swing = false;

@@ -102,6 +102,10 @@ public abstract class Mode<T extends Module> implements InstanceAccess {
       return new ListValue(this.uniqueName(name), modes, current, this.parent, this.visible(() -> false));
    }
 
+   protected ListValue list(String name, String[] modes, String current, Supplier<Boolean> hideIf) {
+      return new ListValue(this.uniqueName(name), modes, current, this.parent, this.visible(hideIf));
+   }
+
    private Supplier<Boolean> visible(Supplier<Boolean> hideIf) {
       return () -> this.isSelected() && !hideIf.get();
    }

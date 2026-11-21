@@ -38,7 +38,8 @@ float dist(vec2 uv) {
 
 void main() {
     vec2 uv = texCoord;
-    float cover = clamp(texture(MaskSampler, uv).a * 4.0, 0.0, 1.0);
+    // mask alpha = anti-aliased coverage (Draw2D already boosts faint mask shapes), so the glass edge stays smooth
+    float cover = texture(MaskSampler, uv).a;
     if (cover <= 0.001) discard;
 
     float dField = dist(uv);

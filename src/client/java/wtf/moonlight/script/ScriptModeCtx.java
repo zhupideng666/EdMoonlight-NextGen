@@ -1,5 +1,6 @@
 package wtf.moonlight.script;
 
+import org.mozilla.javascript.Scriptable;
 import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.util.Mth;
@@ -7,8 +8,6 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import wtf.moonlight.util.render.ScaledResolution;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
 import wtf.moonlight.util.player.ScaffoldUtil;
 
 /** animations.block / scaffold.counter 回调的 ctx 参数（每个模式一张表，每帧只更新字段）。 */
@@ -41,78 +40,78 @@ public final class ScriptModeCtx {
       pose.mulPose(new Quaternionf().rotateAxis((float)Math.toRadians(angle), axis.normalize()));
    }
 
-   static LuaTable blockAnim() {
-      LuaTable t = new LuaTable();
-      t.set("translate", Lua.method(t, "translate", a -> {
+   static Scriptable blockAnim() {
+      Scriptable t = Js.obj();
+      Js.def(t, "translate", a -> {
          if (pose != null) {
-            pose.translate(Lua.f(a, 1, 0), Lua.f(a, 2, 0), Lua.f(a, 3, 0));
+            pose.translate(a.f(1, 0), a.f(2, 0), a.f(3, 0));
          }
-         return LuaValue.NONE;
-      }));
+         return null;
+      });
       // rotate(angle, x, y, z)：绕轴旋转（度）
-      t.set("rotate", Lua.method(t, "rotate", a -> {
-         rotate(Lua.f(a, 1, 0), Lua.f(a, 2, 0), Lua.f(a, 3, 0), Lua.f(a, 4, 0));
-         return LuaValue.NONE;
-      }));
+      Js.def(t, "rotate", a -> {
+         rotate(a.f(1, 0), a.f(2, 0), a.f(3, 0), a.f(4, 0));
+         return null;
+      });
       // scale(k) 或 scale(x, y, z)
-      t.set("scale", Lua.method(t, "scale", a -> {
-         float x = Lua.f(a, 1, 1);
+      Js.def(t, "scale", a -> {
+         float x = a.f(1, 1);
          if (pose != null) {
-            pose.scale(x, Lua.f(a, 2, x), Lua.f(a, 3, x));
+            pose.scale(x, a.f(2, x), a.f(3, x));
          }
-         return LuaValue.NONE;
-      }));
+         return null;
+      });
       // transform([equip], [swing])：原版的手持物品摆放（会套用 Animations 的 Scale）
-      t.set("transform", Lua.method(t, "transform", a -> {
-         renderer.transformFirstPersonItem(Lua.f(a, 1, equip), Lua.f(a, 2, swing));
-         return LuaValue.NONE;
-      }));
+      Js.def(t, "transform", a -> {
+         renderer.transformFirstPersonItem(a.f(1, equip), a.f(2, swing));
+         return null;
+      });
       // block()：原版的举剑防砍姿势
-      t.set("block", Lua.method(t, "block", a -> {
+      Js.def(t, "block", a -> {
          renderer.doBlockTransformations();
-         return LuaValue.NONE;
-      }));
+         return null;
+      });
       // vanilla()：transform() + block()，即 1.7 风格防砍
-      t.set("vanilla", Lua.method(t, "vanilla", a -> {
+      Js.def(t, "vanilla", a -> {
          renderer.transformFirstPersonItem(equip, swing);
          renderer.doBlockTransformations();
-         return LuaValue.NONE;
-      }));
+         return null;
+      });
       return t;
    }
 
-   static void updateBlock(LuaTable t, ScriptModes.BlockAnimHost r, PoseStack p, float equipProgress, float swingProgress, float partialTicks) {
+   static void updateBlock(Scriptable t, ScriptModes.BlockAnimHost r, PoseStack p, float equipProgress, float swingProgress, float partialTicks) {
       renderer = r;
       pose = p;
       equip = equipProgress;
       swing = swingProgress;
-      t.rawset("swing", LuaValue.valueOf(swingProgress));
-      t.rawset("equip", LuaValue.valueOf(equipProgress));
-      t.rawset("swingSin", LuaValue.valueOf(Mth.sin(Mth.sqrt(swingProgress) * (float)Math.PI)));
-      t.rawset("swingSq", LuaValue.valueOf(Mth.sin(swingProgress * swingProgress * (float)Math.PI)));
-      t.rawset("partialTicks", LuaValue.valueOf(partialTicks));
-      t.rawset("time", LuaValue.valueOf((double)System.currentTimeMillis()));
+      Js.set(t, "swing", swingProgress);
+      Js.set(t, "equip", equipProgress);
+      Js.set(t, "swingSin", Mth.sin(Mth.sqrt(swingProgress) * (float)Math.PI));
+      Js.set(t, "swingSq", Mth.sin(swingProgress * swingProgress * (float)Math.PI));
+      Js.set(t, "partialTicks", partialTicks);
+      Js.set(t, "time", (double)System.currentTimeMillis());
       ItemStack held = mc.player == null ? ItemStack.EMPTY : mc.player.getMainHandItem();
-      t.rawset("item", held.isEmpty() ? LuaValue.NIL : ScriptInventoryLib.stack(held));
+      Js.set(t, "item", held.isEmpty() ? null : ScriptInventoryLib.stack(held));
    }
 
-   static void updateCounter(LuaTable t, ScaledResolution sr, float anim, boolean on, float partialTicks) {
+   static void updateCounter(Scriptable t, ScaledResolution sr, float anim, boolean on, float partialTicks) {
       int slot = mc.player == null ? -1 : ScaffoldUtil.getBlockSlot();
       int total = slot == -1 ? 0 : ScaffoldUtil.getAllBlockCount();
       ItemStack stack = slot == -1 ? null : mc.player.getInventory().getItem(slot);
       if (stack != null && stack.isEmpty()) {
          stack = null;
       }
-      t.rawset("blocks", LuaValue.valueOf(total));
-      t.rawset("stack", LuaValue.valueOf(stack == null ? 0 : stack.getCount()));
-      t.rawset("slot", LuaValue.valueOf(slot));
-      t.rawset("item", stack == null ? LuaValue.NIL : ScriptInventoryLib.stack(stack));
-      t.rawset("anim", LuaValue.valueOf(anim));
-      t.rawset("enabled", LuaValue.valueOf(on));
-      t.rawset("width", LuaValue.valueOf(sr.getScaledWidth()));
-      t.rawset("height", LuaValue.valueOf(sr.getScaledHeight()));
-      t.rawset("cx", LuaValue.valueOf(sr.getScaledWidth() / 2.0));
-      t.rawset("cy", LuaValue.valueOf(sr.getScaledHeight() / 2.0));
-      t.rawset("partialTicks", LuaValue.valueOf(partialTicks));
+      Js.set(t, "blocks", total);
+      Js.set(t, "stack", stack == null ? 0 : stack.getCount());
+      Js.set(t, "slot", slot);
+      Js.set(t, "item", stack == null ? null : ScriptInventoryLib.stack(stack));
+      Js.set(t, "anim", anim);
+      Js.set(t, "enabled", on);
+      Js.set(t, "width", sr.getScaledWidth());
+      Js.set(t, "height", sr.getScaledHeight());
+      Js.set(t, "cx", sr.getScaledWidth() / 2.0);
+      Js.set(t, "cy", sr.getScaledHeight() / 2.0);
+      Js.set(t, "partialTicks", partialTicks);
    }
 }

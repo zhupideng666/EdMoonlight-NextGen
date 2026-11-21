@@ -4,7 +4,7 @@ import java.awt.Color;
 import wtf.moonlight.util.render.RoundedUtil;
 
 /**
- * 可复用的界面动画（ChestStealer 的 Silent Chest View 用的就是这些，Lua 的 animation.* 也直接调用）。
+ * 可复用的界面动画（ChestStealer 的 Silent Chest View 用的就是这些，脚本的 animation.* 也直接调用）。
  * 进度一律 0..1。
  */
 public final class UiEffects {

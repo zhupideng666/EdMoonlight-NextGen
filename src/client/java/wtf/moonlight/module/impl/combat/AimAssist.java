@@ -11,6 +11,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.Item;
@@ -45,7 +47,8 @@ import wtf.moonlight.util.player.RotationUtil;
  * 转头是连续平滑的锁定：拉向落点 + 跟随目标角速度，经一阶平滑后逐帧输出；拉力快慢、轨迹弯曲、跟随量、
  * 落点位置都带低频随机起伏，转动时带一点手抖；换目标先有短反应时间。
  * 输出走 Entity.setAngles（和原版鼠标同一条路径、同一个灵敏度步长）。准星只要还在碰撞箱里就只跟随、不回正；出箱立刻全力拉回；
- * 鼠标在动也照常吸附，只有快速往外甩或别的模块持有静默转头时让出。
+ * 出箱后拉回到 Aim Zone 里才停（滞回，不在箱边反复进出抖）；玩家往外拉时按速度平滑让出（最多到 20%），
+ * 自己往目标拉时只补差额；快速往外甩或别的模块持有静默转头时完全让出。
  */
 @ModuleInfo(
    name = "AimAssist",
@@ -100,6 +103,8 @@ public class AimAssist extends Module {
    private LivingEntity target;
    private boolean active;
    private long lastClickMs;
+   /** 上次拿着方块按右键（放方块）的时间。 */
+   private long lastPlaceMs;
    private long lastFrameNs;
    // 目标水平速度（格/tick，EMA）
    private Entity velEntity;
@@ -114,6 +119,10 @@ public class AimAssist extends Module {
    private float lastYaw = Float.NaN;
    private float lastPitch = Float.NaN;
    private double awaySpeed;
+   /** 玩家鼠标朝目标方向的速度（度/秒，EMA）：已经在自己拉了，模块只补差额。 */
+   private double towardSpeed;
+   /** 回拉滞回：出了完整碰撞箱开始拉，拉进 Aim Zone 才停，不在箱子边上反复进出抖。 */
+   private boolean pulling;
    private double releaseTimer;
    private double restYaw;
    private double restPitch;
@@ -136,6 +145,8 @@ public class AimAssist extends Module {
    @Override
    public void onEnable() {
       this.reset();
+      // 每次开启换一组起伏频率/相位：同一组正弦一直用下去，长时间的转头序列会出现固定周期
+      this.seedNoise();
    }
 
    @Override
@@ -157,6 +168,8 @@ public class AimAssist extends Module {
       this.pearlLanding = null;
       this.lastYaw = this.lastPitch = Float.NaN;
       this.awaySpeed = 0.0;
+      this.towardSpeed = 0.0;
+      this.pulling = false;
       this.releaseTimer = 0.0;
       this.restYaw = this.restPitch = 0.0;
       this.lockKey = null;
@@ -176,6 +189,10 @@ public class AimAssist extends Module {
 
       if (mc.options.keyAttack.isDown()) {
          this.lastClickMs = System.currentTimeMillis();
+      }
+
+      if (mc.options.keyUse.isDown() && this.holdingBlock()) {
+         this.lastPlaceMs = System.currentTimeMillis();
       }
 
       this.trackPearls();
@@ -271,6 +288,7 @@ public class AimAssist extends Module {
          this.restYaw = this.restPitch = 0.0;
          this.lockKey = null;
          this.vYaw = this.vPitch = 0.0;
+         this.awaySpeed = this.towardSpeed = 0.0;
       }
 
       this.lastYaw = mc.player.getYRot();
@@ -294,6 +312,7 @@ public class AimAssist extends Module {
          this.vYaw = this.vPitch = 0.0;
          this.ffYaw = this.ffPitch = 0.0;
          this.lastCenterYaw = Float.NaN;
+         this.pulling = false;
          this.reactTimer = this.reaction.getValue() / 1000.0 * (0.7 + 0.6 * this.random.nextDouble());
       }
 
@@ -302,12 +321,16 @@ public class AimAssist extends Module {
       this.aimU = 0.5 + 0.2 * rnd * this.noise(3, this.clock);
       this.aimV = 0.55 + 0.18 * rnd * this.noise(4, this.clock);
       AABB tb;
+      // 跟随用的角速度只看插值位置（不含提前量）：提前量按 tick 更新、一 tick 跳一次，算进角速度会出 20Hz 的抖
+      AABB cb;
       if (this.pearlLanding != null) {
          double[] l = this.pearlLanding;
          tb = new AABB(l[0] - 0.3, l[1], l[2] - 0.3, l[0] + 0.3, l[1] + 1.8, l[2] + 0.3);
+         cb = tb;
       } else {
          float border = this.target.getPickRadius();
          tb = this.leadBox(this.target, pt).inflate(border);
+         cb = this.interpBox(this.target, pt);
       }
 
       float[] aim;
@@ -321,13 +344,20 @@ public class AimAssist extends Module {
       } else {
          double[] g = this.boxGuide(tb, pt);
          aim = new float[]{(float)g[0], (float)g[1]};
-         fade = g[2];
+         // 滞回：出完整碰撞箱开始拉，进到 Aim Zone 才算拉完
+         if (g[2] > 0.0) {
+            this.pulling = true;
+         } else if (g[3] > 0.0) {
+            this.pulling = false;
+         }
+
+         fade = this.pulling ? 1.0 : 0.0;
          conf = this.pearlLanding != null ? 0.8 : 1.0;
       }
 
       // 目标相对自己眼睛的角速度（含自己走位），用来跟住移动的人
       Vec3 eye = mc.player.getEyePosition(pt);
-      float[] c = RotationUtil.getRotations((tb.minX + tb.maxX) * 0.5, (tb.minY + tb.maxY) * 0.5, (tb.minZ + tb.maxZ) * 0.5, eye.x, eye.y, eye.z);
+      float[] c = RotationUtil.getRotations((cb.minX + cb.maxX) * 0.5, (cb.minY + cb.maxY) * 0.5, (cb.minZ + cb.maxZ) * 0.5, eye.x, eye.y, eye.z);
       if (!Float.isNaN(this.lastCenterYaw)) {
          double wy = Mth.wrapDegrees(c[0] - this.lastCenterYaw) / dt;
          double wp = (c[1] - this.lastCenterPitch) / dt;
@@ -344,8 +374,11 @@ public class AimAssist extends Module {
       double err = Math.hypot(eYaw, ePitch);
       // 鼠标输入只看"远离目标"的那个分量：朝目标拉、横向跟枪、来回微调都照常吸附。
       // 只有持续快速往外甩（EMA 平滑掉单帧抖动）超过 Flick Release 才放手 0.25 秒，方便主动换目标。
-      double away = err > 1.0E-3 ? Math.max(0.0, -(inYaw * eYaw + inPitch * ePitch) / err) / (dt * 20.0) : 0.0;
-      this.awaySpeed += (Math.min(away, 60.0) - this.awaySpeed) * (1.0 - Math.exp(-dt * 15.0));
+      double dot = err > 1.0E-3 ? (inYaw * eYaw + inPitch * ePitch) / err : 0.0;
+      double away = Math.max(0.0, -dot) / (dt * 20.0);
+      double inA = 1.0 - Math.exp(-dt * 15.0);
+      this.awaySpeed += (Math.min(away, 60.0) - this.awaySpeed) * inA;
+      this.towardSpeed += (Math.min(Math.max(0.0, dot) / dt, 1080.0) - this.towardSpeed) * inA;
       double release = this.flickRelease.getValue();
       if (this.awaySpeed > release) {
          this.releaseTimer = 0.25;
@@ -362,12 +395,16 @@ public class AimAssist extends Module {
          return;
       }
 
-      // 往外拉但没到甩的程度：吸附最多减到一半，不断开
-      double yield = 1.0 - 0.5 * Math.min(1.0, this.awaySpeed / release);
-      double[] out = this.control(dt, eYaw, ePitch, this.ffYaw, this.ffPitch * vs, fade, conf * yield);
-      float sens = mc.options.sensitivity().get().floatValue() * 0.6F + 0.2F;
-      float f1 = sens * sens * sens * 8.0F;
-      double unit = f1 * 0.15;
+      // 往外拉但没到甩的程度：按往外的速度平滑让出，最多让到 20%（以前最多一半，微调时像在跟模块抢鼠标）
+      double x = Math.min(1.0, this.awaySpeed / release);
+      double yield = 1.0 - 0.8 * x * x * (3.0 - 2.0 * x);
+      double[] out = this.control(dt, eYaw, ePitch, this.ffYaw, this.ffPitch * vs, fade, conf * yield, this.towardSpeed);
+      // 与 MouseHandler.turnPlayer 完全相同的 double 运算（含 0.6F/0.2F 的 float 常量、望远镜不乘 8），
+      // 这样合在一起的转头增量和真鼠标落在同一个步长网格上，服务端算 GCD / 灵敏度对得上
+      double ss = mc.options.sensitivity().get() * 0.6F + 0.2F;
+      double sensMod = ss * ss * ss;
+      double f1 = mc.options.getCameraType().isFirstPerson() && mc.player.isScoping() ? sensMod : sensMod * 8.0;
+      double unit = (float)f1 * 0.15F;
       // 不足一个步长的部分留到下一帧，输出始终是整数个鼠标计数
       this.restYaw += out[0] / unit;
       this.restPitch += out[1] / unit;
@@ -379,9 +416,9 @@ public class AimAssist extends Module {
          return;
       }
 
-      // 与 EntityRenderer 的鼠标处理同一条路径：setAngles(计数 × f1, 计数 × f1)，prevRotation 跟着平移，画面不跳
-      // 26.2: MouseHandler.turnPlayer -> Entity.turn(dx, dy)（同样 x0.15，prevRotation 跟着平移）
-      mc.player.turn(cy * f1, -cp * f1);
+      // 与原版鼠标同一条路径：MouseHandler.turnPlayer -> Entity.turn(计数 × f1, 计数 × f1)，prevRotation 跟着平移，画面不跳。
+      // 26.2 的 turn 是 xRot += dy × 0.15（1.8 setAngles 是减），所以 pitch 不能再取反，否则误差越修越大、一路低头到 90°
+      mc.player.turn(cy * f1, cp * f1);
    }
 
    /**
@@ -389,7 +426,7 @@ public class AimAssist extends Module {
     * 再经一阶平滑（Smoothness）得到实际角速度，所以整体是连续平滑的；随机性全部是低频起伏
     * （拉力快慢、轨迹弯曲、跟随量），手抖只在自己在转时出现。
     */
-   private double[] control(double dt, double eYaw, double ePitch, double ffY, double ffP, double fade, double k) {
+   private double[] control(double dt, double eYaw, double ePitch, double ffY, double ffP, double fade, double k, double toward) {
       double t0 = this.clock;
       this.clock += dt;
       double t1 = this.clock;
@@ -402,12 +439,16 @@ public class AimAssist extends Module {
          // 出了碰撞箱：全力拉回，不随距离变软；误差小时也至少有一个干脆的回正速度
          double rate = (6.0 + 30.0 * this.pull.getValue()) * (1.0 + 0.25 * rnd * this.noise(0, t1)) * k;
          double spd = Math.max(err * rate, (25.0 + 60.0 * this.pull.getValue()) * k);
+         // 玩家自己已经在往目标拉：只补差额（至少留 30%），不叠加成猛拽、冲过头
+         spd = Math.max(spd * 0.3, spd - toward);
          tYaw = eYaw / err * spd;
          tPitch = ePitch / err * spd;
          // 轨迹弯曲：垂直于误差方向，最多拉回速度的 20%
          double bend = 0.2 * rnd * this.noise(1, t1);
+         // 竖向弯曲按 Vertical Strength 缩放：Vertical 关掉时没有竖向回正，弯曲会让 pitch 一路漂
+         double vs = this.vertical.get() ? this.verticalStrength.getValue() : 0.0;
          double by = -tPitch * bend;
-         double bp = tYaw * bend;
+         double bp = tYaw * bend * vs;
          tYaw += by;
          tPitch += bp;
       }
@@ -467,23 +508,37 @@ public class AimAssist extends Module {
       return (Math.sin(t * w + p) + 0.5 * Math.sin(t * w * 1.618 + p * 2.3)) / 1.5;
    }
 
-   /** 1.8 EntityRenderer.isZoomed()：Zoom 模块的缩放还没回到 1。 */
-   private boolean isZoomed() {
-      wtf.moonlight.module.impl.visual.Zoom zoom = this.getModule(wtf.moonlight.module.impl.visual.Zoom.class);
-      return zoom != null && zoom.getZoomScale() < 1.0;
+   /** gametest 窗口不抢焦点、不抓鼠标。 */
+   public static boolean testBypassActivation;
+
+   private boolean holdingBlock() {
+      return mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof BlockItem
+         || mc.player.getItemInHand(InteractionHand.OFF_HAND).getItem() instanceof BlockItem;
    }
 
    private boolean canAssist() {
-      if (mc.gui.screen() != null || !mc.mouseHandler.isMouseGrabbed()) {
+      if (mc.gui.screen() != null || !testBypassActivation && (!mc.isWindowActive() || !mc.mouseHandler.isMouseGrabbed())) {
          return false;
       }
 
-      // 灵敏度被缩放 / 镜头不跟随玩家视角时让出
-      if (mc.options.smoothCamera || this.isZoomed() || FreeLookComponent.freelooking || wtf.moonlight.component.CameraAnimationComponent.INSTANCE.isFreeLookMouse()) {
+      // 死亡 / 旁观 / 骑乘时不转：这时候没有真人会拿鼠标跟人
+      if (!mc.player.isAlive() || mc.player.isSpectator() || mc.player.isPassenger()) {
+         return false;
+      }
+
+      // 平滑镜头或镜头不跟随玩家视角时让出
+      if (mc.options.smoothCamera || FreeLookComponent.freelooking || wtf.moonlight.component.CameraAnimationComponent.INSTANCE.isFreeLookMouse()) {
          return false;
       }
 
       if (RotationUtil.currentRotation != null || this.isEnabled(Scaffold.class)) {
+         return false;
+      }
+
+      // 放方块：主手拿方块就不转（搭路/垫脚时准星要对着方块面）；副手方块只在按右键时、以及松开后 0.5 秒内让出
+      if (mc.player.getMainHandItem().getItem() instanceof BlockItem
+         || this.holdingBlock() && mc.options.keyUse.isDown()
+         || System.currentTimeMillis() - this.lastPlaceMs < 500L) {
          return false;
       }
 
@@ -545,7 +600,8 @@ public class AimAssist extends Module {
    }
 
    private boolean isCandidate(LivingEntity e) {
-      if (e == mc.player || !e.isAlive() || e.isInvisible() && !this.targetOption.isEnabled("Invisible")) {
+      if (wtf.moonlight.util.ClientVisualEntities.isVisual(e)
+         || e == mc.player || !e.isAlive() || e.isInvisible() && !this.targetOption.isEnabled("Invisible")) {
          return false;
       }
 
@@ -570,6 +626,7 @@ public class AimAssist extends Module {
 
    private boolean isEnemy(Player p) {
       return !(this.filter.isEnabled("Teams") && PlayerUtil.isInTeam(p))
+         && !wtf.moonlight.module.impl.misc.IRC.isIrcFriend(p)
          && !(this.filter.isEnabled("Friends") && Client.INSTANCE.getFriendManager().isFriend(p))
          && !(this.isEnabled(AntiBot.class) && this.getModule(AntiBot.class).isBot(p));
    }
@@ -589,10 +646,14 @@ public class AimAssist extends Module {
     * 渲染插值位置的碰撞箱 + 短提前量。提前量 = 速度 × Predict Ticks，水平最多偏半个身宽：
     * 客户端点击判定用的是渲染出来的箱子，偏太多准星就落在箱子外，点了也不出刀。
     */
-   private AABB leadBox(Entity t, float pt) {
+   private AABB interpBox(Entity t, float pt) {
       double ix = t.xOld + (t.getX() - t.xOld) * pt;
       double iy = t.yOld + (t.getY() - t.yOld) * pt;
       double iz = t.zOld + (t.getZ() - t.zOld) * pt;
+      return t.getBoundingBox().move(ix - t.getX(), iy - t.getY(), iz - t.getZ());
+   }
+
+   private AABB leadBox(Entity t, float pt) {
       double lead = this.predictTicks.getValue();
       double ox = 0.0;
       double oz = 0.0;
@@ -607,11 +668,11 @@ public class AimAssist extends Module {
          }
       }
 
-      return t.getBoundingBox().move(ix - t.getX() + ox, iy - t.getY(), iz - t.getZ() + oz);
+      return this.interpBox(t, pt).move(ox, 0.0, oz);
    }
 
    /**
-    * 返回 {yaw, pitch, outside}。准星射线只要还穿过完整碰撞箱（含原版 0.1 判定边）就是 0，不拉、不回正；
+    * 返回 {yaw, pitch, outside, inZone}。准星射线只要还穿过完整碰撞箱（含原版 0.1 判定边）就是 0，不拉、不回正；
     * 出了箱子是 1，没有越靠近越软的过渡。拉向的落点在箱子中间 Aim Zone 比例的区域里慢慢漂。
     */
    private double[] boxGuide(AABB box, float pt) {
@@ -634,7 +695,9 @@ public class AimAssist extends Module {
       double az = cz + dx / dl * side;
       double ay = box.minY + sy + (box.maxY - box.minY - 2.0 * sy) * this.aimV;
       float[] rot = RotationUtil.getRotations(ax, ay, az, eye.x, eye.y, eye.z);
-      return new double[]{rot[0], rot[1], inside ? 0.0 : 1.0};
+      AABB zone = new AABB(box.minX + sx, box.minY + sy, box.minZ + sz, box.maxX - sx, box.maxY - sy, box.maxZ - sz);
+      boolean inZone = zone.contains(eye) || zone.clip(eye, eye.add(look.x * r, look.y * r, look.z * r)).isPresent();
+      return new double[]{rot[0], rot[1], inside ? 0.0 : 1.0, inZone ? 1.0 : 0.0};
    }
 
    // ---- 敌方珍珠落点 ----

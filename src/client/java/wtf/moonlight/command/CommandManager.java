@@ -1,10 +1,14 @@
 package wtf.moonlight.command;
 
 import com.cubk.EventTarget;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.commands.SharedSuggestionProvider;
 import wtf.moonlight.Client;
 import wtf.moonlight.command.impl.BindCommand;
 import wtf.moonlight.command.impl.ConfigCommand;
@@ -22,7 +26,7 @@ public final class CommandManager {
    public List<Command> cmd = new ArrayList<>();
 
    public CommandManager() {
-      this.addCommands(new HelpCommand(), new ToggleCommand(), new BindCommand(), new HideCommand(), new FriendCommand(), new ConfigCommand(), new KillSayCommand(), new ReleaseCommand(), new wtf.moonlight.command.impl.VictoryCommand(), new wtf.moonlight.music.command.MusicCommand());
+      this.addCommands(new HelpCommand(), new ToggleCommand(), new BindCommand(), new HideCommand(), new FriendCommand(), new ConfigCommand(), new KillSayCommand(), new ReleaseCommand(), new wtf.moonlight.command.impl.VictoryCommand(), new wtf.moonlight.music.command.MusicCommand(), new wtf.moonlight.command.impl.IrcCommand());
       Client.INSTANCE.getModuleManager().getModules().forEach(module -> {
          if (!module.getValues().isEmpty()) {
             this.cmd.add(new ModuleCommand(module, module.getValues()));
@@ -57,7 +61,7 @@ public final class CommandManager {
             }
 
             if (command == null) {
-               DebugUtil.sendMessage("'" + arguments[0] + "' is not a commands. Try '.help'");
+               DebugUtil.sendMessage("§c未知指令：§f" + arguments[0] + "§c。输入 §f.help §c查看可用指令。");
                return;
             }
 
@@ -69,10 +73,15 @@ public final class CommandManager {
             try {
                command.execute(resolved);
             } catch (CommandExecutionException var12) {
-               DebugUtil.sendMessage("Invalid commands syntax. Hint: " + var12.getMessage());
+               String feedback = var12.getMessage();
+               if (feedback.equals(command.getUsage())) {
+                  DebugUtil.sendMessage("§c用法：§f." + feedback);
+               } else {
+                  DebugUtil.sendMessage("§c" + feedback);
+               }
             }
          } else {
-            DebugUtil.sendMessage("No arguments were supplied. Try '.help'");
+            DebugUtil.sendMessage("§7请输入指令。输入 §f.help §7查看可用指令。");
          }
       }
    }
@@ -111,6 +120,17 @@ public final class CommandManager {
 
       result.sort(String.CASE_INSENSITIVE_ORDER);
       return result;
+   }
+
+   public CompletableFuture<Suggestions> autoComplete(String input, int cursor) {
+      if (cursor < 1 || !input.startsWith(".")) {
+         return Suggestions.empty();
+      }
+
+      String partial = input.substring(0, cursor);
+      String raw = partial.substring(1);
+      int start = raw.lastIndexOf(' ') + 2;
+      return SharedSuggestionProvider.suggest(this.getCompletions(raw), new SuggestionsBuilder(partial, start));
    }
 
    public void addCommands(Command... checks) {
@@ -174,7 +194,7 @@ public final class CommandManager {
    }
 
    private void reportAmbiguous(String token, List<String> options) {
-      DebugUtil.sendMessage("'" + token + "' is ambiguous. Did you mean: " + String.join(", ", options) + "?");
+      DebugUtil.sendMessage("§c“" + token + "”匹配多个选项：§f" + String.join(", ", options) + "§c。请输入更完整的内容。");
    }
 
    /**
@@ -217,6 +237,9 @@ public final class CommandManager {
          if (matches.size() == 1) {
             resolved[i] = matches.get(0);
          } else if (!matches.isEmpty()) {
+            if (command.acceptsAmbiguousArguments()) {
+               continue;
+            }
             this.reportAmbiguous(token, matches);
             return null;
          }

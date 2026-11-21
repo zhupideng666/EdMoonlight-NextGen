@@ -70,7 +70,6 @@ public class DeadEffect extends Module {
    @EventTarget
    public void onWorld(WorldEvent event) {
       this.xylitol.reset(this.tipsKills.get());
-      this.xylitol.onWorldChange();
    }
 
    @EventTarget
@@ -108,8 +107,8 @@ public class DeadEffect extends Module {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
+      this.xylitol.onUpdate(this.mode.getValue(), this.killSound.is("Squid"), this.tipsKills.get());
       if (this.isXylitol()) {
-         this.xylitol.onUpdate(this.mode.getValue(), this.killSound.is("Squid"), this.tipsKills.get());
          return;
       }
 

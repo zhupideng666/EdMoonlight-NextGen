@@ -5,8 +5,11 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"CameraMixin",
+		"ArmedEntityRenderStateMixin",
 		"EntityRendererMixin",
+      "LevelRendererMixin",
 		"GameRendererMixin",
+		"LightmapRenderStateExtractorMixin",
 		"ScreenEffectRendererMixin",
 		"GuiRenderStateMixin",
 		"GuiRendererMixin",

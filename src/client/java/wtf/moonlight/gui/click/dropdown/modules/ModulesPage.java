@@ -267,7 +267,7 @@ public final class ModulesPage {
       this.binding = null;
    }
 
-   /** 模块表变了（Lua 脚本加载 / 卸载 / 重载）：重新取列表，选中的模块没了就换成同名的新实例或分类第一个。 */
+   /** 模块表变了（JS 脚本加载 / 卸载 / 重载）：重新取列表，选中的模块没了就换成同名的新实例或分类第一个。 */
    public void refresh() {
       for (Categor c : this.categories) {
          this.modules.put(c, new ArrayList<>(Client.INSTANCE.getModuleManager().getModulesByCategory(c)));

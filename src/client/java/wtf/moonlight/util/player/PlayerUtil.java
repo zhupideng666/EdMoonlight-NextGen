@@ -206,6 +206,10 @@ public class PlayerUtil implements InstanceAccess {
    }
 
    public static double getDistanceToEntityBox(Entity entity) {
+      if (entity == null || mc.player == null) {
+         return Double.POSITIVE_INFINITY;
+      }
+
       Vec3 eyes = mc.player.getEyePosition(1.0F);
       Vec3 pos = RotationUtil.getBestHitVec(entity);
       return eyes.distanceTo(pos);
@@ -248,9 +252,11 @@ public class PlayerUtil implements InstanceAccess {
       Player target = null;
       if (mc.level == null) return null;
       KillAura aura = INSTANCE.getModuleManager().getModule(KillAura.class);
-      if (aura.isEnabled() && aura.target instanceof Player player) return player;
+      if (aura.isEnabled() && aura.target instanceof Player player && !wtf.moonlight.util.ClientVisualEntities.isVisual(player)
+         && !wtf.moonlight.module.impl.misc.IRC.isIrcFriend(player)) return player;
       for (Player entity : mc.level.players()) {
-         if (!isInTeam(entity) && (!Client.INSTANCE.getModuleManager().getModule(AntiBot.class).isEnabled()
+         if (!wtf.moonlight.util.ClientVisualEntities.isVisual(entity)
+            && !isInTeam(entity) && !wtf.moonlight.module.impl.misc.IRC.isIrcFriend(entity) && (!Client.INSTANCE.getModuleManager().getModule(AntiBot.class).isEnabled()
             || !Client.INSTANCE.getModuleManager().getModule(AntiBot.class).bots.contains(entity))) {
             float tempDistance = mc.player.distanceTo(entity);
             if (entity != mc.player && tempDistance <= distance) {
@@ -455,7 +461,7 @@ public class PlayerUtil implements InstanceAccess {
    }
 
    public static void attack(Entity target, boolean swing) {
-      if (mc.player == null || mc.gameMode == null || target == null) return;
+      if (mc.player == null || mc.gameMode == null || target == null || wtf.moonlight.util.ClientVisualEntities.isVisual(target)) return;
       if (wtf.moonlight.util.ProtocolUtil.isOlderThanOrEqual1_8() && swing) mc.player.swing(InteractionHand.MAIN_HAND);
       mc.gameMode.attack(mc.player, target);
       if (!wtf.moonlight.util.ProtocolUtil.isOlderThanOrEqual1_8() && swing) mc.player.swing(InteractionHand.MAIN_HAND);

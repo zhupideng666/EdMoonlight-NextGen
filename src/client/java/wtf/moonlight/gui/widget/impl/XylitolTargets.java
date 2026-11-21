@@ -5,6 +5,7 @@ import wtf.moonlight.util.player.InventoryUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 
 import java.awt.Color;
@@ -160,7 +161,7 @@ final class XylitolTargets implements InstanceAccess {
       int textColor = -1;
       Gui.drawRect2(x, y, width, 50.0, new Color(0, 0, 0, (int)(110.0F * alpha)).getRGB());
       int scaleOffset = (int)(target.hurtTime * 0.35F);
-      float healthPercent = (target.getHealth() + target.getAbsorptionAmount()) / (target.getMaxHealth() + target.getAbsorptionAmount());
+      float healthPercent = TargetHealth.ratio(TargetHealth.health(target) + TargetHealth.absorption(target), TargetHealth.max(target) + TargetHealth.absorption(target));
       float var = (width - 28.0F) * healthPercent;
       float bar = animate(target, var, 0.1F);
       hGradient(x + 5.0F, y + 40.0F, bar, 5.0, firstColor.getRGB(), secondColor.getRGB());
@@ -169,7 +170,7 @@ final class XylitolTargets implements InstanceAccess {
       drawBigHead(x + 5.0F + scaleOffset / 2.0F, y + 5.0F + scaleOffset / 2.0F, 30 - scaleOffset, 30 - scaleOffset, target);
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
       GlStateManager.popMatrix();
-      double healthNum = round(target.getHealth() + target.getAbsorptionAmount(), 1);
+      double healthNum = round(TargetHealth.health(target) + target.getAbsorptionAmount(), 1);
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
       arial(18.0F).drawString(String.valueOf(healthNum), x + bar + 8.0F, y + 38.0F, textColor);
       arial(20.0F).drawString("Name: " + target.getName(), x + 40.0F, y + 8.0F, textColor);
@@ -197,7 +198,7 @@ final class XylitolTargets implements InstanceAccess {
    private static void novoline(float x, float y, float alpha, Player target, boolean blur, Color firstColor, Color secondColor) {
       net.minecraft.client.gui.Font fr = mc.font;
       double healthPercentage = Mth.clamp(
-         (target.getHealth() + target.getAbsorptionAmount()) / (target.getMaxHealth() + target.getAbsorptionAmount()), 0.0F, 1.0F
+         TargetHealth.ratio(TargetHealth.health(target) + TargetHealth.absorption(target), TargetHealth.max(target) + TargetHealth.absorption(target)), 0.0F, 1.0F
       );
       double width = width("Novoline (Xylitol)", target);
       int alphaInt = (int)(alpha * 255.0F);
@@ -206,8 +207,7 @@ final class XylitolTargets implements InstanceAccess {
       Gui.drawRect2(x + 34.0F, y + 15.0F, 83.0, 10.0, -14213603);
       float f = (float)(83.0 * healthPercentage);
       float bar = animate(target, f, 0.1F);
-      hGradient(x + 34.0F, y + 15.0F, bar, 10.0, firstColor.darker().darker().getRGB(), secondColor.darker().darker().getRGB());
-      hGradient(x + 34.0F, y + 15.0F, f, 10.0, firstColor.getRGB(), secondColor.getRGB());
+      hGradient(x + 34.0F, y + 15.0F, bar, 10.0, firstColor.getRGB(), secondColor.getRGB());
       int mcTextColor = -1;
       GlStateManager.enableBlend();
       GlStateManager.blendFunc(770, 771);
@@ -231,12 +231,12 @@ final class XylitolTargets implements InstanceAccess {
       }
 
       arial(18.0F).drawStringWithShadow(target.getName(), 41.0F, 0.3F, -1);
-      float health = target.getHealth();
-      float healthWithAbsorption = target.getHealth() + target.getAbsorptionAmount();
-      float progress = health / target.getMaxHealth();
-      Color healthColor = health >= 0.0F ? getBlendColor(target.getHealth(), target.getMaxHealth()).brighter() : Color.RED;
+      float health = TargetHealth.health(target);
+      float healthWithAbsorption = TargetHealth.health(target) + target.getAbsorptionAmount();
+      float progress = TargetHealth.ratio(health, TargetHealth.max(target));
+      Color healthColor = health >= 0.0F ? getBlendColor(TargetHealth.health(target), TargetHealth.max(target)).brighter() : Color.RED;
       double cockWidth = 50.0;
-      double healthBarPos = cockWidth * progress;
+      double healthBarPos = animate(target, (float)(cockWidth * Mth.clamp(progress, 0.0F, 1.0F)), 0.1F);
       Gui.drawRect(42.5, 10.3, 53.0 + healthBarPos + 0.5, 13.5, healthColor.getRGB());
       if (target.getAbsorptionAmount() > 0.0F) {
          Gui.drawRect(97.5 - target.getAbsorptionAmount(), 10.3, 103.5, 13.5, new Color(137, 112, 9).getRGB());
@@ -271,7 +271,7 @@ final class XylitolTargets implements InstanceAccess {
 
    private static void thunderHack(float x, float y, Player target, boolean blur, Color mainColor) {
       double healthPercentage = Mth.clamp(
-         (target.getHealth() + target.getAbsorptionAmount()) / (target.getMaxHealth() + target.getAbsorptionAmount()), 0.0F, 1.0F
+         TargetHealth.ratio(TargetHealth.health(target) + TargetHealth.absorption(target), TargetHealth.max(target) + TargetHealth.absorption(target)), 0.0F, 1.0F
       );
       if (blur) {
          RoundedUtil.drawRound(x, y, 70.0F, 50.0F, 6.0F, new Color(0, 0, 0, 255));
@@ -325,7 +325,7 @@ final class XylitolTargets implements InstanceAccess {
       }
 
       RoundedUtil.drawRound(x + 54.0F, y + 36.0F, bar, 8.0F, 2.0F, mainColor);
-      arial(14.0F).drawCenteredString(String.valueOf(round(target.getHealth(), 1)), x + 100.0F, y + 38.0F, -1);
+      arial(14.0F).drawCenteredString(String.valueOf(round(TargetHealth.health(target), 1)), x + 100.0F, y + 38.0F, -1);
    }
 
    private static void raven(float x, float y, Player target, boolean blur, Color firstColor, Color secondColor) {
@@ -340,17 +340,18 @@ final class XylitolTargets implements InstanceAccess {
 
       drawOutline(8.0F, 0.0F, 62.0F + fr.width(target.getName()), 24.0F, 8.0F, 2.0F, 6.0F, firstColor.brighter(), secondColor.brighter());
       RenderUtil.drawVanillaShadow(fr, target.getName(), 7.0F, 10.0F, new Color(244, 67, 54).getRGB());
-      boolean losing = target.getHealth() > mc.player.getHealth();
+      boolean losing = TargetHealth.health(target) > mc.player.getHealth();
       RenderUtil.drawVanillaShadow(fr, 
          losing ? "L" : "W", fr.width(target.getName()) + 55.0F, 10.0F, losing ? new Color(244, 67, 54).getRGB() : new Color(0, 255, 0).getRGB()
       );
       RenderUtil.drawVanillaShadow(fr, 
-         DF_1.format(target.getHealth()),
+         DF_1.format(TargetHealth.health(target)),
          7.0F + fr.width(target.getName()) + 4.0F,
          10.0F,
-         getHealthColor(target.getHealth(), target.getMaxHealth()).getRGB()
+         getHealthColor(TargetHealth.health(target), TargetHealth.max(target)).getRGB()
       );
-      float barWidth = (int)((70.0F + fr.width(target.getName()) - 5.0F) * (target.getHealth() / target.getMaxHealth())) - 6;
+      float targetWidth = (int)((70.0F + fr.width(target.getName()) - 5.0F) * Mth.clamp(TargetHealth.ratio(target), 0.0F, 1.0F)) - 6;
+      float barWidth = animate(target, targetWidth, 0.1F);
       if (barWidth > 0.0F) {
          RoundedUtil.drawGradientHorizontal(6.0F, 25.0F, barWidth, 5.0F, 2.0F, firstColor.brighter(), secondColor.brighter());
       }
@@ -374,31 +375,29 @@ final class XylitolTargets implements InstanceAccess {
       float hurtTime = Math.max(7, target.hurtTime);
       float[] prev = bars.get(target);
       String str = prev == null || mc.player.getHealth() >= prev[0] ? "Winning" : "Losing";
-      float hp = animate(target, target.getHealth(), 0.2F);
+      float hp = animate(target, TargetHealth.health(target), 0.2F);
       RenderUtil.drawVanillaShadow(mc.font, "Name: " + target.getName(), x + 43.0F, y + 7.0F, Color.WHITE.getRGB());
       RenderUtil.drawVanillaShadow(mc.font, "HP: " + DF_1.format(hp) + " | " + str, x + 43.0F, y + 19.0F, Color.WHITE.getRGB());
       RoundedUtil.drawRound(x + 43.0F, y + 32.0F, width - 53.0F, 5.0F, 2.0F, new Color(255, 255, 255, 40));
-      float barWidth = hp / target.getMaxHealth() * (width - 53.0F);
+      float barWidth = TargetHealth.ratio(hp, TargetHealth.max(target)) * (width - 53.0F);
       if (barWidth > 0.0F) {
          RoundedUtil.drawGradientRound(x + 43.0F, y + 33.0F, barWidth, 4.0F, 2.0F, firstColor, firstColor, secondColor, secondColor);
       }
 
-      if (mc.getConnection() != null && mc.getConnection().getPlayerInfo(target.getUUID()) != null) {
-         float renderHurtTime = target.hurtTime - (target.hurtTime != 0 ? mc.getDeltaTracker().getGameTimeDeltaPartialTick(true) : 0.0F);
-         float hurtPercent = renderHurtTime / 10.0F;
-         GlStateManager.color(1.0F, 1.0F - hurtPercent, 1.0F - hurtPercent, 1.0F);
-         GlStateManager.pushMatrix();
-         drawBigHead(x + hurtTime, y + hurtTime, 44.0F - hurtTime * 2.0F, 44.0F - hurtTime * 2.0F, target);
-         GlStateManager.popMatrix();
-      }
+      float renderHurtTime = target.hurtTime - (target.hurtTime != 0 ? mc.getDeltaTracker().getGameTimeDeltaPartialTick(true) : 0.0F);
+      float hurtPercent = renderHurtTime / 10.0F;
+      GlStateManager.color(1.0F, 1.0F - hurtPercent, 1.0F - hurtPercent, 1.0F);
+      GlStateManager.pushMatrix();
+      drawBigHead(x + hurtTime, y + hurtTime, 44.0F - hurtTime * 2.0F, 44.0F - hurtTime * 2.0F, target);
+      GlStateManager.popMatrix();
    }
 
    private static void wtfNovo(float x, float y, float alpha, Player target, boolean blur) {
       double width = width("WTFNovo (Xylitol)", target);
       double height = 38.0;
-      float animated = wtfNovoBars.computeIfAbsent(target, k -> target.getHealth());
+      float animated = wtfNovoBars.computeIfAbsent(target, k -> TargetHealth.health(target));
       double healthPercentage = Mth.clamp(
-         (animated + target.getAbsorptionAmount()) / (target.getMaxHealth() + target.getAbsorptionAmount()), 0.0F, 1.0F
+         TargetHealth.ratio(animated + TargetHealth.absorption(target), TargetHealth.max(target) + TargetHealth.absorption(target)), 0.0F, 1.0F
       );
       int bg = new Color(0.0F, 0.0F, 0.0F, 0.4F * alpha).getRGB();
       float hurtPercent = target.hurtTime / 10.0F;
@@ -443,12 +442,12 @@ final class XylitolTargets implements InstanceAccess {
       RenderUtil.scaleEnd();
       GlStateManager.popMatrix();
       arial(18.0F).drawStringWithShadow(target.getName(), x + 31.0F, y + 5.0F, textColor);
-      arial(14.0F).drawStringWithShadow("Health: " + DF_1.format(target.getHealth()), x + 31.0F, y + 15.0F, textColor);
+      arial(14.0F).drawStringWithShadow("Health: " + DF_1.format(TargetHealth.health(target)), x + 31.0F, y + 15.0F, textColor);
       arial(14.0F).drawStringWithShadow("Distance: " + DF_1.format(mc.player.distanceTo(target)) + "m", x + 31.0F, y + 22.0F, textColor);
       // animatedHealthBar += (health - animatedHealthBar) / 2^6 * deltaTime(ms)
       long[] last = barTimes.computeIfAbsent(target, k -> new long[]{System.currentTimeMillis()});
       float delta = Math.min(System.currentTimeMillis() - last[0], 64L);
-      wtfNovoBars.put(target, animated + (float)((target.getHealth() - animated) / Math.pow(2.0, 6.0) * Math.max(delta, 16.0F)));
+      wtfNovoBars.put(target, animated + (float)((TargetHealth.health(target) - animated) / Math.pow(2.0, 6.0) * Math.max(delta, 16.0F)));
    }
 
    private static void exire(float x, float y, float alpha, Player target, boolean blur, Color firstColor, Color secondColor) {
@@ -461,10 +460,10 @@ final class XylitolTargets implements InstanceAccess {
       }
 
       Gui.drawRect2(x, y, width, height, new Color(19, 19, 19, 220).getRGB());
-      float hp = animate(target, target.getHealth(), 0.15F);
+      float hp = animate(target, TargetHealth.health(target), 0.15F);
       arial(24.0F).drawStringWithShadow(target.getName(), x + 32.0F, y + 6.0F, Color.WHITE.getRGB());
       Gui.drawRect2(x + 33.0F, y + 22.0F, width - 38.0, 6.0, new Color(0, 0, 0, 230).getRGB());
-      float barWidth = hp / target.getMaxHealth() * (width - 38.0F);
+      float barWidth = TargetHealth.ratio(hp, TargetHealth.max(target)) * (width - 38.0F);
       if (barWidth > 0.0F) {
          // RoundedUtils.drawGradientCornerLR
          Color mixed = ColorUtil.interpolateColorC(firstColor, secondColor, 0.5F);
@@ -493,10 +492,10 @@ final class XylitolTargets implements InstanceAccess {
       RoundedUtil.drawRound(x, y, width, 36.0F, 5.0F, new Color(0, 0, 0, 100));
       drawBigHeadRound(x + 3.0F, y + 3.0F, 30.0F, 30.0F, target);
       arial(18.0F).drawString(target.getName(), x + 36.0F, y + 6.0F, new Color(255, 255, 255).getRGB());
-      double nmsl = target.getHealth() - Math.floor(target.getHealth()) >= 0.5 ? 0.5 : 0.0;
-      arial(14.0F).drawString(Math.floor(target.getHealth()) + nmsl + " HP", x + 36.0F, y + 6.0F + arial(18.0F).getHeight(), new Color(255, 255, 255).getRGB());
-      float hp = animate(target, target.getHealth(), 0.15F);
-      float barWidth = hp / target.getMaxHealth() * Math.max(getMaxHel * 3.0F, (float)arial(18.0F).getStringWidth(target.getName().getString()));
+      double nmsl = TargetHealth.health(target) - Math.floor(TargetHealth.health(target)) >= 0.5 ? 0.5 : 0.0;
+      arial(14.0F).drawString(Math.floor(TargetHealth.health(target)) + nmsl + " HP", x + 36.0F, y + 6.0F + arial(18.0F).getHeight(), new Color(255, 255, 255).getRGB());
+      float hp = animate(target, TargetHealth.health(target), 0.15F);
+      float barWidth = TargetHealth.ratio(hp, TargetHealth.max(target)) * Math.max(getMaxHel * 3.0F, (float)arial(18.0F).getStringWidth(target.getName().getString()));
       if (barWidth > 0.0F) {
          RoundedUtil.drawRound(x + 36.0F, y + 16.0F + arial(16.0F).getHeight(), barWidth, 5.0F, 2.5F, mainColor);
       }
@@ -522,8 +521,12 @@ final class XylitolTargets implements InstanceAccess {
       GlStateManager.color(1.0F, Math.max(0, 255 + offset) / 255.0F, Math.max(0, 255 + offset) / 255.0F, 1.0F);
       GlStateManager.enableBlend();
       GlStateManager.blendFunc(770, 771);
-      RenderUtil.bindTexture(acp.getSkin().body().texturePath());
+      RenderUtil.bindHeadTexture(acp.getSkin().body().texturePath());
       Gui.drawScaledCustomSizeModalRect(x, y, 8.0F, 8.0F, 8, 8, width, height, 64.0F, 64.0F);
+      if (player.isModelPartShown(PlayerModelPart.HAT)) {
+         Gui.drawScaledCustomSizeModalRect(x, y, 40.0F, 8.0F, 8, 8, width, height, 64.0F, 64.0F);
+      }
+
       GlStateManager.disableBlend();
       GlStateManager.resetColor();
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
@@ -752,7 +755,7 @@ final class XylitolTargets implements InstanceAccess {
    private static Color getHealthColor(float health, float maxHealth) {
       float[] fractions = {0.0F, 0.5F, 1.0F};
       Color[] colors = {new Color(108, 0, 0), new Color(255, 51, 0), Color.GREEN};
-      float progress = Mth.clamp(health / maxHealth, 0.0F, 1.0F);
+      float progress = TargetHealth.ratio(health, maxHealth);
       int start = 0;
 
       while (start < fractions.length && fractions[start] <= progress) {

@@ -60,16 +60,16 @@ public final class ReleaseCommand extends Command {
          String currentConfig = Client.INSTANCE.getConfigManager().getCurrentConfig();
          if (currentConfig != null && !currentConfig.isEmpty()) {
             if (Client.INSTANCE.getConfigManager().saveConfig(new ModuleConfig(currentConfig))) {
-               DebugUtil.sendMessage("Saved current config '" + currentConfig + "' to the configs folder.");
+               this.success("已保存当前配置：" + currentConfig + "。");
             } else {
-               DebugUtil.sendMessage("Failed to save current config '" + currentConfig + "'; packaging existing files on disk.");
+               this.error("保存当前配置失败，将打包磁盘上的现有文件。");
             }
          } else {
-            DebugUtil.sendMessage("No config is currently loaded; packaging existing files on disk.");
+            this.info("当前未加载配置，将打包磁盘上的现有文件。");
          }
       }
 
-      DebugUtil.sendMessage("Building release zip, please wait...");
+      this.info("正在构建发布压缩包，请稍候……");
       Thread thread = new Thread(this::doRelease, "ReleaseCommand");
       thread.setDaemon(true);
       thread.start();
@@ -84,23 +84,20 @@ public final class ReleaseCommand extends Command {
             } else if (value.equals("off")) {
                setIncludeCurrentConfig(false);
             } else {
-               DebugUtil.sendMessage("Usage: release settings saveconfig <on/off>");
+               this.usage("release settings saveconfig <on|off>");
                return;
             }
          } else {
             setIncludeCurrentConfig(!isIncludeCurrentConfig());
          }
 
-         DebugUtil.sendMessage(
-            "saveconfig: auto-saving the current config before packaging is now "
-               + (isIncludeCurrentConfig() ? "enabled" : "disabled")
-               + " (current config: " + Client.INSTANCE.getConfigManager().getCurrentConfig() + ")"
-         );
+         this.success("打包前自动保存当前配置已" + (isIncludeCurrentConfig() ? "开启" : "关闭") + "。");
+         this.info("当前配置：§f" + Client.INSTANCE.getConfigManager().getCurrentConfig());
          return;
       }
 
-      DebugUtil.sendMessage("Release settings:");
-      DebugUtil.sendMessage("saveconfig = " + (isIncludeCurrentConfig() ? "on" : "off") + " (auto-save the current config into configs before packaging)");
+      this.info("发布设置：");
+      this.info("saveconfig = §f" + (isIncludeCurrentConfig() ? "on" : "off") + " §8（打包前自动保存当前配置）");
    }
 
    private static boolean isIncludeCurrentConfig() {
@@ -119,7 +116,7 @@ public final class ReleaseCommand extends Command {
       try (OutputStream out = new FileOutputStream(settingsFile())) {
          props.store(out, "release command settings");
       } catch (IOException e) {
-         DebugUtil.sendMessage("Failed to save release settings: " + e.getMessage());
+         DebugUtil.sendMessage("§c保存发布设置失败：§f" + e.getMessage());
       }
    }
 
@@ -147,13 +144,13 @@ public final class ReleaseCommand extends Command {
          Minecraft mc = Minecraft.getInstance();
          File versionDir = this.findVersionDir(mc);
          if (versionDir == null) {
-            this.sendAsync("Could not find the version folder containing the .jar/.json; packaging cancelled.");
+            this.sendAsync("§c未找到包含 .jar/.json 的版本文件夹，已取消打包。");
             return;
          }
 
          List<File> files = this.findVersionFiles(versionDir, mc.getLaunchedVersion());
          if (files.isEmpty()) {
-            this.sendAsync("No .jar/.json matching the version name found in " + versionDir.getAbsolutePath() + "; packaging cancelled.");
+            this.sendAsync("§c在 §f" + versionDir.getAbsolutePath() + " §c中未找到匹配版本名称的 .jar/.json，已取消打包。");
             return;
          }
 
@@ -169,7 +166,7 @@ public final class ReleaseCommand extends Command {
 
          File zipFile = new File(versionDir, ZIP_NAME);
          if (zipFile.exists() && !zipFile.delete()) {
-            this.sendAsync("Cannot overwrite existing " + zipFile.getAbsolutePath() + "; packaging cancelled.");
+            this.sendAsync("§c无法覆盖现有文件：§f" + zipFile.getAbsolutePath() + "§c，已取消打包。");
             return;
          }
 
@@ -185,12 +182,12 @@ public final class ReleaseCommand extends Command {
 
          long size = zipFile.length();
          this.sendAsync(
-            "Packaged: " + zipFile.getAbsolutePath() + " (" + String.format("%.1f", size / 1048576.0) + " MB)"
-               + (dataDir == null ? ", note: EdMoonlight config folder not found." : "")
+            "§a打包完成：§f" + zipFile.getAbsolutePath() + " §7（" + String.format("%.1f", size / 1048576.0) + " MB）"
+               + (dataDir == null ? "§c；未找到 EdMoonlight 配置文件夹。" : "")
          );
          Runtime.getRuntime().exec(new String[]{"explorer.exe", "/select," + zipFile.getAbsolutePath()});
       } catch (Exception e) {
-         this.sendAsync("Packaging failed: " + e);
+         this.sendAsync("§c打包失败：§f" + e);
       }
    }
 
@@ -345,6 +342,6 @@ public final class ReleaseCommand extends Command {
 
    @Override
    public String getUsage() {
-      return "release [settings saveconfig on/off] (zip the version jar/json and the EdMoonlight folder)";
+      return "release [settings saveconfig <on|off>]（打包版本 jar/json 与 EdMoonlight 文件夹）";
    }
 }

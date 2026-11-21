@@ -3,7 +3,6 @@ package wtf.moonlight.script;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.luaj.vm2.LuaError;
 
 /**
  * 原版 HUD 各部分的显示开关（hud.vanilla("hotbar", false)）。GuiIngame 渲染前查 {@link #show}。
@@ -45,7 +44,7 @@ public final class ScriptVanillaHud {
          return STATS;
       }
 
-      throw new LuaError("unknown vanilla hud part '" + name + "'. Parts: " + String.join(", ", NAMES));
+      throw Js.error("unknown vanilla hud part '" + name + "'. Parts: " + String.join(", ", NAMES));
    }
 
    static void set(Script script, String name, boolean visible) {

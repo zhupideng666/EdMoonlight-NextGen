@@ -6,6 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import org.jspecify.annotations.Nullable;
 import wtf.moonlight.util.render.engine.Draw2D;
@@ -31,12 +32,16 @@ public final class LiquidGlass {
    private static final RenderPipeline BLUR = PostFx.pipeline("reglass_blur", "InSampler");
    private static final RenderPipeline GLASS = PostFx.pipeline("reglass_glass", "MaskSampler", "FieldSampler", "BlurSampler");
    private static boolean failed;
+   /** One failure (e.g. a frame during a window resize) pauses the glass for a while instead of for the whole session. */
+   private static int failures;
+   private static long retryAt;
    private static @Nullable RenderTarget mask;
    private static @Nullable RenderTarget fieldA;
    private static @Nullable RenderTarget fieldB;
    private static @Nullable RenderTarget blurA;
    private static @Nullable RenderTarget blurB;
    private static @Nullable RenderTarget result;
+   private static @Nullable ScreenRectangle maskBounds;
    private static boolean hasMask;
 
    private LiquidGlass() {
@@ -64,6 +69,9 @@ public final class LiquidGlass {
 
    /** 着色器能用就返回 true；第一次失败后一直返回 false，PostProcessing 退回普通模糊。 */
    public static boolean available() {
+      if (failed && failures < 5 && System.currentTimeMillis() >= retryAt) {
+         failed = false;
+      }
       return !failed && RenderContext.graphics() != null;
    }
 
@@ -79,11 +87,19 @@ public final class LiquidGlass {
       mask = PostFx.ensure(mask, "glass mask", main.width, main.height);
       try {
          hasMask = MaskCapture.end(mask);
+         maskBounds = hasMask ? MaskCapture.bounds() : null;
       } catch (Throwable t) {
-         failed = true;
+         fail();
          hasMask = false;
+         maskBounds = null;
          throw t;
       }
+   }
+
+   private static void fail() {
+      failed = true;
+      failures++;
+      retryAt = System.currentTimeMillis() + 2000L;
    }
 
    public static void render(Params p) {
@@ -99,19 +115,21 @@ public final class LiquidGlass {
       RenderTarget main = mc.gameRenderer.mainRenderTarget();
       int w = main.width;
       int h = main.height;
+      // full resolution: the glass edge is the mask's anti-aliased coverage and must line up with the panel drawn on top
       result = PostFx.ensure(result, "glass result", w, h);
       // copy of the parameters: the composite runs later, when the GUI reaches this stratum
       Params q = copy(p);
       GuiSplits.splitBeforeThisStratum(g, () -> {
          try {
             composite(q);
+            failures = 0;
          } catch (Throwable t) {
-            failed = true;
+            fail();
             org.apache.logging.log4j.LogManager.getLogger("EdMoonlight Render").warn("[LiquidGlass] shader unavailable, falling back to frosted blur", t);
             PostFx.clear(result);
          }
       });
-      TextureSetup texture = TextureSetup.singleTexture(result.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+      TextureSetup texture = TextureSetup.singleTexture(result.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
       float gw = mc.getWindow().getGuiScaledWidth();
       float gh = mc.getWindow().getGuiScaledHeight();
       g.pose().pushMatrix();
@@ -138,13 +156,27 @@ public final class LiquidGlass {
       float glareReach = (1.0F + p.glareHardness / 100.0F) * 1500.0F * sq(p.glareRange / 500.0F);
       float reach = Math.max(p.thickness, Math.max(fresnelReach, glareReach));
       float range = Math.min(64.0F, (float) Math.ceil(reach * pxScale / fieldScale) + 1.0F);
+      PostFx.Scissor horizontalFieldScissor = glassScissor(fw, fh, 2.0F, range + 3.0F);
+      PostFx.Scissor verticalFieldScissor = glassScissor(fw, fh, 2.0F, 2.0F);
       // 1. 有界距离场（半分辨率，单位：场像素）
-      PostFx.run(DISTANCE_H, fieldA, new float[]{1.0F / fw, 1.0F / fh, range, 0.0F}, false, "InSampler", mask.getColorTextureView());
-      PostFx.run(DISTANCE_V, fieldB, new float[]{1.0F / fw, 1.0F / fh, range, 0.0F}, false, "InSampler", fieldA.getColorTextureView());
+      // linear: each half-resolution field texel reads the average coverage of its 2x2 mask pixels (sub-pixel edge)
+      PostFx.runClipped(DISTANCE_H, fieldA.getColorTextureView(), new float[]{1.0F / fw, 1.0F / fh, range, 0.0F}, true, horizontalFieldScissor,
+         "InSampler", mask.getColorTextureView());
+      PostFx.runClipped(DISTANCE_V, fieldB.getColorTextureView(), new float[]{1.0F / fw, 1.0F / fh, range, 0.0F}, false, verticalFieldScissor,
+         "InSampler", fieldA.getColorTextureView());
       // 2. 背景模糊（半分辨率，和 KawaseBlur 低配路径同样的步长换算）
       float halfRadius = Math.min(64.0F, Math.max(1.0F, Math.round(p.blurRadius / 2.0F)));
-      PostFx.run(BLUR, blurA, new float[]{2.0F / w, 2.0F / h, p.compression, 0.0F, halfRadius, 0, 0, 0}, true, "InSampler", main.getColorTextureView());
-      PostFx.run(BLUR, blurB, new float[]{1.0F / fw, 1.0F / fh, 0.0F, p.compression, halfRadius, 0, 0, 0}, true, "InSampler", blurA.getColorTextureView());
+      float refractionPixels = 0.08F * (float) Math.sqrt(Math.max(0.0F, p.refraction * p.refraction - 1.0F))
+         * Math.abs(p.bend) * h * (1.0F + 0.015F * Math.abs(p.dispersion));
+      float refractionHalfPixels = refractionPixels / fieldScale;
+      float blurKernelPad = halfRadius * Math.max(1.0F, Math.abs(p.compression)) + 1.0F;
+      float blurPadX = refractionHalfPixels + blurKernelPad;
+      float blurPadY = refractionHalfPixels + blurKernelPad;
+      float blurResultPad = refractionHalfPixels + 2.0F;
+      PostFx.runClipped(BLUR, blurA.getColorTextureView(), new float[]{2.0F / w, 2.0F / h, p.compression, 0.0F, halfRadius, 0, 0, 0}, true,
+         glassScissor(fw, fh, blurPadX, blurPadY), "InSampler", main.getColorTextureView());
+      PostFx.runClipped(BLUR, blurB.getColorTextureView(), new float[]{1.0F / fw, 1.0F / fh, 0.0F, p.compression, halfRadius, 0, 0, 0}, true,
+         glassScissor(fw, fh, blurResultPad, blurResultPad), "InSampler", blurA.getColorTextureView());
       // 3. 合成（不混合，写进结果纹理；结果的 alpha = 遮罩覆盖率，由 GUI 按 alpha 叠到画面上）
       double a = Math.toRadians(p.glareAngleDeg);
       float[] params = {
@@ -156,8 +188,28 @@ public final class LiquidGlass {
          p.tintR, p.tintG, p.tintB, p.tintA
       };
       PostFx.clear(result);
-      PostFx.run(GLASS, result, params, true,
+      PostFx.runClipped(GLASS, result.getColorTextureView(), params, true, glassScissor(w, h, 2.0F, 2.0F),
          "MaskSampler", mask.getColorTextureView(), "FieldSampler", fieldB.getColorTextureView(), "BlurSampler", blurB.getColorTextureView());
+   }
+
+   /** Converts GUI coordinates to the bottom-left origin used by RenderPass scissor rectangles. */
+   private static PostFx.@Nullable Scissor glassScissor(int targetWidth, int targetHeight, float paddingX, float paddingY) {
+      if (maskBounds == null) {
+         return null;
+      }
+      Minecraft mc = Minecraft.getInstance();
+      int windowWidth = Math.max(1, mc.getWindow().getWidth());
+      int windowHeight = Math.max(1, mc.getWindow().getHeight());
+      int guiScale = Math.max(1, mc.getWindow().getGuiScale());
+      int left = (int) Math.floor(maskBounds.left() * (double) guiScale * targetWidth / windowWidth - paddingX);
+      int right = (int) Math.ceil(maskBounds.right() * (double) guiScale * targetWidth / windowWidth + paddingX);
+      int top = (int) Math.floor(maskBounds.top() * (double) guiScale * targetHeight / windowHeight - paddingY);
+      int bottom = (int) Math.ceil(maskBounds.bottom() * (double) guiScale * targetHeight / windowHeight + paddingY);
+      left = Math.max(0, Math.min(targetWidth - 1, left));
+      right = Math.max(left + 1, Math.min(targetWidth, right));
+      top = Math.max(0, Math.min(targetHeight - 1, top));
+      bottom = Math.max(top + 1, Math.min(targetHeight, bottom));
+      return new PostFx.Scissor(left, targetHeight - bottom, right - left, bottom - top);
    }
 
    private static Params copy(Params p) {

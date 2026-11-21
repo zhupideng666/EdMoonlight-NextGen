@@ -4,7 +4,14 @@
 	"package": "wtf.moonlight.mixin.combat",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AnchorGameModeMixin",
 		"BlockCollisionsMixin",
+		"CrystalClientLevelMixin",
+		"CrystalEndCrystalItemMixin",
+		"CrystalEndCrystalMixin",
+		"CrystalGameModeMixin",
+		"CrystalLevelMixin",
+		"CrystalMinecraftMixin",
 		"DeltaTrackerTimerMixin",
 		"MinecraftPickMixin"
 	],

@@ -23,12 +23,26 @@ public class ColorValue extends Value {
       this.setValue(color);
    }
 
+   // Color is immutable: HUD code reads theme colours many times per frame, rebuild only when a component changed
+   private Color cached;
+   private float cachedHue = Float.NaN, cachedSaturation, cachedBrightness, cachedAlpha;
+
    public Color getValue() {
-      return ColorUtil.applyOpacity(Color.getHSBColor(this.hue, this.saturation, this.brightness), this.alpha);
+      Color c = this.cached;
+      if (c == null || this.cachedHue != this.hue || this.cachedSaturation != this.saturation
+         || this.cachedBrightness != this.brightness || this.cachedAlpha != this.alpha) {
+         c = ColorUtil.applyOpacity(Color.getHSBColor(this.hue, this.saturation, this.brightness), this.alpha);
+         this.cachedHue = this.hue;
+         this.cachedSaturation = this.saturation;
+         this.cachedBrightness = this.brightness;
+         this.cachedAlpha = this.alpha;
+         this.cached = c;
+      }
+      return c;
    }
 
    public Color get() {
-      return ColorUtil.applyOpacity(Color.getHSBColor(this.hue, this.saturation, this.brightness), this.alpha);
+      return this.getValue();
    }
 
    public void setValue(Color color) {

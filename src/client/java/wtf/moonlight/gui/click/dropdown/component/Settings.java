@@ -47,6 +47,8 @@ public final class Settings {
          return new MessageListComponent(messageList);
       } else if (value instanceof wtf.moonlight.module.values.impl.KeyValue keyValue) {
          return new wtf.moonlight.gui.click.dropdown.component.impl.KeyComponent(keyValue);
+      } else if (value instanceof wtf.moonlight.module.values.impl.ButtonValue buttonValue) {
+         return new wtf.moonlight.gui.click.dropdown.component.impl.ButtonComponent(buttonValue);
       } else if (value instanceof wtf.moonlight.module.values.impl.LabelValue labelValue) {
          return new wtf.moonlight.gui.click.dropdown.component.impl.LabelComponent(labelValue);
       } else {

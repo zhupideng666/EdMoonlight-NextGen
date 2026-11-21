@@ -1,18 +1,14 @@
 package wtf.moonlight.script;
 
-import org.luaj.vm2.Varargs;
-import org.luaj.vm2.lib.DebugLib;
-
 /**
- * 死循环保护：替换标准 debug 库，每 4096 条字节码检查一次本次调用的截止时间，超时抛 {@link Timeout}。
- * Timeout 是 Error，脚本里的 pcall 只捕获 Exception，所以 pcall 包着死循环也拦得住。
+ * 死循环保护：Rhino 每执行 10000 条指令回调一次 {@link Js.Factory#observeInstructionCount}，这里检查本次调用的截止时间，超时抛 {@link Timeout}。
+ * Timeout 是 Error，脚本里的 try/catch 拦不住（Rhino 只把 JS 错误和 Java 异常交给 catch）。
  */
-final class ScriptWatchdog extends DebugLib {
-   /** 本次 Java→Lua 调用的截止时间（nanoTime）；0 = 不限时。 */
+final class ScriptWatchdog {
+   /** 本次 Java→JS 调用的截止时间（nanoTime）；0 = 不限时。 */
    volatile long deadline;
    /** 脚本已卸载：在其他线程上还没结束的代码（client.async）下一次检查时停掉。 */
    volatile boolean killed;
-   private int counter;
 
    static final class Timeout extends Error {
       Timeout(String message) {
@@ -28,19 +24,14 @@ final class ScriptWatchdog extends DebugLib {
       this.deadline = 0L;
    }
 
-   @Override
-   public void onInstruction(int pc, Varargs v, int top) {
-      if ((++this.counter & 4095) == 0) {
-         if (this.killed) {
-            throw new Timeout("script unloaded");
-         }
-
-         long d = this.deadline;
-         if (d != 0L && System.nanoTime() - d > 0L) {
-            throw new Timeout("script took too long (infinite loop?)");
-         }
+   void check() {
+      if (this.killed) {
+         throw new Timeout("script unloaded");
       }
 
-      super.onInstruction(pc, v, top);
+      long d = this.deadline;
+      if (d != 0L && System.nanoTime() - d > 0L) {
+         throw new Timeout("script took too long (infinite loop?)");
+      }
    }
 }

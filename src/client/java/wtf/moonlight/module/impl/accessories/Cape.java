@@ -18,6 +18,10 @@ public class Cape extends Module {
    public final CatalogValue item = new CatalogValue("Cape", this, Catalog::capes, this::status);
 
    private String status() {
+      if (wtf.moonlight.util.LunarCompat.isLunar()) {
+         return "Off on Lunar Client";
+      }
+
       Catalog.Entry e = this.item.selected();
       return e == null ? null : LunarCapes.status(e.cape);
    }

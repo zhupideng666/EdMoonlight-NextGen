@@ -30,7 +30,7 @@ import wtf.moonlight.util.player.MovementUtil;
    category = Categor.Movement
 )
 public class Fly extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Miniblox", "Grim Timer", "CancelS08", "Grim 2", "Grim 3", "Grim 1.9-1.18.1"}, "Vanilla", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Miniblox", "Grim Timer", "CancelS08", "Grim 2", "Grim 3", "Grim 1.9-1.18.1", "Cubecraft", "Cubecraft 2", "Sentinel", "NCP (NightX)", "Vulcan 2.7.7", "Vulcan Ghost", "Vulcan Ghost 1.8", "Vulcan Teleport 1.8", "Cryptix"}, "Vanilla", this);
    private final SliderValue moveSpeed = new SliderValue("Speed", 2.0F, 1.0F, 10.0F, 0.1F, this, () -> this.mode.is("Vanilla") || this.mode.is("Miniblox"));
    private final SliderValue upSpeed = new SliderValue("Up Speed", 2.0F, 0.1F, 5.0F, 0.1F, this, () -> this.mode.is("Vanilla") || this.mode.is("Miniblox"));
    private final SliderValue downSpeed = new SliderValue("Down Speed", 2.0F, 0.1F, 5.0F, 0.1F, this, () -> this.mode.is("Vanilla") || this.mode.is("Miniblox"));
@@ -52,6 +52,19 @@ public class Fly extends Module {
       this.riseModes.add(new Grim2Flight("Grim 2", this));
       this.riseModes.add(new Grim3Flight("Grim 3", this));
       this.riseModes.add(new Grim191181Flight("Grim 1.9-1.18.1", this));
+      // Remix 1.6.3 移植
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.CubecraftFlight("Cubecraft", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.Cubecraft2Flight("Cubecraft 2", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.SentinelFlight("Sentinel", this));
+      // NightX Client 移植
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.NightXNCPFlight("NCP (NightX)", this));
+      // LiquidBounce (CCBlueX) Vulcan 模式
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.VulcanGlideFlight("Vulcan 2.7.7", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.VulcanGhostFlight("Vulcan Ghost", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.VulcanGhost18Flight("Vulcan Ghost 1.8", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.VulcanTeleportFlight("Vulcan Teleport 1.8", this));
+      // Cryptix 2.7 Fly（BlocksMC / Experimental 弓 / Verus）
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.CryptixFlight("Cryptix", this));
    }
    private int ticksUntilStart;
    private double motionX;

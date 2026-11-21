@@ -34,6 +34,7 @@ public class Animations extends Module {
          "Jigsaw",
          "Lunar",
          "1.7",
+         "Exhibition",
          "1.8 (Loser)",
          // 以下移植自 NightX b131 Animations（与已有同名模式算法不同的加 " (NightX)" 后缀）
          "1_8",
@@ -93,6 +94,7 @@ public class Animations extends Module {
    public final SliderValue blockXValue = new SliderValue("Block-X", 0.0F, -1.0F, 1.0F, 0.05F, this);
    public final SliderValue blockYValue = new SliderValue("Block-Y", 0.0F, -1.0F, 1.0F, 0.05F, this);
    public final SliderValue blockZValue = new SliderValue("Block-Z", 0.0F, -1.0F, 1.0F, 0.05F, this);
+   public final SliderValue exhibitionY = new SliderValue("Exhibition Y", 0.1F, 0.05F, 0.3F, 0.01F, this, () -> this.type.is("Exhibition"));
    public final BoolValue blockhit = new BoolValue("1.7 Blockhit", true, this);
    // Orange 1.7 Animations 的 punching：吃东西/喝药/拉弓等使用物品时的挥动，与 blockhit 相互独立
    public final BoolValue punching = new BoolValue("1.7 Punching", true, this);
@@ -103,6 +105,8 @@ public class Animations extends Module {
    public final BoolValue redArmor = new BoolValue("1.7 Red Armor", true, this);
    public final BoolValue deepRed = new BoolValue("1.7 Deep Red", true, this, () -> this.redArmor.get());
    public final BoolValue thirdPersonBlocking = new BoolValue("1.7 Third Person Block", true, this);
+   // Detect legacy backends independently of the entry protocol; also applies while Animations is disabled.
+   public final BoolValue hideOffhandShield = new BoolValue("Hide Offhand Shield", true, this);
 
    private final FirstPersonAnimations firstPerson = new FirstPersonAnimations();
 

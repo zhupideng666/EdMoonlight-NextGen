@@ -10,6 +10,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -17,12 +19,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.HashedStack;
-import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import wtf.moonlight.util.packet.PacketUtils;
 import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
@@ -42,21 +42,24 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.Client;
+import net.minecraft.core.registries.BuiltInRegistries;
 import wtf.moonlight.component.PingSpoofComponent;
 import wtf.moonlight.component.SelectorDetectionComponent;
 import wtf.moonlight.component.SpoofSlotComponent;
 import wtf.moonlight.events.misc.WorldEvent;
+import wtf.moonlight.events.misc.RespawnEvent;
 import wtf.moonlight.events.packet.PacketEvent;
+import wtf.moonlight.events.packet.ContainerPacketEvent;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.UpdateEvent;
 import wtf.moonlight.events.render.Render2DEvent;
@@ -75,7 +78,6 @@ import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.MovementCorrection;
 import wtf.moonlight.util.ProtocolUtil;
 import wtf.moonlight.util.TimerUtil;
-import wtf.moonlight.util.player.BlockUtil;
 import wtf.moonlight.util.player.InventoryUtil;
 import wtf.moonlight.util.player.PlayerUtil;
 import wtf.moonlight.util.player.RotationUtil;
@@ -92,21 +94,48 @@ import wtf.moonlight.util.render.engine.RenderContext;
    key = 38
 )
 public final class ChestStealer extends Module {
+   /** Normal = 箱子界面照常显示；Silent = 不画界面、鼠标锁住，世界照常可见。 */
+   public final ListValue mode = new ListValue("Mode", new String[]{"Normal", "Silent"}, "Normal", this);
+   /**
+    * Shift = 一次 shift 点击直接进背包（原版，不经过光标）；1.17 目标连服务端 Via 的旧服时 shift 每次都被拒绝，
+    * 要等一次整窗重发（约一个 ping）才能点下一个，Delay=0 也快不起来。
+    * Pickup = 左键拿起 + 左键放下（不被服务端 Via 拒绝、可以同 tick 连点；放下偶尔被弹回光标，会自动放回）。
+    * Auto = shift 不用等（服务器接受 shift，或本次间隔本来就比 ping 长）时用 Shift，否则用 Pickup。
+    */
+   public final ListValue clickMode = new ListValue("Click Mode", new String[]{"Auto", "Shift", "Pickup"}, "Auto", this);
    private final SliderValue delay = new SliderValue("Delay", 80.0F, 0.0F, 300.0F, 5.0F, this);
    private final SliderValue startDelay = new SliderValue("Start Delay", 50.0F, 0.0F, 1000.0F, 50.0F, this);
    private final SliderValue closeDelay = new SliderValue("Close Delay", 50.0F, 0.0F, 1000.0F, 50.0F, this);
+   /** 拿取间隔随两次点击的槽位距离变化（像鼠标移过去）：每格加 [Min, Max] 里随机的毫秒数，负数 = 越近越快。 */
+   private final BoolValue distanceDelay = new BoolValue("Distance Delay", false, this);
+   private final SliderValue distanceMin = new SliderValue("Min Per Slot", -5.0F, -50.0F, 50.0F, 1.0F, this, this.distanceDelay::get);
+   private final SliderValue distanceMax = new SliderValue("Max Per Slot", 15.0F, -50.0F, 50.0F, 1.0F, this, this.distanceDelay::get);
+   private final BoolValue nearestFirst = new BoolValue("Nearest First", false, this, this.distanceDelay::get);
+   /** 原版 shift + 双击：第二下松开时把箱子里同种物品全部 shift 移进背包（同一帧一串点击）。 */
+   private final BoolValue shiftDoubleClick = new BoolValue("Shift Double Click", false, this);
+   private final SliderValue doubleClickMin = new SliderValue("Double Click Min", 60.0F, 50.0F, 240.0F, 10.0F, this, this.shiftDoubleClick::get);
+   private final SliderValue doubleClickMax = new SliderValue("Double Click Max", 160.0F, 50.0F, 240.0F, 10.0F, this, this.shiftDoubleClick::get);
+   /** 像真人：间隔按正态抖动、偶尔停顿、开箱/关箱反应时间随机、偶尔不按最优顺序拿。 */
+   private final BoolValue humanize = new BoolValue("Humanize", false, this);
+   private final SliderValue delayJitter = new SliderValue("Delay Jitter", 40.0F, 0.0F, 150.0F, 5.0F, this, this.humanize::get);
+   private final SliderValue pauseChance = new SliderValue("Pause Chance", 8.0F, 0.0F, 30.0F, 1.0F, this, this.humanize::get);
+   private final wtf.moonlight.module.values.impl.RangeValue pauseTime = new wtf.moonlight.module.values.impl.RangeValue(
+      "Pause Time", 150.0F, 350.0F, 50.0F, 1000.0F, 10.0F, this, this.humanize::get
+   );
+   private final SliderValue orderNoise = new SliderValue("Order Noise", 15.0F, 0.0F, 50.0F, 1.0F, this, this.humanize::get);
    public final BoolValue titleCheck = new BoolValue("Title Check", true, this);
    public final BoolValue freeLook = new BoolValue("Free Look", true, this);
    private final BoolValue reverse = new BoolValue("Reverse", false, this);
    /** 吃/喝/拉弓时暂停拿取：这些状态下 Grim MultiActions 会直接吞掉背包点击（不执行也不回 S32），点了只会白等一次确认+重发。 */
    private final BoolValue noUsing = new BoolValue("No Using", true, this);
-   public final BoolValue silent = new BoolValue("Silent", false, this);
+   /** 旧的 Silent 开关，现在由 Mode 决定（get/set 保留给其他模块和测试用）。 */
+   public final SilentMode silent = new SilentMode();
    public final BoolValue stealingIndicator = new BoolValue("Stealing Indicator", false, this, this.silent::get);
    public final BoolValue silentChestView = new BoolValue("Silent Chest View", false, this, this.silent::get);
    public final ColorValue backGroundColor = new ColorValue(
       "BackGround Color", new Color(0, 0, 0, 120), this, () -> this.silentChestView.get() && this.silentChestView.canDisplay()
    );
-   /** Silent Chest View 的弹出动画 / 点击效果；Lua 脚本可以加模式（chest.view / chest.click）。 */
+   /** Silent Chest View 的弹出动画 / 点击效果；JS 脚本可以加模式（chest.view / chest.click）。 */
    public final ListValue viewAnimation = new ListValue(
       "View Animation", new String[]{"Pop"}, "Pop", this, () -> this.silentChestView.get() && this.silentChestView.canDisplay()
    );
@@ -178,6 +207,14 @@ public final class ChestStealer extends Module {
    private boolean shiftResyncSeen;
    private int shiftResyncMisses;
    private boolean shiftResyncUnsupported;
+   /** 1.17+：当前 awaitingResync 是收到服务端 Via 的拒绝 Ping 后在等紧随其后的 S30（见 isViaRejectPing）。 */
+   private boolean rejectPaced;
+   /** 本窗口最后一次点击的时间：1.17+ 关箱前至少等一个往返，看有没有拒绝 Ping 回来。 */
+   private long lastStealClickTime;
+   /** 本窗口拿过的物品种类：服务器把放下的点击弹回来时，光标上会重新出现其中之一。 */
+   private final Set<Item> stolenItems = new java.util.HashSet<>();
+   /** 玩家最后一次在容器界面里按鼠标的时间（Normal 模式下玩家可以自己拿东西）。 */
+   private long lastUserContainerClick;
    /** 光标上的物品是本模块拿起来的（拿起/放下模式），还没放进背包。 */
    private boolean cursorFromSteal;
    private int leftoverReported = -1;
@@ -216,6 +253,19 @@ public final class ChestStealer extends Module {
    /** S32 支持检测按连接记忆：换世界（小游戏开局）不再重新探测，避免每局第一个箱子都卡两次确认超时。 */
    private Object confirmConnection;
    private final TimerUtil timer = new TimerUtil();
+   /** Distance Delay：上一次拿取的箱子槽位和本次拿取后掷出的每格毫秒数。 */
+   private int lastStealSlot = -1;
+   private double distanceRoll;
+   /** Humanize：本次点击之后掷出的基础间隔（Delay 抖动 + 停顿），以及本窗口的开箱/关箱反应时间。 */
+   private long humanDelayRoll;
+   private long startDelayRoll;
+   private long closeDelayRoll;
+   /** Shift Double Click：第一下 shift 点击的槽位/物品，第二下的时间。 */
+   private int collectSlot = -1;
+   private int collectWindow = -1;
+   private ItemStack collectStack = ItemStack.EMPTY;
+   private long collectFirstTime;
+   private long collectAt;
    /** Silent Chest View 弹出进度（缓动后的显示值，0 = 缩在箱子里，1 = 完全展开，打开结尾会略微过冲）。 */
    private float popupValue;
    /** 当前方向动画的线性时间进度（0..1）、该方向开始时的显示值、当前方向是否为打开。 */
@@ -243,14 +293,11 @@ public final class ChestStealer extends Module {
    private BlockPos manualContainerPos;
    private long manualContainerTime;
    private ChestMenu silentChestContainer;
+   /** 上一帧各槽实际画出来的物品（含消失动画里的旧图标）：调试/回归测试用它判断"弹窗此刻看起来有没有东西"。 */
+   private final List<ItemStack> silentChestDrawnItems = new ArrayList<>();
    /** 1.8 ContainerLocalMenu.rawTitle：S2D 标题组件的原始字符串（含翻译键），按窗口号记下。 */
-   private volatile int openScreenWindowId = -1;
-   private volatile String openScreenRawTitle;
-   /**
-    * 1.8 由 NetHandlerPlayClient 在主线程处理完 S32 / S30 后调用 onConfirmTransaction / markContentsSynced。
-    * 1.21 的 PacketEvent 在网络线程、包被处理之前触发，所以先按到达顺序排队，主线程在包已生效后再处理。
-    */
-   private final ConcurrentLinkedQueue<Packet<?>> deferredPackets = new ConcurrentLinkedQueue<>();
+   private int openScreenWindowId = -1;
+   private String openScreenRawTitle;
    private BlockPos silentChestContainerPos;
    private int silentChestWindowId = -1;
    /** 1.8 方块 id：箱子上方是这些方块时箱子仍能打开（1.21 改用 isRedstoneConductor，见 getNearestChestPos）。 */
@@ -346,10 +393,12 @@ public final class ChestStealer extends Module {
    };
    private boolean isDamaged = false;
    private int oldSlot = -1;
-   private static final ArrayList<BlockPos> openedPos = new ArrayList<>();
+   private static final Set<BlockPos> openedPos = ConcurrentHashMap.newKeySet();
 
    @Override
    public void onDisable() {
+      this.stopDestroyAura();
+      openedPos.clear();
       this.tick = 0;
       this.startTick = 0;
       this.closeTick = 0;
@@ -360,11 +409,29 @@ public final class ChestStealer extends Module {
       this.resetOpenAttempts();
       this.resetClickTracking(-1);
       this.resetSilentChestView();
+      this.openScreenWindowId = -1;
+      this.openScreenRawTitle = null;
       super.onDisable();
    }
 
    @EventTarget
    public void onWorld(WorldEvent event) {
+      this.resetWorldState();
+      if (event.oldWorld() != null && event.oldWorld() != event.newWorld()) {
+         this.setEnabled(false);
+      }
+   }
+
+   @EventTarget
+   public void onRespawn(RespawnEvent event) {
+      this.resetWorldState();
+      this.setEnabled(false);
+   }
+
+   private void resetWorldState() {
+      this.stopDestroyAura();
+      this.openScreenWindowId = -1;
+      this.openScreenRawTitle = null;
       openedPos.clear();
       this.syncedWindowId = -1;
       this.resetClickTracking(-1);
@@ -408,6 +475,11 @@ public final class ChestStealer extends Module {
       this.unverifiedClicks = 0;
       this.awaitingResync = false;
       this.shiftPaced = false;
+      this.rejectPaced = false;
+      this.lastStealClickTime = 0L;
+      this.stolenItems.clear();
+      this.lastStealSlot = -1;
+      this.collectSlot = -1;
       this.cursorFromSteal = false;
       this.leftoverReported = -1;
       this.stallGaveUp = false;
@@ -424,6 +496,7 @@ public final class ChestStealer extends Module {
       this.manualContainerPos = null;
       this.manualContainerTime = 0L;
       this.silentChestContainer = null;
+      this.silentChestDrawnItems.clear();
       this.silentChestContainerPos = null;
       this.silentChestWindowId = -1;
       this.popupValue = 0.0F;
@@ -433,6 +506,36 @@ public final class ChestStealer extends Module {
       this.popupLastFrame = 0L;
       this.popupLidValid = false;
       this.popupLidVisibility = 0.0F;
+   }
+
+   /** Capture before automated clicks mutate the live menu, including a complete transfer in one tick. */
+   private void captureSilentChestView(ChestMenu chest) {
+      if (!this.silent.get() || !this.silentChestView.get() || this.getStealableSize(chest) <= 0) {
+         return;
+      }
+      boolean newWindow = this.silentChestWindowId != chest.containerId;
+      if (newWindow) {
+         this.popupValue = 0.0F;
+         this.popupTime = 0.0F;
+         this.popupFrom = 0.0F;
+         this.popupOpening = true;
+         this.popupLastFrame = 0L;
+         this.popupLidValid = false;
+         this.popupLidVisibility = 0.0F;
+         this.clickedChestSlots.clear();
+         this.silentChestWindowId = chest.containerId;
+         this.silentChestContainerPos = this.lastOpenRequestPos != null
+               && System.currentTimeMillis() - this.lastOpenRequestTime <= OPEN_REQUEST_TRACK_TIME
+            ? this.lastOpenRequestPos : null;
+      }
+      this.silentChestContainer = chest;
+      if (this.trackedWindowId == chest.containerId && this.windowBlockPos != null) {
+         this.silentChestContainerPos = this.windowBlockPos;
+      }
+      if (newWindow) {
+         this.debug("silent view: window " + chest.containerId + " -> "
+            + (this.silentChestContainerPos != null ? this.silentChestContainerPos : "no chest bound"));
+      }
    }
 
    @EventTarget
@@ -449,44 +552,15 @@ public final class ChestStealer extends Module {
       }
 
       if (this.silentChestView.get()) {
-         boolean visible = mc.player != null
+         // 与 legacy（1.8.9 Moonlight）一致：只在真正拿取期间显示，固定尺寸，直接画容器当前内容（拿走就没了）。
+         // legacy 还要求 currentScreen != null；26.2 的 Silent 不建界面（screen 为 null），这一条不搬。
+         boolean visible = this.silent.get()
+            && mc.player != null
             && mc.player.containerMenu instanceof ChestMenu
-            && mc.gui.screen() != null
             && this.stealing;
 
          if (visible) {
-            ChestMenu chest = (ChestMenu)mc.player.containerMenu;
-            boolean newWindow = this.silentChestWindowId != chest.containerId;
-            if (newWindow) {
-               // 新窗口一律从箱子里重新弹出：连续开箱时上一个箱子的缩回动画可能还没播完，
-               // 不重置就会接着那段进度直接在新箱子上半展开，看不出是从新箱子里冒出来的。
-               this.popupValue = 0.0F;
-               this.popupTime = 0.0F;
-               this.popupFrom = 0.0F;
-               this.popupOpening = true;
-               this.popupLidValid = false;
-               this.clickedChestSlots.clear();
-            }
-
-            this.silentChestWindowId = chest.containerId;
-            this.silentChestContainer = chest;
-            // 位置只认本窗口绑定的箱子（windowBlockPos 在窗口打开时由本次开箱请求的坐标绑定）。
-            // 不能用 currentContainerPos：它是 Chest Aura 的"最近未开启箱子"，正在开的箱子被标记为已开启后就会指向别的箱子。
-            BlockPos boundPos = this.trackedWindowId == chest.containerId ? this.windowBlockPos : null;
-            if (boundPos != null) {
-               this.silentChestContainerPos = boundPos;
-            } else if (newWindow) {
-               this.silentChestContainerPos = this.manualContainerPos != null
-                     && System.currentTimeMillis() - this.manualContainerTime <= MANUAL_CONTAINER_TRACK_TIME
-                  ? this.manualContainerPos
-                  : null;
-            }
-
-            if (newWindow) {
-               this.debug("silent view: window " + chest.containerId + " -> " + (this.silentChestContainerPos != null ? this.silentChestContainerPos : "no chest bound"));
-               this.manualContainerPos = null;
-               this.manualContainerTime = 0L;
-            }
+            this.captureSilentChestView((ChestMenu)mc.player.containerMenu);
          }
 
          float dt = this.stepSilentChestPopup(visible);
@@ -528,8 +602,9 @@ public final class ChestStealer extends Module {
          // 前半段（打开时）/ 后半段（关闭时）完成淡入淡出，中间保持不透明，避免整个过程都是半透明的。
          float fade = Math.max(0.0F, Math.min(1.0F, popupProgress / 0.5F));
          float popupAlpha = fade * fade * (3.0F - 2.0F * fade) * this.popupLidVisibility;
-         // Lua 脚本的弹出动画（View Animation 选了脚本模式）：{进度, 透明度, 缩放倍数, x 偏移, y 偏移}
-         float[] custom = wtf.moonlight.script.ScriptModes.chestView(popupProgress, popupAlpha, this.popupOpening, this.popupTime, lid[0], lid[1]);
+         // JS 脚本的弹出动画（View Animation 选了脚本模式）：{进度, 透明度, 缩放倍数, x 偏移, y 偏移}
+         float[] custom = this.viewAnimation.is("Pop") ? null
+            : wtf.moonlight.script.ScriptModes.chestView(popupProgress, popupAlpha, this.popupOpening, this.popupTime, lid[0], lid[1]);
          if (custom != null) {
             popupProgress = custom[0];
             popupAlpha = custom[1] * this.popupLidVisibility;
@@ -539,7 +614,8 @@ public final class ChestStealer extends Module {
             return;
          }
 
-         int chestRows = (container.getContainer().getContainerSize() + 8) / 9;
+         int size = container.getContainer().getContainerSize();
+         int chestRows = (size + 8) / 9;
          float popupWidth = 166.0F;
          float popupHeight = 4.0F + chestRows * 18.0F;
          float fullWidth = popupWidth * SILENT_CHEST_VIEW_SCALE;
@@ -553,14 +629,13 @@ public final class ChestStealer extends Module {
             || targetY - fullHeight / 2.0F > sr.getScaledHeight()) {
             return;
          }
-         // 窗口始终停在目标位置，只以"离箱盖最近的那一点"为原点缩放：像 popover 一样从箱子冒出来、缩回箱子。
-         // 不再让中心沿直线飞、也不再按箱盖高度裁剪（整屏横切一刀会把窗口切成半截）。
+         // 窗口始终停在目标位置，只以离箱盖最近的那一点为原点缩放：像 popover 一样从箱子冒出来、缩回箱子。
          float originX = Math.max(targetX - fullWidth / 2.0F, Math.min(targetX + fullWidth / 2.0F, lid[0]));
          float originY = Math.max(targetY - fullHeight / 2.0F, Math.min(targetY + fullHeight / 2.0F, lid[1]));
          float growth = SILENT_CHEST_VIEW_MIN_SCALE + (1.0F - SILENT_CHEST_VIEW_MIN_SCALE) * popupProgress;
-         float popupScale = growth * SILENT_CHEST_VIEW_SCALE;
-         float centerX = originX + (targetX - originX) * growth;
-         float centerY = originY + (targetY - originY) * growth;
+         float popupScale = growth * SILENT_CHEST_VIEW_SCALE * (custom != null ? custom[2] : 1.0F);
+         float centerX = originX + (targetX - originX) * growth + (custom != null ? custom[3] : 0.0F);
+         float centerY = originY + (targetY - originY) * growth + (custom != null ? custom[4] : 0.0F);
          float roundX = centerX - popupWidth / 2.0F;
          float roundY = centerY - popupHeight / 2.0F;
          float animatedX = centerX - popupWidth / 2.0F * popupScale;
@@ -581,31 +656,34 @@ public final class ChestStealer extends Module {
          graphics.pose().scale(popupScale, popupScale);
          graphics.pose().translate(-centerX, -centerY);
 
-         for (Slot slot : container.slots) {
-            if (!slot.container.equals(mc.player.getInventory())) {
-               int x = (int)(startX + slot.index % 9 * 18);
-               int y = (int)(startY + slot.index / 9 * 18);
-               Long clickedAt = this.clickedChestSlots.get(slot.index);
-               float slotScale = 1.0F;
-               float slotAlpha = popupAlpha;
-               if (clickedAt != null) {
-                  long elapsed = System.currentTimeMillis() - clickedAt;
-                  float pressProgress = Math.min(1.0F, elapsed / 180.0F);
-                  float press = (float)Math.sin(Math.PI * pressProgress);
-                  slotScale -= 0.16F * press;
-                  slotAlpha *= 1.0F - 0.35F * Math.min(1.0F, elapsed / (float)CLICK_EFFECT_DURATION);
-               }
+         while (this.silentChestDrawnItems.size() < size) {
+            this.silentChestDrawnItems.add(ItemStack.EMPTY);
+         }
 
-               graphics.pose().pushMatrix();
-               graphics.pose().translate(x + 8.0F, y + 8.0F);
-               graphics.pose().scale(slotScale, slotScale);
-               graphics.pose().translate(-(x + 8.0F), -(y + 8.0F));
-               // 物品渲染无视 GL 颜色的 alpha（顶点色固定不透明），否则背景淡入淡出时物品是硬显示/硬消失的。
-               // 1.8 用常量混合色 (GL_CONSTANT_ALPHA) 把整件物品按 slotAlpha 混合。
-               // EdMoonlight-TODO: 1.21 GuiGraphicsExtractor.renderItem has no alpha/blend-colour input, items are drawn opaque (slotAlpha unused)
-               graphics.item(slot.getItem(), x, y);
-               graphics.pose().popMatrix();
+         for (int slot = 0; slot < size; slot++) {
+            int x = (int)(startX + slot % 9 * 18);
+            int y = (int)(startY + slot / 9 * 18);
+            Long clickedAt = this.clickedChestSlots.get(slot);
+            float slotScale = 1.0F;
+            if (clickedAt != null) {
+               long elapsed = System.currentTimeMillis() - clickedAt;
+               float pressProgress = Math.min(1.0F, elapsed / 180.0F);
+               slotScale -= 0.16F * (float)Math.sin(Math.PI * pressProgress);
             }
+
+            ItemStack drawn = container.getSlot(slot).getItem();
+            this.silentChestDrawnItems.set(slot, drawn);
+            if (drawn.isEmpty()) {
+               continue;
+            }
+
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x + 8.0F, y + 8.0F);
+            graphics.pose().scale(slotScale, slotScale);
+            graphics.pose().translate(-(x + 8.0F), -(y + 8.0F));
+            // EdMoonlight-TODO: 1.21 GuiGraphicsExtractor.renderItem has no alpha/blend-colour input, items are drawn opaque
+            graphics.item(drawn, x, y);
+            graphics.pose().popMatrix();
          }
 
          graphics.pose().popMatrix();
@@ -656,20 +734,16 @@ public final class ChestStealer extends Module {
       try {
          double x = pos.getX() + 0.5;
          double z = pos.getZ() + 0.5;
-         Block block = mc.level.getBlockState(pos).getBlock();
-         if (block instanceof ChestBlock) {
-            for (Direction facing : Direction.Plane.HORIZONTAL) {
-               if (mc.level.getBlockState(pos.offset(facing)).getBlock() == block) {
-                  x += facing.getStepX() * 0.5;
-                  z += facing.getStepZ() * 0.5;
-                  break;
-               }
-            }
+         BlockPos partner = this.connectedChest(pos);
+         if (partner != null) {
+            x = (pos.getX() + partner.getX() + 1.0) / 2.0;
+            z = (pos.getZ() + partner.getZ() + 1.0) / 2.0;
          }
 
-         float[] projected = project(
-            x - Projection.cameraPos().x, pos.getY() + 0.875 - Projection.cameraPos().y, z - Projection.cameraPos().z, factor
-         );
+         double dx = x - Projection.cameraPos().x;
+         double dy = pos.getY() + 0.875 - Projection.cameraPos().y;
+         double dz = z - Projection.cameraPos().z;
+         float[] projected = project(dx, dy, dz, factor);
          return projected != null && projected[2] >= 0.0 && projected[2] < 1.0 ? projected : null;
       } catch (Exception e) {
          return null;
@@ -696,11 +770,12 @@ public final class ChestStealer extends Module {
             ItemStack clickedStack = this.silentChestContainer == null || entry.getKey() >= this.silentChestContainer.slots.size()
                ? null
                : this.silentChestContainer.getSlot(entry.getKey()).getItem();
-            if (!wtf.moonlight.script.ScriptModes.chestClick(entry.getKey(), centerX, centerY, slotSize, progress, elapsed, popupAlpha, clickedStack)
-               && this.clickEffect.is("Ripple")) {
+            if (this.clickEffect.is("Ripple")) {
                wtf.moonlight.util.render.animations.UiEffects.ripple(
                   centerX, centerY, slotSize, progress, new Color(255, 255, 255, Math.round(255.0F * Math.max(0.0F, Math.min(1.0F, popupAlpha))))
                );
+            } else if (!this.clickEffect.is("None")) {
+               wtf.moonlight.script.ScriptModes.chestClick(entry.getKey(), centerX, centerY, slotSize, progress, elapsed, popupAlpha, clickedStack);
             }
          }
       }
@@ -730,17 +805,28 @@ public final class ChestStealer extends Module {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      this.drainDeferredPackets();
       this.aimedThisTick = false;
+      if (mc.player == null || mc.level == null || mc.gameMode == null) {
+         this.stopDestroyAura();
+         return;
+      }
+      boolean destroying = false;
       if (this.auraCooldown > 0) {
          this.auraCooldown--;
       }
 
-      if (this.chestAura.get()
+      // Silent 拿箱子时没有界面（screen 为 null），但箱子窗口还开着：以前这时 Chest Aura 照样去开下一个箱子，
+      // 服务器换成新窗口，上一个箱子没拿完的就漏了（再开一次才拿到）。有容器窗口开着时不开新箱子。
+      boolean containerOpen = mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu;
+      if (this.chestAura.get() && containerOpen) {
+         this.tick = 0;
+         this.auraState("paused: container open");
+      } else if (this.chestAura.get()
          && (!this.noCombat.get() || this.getModule(KillAura.class).target == null)
          && mc.gui.screen() == null
          && PingSpoofComponent.packets.isEmpty()) {
          if (this.noScaffold.get() && this.isEnabled(Scaffold.class) || Clutch.isWorking() || this.getModule(InvManager.class).isMoved()) {
+            this.stopDestroyAura();
             this.tick = 0;
             this.auraState(Clutch.isWorking() ? "paused: Clutch" : this.getModule(InvManager.class).isMoved() ? "paused: InvManager moving" : "paused: Scaffold");
             return;
@@ -758,50 +844,51 @@ public final class ChestStealer extends Module {
                   }
                   break;
                case "Destroy":
-                  if (this.getNearestChestPos() != null) {
-                     int BestSlot = PlayerUtil.findTool(this.getNearestChestPos());
-                     if (this.autoTool.get()) {
-                        if (BestSlot != -1 && !this.isDamaged) {
-                           if (this.switchBack.get()) {
-                              this.oldSlot = mc.player.getInventory().getSelectedSlot();
-                              if (this.spoofItem.get()) {
-                                 SpoofSlotComponent.startSpoofing(this, BestSlot);
-                              }
-                           }
-
-                           this.isDamaged = true;
-                        }
-
-                        if (this.isDamaged) {
-                           mc.player.getInventory().setSelectedSlot(BestSlot);
-                        }
-                     }
-
-                     mc.gameMode.continueDestroyBlock(this.getNearestChestPos(), Direction.UP);
-                  }
+                  destroying = true;
+                  this.updateDestroyAura(chestPos);
             }
          } else {
             this.tick = 0;
             this.auraState("no unopened chest in range (" + openedPos.size() + " marked opened)");
-            if (this.chestAuraMode.is("Destroy")) {
-               this.isDamaged = false;
-               if (this.oldSlot != -1) {
-                  mc.player.getInventory().setSelectedSlot(this.oldSlot);
-                  if (this.spoofItem.get()) {
-                     SpoofSlotComponent.stopSpoofing(this);
-                  }
-
-                  this.oldSlot = -1;
-               }
-            }
          }
       } else if (this.chestAura.get() && mc.gui.screen() == null) {
          this.auraState(this.noCombat.get() && this.getModule(KillAura.class).target != null ? "paused: combat" : "paused: packets held (PingSpoof/Blink)");
       }
 
+      if (!destroying) {
+         this.stopDestroyAura();
+      }
       if (!this.aimedThisTick) {
          this.tick = 0;
       }
+   }
+
+   private void updateDestroyAura(BlockPos chestPos) {
+      int bestSlot = this.autoTool.get() ? PlayerUtil.findTool(chestPos) : -1;
+      if (bestSlot >= 0 && bestSlot < 9) {
+         if (this.switchBack.get() && this.oldSlot == -1) {
+            this.oldSlot = mc.player.getInventory().getSelectedSlot();
+         }
+         if (this.switchBack.get() && this.spoofItem.get()) {
+            SpoofSlotComponent.startSpoofing(this, bestSlot);
+         } else {
+            mc.player.getInventory().setSelectedSlot(bestSlot);
+         }
+      }
+      this.isDamaged = true;
+      mc.gameMode.continueDestroyBlock(chestPos, Direction.UP);
+   }
+
+   private void stopDestroyAura() {
+      if (this.isDamaged && mc.gameMode != null) {
+         mc.gameMode.stopDestroyBlock();
+      }
+      this.isDamaged = false;
+      if (this.oldSlot >= 0 && this.oldSlot < 9 && mc.player != null) {
+         mc.player.getInventory().setSelectedSlot(this.oldSlot);
+      }
+      SpoofSlotComponent.stopSpoofing(this);
+      this.oldSlot = -1;
    }
 
    /**
@@ -836,7 +923,7 @@ public final class ChestStealer extends Module {
 
          if (this.openAttempts >= MAX_OPEN_ATTEMPTS) {
             // 多次请求都没打开：箱子被保护/遮挡或请求被拦截，标记为已处理，避免对着它无限转头重发。
-            openedPos.add(chestPos);
+            this.markOpenedChest(chestPos);
             this.debug("chest aura: " + chestPos + " did not open after " + MAX_OPEN_ATTEMPTS + " attempts, skip");
             this.openAttemptPos = null;
             this.openAttempts = 0;
@@ -911,7 +998,7 @@ public final class ChestStealer extends Module {
          mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
       }
 
-      this.lastOpenRequestPos = pos;
+      this.lastOpenRequestPos = pos.immutable();
       this.lastOpenRequestTime = System.currentTimeMillis();
       this.openAttempts++;
       this.lastOpenAttemptTime = this.lastOpenRequestTime;
@@ -963,22 +1050,34 @@ public final class ChestStealer extends Module {
    }
 
    @EventTarget
-   public void onPacket(PacketEvent event) {
-      if (event.getState() == PacketEvent.State.INCOMING) {
-         Packet<?> incoming = event.getPacket();
-         if (incoming instanceof ClientboundOpenScreenPacket open) {
-            this.openScreenRawTitle = open.getTitle() == null ? null : open.getTitle().toString();
-            this.openScreenWindowId = open.getContainerId();
-         } else if (incoming instanceof ClientboundContainerSetContentPacket contents && contents.containerId() != 0) {
-            this.deferredPackets.add(contents);
-         } else if (incoming instanceof ClientboundPingPacket ping && legacyTransactions() && (ping.getId() & LEGACY_REJECT_BIT) != 0) {
-            this.deferredPackets.add(ping);
+   public void onContainerPacket(ContainerPacketEvent event) {
+      var incoming = event.packet();
+      if (incoming instanceof ClientboundOpenScreenPacket open) {
+         this.openScreenRawTitle = open.getTitle() == null ? null : open.getTitle().toString();
+         this.openScreenWindowId = open.getContainerId();
+      } else if (incoming instanceof ClientboundContainerSetContentPacket contents && contents.containerId() != 0) {
+         this.markContentsSynced(contents.containerId());
+      } else if (incoming instanceof ClientboundPingPacket ping
+         && (legacyTransactions() ? (ping.getId() & LEGACY_REJECT_BIT) != 0 : isViaRejectPing(ping.getId()))) {
+         if (legacyTransactions()) {
+            this.onConfirmTransaction(ping.getId() >>> 16 & 0xFF, (short)ping.getId(), false);
+         } else {
+            this.onViaReject(ping.getId() >>> 16 & 0xFF);
          }
       }
 
+      if (this.chestAura.get() && this.detectOtherOpened.get()
+         && incoming instanceof ClientboundBlockEventPacket blockEvent
+         && blockEvent.getBlock() instanceof ChestBlock && blockEvent.getB0() == 1 && blockEvent.getB1() > 0) {
+         this.markOpenedChest(blockEvent.getPos());
+      }
+   }
+
+   @EventTarget
+   public void onPacket(PacketEvent event) {
       // 1.21 的 C08 总是带方块坐标（1.8 坐标为 -1 -1 -1 的"使用物品" C08 现在是 ServerboundUseItemPacket）。
       if (event.getState() == PacketEvent.State.OUTGOING && event.getPacket() instanceof ServerboundUseItemOnPacket packet) {
-         BlockPos position = packet.getHitResult().getBlockPos();
+         BlockPos position = packet.getHitResult().getBlockPos().immutable();
          if (position != null
             && mc.level != null
             && mc.level.getBlockState(position).getBlock() instanceof ChestBlock) {
@@ -989,42 +1088,24 @@ public final class ChestStealer extends Module {
             this.lastOpenRequestTime = this.manualContainerTime;
          }
       }
-
-      if (this.chestAura.get() && this.detectOtherOpened.get()) {
-         if (event.getPacket() instanceof ClientboundBlockEventPacket s24
-            && s24.getPos().getBlock() instanceof ChestBlock
-            && !openedPos.contains(s24.getPos())) {
-            openedPos.add(s24.getPos());
-         }
-      }
    }
 
    /** ViaVersion 1.16.4->1.17：被拒绝的 S32 变成 id = 1<<30 | windowId<<16 | action 的 Ping（被接受的 S32 直接丢弃）。 */
    private static final int LEGACY_REJECT_BIT = 1 << 30;
 
+   /**
+    * 1.17+ 目标版本连 <= 1.16.4 后端（服务端 ViaVersion，如 1.8 小游戏服）：服务端 Via 同样把被拒绝的 S32 变成这种 Ping，
+    * 而且它给每个点击写的 actionNumber 都是 0、点击物品取点击后的光标。合并到已有堆叠的放下点击光标变空、服务器算出的却是原堆叠，
+    * 必然被拒绝锁窗，之后到 Pong 送达前的点击全被丢弃（客户端预测拿到了 = 假物品）。
+    * 旧服 Grim 的负数 S32 经 Via 也带 1<<30 标记，不能只看最高两位；真正的点击拒绝 actionNumber 是 0。
+    */
+   public static boolean isViaRejectPing(int id) {
+      return (id & 0xFF00FFFF) == LEGACY_REJECT_BIT;
+   }
+
    /** 服务器 <= 1.16.4（ViaFabricPlus 翻译）：服务器仍有 S32/C0F 事务；1.17+ 服务器没有（即 1.8 版里的 "1.17+ 目标版本"）。 */
    private static boolean legacyTransactions() {
       return ProtocolUtil.targetVersion().olderThanOrEqualTo(ProtocolUtil.Version.v1_16_4);
-   }
-
-   /** 主线程：按到达顺序处理网络线程排队的 S32(Ping)/S30；S30 还没被游戏处理（stateId 未更新）就留到下一 tick。 */
-   private void drainDeferredPackets() {
-      Packet<?> packet;
-      while ((packet = this.deferredPackets.peek()) != null) {
-         if (packet instanceof ClientboundContainerSetContentPacket contents) {
-            AbstractContainerMenu menu = mc.player == null ? null : mc.player.containerMenu;
-            if (menu != null && menu.containerId == contents.containerId() && menu.getStateId() != contents.stateId()) {
-               return;
-            }
-
-            this.deferredPackets.poll();
-            this.markContentsSynced(contents.containerId());
-         } else {
-            this.deferredPackets.poll();
-            int id = ((ClientboundPingPacket)packet).getId();
-            this.onConfirmTransaction(id >>> 16 & 0xFF, (short)id, false);
-         }
-      }
    }
 
    @EventTarget
@@ -1032,8 +1113,6 @@ public final class ChestStealer extends Module {
       if (event.isPost()) {
          return;
       }
-
-      this.drainDeferredPackets();
 
       if (event.isPre()) {
          if (this.invManager == null) {
@@ -1049,7 +1128,7 @@ public final class ChestStealer extends Module {
                   ? this.lastOpenRequestPos
                   : this.currentContainerPos;
             if (opened != null && !openedPos.contains(opened)) {
-               openedPos.add(opened);
+               this.markOpenedChest(opened);
             }
          }
 
@@ -1069,8 +1148,12 @@ public final class ChestStealer extends Module {
 
          if (container.containerId != this.lastWindowId) {
             this.lastWindowId = container.containerId;
+            this.lastWaitReason = null;
             this.startTick = 0;
             this.closeTick = 0;
+            this.startDelayRoll = this.humanize.get() ? wtf.moonlight.util.player.HumanDelay.reaction(this.startDelay.getValue()) : this.startDelay.getValue().longValue();
+            this.closeDelayRoll = this.humanize.get() ? wtf.moonlight.util.player.HumanDelay.reaction(this.closeDelay.getValue()) : this.closeDelay.getValue().longValue();
+            this.humanDelayRoll = this.rollHumanDelay();
             this.contentsSeen = false;
             this.chestOpenTime = System.currentTimeMillis();
             this.resetClickTracking(container.containerId);
@@ -1087,7 +1170,8 @@ public final class ChestStealer extends Module {
 
             this.lastOpenRequestPos = null;
             this.debug("open window " + container.containerId + " (" + container.getClass().getSimpleName() + ", " + size + " slots"
-               + (this.windowBlockPos != null ? ", at " + this.windowBlockPos : "") + ")");
+               + (this.windowBlockPos != null ? ", at " + this.windowBlockPos : "")
+               + ", mode " + this.mode.getValue() + ", screen " + (mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName()) + ")");
          }
 
          // 箱子在拿取途中被破坏/替换但服务器没发 S2E：之后的点击都会被服务器忽略，直接关闭，避免对着幽灵容器空等。
@@ -1108,12 +1192,47 @@ public final class ChestStealer extends Module {
             }
          }
 
-         // 吃/喝/拉弓中：此时点击会被 Grim 吞掉（同 Southside 的 isHandActive 检查），暂停比点了白等确认+重发更快。
-         if (this.noUsing.get() && isUsingSlowItem()) {
+         if (container instanceof ChestMenu chest) {
+            this.captureSilentChestView(chest);
+         }
+
+         // 玩家手动拿起的物品归玩家处理；自动关箱会把放不下的光标物品丢到地上。
+         // 但 Silent 时玩家根本拿不起东西：光标上的物品只可能是服务器重发/被拒点击留下的，
+         // 以前一律当成"玩家手里的"原地等，窗口既不拿也不关，只能等 InvManager 10 秒后强关。现在当作本模块的光标放回背包。
+         // Silent 时界面对象还在（ScreenMixin 只是不画它，鼠标也被锁住），玩家看不见也点不到。
+         if (!container.getCarried().isEmpty() && !this.cursorFromSteal && this.silent.get()) {
+            this.debug("cursor holds " + container.getCarried().getHoverName().getString() + " x" + container.getCarried().getCount()
+               + " in Silent mode, treat as ours");
+            this.cursorFromSteal = true;
+         }
+
+         // Normal 模式：拿起+放下同 tick 发出，服务器丢掉/拒绝了放下那一下，就把物品弹回光标（客户端预测时光标已空）。
+         // 刚拿过这种物品、玩家这期间没在界面里点过，就是我们的，放回背包；否则 InvManager 和拿取都会卡在"玩家手里有东西"。
+         if (!container.getCarried().isEmpty() && !this.cursorFromSteal && this.isBouncedSteal(container.getCarried())) {
+            this.debug("cursor holds " + container.getCarried().getHoverName().getString() + " x" + container.getCarried().getCount()
+               + " " + (System.currentTimeMillis() - this.lastStealClickTime) + "ms after our click (server bounced the place), treat as ours");
+            this.cursorFromSteal = true;
+         }
+
+         if (!container.getCarried().isEmpty() && !this.cursorFromSteal) {
+            this.waitReason("player holds " + container.getCarried().getHoverName().getString() + " on cursor");
+            this.stealing = false;
+            this.closeTick = 0;
+            this.lastProgressTime = System.currentTimeMillis();
             return;
          }
 
-         if (this.startTick * 50 < this.startDelay.getValue()) {
+         // 吃/喝/拉弓中：此时点击会被 Grim 吞掉（同 Southside 的 isHandActive 检查），暂停比点了白等确认+重发更快。
+         if (this.noUsing.get() && isUsingSlowItem()) {
+            this.waitReason("using " + mc.player.getUseItem().getHoverName().getString() + " (No Using)");
+            this.stealing = false;
+            this.closeTick = 0;
+            this.lastProgressTime = System.currentTimeMillis();
+            return;
+         }
+
+         if (this.startTick * 50 < this.startDelayRoll) {
+            this.waitReason("start delay");
             this.startTick++;
             this.lastProgressTime = System.currentTimeMillis();
             return;
@@ -1122,9 +1241,10 @@ public final class ChestStealer extends Module {
          boolean tracking = this.isConfirmTracking();
          boolean verify = this.isResyncVerifying();
          this.expirePendingClicks(tracking, container);
-         if (this.awaitingResync && (!tracking && !verify && !this.shiftPaced || System.currentTimeMillis() - this.resyncStart > this.resyncTimeout())) {
+         if (this.awaitingResync && (!tracking && !verify && !this.shiftPaced && !this.rejectPaced || System.currentTimeMillis() - this.resyncStart > this.resyncTimeout())) {
             this.debug("resync timeout, continue with client state");
             this.awaitingResync = false;
+            this.rejectPaced = false;
             if (this.shiftPaced) {
                this.shiftPaced = false;
                // 从没等到过：服务器不会因 shift 点击重发（原生 1.17+），本连接不再等；等到过则只是这次点击被吞，看门狗/核对会兜底。
@@ -1191,14 +1311,37 @@ public final class ChestStealer extends Module {
             int priorityDiff = Integer.compare(this.stealPriority(stackA), this.stealPriority(stackB));
             return priorityDiff != 0 ? priorityDiff : Double.compare(this.stealScore(stackB), this.stealScore(stackA));
          };
+         if (this.distanceDelay.get() && this.nearestFirst.get() && this.lastStealSlot >= 0) {
+            // 像鼠标一样就近移动：有用物品仍先于垃圾，其余按离上一次点击的距离。
+            int from = this.lastStealSlot;
+            Comparator<Integer> base = order;
+            order = (a, b) -> {
+               int validDiff = Boolean.compare(this.isTrash(container.getSlot(a).getItem()), this.isTrash(container.getSlot(b).getItem()));
+               if (validDiff != 0) {
+                  return validDiff;
+               }
+
+               int distDiff = Double.compare(slotDistance(from, a), slotDistance(from, b));
+               return distDiff != 0 ? distDiff : base.compare(a, b);
+            };
+         }
+
          slots.sort(order);
          unfit.sort(order);
          if (this.reverse.get()) {
             Collections.reverse(slots);
          }
 
+         if (this.humanize.get() && slots.size() > 1 && wtf.moonlight.util.player.HumanDelay.chance(this.orderNoise.getValue())) {
+            // 人不会每次都挑最优的那格：偶尔先拿排第 2~3 的（有用物品仍在垃圾前面）
+            int pick = 1 + java.util.concurrent.ThreadLocalRandom.current().nextInt(Math.min(2, slots.size() - 1));
+            if (this.isTrash(container.getSlot(slots.get(pick)).getItem()) == this.isTrash(container.getSlot(slots.get(0)).getItem())) {
+               Collections.swap(slots, 0, pick);
+            }
+         }
+
          boolean acted = false;
-         if (cursorBusy && this.cursorFromSteal && !this.awaitingResync && this.isPickupPlacing()) {
+         if (cursorBusy && this.cursorFromSteal && !this.awaitingResync) {
             // 拿起后放下的点击被服务器丢掉（如物品经 Via 转换后 NBT 对不上被拒绝锁窗），重发后物品留在光标上：先放回背包再继续。
             this.debug("cursor still holds " + mc.player.containerMenu.getCarried().getHoverName().getString() + ", place it");
             this.placeCursor(container, size, -1);
@@ -1210,7 +1353,33 @@ public final class ChestStealer extends Module {
          }
 
          if (!this.awaitingResync && !(cursorBusy && this.cursorFromSteal)) {
-            for (int s : slots) {
+            // 合并进背包已有堆叠的拿取（1.17+ 连服务端 Via 的旧服）每次都要等一次整窗重发（一个往返），等待期间不能再点。
+            // 以前按价值排序遇到就停，排在后面的放空格的物品全被它挡住，Delay=0 也像有延迟。
+            // 现在第一轮先把不用等的全部拿完，第二轮才做需要等重发的合并。
+            List<Integer> deferred = new ArrayList<>();
+            // Shift Double Click：第一下之后、第二下之前玩家不会去点别的格子。
+            boolean holdForDoubleClick = false;
+            if (this.collectSlot != -1) {
+               long now = System.currentTimeMillis();
+               if (container.containerId != this.collectWindow || cursorBusy || now - this.collectFirstTime >= 250L) {
+                  this.collectSlot = -1;
+               } else if (now < this.collectAt) {
+                  holdForDoubleClick = true;
+               } else {
+                  if (this.shiftDoubleClickBurst(container, size)) {
+                     acted = true;
+                     this.stealing = true;
+                     this.timer.reset();
+                  }
+
+                  this.collectSlot = -1;
+                  holdForDoubleClick = acted;
+               }
+            }
+
+            steal:
+            for (int pass = holdForDoubleClick ? 2 : 0; pass < 2; pass++) {
+            for (int s : pass == 0 ? slots : deferred) {
                // 同 tick 内前一次点击已改变客户端预测的背包，必须逐个重新判断，避免对放不下的物品发无效点击。
                ItemStack isx = container.getSlot(s).getItem();
                if (!this.shouldSteal(isx) || this.pendingClicks.containsValue(s)) {
@@ -1222,12 +1391,25 @@ public final class ChestStealer extends Module {
                   continue;
                }
 
-               if (this.delay.getValue() != 0.0F && !this.timer.hasTimeElapsed(this.delay.getValue().longValue(), true)) {
-                  break;
-               }
-
                int hotbar = drop ? -1 : this.hotbarTarget(isx);
                boolean pickupPlace = !drop && hotbar == -1 && this.isPickupPlacing() && mc.player.containerMenu.getCarried().isEmpty();
+               // 原生 1.17+ 服务器（shift 不被拒）：有同种物品时改用 shift，好接双击。
+               boolean doubleClick = !drop && hotbar == -1 && this.shiftDoubleClick.get() && this.pacing() && !this.isShiftPacing()
+                  && this.hasSameItemElsewhere(container, size, s, isx);
+               if (doubleClick) {
+                  pickupPlace = false;
+               }
+
+               if (pass == 0 && this.needsResyncAfterTake(container, size, s, isx, drop, hotbar, pickupPlace)) {
+                  deferred.add(s);
+                  continue;
+               }
+
+               if (this.pacing() && !this.timer.hasTimeElapsed(this.stealDelay(s), true)) {
+                  break steal;
+               }
+
+               ItemStack firstClicked = isx.copy();
                this.debug("click slot " + s + " " + isx.getHoverName().getString() + " x" + isx.getCount()
                   + (drop ? " (drop)" : hotbar != -1 ? " -> hotbar " + (hotbar + 1) : pickupPlace ? " (pickup/place)" : ""));
                this.recordClickAttempt(s, isx);
@@ -1248,29 +1430,55 @@ public final class ChestStealer extends Module {
 
                acted = true;
                this.stealing = true;
+               this.onStealClick(s);
                if (this.silentChestView.get()) {
                   this.clickedChestSlots.put(s, System.currentTimeMillis());
+               }
+
+               if (doubleClick) {
+                  long now = System.currentTimeMillis();
+                  float lo = Math.min(this.doubleClickMin.getValue(), this.doubleClickMax.getValue());
+                  float hi = Math.max(this.doubleClickMin.getValue(), this.doubleClickMax.getValue());
+                  this.collectSlot = s;
+                  this.collectWindow = container.containerId;
+                  this.collectStack = firstClicked;
+                  this.collectFirstTime = now;
+                  this.collectAt = now + Math.round(lo + Math.random() * (hi - lo));
+                  break steal;
                }
 
                if (!drop && hotbar == -1 && !pickupPlace && this.isShiftPacing()) {
                   this.shiftPaced = true;
                   this.awaitingResync = true;
                   this.resyncStart = System.currentTimeMillis();
-                  break;
+                  break steal;
                }
 
-               if (this.delay.getValue() != 0.0F) {
-                  break;
+               // pickupPlace 合并进已有堆叠后在等重发（见 placeCursorClicks）。
+               if (this.awaitingResync) {
+                  break steal;
+               }
+
+               if (this.pacing()) {
+                  break steal;
                }
             }
+            }
 
-            // 1.17+ 没有点击确认：ViaBackwards 告诉服务器"这次点击没改任何槽"，点击被服务器/反作弊丢掉时服务器以为双方一致、
-            // 不会发任何纠正，客户端预测拿到的就成了假物品。能点的都点完后（关箱 / Make Room 之前）请服务器重发整窗，按真实内容重拿；
-            // 一直拿不到的槽由 slotNoProgress 锁住，不会无限重试。
-            // 本 tick 刚点完最后一个能拿的槽就立刻核对（重发请求排在这些点击后面，S30 会包含它们的结果），不再空等一 tick。
-            if ((acted ? !this.hasStealableSlot(container, size) : slots.isEmpty()) && verify && this.unverifiedClicks > 0 && !this.awaitingResync
+            // 1.17+ 没有点击确认：ViaBackwards 告诉服务器"这次点击没改任何槽"，点击被服务器/反作弊悄悄吞掉时
+            // 服务器以为双方一致、不会发任何纠正，客户端预测拿到的就成了假物品。
+            // 核对只在这两种"重发才有意义"的场合做：① 还有想要但放不下的物品（重发回来才能补拿）；
+            // ② 即将丢背包物品腾位置（丢弃不可逆，不能基于可能被回滚的预测）。
+            // 整箱拿完就直接关：探测点击本身会被服务端 Via 拒绝，还要再等一次整窗重发，
+            // 实测日志里每个箱子 open→close 的 99ms 全是这一段空等。
+            if (!acted
+               && !this.hasStealableSlot(container, size)
+               && !unfit.isEmpty()
+               && verify
+               && this.unverifiedClicks > 0
+               && !this.awaitingResync
                && mc.player.containerMenu.getCarried().isEmpty()) {
-               this.debug("verify " + this.unverifiedClicks + " clicks (1.17+ has no click confirm), request resync");
+               this.debug("verify " + this.unverifiedClicks + " clicks before make room, request resync");
                this.requestResync(container);
                this.resyncProbe = false;
                acted = true;
@@ -1285,7 +1493,7 @@ public final class ChestStealer extends Module {
                && this.pendingClicks.isEmpty()
                && this.unverifiedClicks == 0
                && !this.isTrash(container.getSlot(unfit.get(0)).getItem())
-               && (this.delay.getValue() == 0.0F || this.timer.hasTimeElapsed(this.delay.getValue().longValue()))) {
+               && (!this.pacing() || this.timer.hasTimeElapsed(this.delay.getValue().longValue()))) {
                int trash = this.findTrashSlot(container, size);
                if (trash != -1) {
                   this.debug("make room: drop " + container.getSlot(trash).getItem().getHoverName().getString() + " for " + container.getSlot(unfit.get(0)).getItem().getHoverName().getString());
@@ -1308,6 +1516,7 @@ public final class ChestStealer extends Module {
          }
 
          if (acted || !slots.isEmpty()) {
+            this.lastWaitReason = null;
             this.closeTick = 0;
             return;
          }
@@ -1316,20 +1525,21 @@ public final class ChestStealer extends Module {
             || this.syncedWindowId == container.containerId
             || System.currentTimeMillis() - this.chestOpenTime >= this.emptyChestTimeout();
          // 还有未确认/被拒绝等待重发的点击时不关：服务器回滚后物品会回到箱子里，下一 tick 重新拿取。
+         // 核对只在"还有放不下的物品 / 要腾背包位置"时发起，整箱拿完的箱子不会发，因此这里也不会有多余的往返等待。
          boolean waitingServer = this.awaitingResync || tracking && !this.pendingClicks.isEmpty();
          if (!contentsSynced) {
+            this.waitReason("contents not received yet");
             return;
          }
 
-         if (this.closeTick < this.closeDelay.getValue() / 50.0F) {
+         if (this.closeTick < this.closeDelayRoll / 50.0F) {
             this.closeTick++;
-         } else if (!waitingServer) {
-            if (this.leftoverReported != container.containerId && (!unfit.isEmpty() || locked > 0)) {
-               this.leftoverReported = container.containerId;
-               this.debug("close with leftovers: " + unfit.size() + " no space, " + locked + (this.stallGaveUp ? " given up (stall)" : " locked"));
-            } else {
-               this.debug("close window " + container.containerId);
-            }
+         } else if (waitingServer || !container.getCarried().isEmpty()) {
+            this.waitReason(waitingServer
+               ? "server (" + (this.awaitingResync ? "resync" : this.pendingClicks.size() + " unconfirmed clicks") + ") before close"
+               : "cursor " + container.getCarried().getHoverName().getString() + " before close");
+         } else {
+            this.debug("close window " + container.containerId + ", left:" + this.leftoverSummary(container, size));
 
             this.stealing = false;
             mc.player.closeContainer();
@@ -1355,7 +1565,134 @@ public final class ChestStealer extends Module {
       return false;
    }
 
+   public final class SilentMode {
+      public boolean get() {
+         return ChestStealer.this.mode.is("Silent");
+      }
+
+      public void set(boolean silent) {
+         ChestStealer.this.mode.setValue(silent ? "Silent" : "Normal");
+      }
+   }
+
+   /** 一次只拿一格、按间隔等待（Delay > 0 或 Distance Delay 开着）。 */
+   private boolean isBouncedSteal(ItemStack carried) {
+      long now = System.currentTimeMillis();
+      return this.lastStealClickTime > 0L
+         && this.stolenItems.contains(carried.getItem())
+         && now - this.lastStealClickTime <= Math.max(2000L, this.confirmTimeout() * 2L)
+         && this.lastUserContainerClick < this.lastStealClickTime;
+   }
+
+   /** ContainerModuleControls：玩家在容器界面按下鼠标。 */
+   public void onUserContainerClick() {
+      this.lastUserContainerClick = System.currentTimeMillis();
+   }
+
+   private boolean pacing() {
+      return this.delay.getValue() != 0.0F || this.distanceDelay.get() || this.humanize.get();
+   }
+
+   /** 下一次点击的基础间隔：Delay（Humanize 时按 ±Delay Jitter 正态抖动，偶尔加一段停顿）。 */
+   private long rollHumanDelay() {
+      float base = this.delay.getValue();
+      if (!this.humanize.get()) {
+         return (long)base;
+      }
+
+      return wtf.moonlight.util.player.HumanDelay.around(base, this.delayJitter.getValue())
+         + wtf.moonlight.util.player.HumanDelay.pause(this.pauseChance.getValue(), this.pauseTime.getLow(), this.pauseTime.getHigh());
+   }
+
+   /** 下一次点击 slot 前要等的毫秒数：Delay + 距离 × 本轮掷出的每格毫秒（可为负，结果不小于 0）。 */
+   private long stealDelay(int slot) {
+      long base = this.humanDelayRoll;
+      if (!this.distanceDelay.get() || this.lastStealSlot < 0) {
+         return base;
+      }
+
+      return Math.max(0L, Math.round(base + slotDistance(this.lastStealSlot, slot) * this.distanceRoll));
+   }
+
+   private void onStealClick(int slot) {
+      this.lastStealSlot = slot;
+      this.humanDelayRoll = this.rollHumanDelay();
+      float lo = Math.min(this.distanceMin.getValue(), this.distanceMax.getValue());
+      float hi = Math.max(this.distanceMin.getValue(), this.distanceMax.getValue());
+      this.distanceRoll = lo + Math.random() * (hi - lo);
+   }
+
+   /** 箱子界面每行 9 格，按格子中心的直线距离算。 */
+   private static double slotDistance(int a, int b) {
+      int dx = a % 9 - b % 9;
+      int dy = a / 9 - b / 9;
+      return Math.sqrt(dx * dx + dy * dy);
+   }
+
+   private boolean hasSameItemElsewhere(AbstractContainerMenu container, int size, int slot, ItemStack stack) {
+      for (int i = 0; i < size; i++) {
+         ItemStack other = container.getSlot(i).getItem();
+         if (i != slot && !other.isEmpty() && ItemStack.isSameItemSameComponents(other, stack) && this.shouldSteal(other) && !this.isSlotLocked(i)) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   /**
+    * 原版 AbstractContainerScreen 的 shift + 双击：第二下按下时对同一格再 shift 一次，松开时对容器里所有
+    * 同物品同组件的格子各 shift 一次（canItemQuickReplace(..., true)），同一帧连发。返回是否发了点击。
+    */
+   private boolean shiftDoubleClickBurst(AbstractContainerMenu container, int size) {
+      int first = this.collectSlot;
+      List<Integer> targets = new ArrayList<>();
+      for (int i = 0; i < size; i++) {
+         ItemStack other = container.getSlot(i).getItem();
+         if (i != first && !other.isEmpty() && ItemStack.isSameItemSameComponents(other, this.collectStack)
+            && this.shouldSteal(other) && !this.isSlotLocked(i) && !this.pendingClicks.containsValue(i)) {
+            targets.add(i);
+         }
+      }
+
+      if (targets.isEmpty()) {
+         return false;
+      }
+
+      this.debug("shift double click slot " + first + " " + this.collectStack.getHoverName().getString() + ", collect " + targets.size() + " slots");
+      InventoryUtil.runNoSprint(() -> {
+         ItemStack again = container.getSlot(first).getItem();
+         if (!again.isEmpty()) {
+            this.recordClickAttempt(first, again);
+         }
+
+         InventoryUtil.click(container.containerId, first, 0, ContainerInput.QUICK_MOVE);
+         if (!again.isEmpty()) {
+            this.trackClick(container, first);
+         }
+
+         long now = System.currentTimeMillis();
+         for (int i : targets) {
+            ItemStack item = container.getSlot(i).getItem();
+            if (item.isEmpty() || !this.canFitItem(container, size, item)) {
+               continue;
+            }
+
+            this.recordClickAttempt(i, item);
+            InventoryUtil.click(container.containerId, i, 0, ContainerInput.QUICK_MOVE);
+            this.trackClick(container, i);
+            this.lastStealSlot = i;
+            if (this.silentChestView.get()) {
+               this.clickedChestSlots.put(i, now);
+            }
+         }
+      });
+      this.onStealClick(this.lastStealSlot);
+      return true;
+   }
+
    private void trackClick(AbstractContainerMenu container, int slot) {
+      this.lastStealClickTime = System.currentTimeMillis();
       if (this.isResyncVerifying()) {
          this.unverifiedClicks++;
       }
@@ -1434,7 +1771,7 @@ public final class ChestStealer extends Module {
    }
 
    /**
-    * 1.8 InventoryUtil.requestWindowResync：点在 GUI 空白处（slot -999，双方都不做任何事），却声称拿着一根木棍，
+    * 点无操作槽 -1，却声称拿着一根木棍；不能用 -999，它会把服务器光标上的物品丢出去。
     * 服务器比对不一致 -> 重发整窗。返回这次点击的 actionNumber（只有 <= 1.16.4 服务器有）。
     * <= 1.16.4：直接写 1.16 点击包（ViaFabricPlus 自己翻译点击时 slot -999 总是写空物品，起不到作用），被拒绝的 S32 经 Via 变成 Ping 回来。
     * 1.17+：stateId 写成 -1（合法值是 0..32767），服务器发现不一致就整窗重发；服务端 Via 转给 1.8 服务器时光标木棍对不上同样被拒绝重发。
@@ -1447,7 +1784,7 @@ public final class ChestStealer extends Module {
             // <= 1.21.4 (ViaFabricPlus): written straight into the older protocol, see ProtocolUtil.sendLegacyResyncClick
             if (!ProtocolUtil.sendLegacyResyncClick(container, stick, action)) {
                PacketUtils.sendPacket(new ServerboundContainerClickPacket(
-                  container.containerId, -1, (short)-999, (byte)0, ContainerInput.PICKUP, new Int2ObjectOpenHashMap<>(),
+                  container.containerId, -1, (short)-1, (byte)0, ContainerInput.PICKUP, new Int2ObjectOpenHashMap<>(),
                   HashedStack.create(stick, mc.getConnection().decoratedHashOpsGenenerator())
                ));
             }
@@ -1527,6 +1864,10 @@ public final class ChestStealer extends Module {
    }
 
    private void recordClickAttempt(int slot, ItemStack stack) {
+      if (stack != null && !stack.isEmpty()) {
+         this.stolenItems.add(stack.getItem());
+      }
+
       long fingerprint = this.fingerprint(stack);
       Long previous = this.clickFingerprints.put(slot, fingerprint);
       if (previous != null && previous == fingerprint) {
@@ -1596,14 +1937,82 @@ public final class ChestStealer extends Module {
     * 1.8 服务器算出的结果一致，不会被拒绝锁窗，可以和 1.8 原生客户端一样连点；shift 点击只在光标被占用时作为后备（见 isShiftPacing）。
     */
    private boolean isPickupPlacing() {
-      return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17)
+      return (this.clickMode.is("Pickup") || this.clickMode.is("Auto") && !this.shiftIsFree())
+         && ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_17)
          && InvMove.InvPacketList.isEmpty();
+   }
+
+   /** Auto：shift 不会比 Pickup 慢（服务器不拒绝 shift，或下一次点击本来就要等超过一个往返）。 */
+   private boolean shiftIsFree() {
+      return !this.isShiftPacing() || this.pacing() && this.humanDelayRoll >= this.effectiveLatency() + 30L;
+   }
+
+   /** 这次拿取之后要等服务器整窗重发才能点下一个：shift 点击被 Via 拒绝，或拿起后放下要合并进背包已有堆叠（见 placeCursorClicks）。 */
+   private boolean needsResyncAfterTake(AbstractContainerMenu container, int size, int slot, ItemStack stack, boolean drop, int hotbar, boolean pickupPlace) {
+      if (drop || hotbar != -1 || !this.isShiftPacing()) {
+         return false;
+      }
+
+      if (!pickupPlace) {
+         return true;
+      }
+
+      if (ProtocolUtil.canSendLegacyCarriedClick()) {
+         return false;
+      }
+
+      int target = this.placeTarget(container, size, stack, slot);
+      return target != -1 && target != slot && container.getSlot(target).hasItem();
+   }
+
+   /**
+    * 左键单击（拿起 / 放下 / 合并），点击包按 legacy（1.8 客户端经 ViaMCP/ViaBackwards）的写法发：携带物品 = 点击前该槽的物品。
+    * 原版 1.17+ 包写的是点击后的光标，服务端 Via 把它当成 1.8 的"点击物品"去比对，合并进已有堆叠时必然对不上，
+    * 1.8 服务器拒绝并锁窗一个往返（之前每个合并都要等一次重发，Delay=0 也很慢）。legacy 写法比对一致，可以连点。
+    * 只在 1.17 – 1.21.4 目标版本（ViaFabricPlus 能直接写 1.21.4 包）时这样发，否则走原版。
+    */
+   private void pickupClick(AbstractContainerMenu container, int slot) {
+      if (!ProtocolUtil.canSendLegacyCarriedClick() || mc.player.containerMenu != container) {
+         InventoryUtil.click(container.containerId, slot, 0, ContainerInput.PICKUP);
+         return;
+      }
+
+      int count = container.slots.size();
+      List<ItemStack> before = new ArrayList<>(count);
+      ItemStack cursorBefore = container.getCarried().copy();
+      for (Slot s : container.slots) {
+         before.add(s.getItem().copy());
+      }
+
+      ItemStack clicked = slot >= 0 && slot < count ? before.get(slot).copy() : ItemStack.EMPTY;
+      container.clicked(slot, 0, ContainerInput.PICKUP, mc.player);
+      Map<Integer, ItemStack> changed = new java.util.LinkedHashMap<>();
+      for (int i = 0; i < count; i++) {
+         ItemStack after = container.getSlot(i).getItem();
+         if (!ItemStack.matches(before.get(i), after)) {
+            changed.put(i, after.copy());
+         }
+      }
+
+      if (ProtocolUtil.sendLegacyCarriedClick(container.containerId, container.getStateId(), slot, 0, 0, changed, clicked)) {
+         wtf.moonlight.component.BadPacketsComponent.markInventory();
+         return;
+      }
+
+      // 写不了 legacy 包：撤销本地预测，交给原版 handleContainerInput（ViaFabricPlus 会按它自己的格式发）。
+      // 不能自己拼原版点击包补发：ViaFabricPlus 会直接丢掉手搓的 1.21.5+ 点击包，物品就成了假的。
+      this.debug("legacy click on slot " + slot + " could not be sent, use vanilla click");
+      for (int i = 0; i < count; i++) {
+         container.getSlot(i).set(before.get(i));
+      }
+      container.setCarried(cursorBefore);
+      InventoryUtil.click(container.containerId, slot, 0, ContainerInput.PICKUP);
    }
 
    /** 拿起容器槽 slot 的整组物品，再按 shift 点击的规则放进背包；放不完的放回原槽。 */
    private void pickupPlace(AbstractContainerMenu container, int size, int slot) {
       InventoryUtil.runNoSprint(() -> {
-         InventoryUtil.click(container.containerId, slot, 0, ContainerInput.PICKUP);
+         this.pickupClick(container, slot);
          this.trackClick(container, slot);
          this.cursorFromSteal = !mc.player.containerMenu.getCarried().isEmpty();
          this.placeCursorClicks(container, size, slot);
@@ -1622,16 +2031,30 @@ public final class ChestStealer extends Module {
             return;
          }
 
+         // 与原版 shift 点击同序：先填同类未满堆，再放空格。1.17+ 连服务端 Via 的旧服时合并会被拒绝锁窗，下面等一次重发。
          int target = this.placeTarget(container, size, cursor, fallbackSlot);
          if (target == -1) {
             this.debug("no slot for cursor " + cursor.getHoverName().getString() + " x" + cursor.getCount());
-            this.cursorFromSteal = false;
             return;
          }
 
          int before = cursor.getCount();
-         InventoryUtil.click(container.containerId, target, 0, ContainerInput.PICKUP);
+         String name = cursor.getHoverName().getString();
+         boolean merge = container.getSlot(target).hasItem();
+         int had = container.getSlot(target).getItem().getCount();
+         this.pickupClick(container, target);
          this.trackClick(container, target);
+         this.debug("place " + name + " x" + before + " -> slot " + target + (merge ? " (merge into x" + had + ")" : " (empty)"));
+         if (merge && this.isShiftPacing() && !ProtocolUtil.canSendLegacyCarriedClick()) {
+            // 合并进已有堆叠：服务端 Via 写的点击物品（点击后的光标）与 <= 1.16 服务器算出的原堆叠不同，必定被拒绝锁窗。
+            // 点击本身已执行；等 S30 到了（Pong 已发出）再点下一个，否则这之后的点击全被丢弃变成假物品。
+            this.debug("merged into slot " + target + ", wait for server resync before next click");
+            this.shiftPaced = true;
+            this.awaitingResync = true;
+            this.resyncStart = System.currentTimeMillis();
+            return;
+         }
+
          ItemStack after = mc.player.containerMenu.getCarried();
          if (!after.isEmpty() && after.getCount() == before) {
             // 目标槽没收下（客户端预测与预期不符），别在同一 tick 里反复点。
@@ -1646,6 +2069,20 @@ public final class ChestStealer extends Module {
     */
    private int placeTarget(AbstractContainerMenu container, int size, ItemStack cursor, int fallbackSlot) {
       int total = container.slots.size();
+      // 能一整个吃下的同类半堆优先于空格，即使 preferEmpty：放到空格里会多占一个槽，同一物品散成两组，
+      // 关箱后没有任何机会再合并（InvManager 的 Stack Merge 只在 OpenInv 模式跑，Basic 模式是死代码），
+      // 用户看到的就是"拿进来的物品不会堆叠"。只在"整组都放得下"时这么做：放不下的合并会留下光标余量，
+      // 反而要比放空格多一次点击。preferEmpty 原本要躲的是合并被拒后等一次重发（见 placeCursorClicks），
+      // 那条路本来就写好了，只是被这里绕开从来没走到。
+      int absorb = this.absorbTarget(container, size, cursor);
+      if (absorb != -1) {
+         return absorb;
+      }
+
+      // 不再"优先空格"：原版 shift 点击（mergeItemStack）先把同类未满堆填满，剩下的才放空格。
+      // 跳过半堆直接放空格时，比如 15 颗珍珠 + 箱子里 3 颗，会变成 15 + 3 两堆而不是 16 + 2，
+      // 背包里就一直留着没填满的同类堆。合并被服务端 Via 拒绝那次往返由 placeCursorClicks 等重发处理，
+      // 光标剩下的余量下一 tick 由 "cursor still holds" 分支放好。
       if (cursor.isStackable()) {
          for (int i = total - 1; i >= size; i--) {
             Slot slot = container.getSlot(i);
@@ -1661,11 +2098,9 @@ public final class ChestStealer extends Module {
          }
       }
 
-      for (int i = total - 1; i >= size; i--) {
-         Slot slot = container.getSlot(i);
-         if (slot.container == mc.player.getInventory() && !slot.hasItem() && slot.mayPlace(cursor)) {
-            return i;
-         }
+      int empty = this.emptyInventorySlot(container, size, cursor);
+      if (empty != -1) {
+         return empty;
       }
 
       if (fallbackSlot >= 0 && fallbackSlot < size && !container.getSlot(fallbackSlot).hasItem()) {
@@ -1675,6 +2110,46 @@ public final class ChestStealer extends Module {
       for (int i = 0; i < size; i++) {
          Slot slot = container.getSlot(i);
          if (!slot.hasItem() && slot.mayPlace(cursor)) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   /**
+    * 玩家背包里能整个吃下这组物品的同类未满堆（从后往前，与 mergeItemStack 一致）。
+    * 只返回"整组放得下"的槽：放不下的合并会剩光标，要多一次点击，不如直接放空格。
+    */
+   private int absorbTarget(AbstractContainerMenu container, int size, ItemStack cursor) {
+      if (!cursor.isStackable()) {
+         return -1;
+      }
+
+      int total = container.slots.size();
+      for (int i = total - 1; i >= size; i--) {
+         Slot slot = container.getSlot(i);
+         if (slot.container != mc.player.getInventory() || !slot.mayPlace(cursor)) {
+            continue;
+         }
+
+         ItemStack stack = slot.getItem();
+         if (stack.isEmpty() || stack.getItem() != cursor.getItem()) {
+            continue;
+         }
+
+         int max = Math.min(cursor.getMaxStackSize(), slot.getMaxStackSize(cursor));
+         if (stack.getCount() + cursor.getCount() <= max && ItemStack.isSameItemSameComponents(stack, cursor)) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   private int emptyInventorySlot(AbstractContainerMenu container, int size, ItemStack cursor) {      for (int i = container.slots.size() - 1; i >= size; i--) {
+         Slot slot = container.getSlot(i);
+         if (slot.container == mc.player.getInventory() && !slot.hasItem() && slot.mayPlace(cursor)) {
             return i;
          }
       }
@@ -1738,9 +2213,34 @@ public final class ChestStealer extends Module {
       }
    }
 
+   /**
+    * 1.17+ 目标版本收到服务端 Via 的拒绝 Ping：服务器已执行被拒绝的那次点击，但锁住窗口直到我们的 Pong 到达，
+    * 期间的点击全被丢弃；它紧接着发 S30 重发整窗。停下来等这个 S30，按真实内容继续拿，别带着预测的假物品关箱。
+    */
+   private void onViaReject(int windowId) {
+      if (windowId != this.trackedWindowId || mc.player == null || mc.player.containerMenu.containerId != windowId) {
+         return;
+      }
+
+      this.pendingClicks.clear();
+      this.pendingClickTimes.clear();
+      this.unverifiedClicks = 0;
+      this.resyncProbe = false;
+      this.confirmSeen = true;
+      this.rejectPaced = true;
+      this.awaitingResync = true;
+      this.resyncStart = System.currentTimeMillis();
+      this.debug("server rejected a click (server-side Via), waiting resync");
+   }
+
+
    public void markContentsSynced(int windowId) {
       if (mc.player != null && mc.player.containerMenu != null && mc.player.containerMenu.containerId == windowId) {
+         if (mc.player.containerMenu instanceof ChestMenu chest) {
+            this.captureSilentChestView(chest);
+         }
          this.syncedWindowId = windowId;
+         this.rejectPaced = false;
          if (this.shiftPaced) {
             this.shiftPaced = false;
             this.shiftResyncSeen = true;
@@ -1789,11 +2289,12 @@ public final class ChestStealer extends Module {
          return false;
       } else if (this.invManager != null && this.invManager.shouldKeepArmor(stack)) {
          return true;
-      } else {
-         // 不再按物品类型去重：旧逻辑会把已拿过的物品类型加入黑名单，
-         // 导致同一个箱子里第二组同类物品（金苹果、珍珠、食物等）被永久跳过（漏拿）。
-         return !this.ignoreTrash.get() || !this.isTrash(stack);
       }
+
+      // Ignore Trash=false 时全都拿（包括垃圾），其中垃圾走 isDropOnChest 的 mode 4 丢到箱子旁；
+      // Ignore Trash=true 时垃圾不进候选表，留在箱子里（1.8.9 行为）。以前额外放行了 dropOnChest，
+      // 结果 Ignore Trash 开着也照样把垃圾拿出来丢掉，和用户预期不符。
+      return !this.ignoreTrash.get() || !this.isTrash(stack);
    }
 
    /**
@@ -1821,7 +2322,7 @@ public final class ChestStealer extends Module {
    private boolean canFitItem(AbstractContainerMenu container, int size, ItemStack stack) {
       for (int i = size; i < container.slots.size(); i++) {
          Slot slot = container.getSlot(i);
-         if (slot.container != mc.player.getInventory()) {
+         if (slot.container != mc.player.getInventory() || !slot.mayPlace(stack)) {
             continue;
          }
 
@@ -1845,7 +2346,7 @@ public final class ChestStealer extends Module {
    /** 找一组可丢弃的垃圾：InventoryUtil.isValid 判定无用、非改名物品、非当前手持（含 SpoofSlot 真实槽）、非 Save Armor 保留盔甲。 */
    private int findTrashSlot(AbstractContainerMenu container, int size) {
       int held = mc.player.getInventory().getSelectedSlot();
-      int realSlot = SpoofSlotComponent.getRealSlot();
+      int visibleSlot = SpoofSlotComponent.getSpoofedSlot();
 
       for (int i = size; i < container.slots.size(); i++) {
          Slot slot = container.getSlot(i);
@@ -1853,10 +2354,9 @@ public final class ChestStealer extends Module {
             continue;
          }
 
-         int offset = i - size;
-         int invIndex = offset < 27 ? offset + 9 : offset - 27;
+         int invIndex = slot.getContainerSlot();
          ItemStack stack = slot.getItem();
-         if (stack.isEmpty() || invIndex == held || invIndex == realSlot || SelectorDetectionComponent.selector(stack) || this.isSlotLocked(i)) {
+         if (stack.isEmpty() || invIndex == held || invIndex == visibleSlot || SelectorDetectionComponent.selector(stack) || this.isSlotLocked(i)) {
             continue;
          }
 
@@ -1945,33 +2445,123 @@ public final class ChestStealer extends Module {
    public boolean canSteal() {
       return this.isEnabled()
          && mc.player != null
-         && mc.gui.screen() instanceof AbstractContainerScreen
+         && (mc.gui.screen() instanceof AbstractContainerScreen
+            || this.silent.get() && this.silentChestView.get())
          && this.getStealableSize(mc.player.containerMenu) > 0;
    }
 
+   /** 上一次记录的"窗口开着但本 tick 什么都没做"的原因；只在原因变化时写日志，避免每 tick 刷屏。 */
+   private String lastWaitReason;
+
+   private void waitReason(String reason) {
+      if (reason != null && !reason.equals(this.lastWaitReason)) {
+         this.debug("window " + mc.player.containerMenu.containerId + " waiting: " + reason);
+      }
+
+      this.lastWaitReason = reason;
+   }
+
    private void debug(String message) {
+      // 不开 Debug 也写进 latest.log（[ChestSteal]），查"漏拿"用
+      Client.LOGGER.info("[ChestSteal] {}", message);
       if (this.debug.get()) {
          DebugUtil.sendMessage("[ChestStealer] " + message);
       }
    }
 
+   /** 关箱时箱子里还剩的东西和没拿的原因（trash = Ignore Trash 跳过 / no space / locked = 点了多次没反应 / stall）。 */
+   private String leftoverSummary(AbstractContainerMenu container, int size) {
+      StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < size; i++) {
+         ItemStack stack = container.getSlot(i).getItem();
+         if (stack.isEmpty()) {
+            continue;
+         }
+
+         String why;
+         if (!this.shouldSteal(stack)) {
+            why = this.invManager != null && this.invManager.wouldDiscard(stack) && InventoryUtil.isValid(stack) ? "trash(InvManager keep limit)" : "trash";
+         } else if (this.stallGaveUp) {
+            why = "stall";
+         } else if (this.isSlotLocked(i)) {
+            why = "locked";
+         } else if (!this.isDropOnChest(stack) && !this.canFitItem(container, size, stack)) {
+            why = "no space";
+         } else {
+            why = "?";
+         }
+
+         sb.append(" [").append(i).append(' ').append(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath())
+            .append(" x").append(stack.getCount()).append(": ").append(why).append(']');
+      }
+
+      return sb.length() == 0 ? " (empty)" : sb.toString();
+   }
+
+   /** Only the actual joined half belongs to the same chest; adjacent single chests stay independent. */
+   private BlockPos connectedChest(BlockPos pos) {
+      if (mc.level == null) {
+         return null;
+      }
+      var state = mc.level.getBlockState(pos);
+      if (!(state.getBlock() instanceof ChestBlock) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) {
+         return null;
+      }
+      BlockPos partner = pos.relative(ChestBlock.getConnectedDirection(state));
+      var other = mc.level.getBlockState(partner);
+      return other.getBlock() == state.getBlock()
+         && other.getValue(ChestBlock.FACING) == state.getValue(ChestBlock.FACING)
+         && other.getValue(ChestBlock.TYPE) == state.getValue(ChestBlock.TYPE).getOpposite()
+         && ChestBlock.getConnectedDirection(other) == ChestBlock.getConnectedDirection(state).getOpposite()
+         ? partner : null;
+   }
+
+   private void markOpenedChest(BlockPos pos) {
+      openedPos.add(pos.immutable());
+      BlockPos partner = this.connectedChest(pos);
+      if (partner != null) {
+         openedPos.add(partner.immutable());
+      }
+   }
+
    public BlockPos getNearestChestPos() {
+      if (mc.player == null || mc.level == null) {
+         return null;
+      }
       BlockPos NearestPos = null;
       double nearestDistance = this.range.getValue().floatValue();
 
-      for (BlockEntity tileEntity : BlockUtil.blockEntities()) {
-         if (tileEntity instanceof ChestBlockEntity && !tileEntity.isRemoved() && mc.level.getBlockState(tileEntity.getBlockPos()) != null) {
-            BlockPos chestPos = tileEntity.getBlockPos();
-            BlockPos upPos = new BlockPos(chestPos.getX(), chestPos.getY() + 1, chestPos.getZ());
-            // 1.8：上方方块在 blockedList（不挡箱盖的方块 id）里才能打开。1.21 没有数字方块 id，
-            // 改用游戏自己的判定（ChestBlock.isBlockedChestByBlock：上方方块不是实心导体）。
-            if (!mc.level.getBlockState(upPos).isRedstoneConductor(mc.level, upPos)) {
-               AABB box = mc.level.getBlockState(chestPos).getShape(mc.level, chestPos).bounds().move(chestPos);
-               Vec3 nearestPointBB = RotationUtil.getNearestPointBB(mc.player.getEyePosition(0.0F), box);
-               double Distance = nearestPointBB.distanceTo(mc.player.getEyePosition(0.0F));
-               if (Distance < nearestDistance && !openedPos.contains(tileEntity.getBlockPos())) {
-                  nearestDistance = Distance;
-                  NearestPos = tileEntity.getBlockPos();
+      Vec3 eyes = mc.player.getEyePosition(0.0F);
+      int minChunkX = (int)Math.floor(mc.player.getX() - nearestDistance) >> 4;
+      int maxChunkX = (int)Math.floor(mc.player.getX() + nearestDistance) >> 4;
+      int minChunkZ = (int)Math.floor(mc.player.getZ() - nearestDistance) >> 4;
+      int maxChunkZ = (int)Math.floor(mc.player.getZ() + nearestDistance) >> 4;
+
+      for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+         for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+            var chunk = mc.level.getChunkSource().getChunk(
+               chunkX, chunkZ, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false
+            );
+            if (chunk == null) {
+               continue;
+            }
+
+            for (BlockEntity tileEntity : chunk.getBlockEntities().values()) {
+               if (!(tileEntity instanceof ChestBlockEntity) || tileEntity.isRemoved()) {
+                  continue;
+               }
+
+               BlockPos chestPos = tileEntity.getBlockPos();
+               BlockPos partner = this.connectedChest(chestPos);
+               // 原版同时检查大箱子的两半以及坐在箱子上的猫。
+               if (!ChestBlock.isChestBlockedAt(mc.level, chestPos)
+                  && (partner == null || !ChestBlock.isChestBlockedAt(mc.level, partner))) {
+                  AABB box = mc.level.getBlockState(chestPos).getShape(mc.level, chestPos).bounds().move(chestPos);
+                  double distance = RotationUtil.getNearestPointBB(eyes, box).distanceTo(eyes);
+                  if (distance < nearestDistance && !openedPos.contains(chestPos)) {
+                     nearestDistance = distance;
+                     NearestPos = chestPos;
+                  }
                }
             }
          }
@@ -1980,7 +2570,7 @@ public final class ChestStealer extends Module {
       return NearestPos;
    }
 
-   public static ArrayList<BlockPos> getOpenedChest() {
+   public static Set<BlockPos> getOpenedChest() {
       return openedPos;
    }
 }

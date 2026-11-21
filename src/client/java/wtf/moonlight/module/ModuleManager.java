@@ -16,6 +16,7 @@ import wtf.moonlight.events.misc.KeyPressEvent;
 import wtf.moonlight.events.misc.KeyReleaseEvent;
 import wtf.moonlight.module.impl.combat.AimAssist;
 import wtf.moonlight.module.impl.combat.AntiBot;
+import wtf.moonlight.module.impl.combat.AutoClicker;
 import wtf.moonlight.module.impl.combat.AutoGapple;
 import wtf.moonlight.module.impl.combat.AutoPotion;
 import wtf.moonlight.module.impl.combat.AutoProjectile;
@@ -27,6 +28,7 @@ import wtf.moonlight.module.impl.combat.KeepSprint;
 import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.impl.combat.MoreKB;
 import wtf.moonlight.module.impl.combat.NewArmorBreaker;
+import wtf.moonlight.module.impl.combat.Reach;
 import wtf.moonlight.module.impl.combat.TargetStrafe;
 import wtf.moonlight.module.impl.combat.TickBase;
 import wtf.moonlight.module.impl.combat.TimerRange;
@@ -44,12 +46,12 @@ import wtf.moonlight.module.impl.misc.FakeLag;
 import wtf.moonlight.module.impl.misc.FlagCheck;
 import wtf.moonlight.module.impl.misc.FreeLook;
 import wtf.moonlight.module.impl.misc.HackerDetector;
+import wtf.moonlight.module.impl.misc.HealthBypass;
 import wtf.moonlight.module.impl.misc.ItemDetector;
 import wtf.moonlight.module.impl.misc.KillSay;
 import wtf.moonlight.module.impl.misc.NameHider;
 import wtf.moonlight.module.impl.misc.NoRotate;
 import wtf.moonlight.module.impl.misc.NoWindowClose;
-import wtf.moonlight.module.impl.misc.RawMouseInput;
 import wtf.moonlight.module.impl.misc.SilentView;
 import wtf.moonlight.module.impl.misc.Spammer;
 import wtf.moonlight.module.impl.misc.Timer;
@@ -79,6 +81,7 @@ import wtf.moonlight.module.impl.player.AutoTool;
 import wtf.moonlight.module.impl.player.BedNuker;
 import wtf.moonlight.module.impl.player.ChestStealer;
 import wtf.moonlight.module.impl.player.Clutch;
+import wtf.moonlight.module.impl.player.Eagle;
 import wtf.moonlight.module.impl.player.FastBreak;
 import wtf.moonlight.module.impl.player.FastPlace;
 import wtf.moonlight.module.impl.player.InvManager;
@@ -103,10 +106,8 @@ import wtf.moonlight.module.impl.visual.GlowESP;
 import wtf.moonlight.module.impl.visual.HitBubbles;
 import wtf.moonlight.module.impl.visual.HitParticles;
 import wtf.moonlight.module.impl.visual.ItemESP;
-import wtf.moonlight.module.impl.visual.ItemPhysic;
 import wtf.moonlight.module.impl.visual.JumpCircles;
 import wtf.moonlight.module.impl.visual.LineGlyphs;
-import wtf.moonlight.module.impl.visual.MotionBlur;
 import wtf.moonlight.module.impl.visual.NameTags;
 import wtf.moonlight.module.impl.visual.NoRender;
 import wtf.moonlight.module.impl.visual.Particles;
@@ -115,7 +116,6 @@ import wtf.moonlight.module.impl.visual.RealHandItemOverlay;
 import wtf.moonlight.module.impl.visual.TargetESP;
 import wtf.moonlight.module.impl.visual.TargetHUD;
 import wtf.moonlight.module.impl.visual.Trajectories;
-import wtf.moonlight.module.impl.visual.Zoom;
 
 public final class ModuleManager {
    private static final Comparator<Module> MODULE_COMPARATOR = Comparator.comparing(Module::getName);
@@ -131,6 +131,7 @@ public final class ModuleManager {
       this.addModules(
          AntiBot.class,
          NewArmorBreaker.class,
+         AutoClicker.class,
          AutoGapple.class,
          AutoPotion.class,
          AutoProjectile.class,
@@ -138,8 +139,11 @@ public final class ModuleManager {
          BackTrack.class,
          BowAimBot.class,
          Critical.class,
+         wtf.moonlight.module.impl.combat.AnchorOptimizer.class,
+         wtf.moonlight.module.impl.combat.CrystalOptimizer.class,
          KeepSprint.class,
          KillAura.class,
+         Reach.class,
          TargetStrafe.class,
          MoreKB.class,
          TickBase.class,
@@ -159,14 +163,16 @@ public final class ModuleManager {
          AutoAuthenticate.class,
          AutoPlay.class,
          HackerDetector.class,
+         HealthBypass.class,
          ItemDetector.class,
          KillSay.class,
          Spammer.class,
-         RawMouseInput.class,
+         wtf.moonlight.module.impl.misc.IRC.class,
          AntiFall.class,
          Stuck.class,
          InvMove.class,
          LongJump.class,
+         wtf.moonlight.module.impl.movement.HighJump.class,
          NoJumpDelay.class,
          NoSlowdown.class,
          Phase.class,
@@ -180,12 +186,23 @@ public final class ModuleManager {
          FastLadder.class,
          Scaffold.class,
          NoFluid.class,
+         wtf.moonlight.module.impl.movement.Jesus.class,
          NoWeb.class,
          AllowEdit.class,
          AntiFireball.class,
          AutoTool.class,
+         Eagle.class,
          FastBreak.class,
          FastPlace.class,
+         wtf.moonlight.module.impl.player.FastUse.class,
+         wtf.moonlight.module.impl.player.AntiHunger.class,
+         wtf.moonlight.module.impl.misc.Regen.class,
+         wtf.moonlight.module.impl.misc.LookTP.class,
+         wtf.moonlight.module.impl.fun.MorePig.class,
+         wtf.moonlight.module.impl.fun.GifRenderer.class,
+         wtf.moonlight.module.impl.fun.EyeCare.class,
+         wtf.moonlight.module.impl.fun.Balloon.class,
+         wtf.moonlight.module.impl.fun.Bonk.class,
          InvManager.class,
          NoFall.class,
          AutoPlace.class,
@@ -210,7 +227,6 @@ public final class ModuleManager {
          Brightness.class,
          GlowESP.class,
          ChinaHat.class,
-         MotionBlur.class,
          HitBubbles.class,
          JumpCircles.class,
          LineGlyphs.class,
@@ -219,15 +235,27 @@ public final class ModuleManager {
          TargetESP.class,
          TargetHUD.class,
          Breadcrumbs.class,
+         wtf.moonlight.module.impl.visual.NeonAura.class,
+         wtf.moonlight.module.impl.visual.NeonTrail.class,
+         wtf.moonlight.module.impl.visual.NeonBlock.class,
+         wtf.moonlight.module.impl.visual.ScreenGlow.class,
+         wtf.moonlight.module.impl.visual.NeonFootprints.class,
+         wtf.moonlight.module.impl.visual.GroundRipple.class,
+         wtf.moonlight.module.impl.visual.NeonGrid.class,
+         wtf.moonlight.module.impl.visual.MagicCircle.class,
+         wtf.moonlight.module.impl.visual.NeonPuddles.class,
+         wtf.moonlight.module.impl.visual.Dreamcore.class,
+         wtf.moonlight.module.impl.visual.DreamMist.class,
          DamageParticles.class,
          ItemESP.class,
-         ItemPhysic.class,
          NameHider.class,
          EnchantGlint.class,
          Chat.class,
          Interface.class,
          wtf.moonlight.module.impl.display.IslandHud.class,
          wtf.moonlight.module.impl.display.KeyBindHud.class,
+         wtf.moonlight.module.impl.display.KeystrokesHud.class,
+         wtf.moonlight.module.impl.display.LyricsHud.class,
          wtf.moonlight.module.impl.display.PlayerListHud.class,
          wtf.moonlight.module.impl.display.PotionHud.class,
          wtf.moonlight.module.impl.display.ArmorHud.class,
@@ -239,13 +267,10 @@ public final class ModuleManager {
          PostProcessing.class,
          RealHandItemOverlay.class,
          NoRender.class,
-         Zoom.class,
          wtf.moonlight.module.impl.accessories.Headwear.class,
          wtf.moonlight.module.impl.accessories.Wings.class,
          wtf.moonlight.module.impl.accessories.Cape.class,
-         wtf.moonlight.module.impl.accessories.Pet.class,
-         wtf.moonlight.module.impl.performance.FPSReducer.class,
-         wtf.moonlight.module.impl.performance.EntityCulling.class
+         wtf.moonlight.module.impl.accessories.Pet.class
       );
       Client.INSTANCE.getEventManager().register(this);
    }
@@ -268,7 +293,7 @@ public final class ModuleManager {
       }
    }
 
-   /** 运行时注册（Lua 脚本模块）。同名模块已存在时返回 false。 */
+   /** 运行时注册（JS 脚本模块）。同名模块已存在时返回 false。 */
    public boolean addModule(Module module) {
       if (this.getModule(module.getName()) != null || !this.modules.add(module)) {
          return false;

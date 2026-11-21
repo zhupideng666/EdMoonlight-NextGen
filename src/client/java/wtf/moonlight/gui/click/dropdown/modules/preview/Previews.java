@@ -17,7 +17,6 @@ import wtf.moonlight.module.impl.visual.HitBubbles;
 import wtf.moonlight.module.impl.visual.HitParticles;
 import wtf.moonlight.module.impl.visual.ItemESP;
 import wtf.moonlight.module.impl.visual.JumpCircles;
-import wtf.moonlight.module.impl.visual.MotionBlur;
 import wtf.moonlight.module.impl.visual.NameTags;
 import wtf.moonlight.module.impl.visual.TargetESP;
 import wtf.moonlight.module.impl.visual.TargetHUD;
@@ -57,8 +56,6 @@ public final class Previews {
          case ItemESP i -> new ItemEspPreview(i);
          case EnchantGlint e -> new EnchantGlintPreview(e);
          case Animations a -> new AnimationsPreview(a);
-         // 画面
-         case MotionBlur mb -> new MotionBlurPreview(mb);
          // HUD
          case TargetHUD t -> new TargetHudPreview(t);
          default -> null;

@@ -46,7 +46,7 @@ public class GlowESP extends Module {
    private final ListValue colorMode = new ListValue("Color Mode", new String[]{"Sync", "Random", "Custom"}, "Sync", this, this::isXylitol);
    private final ColorValue playerColor = new ColorValue("Player Color", new Color(255, 255, 255), this, () -> this.isXylitol() && this.colorMode.is("Custom"));
    private final ColorValue hurtTimeColor = new ColorValue("Hurt Time Color", Color.RED, this, this::isXylitol);
-   private final SliderValue iterationsSetting = new SliderValue("Iterations", 4.0F, 2.0F, 10.0F, 1.0F, this, () -> this.isXylitol() && this.kawaseGlow.get());
+   private final SliderValue iterationsSetting = new SliderValue("Iterations", 4.0F, 2.0F, 6.0F, 1.0F, this, () -> this.isXylitol() && this.kawaseGlow.get());
    private final SliderValue offsetSetting = new SliderValue("Offset", 4.0F, 2.0F, 10.0F, 1.0F, this, () -> this.isXylitol() && this.kawaseGlow.get());
    private final XylitolGlowESP xylitol = new XylitolGlowESP();
    private final XylitolGlowESP.Settings xySettings = new XylitolGlowESP.Settings();

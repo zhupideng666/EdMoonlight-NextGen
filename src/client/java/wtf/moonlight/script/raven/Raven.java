@@ -965,6 +965,38 @@ public class Raven implements Defaults {
    }
 
    public static class client {
+      /**
+       * Raven bS：拿着 item 能不能贴着 pos 这个方块的 face 面（"UP" "DOWN" "NORTH" ...）放方块：
+       * 手里是方块物品、被贴的方块不是空气 / 可替换、放上去的位置可替换且不和实体碰撞。
+       */
+      public static boolean canPlaceBlock(ItemStack item, Vec3 pos, String face) {
+         if (item == null || item.itemStack == null || !(item.itemStack.getItem() instanceof net.minecraft.world.item.BlockItem bi) || mc.level == null || pos == null) {
+            return false;
+         }
+
+         net.minecraft.core.Direction dir;
+         try {
+            dir = net.minecraft.core.Direction.valueOf(face == null ? "UP" : face.toUpperCase());
+         } catch (IllegalArgumentException e) {
+            return false;
+         }
+
+         net.minecraft.core.BlockPos against = net.minecraft.core.BlockPos.containing(pos.x, pos.y, pos.z);
+         net.minecraft.world.level.block.state.BlockState support = mc.level.getBlockState(against);
+         if (support.isAir() || support.canBeReplaced() || !support.getFluidState().isEmpty() && support.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
+            return false;
+         }
+
+         net.minecraft.core.BlockPos target = against.relative(dir);
+         if (!mc.level.getBlockState(target).canBeReplaced() || !mc.level.getWorldBorder().isWithinBounds(target)) {
+            return false;
+         }
+
+         net.minecraft.world.level.block.state.BlockState place = bi.getBlock().defaultBlockState();
+         net.minecraft.world.phys.shapes.VoxelShape shape = place.getCollisionShape(mc.level, target);
+         return shape.isEmpty() || mc.level.isUnobstructed(null, shape.move(target.getX(), target.getY(), target.getZ()));
+      }
+
       public static void setSneak(boolean sneak) { mc.player.input.keyPresses = input(mc.player.input, mc.player.input.getMoveVector().y, mc.player.input.getMoveVector().x, mc.player.input.keyPresses.jump(), sneak); }
       public static void attack(Entity entity) { RavenBridge.attack(Entity.access$300(entity)); }
       public static void setForward(float forward) { ClientInput in = mc.player.input; setMoveVector(in, forward, in.getMoveVector().x); in.keyPresses = input(in, forward, in.getMoveVector().x, in.keyPresses.jump(), in.keyPresses.shift()); }
@@ -1661,6 +1693,8 @@ public class Raven implements Defaults {
       public static boolean isPressed(String name) { KeyMapping mapping = keyMap.get(name); return mapping != null && mapping.isDown(); }
       public static boolean isKeyDown(int key) { return wtf.moonlight.util.input.Keyboard.isKeyDown(Legacy18.toGlfw(key)); }
       public static int getKeyIndex(String name) { return Legacy18.toLwjgl(wtf.moonlight.util.input.Keyboard.getKeyIndex(name == null ? "" : name.toUpperCase())); }
+      /** Raven bS 的写法（B4 是 getKeycode）。 */
+      public static int getKeyCode(String name) { return getKeycode(name); }
       public static int getKeycode(String name) {
          KeyMapping mapping = keyMap.get(name);
          if (mapping == null) return -1;

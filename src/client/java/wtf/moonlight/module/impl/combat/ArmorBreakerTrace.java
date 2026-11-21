@@ -152,10 +152,12 @@ public final class ArmorBreakerTrace {
             double dy = ey - Math.max(b.minY, Math.min(ey, b.maxY));
             double dz = ez - Math.max(b.minZ, Math.min(ez, b.maxZ));
             // 末尾 6 列（10-25 加）：自己 posY / motionY / onGround / 客户端 fallDistance / 模型的服务端 fallDistance / 服务端 onGround
-            write(String.format("T %d %d %.3f %d %d %d %.4f %.4f %d %.4f %.4f %d", preTick, ping, Math.sqrt(dx * dx + dy * dy + dz * dz),
+            // 最后一列（11-21 加）：目标在格挡（1.8 剑格挡 / 盾）
+            write(String.format("T %d %d %.3f %d %d %d %.4f %.4f %d %.4f %.4f %d %d", preTick, ping, Math.sqrt(dx * dx + dy * dy + dz * dz),
                m.player.isSprinting() ? 1 : 0, m.player.wasSprinting ? 1 : 0, target.hurtTime,
                m.player.getY(), m.player.getDeltaMovement().y, m.player.onGround() ? 1 : 0, m.player.fallDistance,
-               ArmorBreakerServerModel.wireFallDistance(), ArmorBreakerServerModel.lastGround() ? 1 : 0));
+               ArmorBreakerServerModel.wireFallDistance(), ArmorBreakerServerModel.lastGround() ? 1 : 0,
+               NewArmorBreaker.targetBlocking(target) ? 1 : 0));
          } else {
             write("T " + preTick + " " + ping);
          }
@@ -264,6 +266,7 @@ public final class ArmorBreakerTrace {
 
    /** 入站（netty 线程，任何延后/取消之前）。 */
    public static void onRawReceive(Packet<?> packet) {
+      ArmorBreakerDebugStats.onRaw(packet);
       int id = targetId;
       if (!enabled || id < 0) {
          return;

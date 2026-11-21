@@ -173,9 +173,9 @@ final class VictoryTitle {
 
    private static synchronized Font loadFont() throws Exception {
       if (baseFont == null) {
-         try (InputStream in = VictoryTitle.class.getResourceAsStream("/assets/minecraft/moonlight/font/inter/Inter_Bold.ttf")) {
+         try (InputStream in = VictoryTitle.class.getResourceAsStream("/assets/" + wtf.moonlight.Client.RESOURCE_ID + "/font/inter/inter_bold.ttf")) {
             if (in == null) {
-               throw new IllegalStateException("Inter_Bold.ttf not found");
+               throw new IllegalStateException("inter_bold.ttf not found");
             }
 
             baseFont = Font.createFont(Font.TRUETYPE_FONT, in);

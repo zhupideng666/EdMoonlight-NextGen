@@ -233,7 +233,7 @@ public class InvMove extends Module {
          int sprintKey = Keys.code(mc.options.keySprint);
          // 开着 Sprint 模块时也要按住：Chest Aura 开箱前的静默转头会让 fixMovement 把前进量改小，原版因此先取消疾跑；
          // 若只看 isSprinting()，这里每 tick 都会把 Sprint 模块刚按下的疾跑键改回松开，整个开箱期间都无法重新疾跑。
-         boolean sprintModule = this.isEnabled(Sprint.class) && !this.isEnabled(Scaffold.class);
+         boolean sprintModule = this.isEnabled(Sprint.class);
          Keys.setState(sprintKey, Keyboard.isKeyDown(sprintKey) || this.sprintValue.get() && (mc.player.isSprinting() || sprintModule));
       }
    }

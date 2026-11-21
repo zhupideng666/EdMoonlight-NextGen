@@ -91,6 +91,9 @@ public class ItemESP extends Module {
    /** 附魔显示顺序：越靠前越重要 */
    private static final int[] ENCHANT_ORDER = {16, 0, 48, 20, 19, 49, 50, 51, 4, 3, 1, 2, 7, 34, 32, 8, 5, 6, 17, 18, 21, 33, 35, 61, 62};
 
+   private record Cell(int x, int y, int z) {
+   }
+
    private final List<ItemESP.Group> groups = new ArrayList<>();
    private final List<ItemESP.Group> piles = new ArrayList<>();
    private final List<ItemESP.Group> layout = new ArrayList<>();
@@ -106,6 +109,7 @@ public class ItemESP extends Module {
       final ItemStack stack;
       final List<ItemEntity> members = new ArrayList<>();
       int key;
+      int order;
       int count;
       double x;
       double y;
@@ -220,6 +224,7 @@ public class ItemESP extends Module {
       double vz = Draw3D.cameraPos().z;
       float maxRange = this.range.getValue();
       boolean all = this.filter.is("All");
+      Map<Cell, List<ItemESP.Group>> mergeBuckets = this.merge.get() ? new HashMap<>() : null;
 
       for (Entity entity : mc.level.entitiesForRendering()) {
          if (!(entity instanceof ItemEntity item) || item.isRemoved() || item.getItem() == null) {
@@ -243,21 +248,42 @@ public class ItemESP extends Module {
 
          ItemESP.Group target = null;
          if (this.merge.get()) {
-            for (ItemESP.Group g : this.groups) {
-               ItemEntity first = g.members.get(0);
-               double mx = MathUtil.interpolate(first.xo, first.getX(), pt) - x;
-               double my = MathUtil.interpolate(first.yo, first.getY(), pt) - y;
-               double mz = MathUtil.interpolate(first.zo, first.getZ(), pt) - z;
-               if (mx * mx + my * my + mz * mz <= MERGE_RADIUS * MERGE_RADIUS && sameKind(g.stack, stack)) {
-                  target = g;
-                  break;
+            Cell cell = cell(x, y, z, MERGE_RADIUS);
+            int targetOrder = Integer.MAX_VALUE;
+            for (int ox = -1; ox <= 1; ox++) {
+               for (int oy = -1; oy <= 1; oy++) {
+                  for (int oz = -1; oz <= 1; oz++) {
+                     List<ItemESP.Group> candidates = mergeBuckets.get(new Cell(cell.x + ox, cell.y + oy, cell.z + oz));
+                     if (candidates == null) {
+                        continue;
+                     }
+
+                     for (ItemESP.Group candidate : candidates) {
+                        if (candidate.order >= targetOrder || !sameKind(candidate.stack, stack)) {
+                           continue;
+                        }
+
+                        ItemEntity first = candidate.members.get(0);
+                        double mx = MathUtil.interpolate(first.xo, first.getX(), pt) - x;
+                        double my = MathUtil.interpolate(first.yo, first.getY(), pt) - y;
+                        double mz = MathUtil.interpolate(first.zo, first.getZ(), pt) - z;
+                        if (mx * mx + my * my + mz * mz <= MERGE_RADIUS * MERGE_RADIUS) {
+                           target = candidate;
+                           targetOrder = candidate.order;
+                        }
+                     }
+                  }
                }
             }
          }
 
          if (target == null) {
             target = new ItemESP.Group(item);
+            target.order = this.groups.size();
             this.groups.add(target);
+            if (mergeBuckets != null) {
+               mergeBuckets.computeIfAbsent(cell(x, y, z, MERGE_RADIUS), ignored -> new ArrayList<>()).add(target);
+            }
          }
 
          target.members.add(item);
@@ -278,6 +304,10 @@ public class ItemESP extends Module {
       }
 
       this.states.values().removeIf(s -> s.seen != this.frame);
+   }
+
+   private static Cell cell(double x, double y, double z, double size) {
+      return new Cell((int)Math.floor(x / size), (int)Math.floor(y / size), (int)Math.floor(z / size));
    }
 
    private void projectGroups(boolean ring, double vx, double vy, double vz, int scaleFactor) {
@@ -319,7 +349,14 @@ public class ItemESP extends Module {
          return;
       }
 
-      double r2 = this.pileRadius.getValue() * this.pileRadius.getValue();
+      double radius = this.pileRadius.getValue();
+      double r2 = radius * radius;
+      Map<Cell, List<Integer>> buckets = new HashMap<>();
+      for (int i = 0; i < n; i++) {
+         ItemESP.Group group = this.groups.get(i);
+         buckets.computeIfAbsent(cell(group.x, group.y, group.z, radius), ignored -> new ArrayList<>()).add(i);
+      }
+
       boolean[] used = new boolean[n];
       List<ItemESP.Group> cluster = new ArrayList<>();
       for (int i = 0; i < n; i++) {
@@ -332,18 +369,30 @@ public class ItemESP extends Module {
          cluster.add(this.groups.get(i));
          for (int c = 0; c < cluster.size(); c++) {
             ItemESP.Group a = cluster.get(c);
-            for (int j = 0; j < n; j++) {
-               if (used[j]) {
-                  continue;
-               }
+            Cell cell = cell(a.x, a.y, a.z, radius);
+            for (int ox = -1; ox <= 1; ox++) {
+               for (int oy = -1; oy <= 1; oy++) {
+                  for (int oz = -1; oz <= 1; oz++) {
+                     List<Integer> candidates = buckets.get(new Cell(cell.x + ox, cell.y + oy, cell.z + oz));
+                     if (candidates == null) {
+                        continue;
+                     }
 
-               ItemESP.Group b = this.groups.get(j);
-               double dx = a.x - b.x;
-               double dy = a.y - b.y;
-               double dz = a.z - b.z;
-               if (dx * dx + dy * dy + dz * dz <= r2) {
-                  used[j] = true;
-                  cluster.add(b);
+                     for (int j : candidates) {
+                        if (used[j]) {
+                           continue;
+                        }
+
+                        ItemESP.Group b = this.groups.get(j);
+                        double dx = a.x - b.x;
+                        double dy = a.y - b.y;
+                        double dz = a.z - b.z;
+                        if (dx * dx + dy * dy + dz * dz <= r2) {
+                           used[j] = true;
+                           cluster.add(b);
+                        }
+                     }
+                  }
                }
             }
          }
@@ -765,7 +814,7 @@ public class ItemESP extends Module {
 
       Color t = g.tier;
       float e = g.expand;
-      this.drawDisk(g.stack, t, x + g.inset, y + g.inset, g.disk, s, a);
+      this.drawDisk(g.stack, t, x + g.inset, y + g.inset, g.disk, s, a, g.state.alpha);
       // 圆环状态的数量角标，卡片展开时淡出（卡片里有 x 数量）
       float badge = a * (1.0F - clamp01(e * 2.5F));
       if (badge > 0.02F) {
@@ -823,7 +872,7 @@ public class ItemESP extends Module {
       float dy = y + p.inset;
       for (int i = 0; i < p.shown; i++) {
          ItemESP.Group c = p.children.get(i);
-         this.drawDisk(c.stack, c.tier, dx, dy, p.disk, s, a);
+         this.drawDisk(c.stack, c.tier, dx, dy, p.disk, s, a, p.state.alpha);
          this.drawCount(p.countFont, c.count, dx, dy, p.disk, s, a);
          dx += p.disk + gap;
       }
@@ -855,7 +904,7 @@ public class ItemESP extends Module {
     * 稀有度圆盘：淡色底 + 外圈，物品图标居中。
     * 外圈：有耐久的物品是从 12 点顺时针的耐久弧（绿 / 橙 / 红），其余是整圈稀有度色细环。
     */
-   private void drawDisk(ItemStack stack, Color t, float x, float y, float disk, float s, float a) {
+   private void drawDisk(ItemStack stack, Color t, float x, float y, float disk, float s, float a, float appear) {
       float cx = x + disk / 2.0F;
       float cy = y + disk / 2.0F;
       RoundedUtil.drawRound(x, y, disk, disk, disk / 2.0F, new Color(t.getRed(), t.getGreen(), t.getBlue(), (int)(46 * a)));
@@ -863,12 +912,12 @@ public class ItemESP extends Module {
       float stroke;
       if (durability < 0.0F) {
          stroke = Math.max(this.pixel * 1.5F, 1.0F * s);
-         this.drawArc(cx, cy, (disk - stroke) / 2.0F, stroke, 1.0F, t, 0.9F * a);
+         this.drawArc(cx, cy, (disk - stroke) / 2.0F, stroke, clamp01(appear), t, 0.9F * a);
       } else {
          stroke = Math.max(this.pixel * 2.0F, 1.5F * s);
          float r = (disk - stroke) / 2.0F;
          this.drawArc(cx, cy, r, stroke, 1.0F, Color.WHITE, 0.16F * a);
-         this.drawArc(cx, cy, r, stroke, durability, durabilityColor(durability), 0.95F * a);
+         this.drawArc(cx, cy, r, stroke, durability * clamp01(appear), durabilityColor(durability), 0.95F * a);
       }
 
       // 物品图标不吃透明度：淡入时改为跟着放大，几乎透明时不画
@@ -1026,8 +1075,9 @@ public class ItemESP extends Module {
       float green = c.getGreen() / 255.0F;
       float blue = c.getBlue() / 255.0F;
       GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-      for (int i = 0; i <= 48; i++) {
-         double t = Math.PI * 2.0 * i / 48.0;
+      // 32 segments: the ring is under half a block wide (48 cost a third more vertices for every item group)
+      for (int i = 0; i <= 32; i++) {
+         double t = Math.PI * 2.0 * i / 32.0;
          double cos = Math.cos(t);
          double sin = Math.sin(t);
          GL11.glColor4f(red, green, blue, a0);
@@ -1051,42 +1101,16 @@ public class ItemESP extends Module {
          return;
       }
 
-      int segments = Math.max(8, (int)Math.ceil(sweep / 9.0F));
       float half = stroke / 2.0F;
-      float feather = this.pixel * 0.75F;
-      float[] radii = {r - half - feather, r - half, r + half, r + half + feather};
-      float[] alphas = {0.0F, 1.0F, 1.0F, 0.0F};
-      float red = color.getRed() / 255.0F;
-      float green = color.getGreen() / 255.0F;
-      float blue = color.getBlue() / 255.0F;
-      GlStateManager.enableBlend();
-      GlStateManager.disableTexture2D();
-      GlStateManager.disableCull();
-      GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-      GlStateManager.shadeModel(GL11.GL_SMOOTH);
-
-      for (int band = 0; band < 3; band++) {
-         GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-         for (int i = 0; i <= segments; i++) {
-            double angle = Math.toRadians(-90.0 + sweep * i / segments);
-            float cos = (float)Math.cos(angle);
-            float sin = (float)Math.sin(angle);
-            GL11.glColor4f(red, green, blue, alpha * alphas[band]);
-            GL11.glVertex2f(cx + cos * radii[band], cy + sin * radii[band]);
-            GL11.glColor4f(red, green, blue, alpha * alphas[band + 1]);
-            GL11.glVertex2f(cx + cos * radii[band + 1], cy + sin * radii[band + 1]);
-         }
-
-         GL11.glEnd();
+      int a = Math.max(0, Math.min(255, (int)(alpha * 255.0F)));
+      // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges, same as NameTags) instead of 3 feathered triangle-strip
+      // bands: with many items on the ground the strips were thousands of legacy-GL triangles every frame
+      if (a > 0) {
+         wtf.moonlight.util.render.engine.Draw2D.arc(cx, cy, r + half, stroke, 0.0F, sweep, a << 24 | color.getRGB() & 0xFFFFFF);
       }
 
-      GlStateManager.shadeModel(GL11.GL_FLAT);
-      GlStateManager.enableTexture2D();
-      GlStateManager.enableCull();
-      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-      GlStateManager.resetColor();
       if (sweep < 359.0F) {
-         Color cap = new Color(color.getRed(), color.getGreen(), color.getBlue(), Math.max(0, Math.min(255, (int)(alpha * 255.0F))));
+         Color cap = new Color(color.getRed(), color.getGreen(), color.getBlue(), a);
          double end = Math.toRadians(-90.0 + sweep);
          RoundedUtil.drawRound(cx - half, cy - r - half, stroke, stroke, half, cap);
          RoundedUtil.drawRound(cx + (float)Math.cos(end) * r - half, cy + (float)Math.sin(end) * r - half, stroke, stroke, half, cap);

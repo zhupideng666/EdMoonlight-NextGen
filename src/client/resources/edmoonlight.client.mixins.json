@@ -6,6 +6,7 @@
 	"client": [
 		"client.KeyboardHandlerMixin",
 		"client.MinecraftMixin",
+		"client.MouseHandlerMixin",
 		"client.MultiPlayerGameModeMixin",
 		"entity.EntityMixin",
 		"entity.LivingEntityMixin",
@@ -13,6 +14,7 @@
 		"misc.BlockPosMixin",
 		"misc.HitResultMixin",
 		"network.ClientPacketListenerMixin",
+		"network.ClientCommonPacketListenerMixin",
 		"network.ConnectionMixin",
 		"player.KeyboardInputMixin",
 		"player.LocalPlayerMixin"

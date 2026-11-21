@@ -15,6 +15,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ServerboundPongPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
@@ -70,6 +71,7 @@ import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.MovementCorrection;
+import wtf.moonlight.util.ProtocolUtil;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.MovementUtil;
 import wtf.moonlight.util.player.PlayerUtil;
@@ -99,14 +101,18 @@ public class Velocity extends Module {
          "Grim Rise",
          "Grim 2",
          "Grim Reduce",
-         "Grim Test"
+         "Grim Test",
+         "Reversal",
+         "Eps Reduce",
+         "Eps Delay",
+         "BlocksMC (Cryptix)"
       },
       "Skip Tick",
       this
    );
    private final ListValue grimMode = new ListValue("Grim Mode", new String[]{"Reduce", "SendC07"}, "Reduce", this, () -> this.mode.is("Grim"));
    // Grim Reduce：利用 Grim 自身的 attack-slow 预测（PacketPlayerAttack + PredictionEngine.addAttackSlowToPossibilities），
-   // 在受击 tick 及之后若干 tick 以 vanilla 顺序（C0A → C02，C03 之前）攻击，客户端同步执行 vanilla 的 motion*0.6。
+   // 在受击 tick 及之后若干 tick 按目标协议的挥手/攻击顺序发包（C03 之前），客户端同步执行 motion*0.6。
    // Old：修改前的原始实现（逐字恢复，用户实测互砍时黏地）。
    // Legit：减速次数与 Grim 计数完全一致（无 KB 附魔每 tick 仅 ×0.6）。
    // Stack：同 tick 叠加多次攻击（×0.6^n），超出 Grim 预测 → 是否回弹取决于服务器 Grim 版本/配置（Knockback setback 阈值）。
@@ -176,6 +182,13 @@ public class Velocity extends Module {
       this.riseModes.add(new Grim2Velocity("Grim 2", this));
       this.riseModes.add(new GrimReduceVelocity("Grim Reduce", this));
       this.riseModes.add(new GrimTestVelocity("Grim Test", this));
+      // LiquidBounce (CCBlueX) VelocityReversal（Vulcan）
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.ReversalVelocity("Reversal", this));
+      // eps-plus（Epsilon）Velocity Reduce / Delay
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.EpsReduceVelocity("Eps Reduce", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.EpsDelayVelocity("Eps Delay", this));
+      // Cryptix 2.7 Velocity BlocksMC
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.CryptixVelocity("BlocksMC (Cryptix)", this));
    }
    private Entity target;
    private long lastAttackTime;
@@ -357,6 +370,10 @@ public class Velocity extends Module {
    @EventTarget
    public void onPacket(PacketEvent event) {
       Packet<?> packet = event.getPacket();
+      // incoming packets arrive on Netty; mc.player is null while joining / switching worlds
+      if (mc.player == null) {
+         return;
+      }
       if (!this.getModule(LongJump.class).isEnabled()) {
          if (packet instanceof ClientboundSetEntityMotionPacket velocity && velocity.id() == mc.player.getId()) {
             String var4 = this.mode.getValue();
@@ -591,6 +608,47 @@ public class Velocity extends Module {
       }
    }
 
+   /**
+    * Old：只发攻击/挥手包，不在客户端执行攻击。之前换成了 gameMode.attack（原版客户端攻击）：每次都会本地 ×0.6、
+    * 停疾跑、重置攻击冷却，5 次连击后客户端运动和疾跑状态都和 Grim 的预测对不上（约三成减击退后被 S08 拉回），
+    * KillAura 的 Attack Cooldown 也被清零、要等满一轮才能再打。
+    */
+   private boolean rawAttack(Entity target) {
+      if (!this.canGrimAttack(target)) return false;
+      AutoGapple gapple = this.getModule(AutoGapple.class);
+      boolean eating = gapple.isEnabled() && gapple.eating;
+      if (BlinkComponent.blinking || eating && !gapple.alwaysAttack.get()) return false;
+      if (eating && target instanceof LivingEntity && !gapple.prepareDirectAttack(target)) return false;
+      mc.gameMode.ensureHasSentCarriedItem();
+      // Velocity owns these immediate attacks. Tagging them as Aura re-applied Aura's range/click/weapon/target
+      // policy whenever Aura was enabled, disabling Old's reduction and rejecting non-living fallback targets.
+      var attack = new ServerboundAttackPacket(target.getId());
+      var swing = new ServerboundSwingPacket(InteractionHand.MAIN_HAND);
+      boolean swingFirst = ProtocolUtil.isOlderThanOrEqual1_8();
+      if (swingFirst && !PacketUtils.trySendPacket(swing, eating)) return false;
+      if (!PacketUtils.trySendPacket(attack, eating)) return false;
+      if (!swingFirst) PacketUtils.trySendPacket(swing, eating);
+      mc.player.swing(InteractionHand.MAIN_HAND, false);
+      return true;
+   }
+
+   private boolean canGrimAttack(Entity entity) {
+      if (mc.player == null || mc.level == null || BlinkComponent.blinking
+         || entity == null || entity == mc.player || entity.isRemoved()
+         || wtf.moonlight.util.ClientVisualEntities.isVisual(entity)
+         || mc.player.isSpectator() || !mc.player.isAlive()
+         || entity instanceof LivingEntity living && !living.isAlive()
+         || entity instanceof RemotePlayer player && Client.INSTANCE.getFriendManager().isFriend(player)
+         || wtf.moonlight.module.impl.misc.IRC.blocksAttack(entity)
+         || mc.player.distanceTo(entity) > this.attackDistance.getValue()) return false;
+      // Vanilla servers reject attacks on arrows, dropped items and experience orbs.
+      if (!(entity instanceof LivingEntity || entity instanceof Snowball || entity instanceof ThrownEgg
+         || entity instanceof PrimedTnt || entity instanceof FishingHook)) return false;
+      if (!wtf.moonlight.util.LegacyCombat.isLegacyServer() && mc.player.isUsingItem()) return false;
+      KillAura aura = this.getModule(KillAura.class);
+      return !aura.isEnabled() || aura.target == null || aura.target == entity;
+   }
+
    @EventTarget
    public void onVelocity(VelocityEvent event) {
       if (mc.player != null) {
@@ -605,18 +663,16 @@ public class Velocity extends Module {
             this.grimSource = "S12";
          }
 
-         // ---- Old：修改前的原始实现，逐字保留 ----
+          // ---- Old：保留五次攻击减速；条件由 Velocity 自己检查，提交成功后才计数。 ----
          if (this.shouldVelocity && this.isGrimReduceOld()) {
-            this.target = this.getModule(KillAura.class).target;
+            this.shouldVelocity = false;
+            KillAura aura = this.getModule(KillAura.class);
+            this.target = aura.isEnabled() ? aura.target : null;
             if (this.target == null) {
                this.target = this.getNearTarget();
             }
 
-            if (this.target == null) {
-               return;
-            }
-
-            if (mc.player.distanceTo(this.target) > this.attackDistance.getValue()) {
+            if (!this.canGrimAttack(this.target)) {
                this.reset();
                return;
             }
@@ -625,36 +681,38 @@ public class Velocity extends Module {
             if (this.isEnabled(NewArmorBreaker.class)) {
                this.getModule(NewArmorBreaker.class).beforeExternalHits(this.target);
             }
+            if (!this.canGrimAttack(this.target)) return;
 
             if (!mc.player.wasSprinting) {
                PacketUtils.sendPacket(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
                mc.player.setSprinting(true);
             }
 
+            int sent = 0;
             for (int i = 0; i < 5; i++) {
-               PlayerUtil.attack(this.target, true);
+               if (this.rawAttack(this.target)) sent++;
             }
 
-            event.setReduceAmount(0.07776);
+            if (sent > 0) event.setReduceAmount(Math.pow(0.6, sent));
             if (!mc.player.wasSprinting) {
                PacketUtils.sendPacket(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
             }
 
             this.grimLastReduceTime = System.currentTimeMillis();
-            this.grimDebug("[Old] 目标=" + this.target.getName().getString() + " ×0.07776");
-            this.shouldVelocity = false;
+            this.grimDebug("[Old] 目标=" + this.target.getName().getString() + " 攻击x" + sent + " ×" + Math.pow(0.6, sent));
          }
       }
    }
 
    private Entity getNearTarget() {
       Entity target = null;
-      LivingEntity clientTarget = this.getModule(KillAura.class).target;
-      if (clientTarget != null) {
+      KillAura aura = this.getModule(KillAura.class);
+      LivingEntity clientTarget = aura.isEnabled() ? aura.target : null;
+      if (clientTarget != null && !wtf.moonlight.util.ClientVisualEntities.isVisual(clientTarget)) {
          return clientTarget;
       } else {
          for (Entity entity : mc.level.entitiesForRendering()) {
-            if (!entity.equals(mc.player) && !entity.isRemoved()) {
+            if (!entity.equals(mc.player) && !entity.isRemoved() && !wtf.moonlight.util.ClientVisualEntities.isVisual(entity)) {
                if (this.forceEntity.get() && entity instanceof RemotePlayer) {
                   target = entity;
                }
@@ -766,6 +824,8 @@ public class Velocity extends Module {
          return;
       }
 
+      if (!this.canGrimAttack(target)) return;
+
       // 有击退附魔：每次攻击都减速（Grim 上限 5，给 KillAura 同 tick 的攻击留 1 次）；否则同 tick 只有第一次生效，只打 1 次
       // Stack：受击首 tick 一次打满 n 下（×0.6^n，n=5 时剩 7.8%），后续 tick 每 tick 1 下把残余速度继续压低
       int attacks = stack
@@ -780,6 +840,7 @@ public class Velocity extends Module {
       if (this.isEnabled(NewArmorBreaker.class)) {
          this.getModule(NewArmorBreaker.class).beforeExternalHits(target);
       }
+      if (!this.canGrimAttack(target)) return;
 
       InvManager invManager = this.getModule(InvManager.class);
       if (invManager != null) {
@@ -787,17 +848,17 @@ public class Velocity extends Module {
       }
 
       for (int i = 0; i < attacks; i++) {
+         if (!this.rawAttack(target)) break;
          // 与 Grim 的 min/maxAttackSlow 一一对应：KB>0 每次都减；否则仅当（上一 C03 的）冲刺状态为真时第一次减
          if (stack || kbLevel > 0 || i == 0) {
-            mc.player.setSprinting(true);
+            Vec3 motion = mc.player.getDeltaMovement();
+            mc.player.setDeltaMovement(motion.x * 0.6, motion.y, motion.z * 0.6);
             slows++;
          }
-
-         PlayerUtil.attack(target, true);
       }
 
       // vanilla 攻击后客户端 setSprinting(false)；若冲刺键仍按着，本 tick onLivingUpdate 会恢复冲刺，不产生额外冲刺包
-      mc.player.setSprinting(false);
+      if (slows > 0) mc.player.setSprinting(false);
       this.grimLastReduceTime = System.currentTimeMillis();
       this.grimDebug(
          (stack ? "[Stack] " : "[Legit] ")
@@ -874,7 +935,8 @@ public class Velocity extends Module {
    }
 
    private boolean isValidGrimTarget(Entity entity, boolean first) {
-      if (entity.isRemoved() || entity instanceof LivingEntity living && living.getHealth() <= 0.0F) {
+      if (wtf.moonlight.util.ClientVisualEntities.isVisual(entity)
+         || entity.isRemoved() || entity instanceof LivingEntity living && living.getHealth() <= 0.0F) {
          return false;
       }
 

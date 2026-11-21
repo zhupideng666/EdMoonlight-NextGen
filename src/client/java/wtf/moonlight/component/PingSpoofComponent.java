@@ -17,7 +17,12 @@ import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
 import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
+import net.minecraft.network.protocol.common.ClientboundTransferPacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerAbilitiesPacket;
@@ -120,10 +125,23 @@ public final class PingSpoofComponent implements InstanceAccess {
 
    @EventTarget
    public void onPacket(PacketEvent event) {
+      // A cancelled packet already belongs to another buffer (e.g. Blink). Owning it twice
+      // replays the same Pong/KeepAlive twice when the two queues are released independently.
+      if (event.isCancelled()) return;
       Packet<?> packet = event.getPacket();
       if ((client && event.getState() == PacketEvent.State.OUTGOING || server && event.getState() == PacketEvent.State.INCOMING)
          && enabled
          && mc.player != null) {
+         if (isConnectionStatePacket(packet)) {
+            // Login/respawn/configuration/disconnect tear down or replace the level. Replaying them later from
+            // onMotion runs that teardown inside LocalPlayer.tick and crashes other mods mid-tick. Let them through
+            // now; anything still queued belongs to the old world/protocol, so drop it.
+            packets.clear();
+            positions.clear();
+            disable();
+            return;
+         }
+
          if (Arrays.stream(types)
             .anyMatch(tuple -> tuple.getB() && Arrays.stream(tuple.getA()).anyMatch(packetType -> packetType == packet.getClass()))) {
             return;
@@ -135,14 +153,30 @@ public final class PingSpoofComponent implements InstanceAccess {
       }
    }
 
+   private static boolean isConnectionStatePacket(Packet<?> packet) {
+      return packet instanceof ClientboundStartConfigurationPacket
+         || packet instanceof ClientboundRespawnPacket
+         || packet instanceof ClientboundLoginPacket
+         || packet instanceof ClientboundDisconnectPacket
+         || packet instanceof ClientboundTransferPacket;
+   }
+
    public static void dispatch() {
       if (!packets.isEmpty()) {
          boolean enabled = PingSpoofComponent.enabled;
          PingSpoofComponent.enabled = false;
-         packets.forEach(timedPacket -> PacketUtils.queue(timedPacket.getPacket()));
-         PingSpoofComponent.enabled = enabled;
+         // Take the queue before replaying: a replayed ClientboundStartConfigurationPacket clears the level,
+         // fires WorldEvent -> dispatch() again, and must not see (and replay) the same packets a second time.
+         ArrayList<TimedPacket> pending = new ArrayList<>(packets);
          packets.clear();
          positions.clear();
+         try {
+            for (TimedPacket timedPacket : pending) {
+               PacketUtils.queue(timedPacket.getPacket());
+            }
+         } finally {
+            PingSpoofComponent.enabled = enabled;
+         }
       }
    }
 
@@ -178,9 +212,7 @@ public final class PingSpoofComponent implements InstanceAccess {
             break;
          }
 
-         PacketUtils.queue(packets.peek().getPacket());
-         packets.remove(packets.peek());
-         positions.remove(0);
+         replayNext();
       }
 
       PingSpoofComponent.enabled = enabled;
@@ -191,12 +223,21 @@ public final class PingSpoofComponent implements InstanceAccess {
       PingSpoofComponent.enabled = false;
 
       while (!packets.isEmpty() && !(target.distanceTo(mc.player) > limitDistance)) {
-         PacketUtils.queue(packets.peek().getPacket());
-         packets.remove(packets.peek());
-         positions.remove(0);
+         replayNext();
       }
 
       PingSpoofComponent.enabled = enabled;
+   }
+
+   /** Removes the head packet before handling it, so a re-entrant dispatch() cannot replay it again. */
+   private static void replayNext() {
+      TimedPacket next = packets.poll();
+      if (!positions.isEmpty()) {
+         positions.remove(0);
+      }
+      if (next != null) {
+         PacketUtils.queue(next.getPacket());
+      }
    }
 
    public static void disable() {
@@ -217,10 +258,11 @@ public final class PingSpoofComponent implements InstanceAccess {
          } else {
             enabled = false;
             packets.forEach(packet -> {
-               if (packet.getMillis() + amount < System.currentTimeMillis()) {
+               if (packet.getMillis() + amount < System.currentTimeMillis() && packets.remove(packet)) {
+                  if (!positions.isEmpty()) {
+                     positions.remove(0);
+                  }
                   PacketUtils.queue(packet.getPacket());
-                  packets.remove(packet);
-                  positions.remove(0);
                }
             });
             enabled = true;

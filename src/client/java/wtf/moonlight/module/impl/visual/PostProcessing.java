@@ -93,7 +93,7 @@ public class PostProcessing extends Module {
             }
          } else if (this.blur.get()) {
             // 1.8 KawaseBlur.endBlur(radius, compression): Gaussian, sigma = radius / 2, tap step = compression pixels
-            BlurEngine.setGaussian(this.blurRadius.getValue(), this.blurCompression.getValue().intValue());
+            BlurEngine.setGaussian(this.blurRadius.getValue(), this.blurCompression.getValue().intValue(), this.fullRes.get());
             Draw2D.setPass(Draw2D.Pass.BLUR, 0.0F);
             try {
                INSTANCE.getEventManager().call(new Shader2DEvent(Shader2DEvent.ShaderType.BLUR));

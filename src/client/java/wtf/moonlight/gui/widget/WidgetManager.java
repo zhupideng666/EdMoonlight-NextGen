@@ -35,20 +35,31 @@ public class WidgetManager implements InstanceAccess {
       this.register(new ArmorStatusWidget());
       this.register(new ProgressBarWidget());
       this.register(new wtf.moonlight.gui.widget.impl.BlockRateWidget());
+      this.register(new wtf.moonlight.gui.widget.impl.GifWidget());
+      this.register(new wtf.moonlight.gui.widget.impl.ScoreboardWidget());
+      this.register(new wtf.moonlight.gui.widget.impl.KeystrokesWidget());
+      this.register(new wtf.moonlight.gui.widget.impl.LyricsWidget());
       // HUD 实例管理（自定义 HUD、通知/ArrayList 的位置），在读取 elements.json 之前创建并注册事件
       wtf.moonlight.gui.hud.HudManager.get();
    }
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
+      if (mc.player == null || mc.level == null) {
+         return;
+      }
+
       if (!mc.debugEntries.isOverlayVisible()) {
          if (!net.minecraft.client.Minecraft.getInstance().getWindow().isIconified()) {
             for (Widget widget : this.widgetList) {
                if (widget.shouldRender()) {
                   widget.updatePos();
                   begin(widget);
-                  widget.render();
-                  end(widget);
+                  try {
+                     widget.render();
+                  } finally {
+                     end(widget);
+                  }
                }
             }
          }
@@ -57,13 +68,21 @@ public class WidgetManager implements InstanceAccess {
 
    @EventTarget
    public void onShader2D(Shader2DEvent event) {
+      if (mc.player == null || mc.level == null) {
+         return;
+      }
+
       if (!mc.debugEntries.isOverlayVisible()) {
          if (!net.minecraft.client.Minecraft.getInstance().getWindow().isIconified()) {
             for (Widget widget : this.widgetList) {
                if (widget.shouldRender()) {
+                  widget.updatePos();
                   begin(widget);
-                  widget.onShader(event);
-                  end(widget);
+                  try {
+                     widget.onShader(event);
+                  } finally {
+                     end(widget);
+                  }
                }
             }
          }

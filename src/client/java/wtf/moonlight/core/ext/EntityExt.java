@@ -14,6 +14,8 @@ import wtf.moonlight.util.render.animations.advanced.ContinualAnimation;
 public interface EntityExt {
     /** Per-entity client state (1.8 Entity / EntityLivingBase fields). */
     final class Data {
+        /** Client-created visual effect; never a gameplay or combat target. */
+        public boolean clientVisual;
         public double lastLastTickPosX, lastLastTickPosY, lastLastTickPosZ;
         // tick counters of the 1.8 client (Entity / World.updateEntity)
         public int ticksSinceVelocity, ticksSincePlayerVelocity, ticksSinceTeleport;

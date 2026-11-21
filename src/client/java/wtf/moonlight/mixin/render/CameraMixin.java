@@ -25,7 +25,7 @@ import wtf.moonlight.hook.Hooks;
 
 /**
  * Camera module (1.8 EntityRenderer.orientCamera / updateFovModifierHand / getFOVModifier / setupCameraTransform):
- * third person and free look animation, distance, View Clip, Motion Camera, NoFov, Zoom and Aspect Ratio.
+ * third person and free look animation, distance, View Clip, Motion Camera, NoFov and Aspect Ratio.
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
@@ -114,12 +114,6 @@ public abstract class CameraMixin {
    @Inject(method = "tickFov", at = @At("TAIL"))
    private void ed$fovModifier(CallbackInfo ci) {
       this.fovModifier = Hooks.handler().fovModifierHand(this.fovModifier);
-   }
-
-   /** 1.8 getFOVModifier: Zoom scales the option FOV before the death / fluid change. */
-   @ModifyArg(method = "calculateFov", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;modifyFovBasedOnDeathOrFluid(FF)F"), index = 1)
-   private float ed$zoomFov(float fov) {
-      return Hooks.handler().zoomFov(fov);
    }
 
    /** Aspect Ratio: the projection width is height * aspect. */

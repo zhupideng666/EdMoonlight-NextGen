@@ -10,7 +10,7 @@ import wtf.moonlight.util.render.legacy.GL11;
 import wtf.moonlight.gui.click.dropdown.DropdownGUI;
 
 /**
- * 2D 预览（Atmosphere / Camera / Brightness / MotionBlur）共用的几个 GL 图元：渐变四边形、柔边圆、折线、贴图块。
+ * 2D 预览（Atmosphere / Camera / Brightness）共用的几个 GL 图元：渐变四边形、柔边圆、折线、贴图块。
  * 颜色都乘 {@link #alpha}（= 卡片透明度，由调用方每帧设置），所以能跟着卡片淡入淡出。画完 {@link #end} 复位。
  */
 final class PreviewGl {

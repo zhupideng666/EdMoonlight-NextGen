@@ -114,7 +114,9 @@ public final class EntityFx {
                                      net.minecraft.client.renderer.SubmitNodeCollector collector, RenderType vanilla, int light, int overlay) {
         int outline = state instanceof net.minecraft.client.renderer.entity.state.EntityRenderState s ? s.outlineColor : 0;
         if (outline != 0 && vanilla.outline().isPresent()) {
-            collector.submitModel(model, state, pose, vanilla.outline().get(), light, overlay, outline, null, 0, null);
+            // In 26.2 an outline RenderType suppresses the regular model pass,
+            // but only outlineColor queues it in the outline feature phase.
+            collector.submitModel(model, state, pose, vanilla.outline().get(), light, overlay, outline, null, outline, null);
         }
     }
 

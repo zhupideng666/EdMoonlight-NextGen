@@ -10,7 +10,7 @@ import wtf.moonlight.module.ModuleInfo;
    category = Categor.Display
 )
 public class ArmorHud extends Module {
-   /** 样式：Default = 内置；Lua 脚本可以加样式（hud.style("armor", ...)）。 */
+   /** 样式：Default = 内置；JS 脚本可以加样式（hud.style("armor", ...)）。 */
    public final wtf.moonlight.module.values.impl.ListValue style = new wtf.moonlight.module.values.impl.ListValue("Style", new String[]{"Default"}, "Default", this);
 
    public ArmorHud() {

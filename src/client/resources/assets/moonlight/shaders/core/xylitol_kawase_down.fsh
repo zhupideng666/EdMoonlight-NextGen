@@ -30,5 +30,6 @@ void main() {
     smp4.rgb *= smp4.a;
     sum += smp4;
     vec4 result = sum / 8.0;
-    fragColor = vec4(result.rgb / result.a, result.a);
+    vec3 unpremultiplied = result.a > 0.00001 ? result.rgb / result.a : vec3(0.0);
+    fragColor = vec4(unpremultiplied, result.a);
 }

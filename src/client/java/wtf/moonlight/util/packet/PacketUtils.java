@@ -20,13 +20,45 @@ import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.util.NetworkAPI;
 import wtf.moonlight.util.ProtocolUtil;
 import wtf.moonlight.util.misc.InstanceAccess;
+import wtf.moonlight.util.player.RotationUtil;
 
 public class PacketUtils implements InstanceAccess {
+   private static final ThreadLocal<Submission> SUBMISSION = new ThreadLocal<>();
+
+   private static final class Submission {
+      final Packet<?> packet;
+      boolean submitted;
+
+      Submission(Packet<?> packet) { this.packet = packet; }
+   }
+
+   /** True only if this send passed all outgoing guards and buffers; not a remote acknowledgement. */
+   public static boolean trySendPacket(Packet<?> packet, boolean noEvent) {
+      Submission previous = SUBMISSION.get();
+      Submission attempt = new Submission(packet);
+      SUBMISSION.set(attempt);
+      try {
+         if (noEvent) sendPacketNoEvent(packet);
+         else sendPacket(packet);
+         return attempt.submitted;
+      } finally {
+         if (previous == null) SUBMISSION.remove();
+         else SUBMISSION.set(previous);
+      }
+   }
+
+   public static void onPacketSubmitted(Packet<?> packet) {
+      Submission attempt = SUBMISSION.get();
+      if (attempt != null && attempt.packet == packet) attempt.submitted = true;
+   }
+
    public static void sendPacket(Packet<?> packet) {
+      if (!wtf.moonlight.util.player.AuraAttackGuard.allowReplay(packet)) return;
       if (mc.getConnection() != null) mc.getConnection().send(packet);
    }
 
    public static void sendPacketNoEvent(Packet<?> packet) {
+      if (!wtf.moonlight.util.player.AuraAttackGuard.allowReplay(packet)) return;
       if (mc.getConnection() != null) mc.getConnection().getConnection().sendPacketNoEvent(packet);
    }
 
@@ -62,7 +94,13 @@ public class PacketUtils implements InstanceAccess {
 
    /** 1.8 new C02PacketUseEntity(entity, ATTACK): 26.2 has its own attack packet. */
    public static ServerboundAttackPacket attackPacket(Entity target) {
-      return new ServerboundAttackPacket(target.getId());
+      ServerboundAttackPacket packet = new ServerboundAttackPacket(target.getId());
+      var manager = Client.INSTANCE.getModuleManager();
+      var aura = manager == null ? null : manager.getModule(wtf.moonlight.module.impl.combat.KillAura.class);
+      if (aura != null && aura.isEnabled() && target instanceof net.minecraft.world.entity.LivingEntity living) {
+         wtf.moonlight.util.player.AuraAttackGuard.track(packet, living, aura);
+      }
+      return packet;
    }
 
    /**
@@ -107,7 +145,7 @@ public class PacketUtils implements InstanceAccess {
 
    public static void useItemOn(InteractionHand hand, BlockHitResult hitResult) {
       if (mc.level == null) return;
-      sendLegacyRotation();
+      sendLegacyRotation(rotationSnapshot());
       try (var prediction = predictionHandler().startPredicting()) {
          sendPacket(new ServerboundUseItemOnPacket(hand, hitResult, prediction.currentSequence()));
       }
@@ -115,16 +153,18 @@ public class PacketUtils implements InstanceAccess {
 
    public static void useItem(InteractionHand hand) {
       if (mc.level == null) return;
-      sendLegacyRotation();
+      float[] rotation = rotationSnapshot();
+      sendLegacyRotation(rotation);
       try (var prediction = predictionHandler().startPredicting()) {
-         sendPacket(new ServerboundUseItemPacket(hand, prediction.currentSequence(), mc.player.getYRot(), mc.player.getXRot()));
+         sendPacket(new ServerboundUseItemPacket(hand, prediction.currentSequence(), rotation[0], rotation[1]));
       }
    }
 
    /** 1.8 C08PacketPlayerBlockPlacement(stack) / (pos -1, face 255): "use item" — the 1.21 packet, with a fresh sequence. */
    public static ServerboundUseItemPacket useItemPacket(InteractionHand hand) {
+      float[] rotation = rotationSnapshot();
       try (var prediction = predictionHandler().startPredicting()) {
-         return new ServerboundUseItemPacket(hand, prediction.currentSequence(), mc.player.getYRot(), mc.player.getXRot());
+         return new ServerboundUseItemPacket(hand, prediction.currentSequence(), rotation[0], rotation[1]);
       }
    }
 
@@ -152,10 +192,15 @@ public class PacketUtils implements InstanceAccess {
       }
    }
 
-   private static void sendLegacyRotation() {
+   private static float[] rotationSnapshot() {
+      float[] rotation = RotationUtil.currentRotation;
+      return rotation != null ? rotation.clone() : new float[]{mc.player.getYRot(), mc.player.getXRot()};
+   }
+
+   private static void sendLegacyRotation(float[] rotation) {
       if (ProtocolUtil.isOlderThan1_21()) {
          sendPacket(new ServerboundMovePlayerPacket.PosRot(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
-            mc.player.getYRot(), mc.player.getXRot(), mc.player.onGround(), mc.player.horizontalCollision));
+            rotation[0], rotation[1], mc.player.onGround(), mc.player.horizontalCollision));
       }
    }
 }

@@ -1,0 +1,116 @@
+   /** 值 → JS：slider 数字、bool、mode 字符串、text 字符串、color ARGB 整数、multi {名字: bool}、range {low, high}。 */
+   public static Object get(Value v) {
+      if (v instanceof SliderValue s) {
+         return (double)s.getValue();
+      } else if (v instanceof BoolValue b) {
+         return b.get();
+      } else if (v instanceof ListValue l) {
+         return l.getValue();
+      } else if (v instanceof StringValue s) {
+         return s.getValue();
+      } else if (v instanceof ColorValue c) {
+         return c.getValue().getRGB();
+      } else if (v instanceof MultiBoolValue m) {
+         Scriptable t = Js.obj();
+         for (BoolValue b : m.getValues()) {
+            Js.set(t, b.getName(), b.get());
+         }
+
+         return t;
+      } else if (v instanceof RangeValue r) {
+         Scriptable t = Js.obj();
+         Js.set(t, "low", (double)r.getLow());
+         Js.set(t, "high", (double)r.getHigh());
+         return t;
+      } else if (v instanceof wtf.moonlight.module.values.impl.KeyValue k) {
+         return k.get();
+      } else {
+         return v instanceof wtf.moonlight.module.values.impl.LabelValue ? v.getName() : Js.of(v);
+      }
+   }
+
+   public static void set(Value v, Object x) {
+      if (v instanceof SliderValue s) {
+         s.setValue((float)Js.num(x));
+      } else if (v instanceof BoolValue b) {
+         b.set(Js.truthy(x));
+      } else if (v instanceof ListValue l) {
+         String mode = Js.str(x);
+         for (String m : l.getModes()) {
+            if (m.equalsIgnoreCase(mode)) {
+               l.setValue(m);
+               return;
+            }
+         }
+
+         throw Js.error("'" + mode + "' is not a mode of " + v.getName());
+      } else if (v instanceof StringValue s) {
+         s.setText(Js.str(x));
+      } else if (v instanceof ColorValue c) {
+         c.setValue(new Color(Js.color(x, -1), true));
+      } else if (v instanceof MultiBoolValue m) {
+         if (!Js.isObj(x)) {
+            throw Js.error("object or array expected for " + v.getName());
+         }
+
+         // 数组 = 选中列表；对象 = 逐个设置
+         boolean array = Js.isArr(x);
+         List<Object> selected = array ? Js.list(x) : null;
+         for (BoolValue b : m.getValues()) {
+            if (array) {
+               boolean on = false;
+               for (Object e : selected) {
+                  if (Js.str(e).equalsIgnoreCase(b.getName())) {
+                     on = true;
+                  }
+               }
+
+               b.set(on);
+            } else if (!Js.isNil(Js.get(x, b.getName()))) {
+               b.set(Js.truthy(Js.get(x, b.getName())));
+            }
+         }
+      } else if (v instanceof RangeValue r) {
+         Object lo = Js.isNil(Js.get(x, "low")) ? Js.get(x, 0) : Js.get(x, "low");
+         Object hi = Js.isNil(Js.get(x, "high")) ? Js.get(x, 1) : Js.get(x, "high");
+         r.setRange((float)Js.num(lo), (float)Js.num(hi));
+      } else if (v instanceof wtf.moonlight.module.values.impl.KeyValue k) {
+         k.set(x instanceof Number n ? n.intValue() : ScriptInputLib.key(x));
+      } else {
+         throw Js.error(v.getName() + " cannot be set from scripts");
+      }
+   }
+
+   /** 选项信息（modules.settings 用）。 */
+   public static Scriptable describe(Value v) {
+      Scriptable t = Js.obj();
+      Js.set(t, "name", v.getName());
+      Js.set(t, "type", kind(v));
+      Js.set(t, "value", get(v));
+      if (v instanceof SliderValue s) {
+         Js.set(t, "min", s.getMin());
+         Js.set(t, "max", s.getMax());
+         Js.set(t, "step", s.getIncrement());
+      } else if (v instanceof RangeValue r) {
+         Js.set(t, "min", r.getMin());
+         Js.set(t, "max", r.getMax());
+         Js.set(t, "step", r.getIncrement());
+      } else if (v instanceof ListValue l) {
+         Js.set(t, "modes", Js.strings(List.of(l.getModes())));
+      } else if (v instanceof MultiBoolValue m) {
+         List<String> names = new ArrayList<>();
+         for (BoolValue b : m.getValues()) {
+            names.add(b.getName());
+         }
+
+         Js.set(t, "options", Js.strings(names));
+      }
+
+      try {
+         Js.set(t, "visible", v.getVisible() == null || v.canDisplay());
+      } catch (Throwable ignored) {
+      }
+
+      return t;
+   }
+

@@ -31,7 +31,7 @@ import wtf.moonlight.util.render.animations.advanced.Direction;
    category = Categor.Display
 )
 public class ArrayListMod extends Module {
-   public final ListValue renderMod = new ListValue("Styles", new String[]{"Grouped", "Flow", "Normal", "Hot Key", "Xylitol", "Onyx", "Naven", "Southside"}, "Grouped", this);
+   public final ListValue renderMod = new ListValue("Styles", new String[]{"Grouped", "Flow", "Normal", "Hot Key", "Xylitol", "Onyx", "Naven", "Southside", "Flux", "Remix"}, "Grouped", this);
    public final ListValue fontMode = new ListValue(
       "Fonts Mode", new String[]{"Minecraft", "Bold", "SFUI", "Medium", "Tahoma", "Regular", "Semi Bold"}, "Semi Bold", this, () -> !this.ownFont()
    );
@@ -113,6 +113,35 @@ public class ArrayListMod extends Module {
    public final SliderValue southsideSpeed = new SliderValue("Custom Speed", 10.0F, 5.0F, 20.0F, 0.5F, this, this::southside);
    public final SliderValue southsideScale = new SliderValue("Southside Scale", 1.5F, 0.5F, 3.0F, 0.05F, this, this::southside);
 
+   // ---- Flux 样式设置（对应 Flux-NG HUD 模块的 HUD Color Mode / HUD Color / Fade Speed / Suffix / Background / Line 等）----
+   // 配色和 Smooth Font 也给 Flux 水印 / TabGUI / 坐标 / 药水用
+   public final ListValue fluxColorMode = new ListValue("Flux Color Mode", new String[]{"Static", "Rainbow", "Fade", "Blend"}, "Static", this, this::fluxColors);
+   public final ColorValue fluxColor = new ColorValue("Flux Color", FluxHud.DEFAULT_COLOR, this, this::fluxColors);
+   public final ColorValue fluxSecondColor = new ColorValue("Flux Second Color", FluxHud.DEFAULT_COLOR, this, () -> this.fluxColors() && this.fluxColorMode.is("Blend"));
+   public final SliderValue fluxFadeSpeed = new SliderValue(
+      "Flux Fade Speed", 1.0F, 0.1F, 3.0F, 0.1F, this, () -> this.fluxColors() && (this.fluxColorMode.is("Fade") || this.fluxColorMode.is("Blend"))
+   );
+   public final BoolValue fluxSmoothFont = new BoolValue("Flux Smooth Font", true, this, this::fluxColors);
+   public final SliderValue fluxGap = new SliderValue("Flux Gap", 1.0F, 0.0F, 5.0F, 1.0F, this, this::flux);
+   public final ListValue fluxSuffix = new ListValue("Flux Suffix", new String[]{"None", "Space", "Dash", "Brackets", "Parenthesis"}, "Space", this, this::flux);
+   public final ListValue fluxSuffixColor = new ListValue("Flux Suffix Color", new String[]{"White", "Grey"}, "Grey", this, this::flux);
+   public final BoolValue fluxBlur = new BoolValue("Flux Blur", true, this, () -> this.flux() && this.backgroundValue.get());
+   public final SliderValue fluxOpacity = new SliderValue("Flux Opacity", 130.0F, 1.0F, 255.0F, 1.0F, this, () -> this.flux() && this.backgroundValue.get());
+   public final BoolValue fluxSideLine = new BoolValue("Flux Side Line", true, this, this::flux);
+   public final BoolValue fluxTopLine = new BoolValue("Flux Top Line", false, this, this::flux);
+   // Remix (NTE) ModuleList: RGB / Spacing
+   public final BoolValue remixRgb = new BoolValue("Remix RGB", false, this, () -> this.renderMod.is("Remix"));
+   public final wtf.moonlight.module.values.impl.SliderValue remixSpacing = new wtf.moonlight.module.values.impl.SliderValue("Remix Spacing", 0.0F, -2.0F, 10.0F, 0.5F, this, () -> this.renderMod.is("Remix"));
+
+   public boolean flux() {
+      return this.renderMod.is("Flux");
+   }
+
+   /** Flux 配色：Arraylist 选了 Flux，或者有 Flux 水印。 */
+   private boolean fluxColors() {
+      return this.flux() || wtf.moonlight.gui.hud.HudManager.get().anyWatermark("Flux") || wtf.moonlight.gui.hud.HudManager.get().anyWatermark("Flux Icon");
+   }
+
    public boolean southside() {
       return this.renderMod.is("Southside");
    }
@@ -127,7 +156,7 @@ public class ArrayListMod extends Module {
 
    /** 自带字体/布局的移植样式，Fonts Mode / Font Size / Position / Text Height 不适用。 */
    public boolean ownFont() {
-      return this.xylitol() || this.onyx() || this.naven() || this.southside();
+      return this.xylitol() || this.onyx() || this.naven() || this.southside() || this.flux() || this.renderMod.is("Remix");
    }
 
    public boolean xylitol() {
@@ -150,7 +179,7 @@ public class ArrayListMod extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      // Lua 脚本样式（hud.style("arraylist", ...)）：屏幕坐标，ctx.offsetX / offsetY / scale 是 HUD 编辑器里的位置
+      // JS 脚本样式（hud.style("arraylist", ...)）：屏幕坐标，ctx.offsetX / offsetY / scale 是 HUD 编辑器里的位置
       if (wtf.moonlight.script.HudStyles.draw("arraylist", wtf.moonlight.script.HudStyleData::arraylist)) {
          return;
       }
@@ -189,6 +218,15 @@ public class ArrayListMod extends Module {
          ArrayListNaven.render(this, shadow, sr);
       } else if (this.southside()) {
          ArrayListSouthside.render(this, shadow, sr);
+      } else if (this.renderMod.is("Remix")) {
+         if (!shadow) {
+            ArrayListRemix.render(this, sr);
+         }
+      } else if (this.flux()) {
+         // Flux 的背景模糊在正常绘制里直接做（BlurBuffer.blurArea），不走遮罩阶段
+         if (!shadow) {
+            ArrayListFlux.render(this, sr);
+         }
       } else if (!this.renderMod.is("Hot Key")) {
          int count = 1;
          float fontHeight = this.textHeight.getValue();
@@ -262,7 +300,7 @@ public class ArrayListMod extends Module {
                         }
                      }
 
-                     if (customFontMode) {
+                     if (!shadow && customFontMode) {
                         float xOffset = -1.0F;
                         String var37 = this.fontMode.getValue();
                         switch (var37) {
@@ -277,7 +315,7 @@ public class ArrayListMod extends Module {
                                  this.getModule(Interface.class).color(count)
                               );
                         }
-                     } else {
+                     } else if (!shadow) {
                         RenderUtil.drawVanillaShadow(mc.font, 
                               module.getName() + module.getTag(),
                               (float)translate.getX() - 0.7F,
@@ -364,7 +402,7 @@ public class ArrayListMod extends Module {
                      }
 
                      // 字体渲染器把 alpha=0 当作不透明，透明度很低时跳过文字，否则收起最后一帧会闪一下
-                     boolean drawText = alphaAnimation >= 0.05F;
+                     boolean drawText = !shadow && alphaAnimation >= 0.05F;
                      if (drawText && customFontMode) {
                         float xOffset = -2.0F;
                         String var43 = this.fontMode.getValue();

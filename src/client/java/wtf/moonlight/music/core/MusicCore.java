@@ -19,6 +19,7 @@ import wtf.moonlight.music.core.auth.LoginManager;
 import wtf.moonlight.music.core.auth.SessionStore;
 import wtf.moonlight.music.core.cache.ImageCache;
 import wtf.moonlight.music.core.config.MusicConfig;
+import wtf.moonlight.music.core.lyric.LyricStore;
 import wtf.moonlight.music.core.player.AudioEngine;
 import wtf.moonlight.music.core.player.PlayerController;
 
@@ -37,6 +38,7 @@ public final class MusicCore {
    private final PlayerController player;
    private final ImageCache images;
    private final MusicConfig config;
+   private final LyricStore lyrics;
 
    private MusicCore(Path dir) {
       this.io = Executors.newCachedThreadPool(daemon("Moonlight-Music-IO"));
@@ -53,6 +55,11 @@ public final class MusicCore {
       this.player.setMode(this.config.mode);
       this.player.setQuality(this.config.defaultQuality);
       this.images = new ImageCache(this.io);
+      this.lyrics = new LyricStore(this.api);
+      this.player.addTrackListener(() -> {
+         var song = this.player.snapshot().song();
+         this.lyrics.request(song == null ? 0L : song.id());
+      });
       if (this.config.autoLogin) {
          this.login.restore();
       }
@@ -114,6 +121,10 @@ public final class MusicCore {
 
    public ImageCache images() {
       return this.images;
+   }
+
+   public LyricStore lyrics() {
+      return this.lyrics;
    }
 
    public MusicConfig config() {

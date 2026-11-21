@@ -39,7 +39,7 @@ public final class ConfigPage {
    private static final Color GREEN = new Color(52, 199, 89);
    /** 不是模块配置的文件（HUD 位置、账号）。 */
    private static final List<String> RESERVED = Arrays.asList("elements", "account");
-   private static final Categor[] CATEGORIES = new Categor[]{Categor.Combat, Categor.Movement, Categor.Player, Categor.Misc, Categor.Visual, Categor.Accessories, Categor.Display};
+   private static final Categor[] CATEGORIES = new Categor[]{Categor.Combat, Categor.Movement, Categor.Player, Categor.Misc, Categor.Visual, Categor.Accessories, Categor.Display, Categor.Fun};
    private List<String> configs = new ArrayList<>();
    private final Map<String, Print> prints = new HashMap<>();
    private long lastScan;
@@ -692,8 +692,7 @@ public final class ConfigPage {
          }
       }
 
-      if (Client.INSTANCE.getConfigManager().saveConfig(new ModuleConfig(name))) {
-         Client.INSTANCE.getConfigManager().setCurrentConfig(name);
+      if (Client.INSTANCE.getConfigManager().saveModuleConfig(name)) {
          this.input = "";
          this.typing = false;
          this.refresh();
@@ -716,7 +715,7 @@ public final class ConfigPage {
    }
 
    private void save(String name) {
-      boolean ok = Client.INSTANCE.getConfigManager().saveConfig(new ModuleConfig(name));
+      boolean ok = Client.INSTANCE.getConfigManager().saveModuleConfig(name);
       this.prints.remove(name);
       this.flash(name, ok ? "Saved" : "Failed to save", ok ? GREEN : RED);
    }

@@ -4,11 +4,12 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
 public final class ServerUtil {
    public static ServerUtil.Server server = ServerUtil.Server.Unknown;
    private static final Map<String, Long> serverIpPingCache = new HashMap<>();
+   private static volatile boolean hypixelLobby;
 
    public static void update(String ip, long ping) {
       serverIpPingCache.put(ip, ping);
@@ -28,24 +29,29 @@ public final class ServerUtil {
    }
 
    public static boolean isHypixelLobby() {
-      String[] strings = new String[]{"CLICK TO PLAY"};
+      // PacketEvent is also delivered on Netty. Read the client-thread snapshot there.
+      return hypixelLobby;
+   }
+
+   /** Refreshes the lobby marker on the client thread; Legacy checked playerEntities only. */
+   public static void refreshHypixelLobby() {
       Minecraft mc = Minecraft.getInstance();
+      if (!mc.isSameThread()) {
+         return;
+      }
       if (mc.level == null) {
-         return false;
+         hypixelLobby = false;
+         return;
       }
 
-      for (Entity entity : mc.level.entitiesForRendering()) {
-         String name = StringUtil.legacy(entity.getName());
-         if (name.startsWith("§e§l")) {
-            for (String string : strings) {
-               if (name.equals("§e§l" + string)) {
-                  return true;
-               }
-            }
+      boolean lobby = false;
+      for (Player player : mc.level.players()) {
+         if (player != null && "§e§lCLICK TO PLAY".equals(StringUtil.legacy(player.getName()))) {
+            lobby = true;
+            break;
          }
       }
-
-      return false;
+      hypixelLobby = lobby;
    }
 
    public static boolean isOnHypixel() {

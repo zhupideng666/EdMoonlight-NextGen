@@ -143,17 +143,8 @@ public class FireFlies extends Module {
       this.tessellator.draw();
    }
 
+   /** The sprite of one firefly (its sparks and trail are drawn before all sprites, see onRender3D). */
    private void drawPart(FireFlies.FirePart part, float pTicks) {
-      if (this.darkImprint.get()) {
-         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-         this.drawSparkPartsList(this.getPartColor(part), part, pTicks);
-         this.drawTrailPartsList(this.getPartColor(part), part);
-         GlStateManager.tryBlendFuncSeparate(770, 1, 1, 0);
-      } else {
-         this.drawSparkPartsList(this.getPartColor(part), part, pTicks);
-         this.drawTrailPartsList(this.getPartColor(part), part);
-      }
-
       Vec3 pos = part.getRenderPosVec(pTicks);
       GlStateManager.pushMatrix();
       GlStateManager.translate(pos.x, pos.y, pos.z);
@@ -197,12 +188,51 @@ public class FireFlies extends Module {
       }
    }
 
+   /** Particle with its trail and sparks inside the view frustum (parts spawn all around the player). */
+   private final List<FireFlies.FirePart> visible = new ArrayList<>();
+
+   private boolean inView(FireFlies.FirePart part) {
+      Vec3 p = part.getPosVec();
+      double x0 = p.x, y0 = p.y, z0 = p.z, x1 = p.x, y1 = p.y, z1 = p.z;
+      // oldest and middle trail point: the trail is a short, nearly straight path (scanning all points cost more than the test)
+      int n = part.TRAIL_PARTS.size();
+      for (int i = 0; i < 2 && n > 0; i++) {
+         FireFlies.TrailPart t = part.TRAIL_PARTS.get(i == 0 ? 0 : n / 2);
+         x0 = Math.min(x0, t.x);
+         y0 = Math.min(y0, t.y);
+         z0 = Math.min(z0, t.z);
+         x1 = Math.max(x1, t.x);
+         y1 = Math.max(y1, t.y);
+         z1 = Math.max(z1, t.z);
+      }
+      // sprite half size (the lighting sprite is 3x) and spark spread
+      double r = 1.5;
+      return wtf.moonlight.util.render.RenderUtil.isBBInFrustum(new net.minecraft.world.phys.AABB(x0 - r, y0 - r, z0 - r, x1 + r, y1 + r, z1 + r));
+   }
+
    @EventTarget
    public void onRender3D(Render3DEvent event) {
       if (!this.FIRE_PARTS_LIST.isEmpty()) {
          this.setupGLDrawsFireParts(() -> {
             this.bindResource(this.FIRE_PART_TEX);
-            this.FIRE_PARTS_LIST.forEach(part -> this.drawPart(part, event.partialTicks()));
+            // all trails / sparks first, then all sprites: Draw3D flushes a batch whenever blend or texture changes, and
+            // drawing part by part switched twice per firefly (one Vulkan render pass each)
+            this.visible.clear();
+            for (FireFlies.FirePart part : this.FIRE_PARTS_LIST) {
+               if (this.inView(part)) this.visible.add(part);
+            }
+            List<FireFlies.FirePart> visible = this.visible;
+            float pTicks = event.partialTicks();
+            if (this.darkImprint.get()) GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+            for (FireFlies.FirePart part : visible) {
+               int color = this.getPartColor(part);
+               this.drawSparkPartsList(color, part, pTicks);
+               this.drawTrailPartsList(color, part);
+            }
+            if (this.darkImprint.get()) GlStateManager.tryBlendFuncSeparate(770, 1, 1, 0);
+            for (FireFlies.FirePart part : visible) {
+               this.drawPart(part, pTicks);
+            }
          });
       }
    }

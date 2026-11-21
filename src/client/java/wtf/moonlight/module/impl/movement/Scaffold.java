@@ -1,1366 +1,2222 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.movement;
-import wtf.moonlight.util.packet.PacketUtils;
-import wtf.moonlight.util.player.InventoryUtil;
-import net.minecraft.world.InteractionHand;
-import wtf.moonlight.util.input.Keys;
-
-import net.minecraft.client.KeyMapping;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.Vec3i;
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
-import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.AirBlock;
-import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.StairBlock;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 
 import com.cubk.EventTarget;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
-// EdMoonlight-PORT: 1.8 import net.minecraft.util.Direction.Axis
-// EdMoonlight-PORT: 1.8 import net.minecraft.util.HitResult.MovingObjectType
-import wtf.moonlight.util.input.Keyboard;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import wtf.moonlight.component.GrimPlaceComponent;
-import wtf.moonlight.component.PingSpoofComponent;
 import wtf.moonlight.component.SpoofSlotComponent;
 import wtf.moonlight.events.misc.TickEvent;
 import wtf.moonlight.events.misc.WorldEvent;
 import wtf.moonlight.events.packet.PacketEvent;
-import wtf.moonlight.events.player.AfterJumpEvent;
-import wtf.moonlight.events.player.MotionEvent;
-import wtf.moonlight.events.player.MoveEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
-import wtf.moonlight.events.player.SafeWalkEvent;
-import wtf.moonlight.events.player.StrafeEvent;
 import wtf.moonlight.events.player.UpdateEvent;
 import wtf.moonlight.events.render.Render3DEvent;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
-import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.module.impl.player.Clutch;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ListValue;
-import wtf.moonlight.module.values.impl.MultiBoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.MathUtil;
 import wtf.moonlight.util.MovementCorrection;
+import wtf.moonlight.util.player.InventoryUtil;
 import wtf.moonlight.util.player.MovementUtil;
-import wtf.moonlight.util.player.PlayerUtil;
+import wtf.moonlight.util.player.GrimRotation;
 import wtf.moonlight.util.player.RotationUtil;
 import wtf.moonlight.util.player.ScaffoldUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.southside.scaffold.FallingPlayer;
 
+/**
+ * SouthsideNextGen Scaffold（dev.southside.module.impl.world.Scaffold）移植到 26.2。
+ * Rotations：Heypixel = Southside 的 getBRot；另外保留旧版的 Unfair Smart Center / OnTick / Hypixel。
+ * ACA = 按 Grim + AntiCheatAddition 同时在场设计（见 {@link #acaRot()}）。
+ * 时序同 Southside：本 tick 先定转头再放块（C08 在本 tick 的移动包之前，Grim post-flying 用的就是这个转头），
+ * 射线从服务端已知位置的眼睛出发（Grim 处理排队放置时用 lastClaimedPosition）。
+ */
 @ModuleInfo(
    name = "Scaffold",
    category = Categor.Movement
 )
 public class Scaffold extends Module {
    public static Scaffold INSTANCE;
+   /** LocalPlayerMixin：大于 0 时跳过玩家更新。Southside 底版不定身，一直是 0（保留给其他代码/测试）。 */
    public static int playerStuckTicks = 0;
-   /** Player ticks skipped by playerStuckTicks so far (diagnostics / GameTest). */
    public static int frozenTicks = 0;
-   /** Misc > Debug: every bridging tick goes to latest.log as [ScaffoldTrace] (same line as the fall dump). */
+   /** Misc > Debug：每 tick 一行 [ScaffoldTrace] 写进 latest.log。 */
    public static boolean liveTrace;
-   public final BoolValue keepFov = new BoolValue("Keep fov", false, this);
-   public final SliderValue fovValue = new SliderValue("Fov", 1.2F, 0.8F, 1.5F, 0.05F, this);
+
+   /** 搭路引擎：Southside = 下面这套原有逻辑；其余是 eps-plus 移植的独立引擎（scaffold/eps 包，ModeHost 子模式）。 */
+   public final ListValue engine = new ListValue("Engine", new String[]{"Southside", "Elowen", "Raven B4", "Polar", "Cryptix"}, "Southside", this);
+   private final ListValue mode = new ListValue("Mode", new String[]{"Telly", "Snap", "Normal"}, "Telly", this);
+   private final ListValue rotations = new ListValue("Rotations", new String[]{"Heypixel", "Unfair Smart Center", "OnTick", "Hypixel", "ACA"}, "Heypixel", this);
+   /** ACA：专用背身转头；启用后额外按 ACA 批次速率控制（会变慢）。 */
+   private final BoolValue acaPace = new BoolValue("ACA Legit Pace", false, this, () -> this.rotations.is("ACA"));
+   /** 可选双道模式；默认关闭，让 ACA 的 Telly 单道行为与 Heypixel 一致。 */
+   private final BoolValue acaDoubleLane = new BoolValue("ACA Double Lane", false, this, () -> this.rotations.is("ACA") && !this.acaPace.get() && this.mode.is("Telly") && !this.acaUpTelly.get());
+   /** 开启：单格阶梯上搭；关闭：单层平桥，停稳起跳接桥。两者都只需按前进。 */
+   private final BoolValue acaUpTelly = new BoolValue("ACA UpTelly", true, this, () -> this.aca() && this.mode.is("Telly") && !this.acaPace.get());
+   private final BoolValue alwaysUpdateRot = new BoolValue("Always Update Rotation", false, this, this::heypixel);
+   private final SliderValue placeTick = new SliderValue("PlaceTick", 1.0F, 1.0F, 5.0F, 1.0F, this, () -> this.mode.is("Telly"));
+   private final SliderValue rotTick = new SliderValue("RotationTick", 1.0F, 1.0F, 5.0F, 1.0F, this, this::heypixel);
+   private final BoolValue spoofItem = new BoolValue("Spoof Item", true, this);
+   private final BoolValue noSwing = new BoolValue("No Swing", false, this);
+   public final BoolValue eagle = new BoolValue("Eagle", false, this);
+   private final BoolValue snap = new BoolValue("Snap", false, this, this::heypixel);
+   private final BoolValue noUptelly = new BoolValue("No Uptelly", true, this, () -> this.heypixel() && this.mode.is("Telly"));
+   private final BoolValue smoothed = new BoolValue("Heypixel UpTelly", true, this, () -> this.heypixel() && this.mode.is("Telly"));
+   private final BoolValue safeMode = new BoolValue("Safe Mode", false, this, () -> this.smoothed.canDisplay() && this.smoothed.get());
+   private final BoolValue testOnGround = new BoolValue("Test OnGround", false, this, () -> this.safeMode.canDisplay() && this.safeMode.get());
+   private final BoolValue fixRotation = new BoolValue("Fix Rotation", true, this);
+   private final BoolValue randomSlow = new BoolValue("SlowUpTelly", false, this, () -> this.heypixel() && this.mode.is("Telly"));
+   private final ListValue blockSlotMode = new ListValue("Block Slot Mode", new String[]{"Farthest", "Most Blocks"}, "Farthest", this);
+   private final ListValue jumpMode = new ListValue("Jump Mode", new String[]{"Normal", "Parkour", "None"}, "Normal", this, () -> this.mode.is("Telly"));
+   private final SliderValue safeDistance = new SliderValue("Clutch Safe Distance", 4.5F, 1.0F, 5.0F, 0.25F, this);
+   private final SliderValue tellyEagleTick = new SliderValue("EagleTick", 1.0F, 1.0F, 5.0F, 1.0F, this, this.eagle::get);
+   private final SliderValue keepEagleSneakTick = new SliderValue("KeepEagleTick", 1.0F, 1.0F, 5.0F, 1.0F, this, this.eagle::get);
+   public final BoolValue dbgV = new BoolValue("Debug", false, this);
+   public final BoolValue mark = new BoolValue("Mark", true, this);
+   private final BoolValue duplicateRotPlace = new BoolValue("DuplicateRotPlace", true, this);
+   private final BoolValue interactItem = new BoolValue("Interact Item Before Place", false, this);
+   /** 旧 Scaffold：定身自救（够不着脚下时冻结玩家更新，一 tick 一块接住）。 */
+   private final BoolValue stuckRescue = new BoolValue("Stuck Rescue", false, this);
+   /** 被打飞（水平击退 ≥1.5）后 60 tick 内，只要在下落就直接定身自救。 */
+   private final BoolValue knockbackRescue = new BoolValue("Knockback Rescue", true, this, this.stuckRescue::get);
+   /** 旧 Scaffold：向下自救（掉离搭路层、附近没有可贴的面时，冻结后从够得着的方块一块块接到脚下）。 */
+   private final BoolValue downRescue = new BoolValue("Down Rescue", true, this);
+   private final SliderValue downMinFall = new SliderValue("Down Min Fall", 4.0F, 1.0F, 10.0F, 1.0F, this, this.downRescue::get);
+   public final BoolValue towerMoveNoSpeed = new BoolValue("Tower Move No Speed", false, this);
+   /** LiquidBounce ScaffoldTowerVulcan（Vulcan 2.8.8）：按住跳跃时 Y 速度 0.7 / 0.42（不动 0.6）交替；不动时偶数 tick 发出的位置 X/Z +0.1。None = 原来的行为。 */
+   public final ListValue towerMode = new ListValue("Tower Mode", new String[]{"None", "Vulcan", "Vulcan (Rise)"}, "None", this);
+   /** OpenRise Scaffold Sprint=Vulcan：不疾跑，地面低跳（Y 0.0125）+ 加速 strafe，每 10 tick 一个 START_SNEAKING（只 ≤1.21.5 服务端）。Normal = 原来的行为。 */
+   public final ListValue sprintMode = new ListValue("Sprint Mode", new String[]{"Normal", "Vulcan"}, "Normal", this);
+   private final SliderValue vulcanSprintSpeed = new SliderValue("Vulcan Sprint Speed", 1.3F, 0.9F, 1.3F, 0.05F, this, () -> this.sprintMode.is("Vulcan"));
+   private int vulcanSneakTime;
+   private int vulcanBlockTicks;
+   public final ListValue counter = new ListValue(
+      "Counter", new String[]{"None", "Basic", "Normal", "Simple", "Adjust", "Hanabi", "Counter", "Augustus", "MD3 Wavy", "MD3 Linear", "Flux"}, "Normal", this
+   );
+   /** 到这里为止都是 Southside 的设置（engine/counter 除外）：构造器里给它们加上“Engine = Southside 才显示”。 */
+   private final int southsideValueCount = this.getValues().size();
+   /** eps 引擎共用的放置节流（Elowen / Raven B4 / Polar 各自计时，数值共用）：冷却 = Place Delay + [0, Place Delay Random] tick。 */
+   public final SliderValue placeDelay = new SliderValue("Place Delay", 1.0F, 0.0F, 5.0F, 1.0F, this, () -> !this.southside() && !this.engine.is("Cryptix") && !this.engine.is("Raven B4"));
+   public final SliderValue placeDelayRandom = new SliderValue("Place Delay Random", 2.0F, 0.0F, 5.0F, 1.0F, this, () -> !this.southside() && !this.engine.is("Cryptix") && !this.engine.is("Raven B4"));
+   public final wtf.moonlight.module.rise.ModeHost engines = wtf.moonlight.module.rise.ModeHost.of(this, this.engine);
+   {
+      this.engines.add(new wtf.moonlight.module.impl.movement.scaffold.eps.elowen.ElowenScaffold("Elowen", this));
+      this.engines.add(new wtf.moonlight.module.impl.movement.scaffold.eps.raven.RavenB4Scaffold("Raven B4", this));
+      this.engines.add(new wtf.moonlight.module.impl.movement.scaffold.eps.polar.PolarScaffold("Polar", this));
+      // Cryptix 2.7 Scaffold（Rotations / Sprint / Tower 整套）
+      this.engines.add(new wtf.moonlight.module.impl.movement.scaffold.cryptix.CryptixScaffold("Cryptix", this));
+   }
+
+   /** 要贴的方块和面（Southside blockData）。 */
+   public wtf.moonlight.module.impl.movement.Scaffold.PlaceData data;
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData lastData;
+   public BlockPos targetBlock;
+   public BlockPos previousBlock;
+   private SlotData blockSlot;
+   private boolean canPlace;
+   private int rotateCount;
+   private boolean holdingInput;
+   /**
+    * Southside MovementUtils.cancelMove（SouthsideNextGen 原样）：够不着脚下时这一 tick 不移动（move 被取消）、速度原样保留，
+    * 移动键清零只留跳跃，转头对准后放块；每 tick 开头恢复速度、需要时重新申请，最多连续 8 tick（rotateCount）。所有转头模式共用。
+    */
+   private boolean cancelMove;
+   private Vec3 frozenMotion;
+   private double frozenFall;
+   private double posY;
+   private BlockPos lastPlacePosition;
+   private int tellyJumpTicks;
+   private boolean waitingForEagleSneak;
+   private float[] lastRotation;
+   private boolean rotIsLast;
+   private float[] rot;
+   /** 定身/向下自救算出来的转头（旧 Scaffold 的 rotation）。 */
+   private float[] rotation;
+   private float hypixelPitch = 80.0F;
+   private int oldSlot;
+   private int placeCount;
+   private int ups;
+   private float lastPlacedDeltaYaw = Float.NaN;
+   private boolean placedThisTick;
+   private String placeNote = "";
+   /** 等 Grim pre-flying 时下一 tick 原样保持的转头和它对着的方块。 */
+   private float[] heldRot;
+   private BlockPos heldTarget;
+   /** ACA 放置速率的客户端记录（照着 ACA ScaffoldBatch）。 */
+   private static final int ACA_BATCH = 6;
+   private static final double ACA_DELAY = 238.0;
+   private static final double ACA_MARGIN = 25.0;
+   private BlockPos acaLastBlock;
+   private Direction acaLastFace;
+   private Direction acaPrevFace;
+   private Direction acaPrev2Face;
+   private int acaBatchSize;
+   private long acaBatchStart;
+   private double acaExpected;
+   private int acaNudge = 1;
+   /** 这 tick 的转头是 Heypixel 斜搭借用的 acaRot（收尾也按 ACA 做 GCD 重选 + AimStep）。 */
+   private boolean acaDiagTick;
+   /** 斜搭判定的保持时间（tick）和最后一次可靠的背身 yaw：边缘减速 / 鼠标晃动时不在 getBRot 和斜搭之间来回切（每切一次都是几十度的甩头）。 */
+   private int acaDiagLatch;
+   /** Heypixel 走路搭路：ACA 放置速率超前了多少 tick，接下来就松多少 tick 移动键（不停下，只是少走一点）。 */
+   private int acaPaceBudget;
+   /** Block Slot Mode = Most Blocks 当前用的那一格（-1 = 重新挑）。 */
+   private int mostBlocksSlot = -1;
+   private float acaDiagBack = Float.NaN;
+   /** ACA Double Lane 状态：搭路方向、B 道在哪一侧、A 道所在列、哪条道上一次领先、本 tick 的目标。 */
+   private Direction laneDir;
+   private Direction laneSide;
+   private BlockPos laneA;
+   private int laneY = Integer.MIN_VALUE;
+   private int laneLead;
+   private int laneTargetLane = -1;
+   private boolean laneTargetLead;
+   private boolean laneCoast;
+   private boolean laneActive;
+   private BlockPos acaWireLast;
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData laneTargetData;
+   private int acaLastCoastTick;
+   public int acaCoasts;
+   private enum FlatTellyPhase { APPROACH, SETTLE, HOP, LAND }
+   private FlatTellyPhase flatPhase = FlatTellyPhase.APPROACH;
+   private BlockPos flatFront;
+   private Direction flatDirection;
+   private Vec3 flatLastClaim;
+   private long flatLastMovedAt;
+   private int flatHopTick;
+   private boolean flatJumpIssued;
+   private int flatSyncStage;
+   private long flatLookSettledAt;
+   private float[] flatCheckRotation;
 
    public Scaffold() {
       INSTANCE = this;
+      java.util.List<wtf.moonlight.module.values.Value> values = this.getValues();
+      for (int i = 0; i < this.southsideValueCount && i < values.size(); i++) {
+         wtf.moonlight.module.values.Value value = values.get(i);
+         if (value == this.engine || value == this.counter || value == this.eagle || value == this.dbgV || value == this.mark) continue;
+         java.util.function.Supplier<Boolean> old = value.visible;
+         value.visible = () -> this.southside() && old.get();
+      }
+
+      // 几个引擎功能相同的设置合并成一个：Eagle（Southside / Elowen / Polar）、Debug（Southside / Polar）、Mark（Southside / Raven B4 的 Render）
+      this.eagle.visible = () -> this.southside() || this.engine.is("Elowen") || this.engine.is("Polar");
+      this.dbgV.visible = () -> this.southside() || this.engine.is("Polar");
+      this.mark.visible = () -> this.southside() || this.engine.is("Raven B4");
+   }
+
+   /** Engine = Southside：原有逻辑生效；否则所有 Southside 事件直接 return，交给选中的 eps 引擎。 */
+   public boolean southside() {
+      return this.engine.is("Southside");
    }
 
    public static void onSprintSet(boolean sprinting) {
    }
 
-   private final ListValue switchBlock = new ListValue("Switch Block", new String[]{"Silent", "Switch", "Spoof"}, "Spoof", this);
-   public final BoolValue biggestStack = new BoolValue("Biggest Stack", false, this);
-   private final ListValue mode = new ListValue("Mode", new String[]{"Normal", "Telly", "Snap", "NCP"}, "Telly", this);
-   private final ListValue placeMode = new ListValue("Place Block Mode", new String[]{"Simulate", "Packet"}, "Simulate", this);
-   private final BoolValue extraSearch = new BoolValue("Extra Search", true, this);
-   /** 以下两项是在 old.jar 原版之上加的，默认关 = 与 old.jar 完全一致，便于逐项实测哪一项会被检测。 */
-   private final BoolValue fallFix = new BoolValue("Fall Fix", false, this);
-   private final BoolValue stuckRescue = new BoolValue("Stuck Rescue", false, this);
-   /** Flux：被打飞（水平击退 ≥1.5）后 60 tick 内，只要在下落就直接定身自救，不等"够不着"。 */
-   private final BoolValue knockbackRescue = new BoolValue("Knockback Rescue", true, this, this.stuckRescue::get);
-   // 一次定身最多放几块：每 tick 只发一个飞行包后不再触发 Timer，3 块常常差一两块够不到脚下，人解冻后继续掉
-   private static final int STUCK_CHAIN_MAX = 8;
-   /** 一次下落（落地前）最多靠定身放几块。 */
-   private static final int STUCK_BUDGET = 16;
-   /**
-    * 向下自救：掉离搭路层、附近找不到能直接贴的面（fallSearch 只看脚下 3 层、只放一步），下面也没有近处的地面时，
-    * 定身后从够得着的实心方块开始一块接一块往下/往旁边接，接到脚下那一层为止。必然会被标记（悬空定身），
-    * 但每一块都过 Grim 的放置检查（FarPlace/PositionPlace/RotationPlace），setback 待处理时不放，尽量不吞方块。
-    */
-   private final BoolValue downRescue = new BoolValue("Down Rescue", true, this);
-   /** 脚下这么多格内有地面就不救（自己会落地，短落差不值得定身）。 */
-   private final SliderValue downMinFall = new SliderValue("Down Min Fall", 2.0F, 1.0F, 10.0F, 1.0F, this, this.downRescue::get);
-   /**
-    * Grim PositionPlace 预测 VL 的上限（默认 cancelVL=5，第 5 次起被标记的放置全被取消）。
-    * 一次向下自救需要的标记步数加上已有的 VL 超过它就不救，避免方块被吞。服务器 cancelVL 改过的话跟着改。
-    */
-   private final SliderValue downFlagLimit = new SliderValue("Down Flag Limit", 4.0F, 0.0F, 20.0F, 1.0F, this, this.downRescue::get);
-   /** 向下自救一条链最多放几块（≈ 冻结 tick 数）。 */
-   private static final int DOWN_CHAIN_MAX = 12;
-   private final BoolValue blink = new BoolValue("Blink", false, this);
-   private final SliderValue limitTick = new SliderValue("Limit Tick", 20.0F, 1.0F, 200.0F, 1.0F, this, this.blink::get);
-   private final SliderValue minTellyTicks = new SliderValue("Min Telly Ticks", 1.0F, 1.0F, 5.0F, this, () -> this.mode.is("Telly"));
-   private final SliderValue maxTellyTicks = new SliderValue("Max Telly Ticks", 1.0F, 1.0F, 5.0F, this, () -> this.mode.is("Telly"));
-   /** Fixed = 上面的 Telly Ticks；Flux = FluxRecode 的时机：斜向走早放、正向晚放，按跳跃键/低速再推迟。 */
-   private final ListValue tellyTiming = new ListValue("Telly Timing", new String[]{"Fixed", "Flux"}, "Fixed", this, () -> this.mode.is("Telly"));
-   private final BoolValue earlyRotation = new BoolValue("Early Rotation", false, this, () -> this.mode.is("Telly"));
-   public final BoolValue smoothRotations = new BoolValue("Smooth Rotations", false, this, () -> this.mode.is("Telly"));
-   private final ListValue rotations = new ListValue(
-      "Rotations",
-      new String[]{
-         "Normal",
-         "Normal 2",
-         "Normal 3",
-         "Smart Center",
-         "Back",
-         "Strict",
-         "God Bridge",
-         "Reverse",
-         "Custom",
-         "Unfair Pitch",
-         "Hypixel",
-         "Unfair Smart Center",
-         "Derp",
-         "Grim",
-         "OnTick"
-      },
-      "Unfair Smart Center",
-      this,
-      () -> !this.mode.is("Telly") || !this.smoothRotations.get()
-   );
-   /** OnTick 下服务端转头 = 视角：玩家切到珍珠（数字键）右键时，Scaffold 让出一 tick 让珍珠按视角扔出去。 */
-   private final BoolValue pearlThrow = new BoolValue("Pearl Throw", true, this, () -> this.rotations.is("OnTick"));
-   private final BoolValue applyGCD = new BoolValue("Rotation Apply GCD", false, this);
-   private final SliderValue customYaw = new SliderValue("Custom Yaw", 180.0F, 0.0F, 180.0F, 1.0F, this, () -> this.rotations.is("Custom"));
-   private final SliderValue minPitch = new SliderValue(
-      "Min Pitch Range", 55.0F, 50.0F, 90.0F, 0.1F, this, () -> this.rotations.is("Custom") || this.rotations.is("God Bridge")
-   );
-   public final SliderValue maxPitch = new SliderValue(
-      "Max Pitch Range", 75.0F, 50.0F, 90.0F, 0.1F, this, () -> this.rotations.is("Custom") || this.rotations.is("God Bridge")
-   );
-   private final BoolValue customRotationSetting = new BoolValue("Custom Rotation Setting", false, this);
-   private final ListValue smoothMode = new ListValue(
-      "Rotations Smooth", RotationUtil.smoothModes, RotationUtil.smoothModes[0], this, this.customRotationSetting::get
-   );
-   private final SliderValue minYawRotSpeed = new SliderValue("Min Yaw Rotation Speed", 45.0F, 1.0F, 180.0F, 1.0F, this, this.customRotationSetting::get);
-   private final SliderValue minPitchRotSpeed = new SliderValue("Min Pitch Rotation Speed", 45.0F, 1.0F, 180.0F, 1.0F, this, this.customRotationSetting::get);
-   private final SliderValue maxYawRotSpeed = new SliderValue("Max Yaw Rotation Speed", 90.0F, 1.0F, 180.0F, 1.0F, this, this.customRotationSetting::get);
-   private final SliderValue maxPitchRotSpeed = new SliderValue("Max Pitch Rotation Speed", 90.0F, 1.0F, 180.0F, 1.0F, this, this.customRotationSetting::get);
-   private final SliderValue bezierP0 = new SliderValue(
-      "Bezier P0",
-      0.0F,
-      0.0F,
-      1.0F,
-      1.0F,
-      this,
-      () -> this.customRotationSetting.canDisplay()
-         && this.customRotationSetting.get()
-         && (this.smoothMode.is(RotationUtil.smoothModes[1]) || this.smoothMode.is(RotationUtil.smoothModes[8]))
-   );
-   private final SliderValue bezierP1 = new SliderValue(
-      "Bezier P1",
-      0.05F,
-      0.0F,
-      1.0F,
-      1.0F,
-      this,
-      () -> this.customRotationSetting.canDisplay()
-         && this.customRotationSetting.get()
-         && (this.smoothMode.is(RotationUtil.smoothModes[1]) || this.smoothMode.is(RotationUtil.smoothModes[8]))
-   );
-   private final SliderValue bezierP2 = new SliderValue(
-      "Bezier P2",
-      0.2F,
-      0.0F,
-      1.0F,
-      1.0F,
-      this,
-      () -> this.customRotationSetting.canDisplay()
-         && this.customRotationSetting.get()
-         && (this.smoothMode.is(RotationUtil.smoothModes[1]) || this.smoothMode.is(RotationUtil.smoothModes[8]))
-   );
-   private final SliderValue bezierP3 = new SliderValue(
-      "Bezier P3",
-      0.4F,
-      0.0F,
-      1.0F,
-      1.0F,
-      this,
-      () -> this.customRotationSetting.canDisplay()
-         && this.customRotationSetting.get()
-         && (this.smoothMode.is(RotationUtil.smoothModes[1]) || this.smoothMode.is(RotationUtil.smoothModes[8]))
-   );
-   private final SliderValue bezierP4 = new SliderValue(
-      "Bezier P4",
-      0.6F,
-      0.0F,
-      1.0F,
-      1.0F,
-      this,
-      () -> this.customRotationSetting.canDisplay()
-         && this.customRotationSetting.get()
-         && (this.smoothMode.is(RotationUtil.smoothModes[1]) || this.smoothMode.is(RotationUtil.smoothModes[8]))
-   );
-   private final SliderValue bezierP5 = new SliderValue(
-      "Bezier P5",
-      0.8F,
-      0.0F,
-      1.0F,
-      1.0F,
-      this,
-      () -> this.customRotationSetting.canDisplay()
-         && this.customRotationSetting.get()
-         && (this.smoothMode.is(RotationUtil.smoothModes[1]) || this.smoothMode.is(RotationUtil.smoothModes[8]))
-   );
-   private final SliderValue bezierP6 = new SliderValue(
-      "Bezier P6",
-      0.95F,
-      0.0F,
-      1.0F,
-      1.0F,
-      this,
-      () -> this.customRotationSetting.canDisplay()
-         && this.customRotationSetting.get()
-         && (this.smoothMode.is(RotationUtil.smoothModes[1]) || this.smoothMode.is(RotationUtil.smoothModes[8]))
-   );
-   private final SliderValue bezierP7 = new SliderValue(
-      "Bezier P7",
-      0.1F,
-      0.0F,
-      1.0F,
-      1.0F,
-      this,
-      () -> this.customRotationSetting.canDisplay()
-         && this.customRotationSetting.get()
-         && (this.smoothMode.is(RotationUtil.smoothModes[1]) || this.smoothMode.is(RotationUtil.smoothModes[8]))
-   );
-   private final SliderValue elasticity = new SliderValue(
-      "Elasticity",
-      0.3F,
-      0.1F,
-      1.0F,
-      0.01F,
-      this,
-      () -> this.customRotationSetting.canDisplay() && this.customRotationSetting.get() && this.smoothMode.is(RotationUtil.smoothModes[7])
-   );
-   private final SliderValue dampingFactor = new SliderValue(
-      "Damping Factor",
-      0.5F,
-      0.1F,
-      1.0F,
-      0.01F,
-      this,
-      () -> this.customRotationSetting.canDisplay() && this.customRotationSetting.get() && this.smoothMode.is(RotationUtil.smoothModes[7])
-   );
-   public final BoolValue smoothlyResetRotation = new BoolValue("Smoothly Reset Rotation", true, this, this.customRotationSetting::get);
-   private final MultiBoolValue addons = new MultiBoolValue(
-      "Addons",
-      Arrays.asList(
-         new BoolValue("Sprint", true),
-         new BoolValue("Swing", true),
-         new BoolValue("Movement Fix", false),
-         new BoolValue("Ray Trace", false),
-         new BoolValue("Keep Y", true),
-         new BoolValue("Speed Keep Y", false),
-         new BoolValue("Safe Walk", false),
-         new BoolValue("Safe Walk When No Data", false),
-         new BoolValue("AD Strafe", false),
-         new BoolValue("Hover", true),
-         new BoolValue("Sneak", false),
-         new BoolValue("Jump", false),
-         new BoolValue("Target Block ESP", false)
-      ),
-      this
-   );
-   private final ListValue keepYList = new ListValue(
-      "Keep Y Mode",
-      new String[]{"Extra", "Vanilla"},
-      "Extra",
-      this,
-      () -> (this.mode.is("Telly") || this.mode.is("NCP"))
-         && this.addons.isEnabled("Sprint")
-         && (this.addons.isEnabled("Keep Y") || this.addons.isEnabled("Speed Keep Y"))
-   );
-   private final SliderValue blocksToJump = new SliderValue("Blocks To Jump", 7.0F, 1.0F, 8.0F, this, () -> this.addons.isEnabled("Jump"));
-   private final SliderValue blocksToSneak = new SliderValue("Blocks To Sneak", 7.0F, 1.0F, 8.0F, this, () -> this.addons.isEnabled("Sneak"));
-   private final SliderValue sneakDistance = new SliderValue("Sneak Distance", 0.0F, 0.0F, 0.5F, 0.01F, this, () -> this.addons.isEnabled("Sneak"));
-   private final ListValue tower = new ListValue("Tower", new String[]{"Jump", "Vanilla", "NCP"}, "Jump", this, () -> !this.mode.is("Telly"));
-   private final BoolValue towerStop = new BoolValue("Tower Stop", true, this, () -> this.tower.is("NCP"));
-   private final SliderValue towerStopTick = new SliderValue(
-      "Tower Stop Tick", 7.0F, 4.0F, 20.0F, this, () -> this.towerStop.canDisplay() && this.towerStop.get()
-   );
-   private final ListValue towerMove = new ListValue("Tower Move", new String[]{"Jump", "Vanilla", "NCP", "Low"}, "Jump", this, () -> !this.mode.is("Telly"));
-   private final BoolValue towerMoveStop = new BoolValue("Tower Move Stop", true, this, () -> this.tower.is("NCP"));
-   private final SliderValue towerMoveStopTick = new SliderValue(
-      "Tower Stop Tick", 7.0F, 4.0F, 20.0F, this, () -> this.towerMoveStop.canDisplay() && this.towerMoveStop.get()
-   );
-   public final BoolValue towerMoveNoSpeed = new BoolValue("Tower Move No Speed", false, this);
-   private final ListValue wdSprint = new ListValue(
-      "WD Sprint Mode",
-      new String[]{"Offset"},
-      "Bottom",
-      this,
-      () -> this.mode.is("NCP") && this.addons.isEnabled("Sprint") && !this.addons.isEnabled("Keep Y")
-   );
-   private final BoolValue sprintBoost = new BoolValue(
-      "Sprint Boost Test", true, this, () -> this.mode.is("NCP") && this.addons.isEnabled("Sprint") && !this.addons.isEnabled("Keep Y")
-   );
-   private final ListValue wdLowhop = new ListValue(
-      "WD Fast Fall Mode",
-      new String[]{"8 Tick", "7 Tick", "Disabled"},
-      "Disabled",
-      this,
-      () -> this.mode.is("NCP") && this.addons.isEnabled("Sprint") && this.addons.isEnabled("Keep Y")
-   );
-   private final BoolValue unFlagged = new BoolValue("Un Flagged Test", true, this, () -> this.mode.is("NCP") && this.addons.isEnabled("Sprint"));
-   private final BoolValue unPatch = new BoolValue(
-      "Un Patch Test",
-      true,
-      this,
-      () -> this.mode.is("NCP") && this.addons.isEnabled("Sprint") && (this.addons.isEnabled("Keep Y") || this.addons.isEnabled("Speed Keep Y"))
-   );
-   private final SliderValue straightSpeed = new SliderValue(
-      "Keep Y Straight Speed",
-      1.0F,
-      0.5F,
-      1.0F,
-      0.01F,
-      this,
-      () -> this.mode.is("NCP") && this.addons.isEnabled("Sprint") && (this.addons.isEnabled("Keep Y") || this.addons.isEnabled("Speed Keep Y"))
-   );
-   private final SliderValue diagonalSpeed = new SliderValue(
-      "Keep Y Diagonal Speed",
-      0.95F,
-      0.5F,
-      1.0F,
-      0.01F,
-      this,
-      () -> this.mode.is("NCP") && this.addons.isEnabled("Sprint") && (this.addons.isEnabled("Keep Y") || this.addons.isEnabled("Speed Keep Y"))
-   );
-   public final ListValue counter = new ListValue(
-      "Counter", new String[]{"None", "Basic", "Normal", "Simple", "Adjust", "Hanabi", "Counter", "Augustus"}, "Normal", this
-   );
-   public wtf.moonlight.module.impl.movement.Scaffold.PlaceData data;
-   BlockPos targetBlock;
-   BlockPos underPos = null;
-   public BlockPos previousBlock;
-   private double smoothY;
-   private boolean placed;
-   private boolean flagged;
-   private boolean placing;
-   private boolean isOnRightSide;
-   private boolean canPlace = true;
-   private boolean blinkStart = false;
-   private double onGroundY;
-   private int tellyTicks;
-   private int oloSlot = -1;
-   private int blocksPlaced;
-   private int stopTick = 0;
-   private long packetTime;
-   private float derpYaw;
-   private float[] rotation;
-   private float[] previousRotation;
-   private float[] smoothRotation = new float[]{0.0F, 85.0F};
-   private final ArrayList<BlockPos> sortedSearchPos = new ArrayList<>();
-   private wtf.moonlight.module.impl.movement.Scaffold.HoverState hoverState = wtf.moonlight.module.impl.movement.Scaffold.HoverState.DONE;
+   private boolean heypixel() {
+      return this.rotations.is("Heypixel") || this.aca() && !this.acaPace.get();
+   }
 
+   /** ACA Legit Pace：背身低头姿势 + 按 ACA 放置速率松键（会慢）。 */
+   private boolean acaPaceOn() {
+      return this.aca() && this.acaPace.get();
+   }
+
+   private boolean aca() {
+      return this.rotations.is("ACA");
+   }
+
+   private boolean acaSingleUpTelly() {
+      return this.aca() && this.mode.is("Telly") && this.acaUpTelly.get() && !this.acaPace.get();
+   }
+
+   /** 单层平桥：停稳后原地跳放，再走到下一块；不能沿用连续向前跳的时序。 */
+   private boolean acaFlatTelly() {
+      return this.aca() && this.mode.is("Telly") && !this.acaSingleUpTelly()
+         && (this.acaPace.get() || !this.acaDoubleLane.get());
+   }
+
+   public boolean mostBlocks() {
+      return this.blockSlotMode.is("Most Blocks");
+   }
    @Override
    public void onEnable() {
-      if (this.addons.isEnabled("Hover") && mc.player.onGround() && !this.isEnabled(Speed.class)) {
-         this.hoverState = wtf.moonlight.module.impl.movement.Scaffold.HoverState.JUMP;
-      } else {
-         this.hoverState = wtf.moonlight.module.impl.movement.Scaffold.HoverState.DONE;
+      if (mc.player == null) {
+         return;
       }
 
-      ArrayList<Double> distanceArr = new ArrayList<>();
-      ArrayList<BlockPos> searchPos = new ArrayList<>();
-      int circle_radius = 4;
-
-      for (int x = -circle_radius; x <= circle_radius; x++) {
-         for (int y = -circle_radius; y < -1; y++) {
-            for (int z = -circle_radius; z <= circle_radius; z++) {
-               double distance = Math.sqrt(x * x + y * y + z * z);
-               if (distance <= circle_radius) {
-                  distanceArr.add(distance);
-                  searchPos.add(new BlockPos(x, y, z));
-               }
-            }
-         }
-      }
-
-      Integer[] indices = new Integer[searchPos.size()];
-
-      for (int i = 0; i < indices.length; i++) {
-         indices[i] = i;
-      }
-
-      Arrays.sort(indices, Comparator.comparing(distanceArr::get));
-      Integer[] var11 = indices;
-      int var12 = indices.length;
-
-      for (int var13 = 0; var13 < var12; var13++) {
-         int index = var11[var13];
-         this.sortedSearchPos.add(searchPos.get(index));
-      }
-
-      this.oloSlot = mc.player.getInventory().getSelectedSlot();
-      this.onGroundY = mc.player.getBoundingBox().minY;
-      this.previousRotation = new float[]{mc.player.yRot + 180.0F, 82.0F};
-      // OpenRise onEnable：目标先朝身后、低头 90
-      this.grimTarget = new float[]{mc.player.yRot - 180.0F, 90.0F};
-      if (this.mode.is("Telly") && this.smoothRotations.get()) {
-         this.underPos = null;
-         this.smoothY = mc.player.getY();
-         this.smoothRotation = new float[]{mc.player.yRot, 85.0F};
-      }
-
-      if (this.wdSprint.canDisplay()
-         && this.wdSprint.is("Offset")
-         && !(PlayerUtil.getBlock(mc.player.blockPosition()) instanceof LiquidBlock)
-         && !this.addons.isEnabled("Hover")) {
-         if (mc.player.onGround()) {
-            this.hoverState = wtf.moonlight.module.impl.movement.Scaffold.HoverState.JUMP;
-         } else {
-            this.hoverState = wtf.moonlight.module.impl.movement.Scaffold.HoverState.DONE;
-         }
-      }
-
-      this.flagged = false;
+      this.placeCount = 0;
+      this.ups = 0;
+      this.lastRotation = new float[]{mc.player.getYRot(), mc.player.getXRot()};
+      this.oldSlot = mc.player.getInventory().getSelectedSlot();
+      this.mostBlocksSlot = -1;
+      this.blockSlot = null;
+      this.data = this.lastData = null;
       this.canPlace = true;
+      this.lastPlacePosition = null;
+      this.tellyJumpTicks = 0;
+      this.waitingForEagleSneak = false;
+      this.rot = null;
+      this.holdingInput = false;
+      this.rotateCount = 0;
+      this.lastPlacedDeltaYaw = Float.NaN;
+      if (System.currentTimeMillis() - this.acaBatchStart > 3000L) {
+         // 刚关又开（按键开关搭路）时保留：ACA 服务端那边的批次和"连续搭路"不会因为客户端开关而重置
+         this.acaLastBlock = null;
+         this.acaBatchSize = 0;
+      }
+
+      this.acaCoasts = 0;
+      this.laneDir = null;
+      this.flatPhase = FlatTellyPhase.APPROACH;
+      this.flatFront = null;
+      this.flatDirection = null;
+      this.flatLastClaim = null;
+      this.flatLastMovedAt = System.currentTimeMillis();
+      this.flatJumpIssued = false;
+      this.flatSyncStage = 0;
+      this.flatCheckRotation = null;
+      this.posY = Math.floor(mc.player.getY() - 1.0);
+      this.onGroundY = mc.player.getBoundingBox().minY;
+      this.stuckBudget = STUCK_BUDGET;
+      this.rescueNote = "";
    }
 
    @Override
    public void onDisable() {
-      String var1 = this.switchBlock.getValue();
-      switch (var1) {
-         case "Silent":
-            this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(mc.player.getInventory().getSelectedSlot()));
-            break;
-         case "Switch":
-            mc.player.getInventory().setSelectedSlot(this.oloSlot);
-            break;
-         case "Spoof":
-            mc.player.getInventory().setSelectedSlot(this.oloSlot);
-            SpoofSlotComponent.stopSpoofing(this);
+      if (this.sprintMode.is("Vulcan") && this.vulcanSneakTime == 1) {
+         wtf.moonlight.util.ProtocolUtil.sendLegacySneak(false);
       }
 
+      this.vulcanSneakTime = 0;
       if (this.rescuing) {
          this.rescuing = false;
          playerStuckTicks = 0;
       }
 
       this.rescuePending = false;
-      this.pearlPause = 0;
+      this.rescueDown = false;
       this.bigVelocityTicks = 0;
-
-      this.previousRotation = this.rotation = null;
-      this.blocksPlaced = 0;
-      this.canPlace = false;
-      this.placed = this.placing = false;
-      this.tellyTicks = 0;
-      this.data = null;
-      this.targetBlock = null;
-      this.blinkStart = false;
-      this.packetTime = 0L;
-      if (this.wdSprint.canDisplay() && this.sprintBoost.get()) {
-         mc.player.setDeltaMovement(mc.player.getDeltaMovement().x * (0.8), mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z);
-         mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z * (0.8));
-      }
-   }
-
-   @EventTarget
-   public void onUpdate(UpdateEvent event) {
-      this.setTag(this.mode.getValue());
-      this.data = null;
-      // 上一 tick 排的右键在这之前的 runTick 里已经处理（或被吞掉）了，剩下的不再算自己的
-      this.ownClicks = 0;
-      if (this.pearlPause > 0) {
-         // 刚扔完珍珠：这一 tick 不换回方块、不放块，避免同 tick C09-C08-C09；下一 tick 再切回来
-         this.pearlPause--;
-         this.placeNote = "pearl pause";
-         return;
-      }
-      if (this.bigVelocityTicks > 0) {
-         this.bigVelocityTicks--;
-      }
-
-      if (mc.player.onGround() && this.bigVelocityTicks <= 30) {
-         this.bigVelocityTicks = 0;
-      }
-
-      if (ScaffoldUtil.getBlockSlot() != -1) {
-         if (this.rotations.is("Derp")) {
-            this.derpYaw += 30.0F;
-         }
-
-         String switchMode = this.switchBlock.getValue();
-         switch (switchMode) {
-            case "Silent":
-               this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(ScaffoldUtil.getBlockSlot()));
-               break;
-            case "Switch":
-               mc.player.getInventory().setSelectedSlot(ScaffoldUtil.getBlockSlot());
-               break;
-            case "Spoof":
-               SpoofSlotComponent.startSpoofing(this, ScaffoldUtil.getBlockSlot());
-         }
-
-         if (mc.player.onGround()) {
-            this.onGroundY = mc.player.getBoundingBox().minY;
-            this.stuckBudget = STUCK_BUDGET;
-         }
-
-         double posY = mc.player.getBoundingBox().minY;
-         if ((
-               this.hoverState != wtf.moonlight.module.impl.movement.Scaffold.HoverState.DONE
-                  || this.keepYActive()
-            )
-            && !mc.options.keyJump.isDown()) {
-            posY = this.onGroundY;
-         }
-
-         if (this.keepYList.canDisplay()
-            && this.keepYList.is("Extra")
-            && !this.towering()
-            && this.keepYActive()
-            && !mc.options.keyJump.isDown()) {
-            // Extra 原本配 NCP 低跳（跳不过 1 格）；Telly 满跳顶点约 +1.25，按当前高度会在搭的那层上面多放一块，落上去就升高了，Keep Y 等于没开
-            double minY = mc.player.getBoundingBox().minY;
-            posY = mc.player.tickCount % 6 != 0 || minY >= this.onGroundY + 1.0 ? this.onGroundY : minY;
-         }
-
-         if (this.towerMoving() || this.towering()) {
-            this.onGroundY = posY = mc.player.getBoundingBox().minY;
-         }
-
-         if (this.mode.is("Telly") && mc.player.onGround()) {
-            this.tellyTicks = MathUtil.randomizeInt(this.minTellyTicks.getValue().intValue(), this.maxTellyTicks.getValue().intValue());
-         }
-
-         // Fall Fix：Keep Y 下人已经掉到起跳那一层以下（走出边缘/被击退），还按原来的层找方块就够不着了，改成按当前脚下找
-         if (this.fallFix.get() && !mc.player.onGround() && mc.player.getBoundingBox().minY < posY - 1.0E-4) {
-            posY = mc.player.getBoundingBox().minY;
-         }
-
-         double posX = mc.player.getX();
-         double posZ = mc.player.getZ();
-         this.targetBlock = BlockPos.containing(posX, posY, posZ).offset(Direction.DOWN);
-         this.underPos = BlockPos.containing(mc.player.getX(), this.smoothY, mc.player.getZ());
-         if (mc.options.keyJump.isDown() || mc.player.onGround()) {
-            this.smoothY = mc.player.getY();
-         }
-
-         wtf.moonlight.module.impl.movement.Scaffold.PlaceData bc = ScaffoldUtil.getPlaceData(this.targetBlock);
-         if (bc != null && ScaffoldUtil.isContainer(bc.blockPos.getBlock())) {
-            bc = null;
-         }
-
-         if (bc == null) {
-            bc = ScaffoldUtil.grab(this.underPos);
-            if (bc != null && ScaffoldUtil.isContainer(bc.blockPos.getBlock())) {
-               bc = null;
-            }
-         }
-
-         if (this.extraSearch.get() && bc == null) {
-            for (BlockPos Pos : this.sortedSearchPos) {
-               BlockPos blockPos = BlockPos.containing(
-                  Math.floor(mc.player.getX() + Pos.getX()),
-                  (double)((int)(mc.player.getY() + Pos.getY() + mc.player.getEyeHeight())),
-                  Math.floor(mc.player.getZ() + Pos.getZ())
-               );
-               if (ScaffoldUtil.getPlaceData(blockPos) != null && !ScaffoldUtil.isContainer(blockPos.getBlock())) {
-                  bc = ScaffoldUtil.getPlaceData(blockPos.offset(Direction.DOWN));
-                  break;
-               }
-            }
-         }
-
-         if (this.fallFix.get() && bc == null && !mc.player.onGround()) {
-            bc = this.fallSearch();
-         }
-
-         this.data = bc;
-         this.placing = false;
-         if (!this.isEnabled(KillAura.class)
-            || this.getModule(KillAura.class).noScaffold.get()
-            || this.getModule(KillAura.class).target == null
-            || !this.getModule(KillAura.class).shouldAttack()
-            || this.data != null) {
-            if (this.mode.is("Telly") && mc.player.onGround()) {
-               this.tellyTicks = MathUtil.randomizeInt(this.minTellyTicks.getValue().intValue(), this.maxTellyTicks.getValue().intValue());
-            }
-
-            if (this.addons.isEnabled("Sprint")) {
-               Keys.setState(Keys.code(mc.options.keySprint), true);
-            } else {
-               Keys.setState(Keys.code(mc.options.keySprint), false);
-               mc.player.setSprinting(false);
-            }
-
-            if (this.tower.canDisplay()
-               && (!this.tower.is("Jump") && this.towering() && !this.isEnabled(Speed.class) || !this.towerMove.is("Jump") && this.towerMoving())) {
-               this.hoverState = wtf.moonlight.module.impl.movement.Scaffold.HoverState.JUMP;
-               this.blocksPlaced = 0;
-            }
-
-            switch (this.hoverState) {
-               case JUMP:
-                  if (mc.player.onGround() && !this.isEnabled(Speed.class) && !mc.options.keyJump.isDown()) {
-                     mc.player.jumpFromGround();
-                  }
-
-                  this.hoverState = wtf.moonlight.module.impl.movement.Scaffold.HoverState.FALL;
-                  break;
-               case FALL:
-                  if (mc.player.onGround()) {
-                     this.hoverState = wtf.moonlight.module.impl.movement.Scaffold.HoverState.DONE;
-                  }
-            }
-
-            if (!this.placed) {
-               this.rotation = new float[]{mc.player.yRot, mc.player.xRot};
-            }
-
-            this.canPlace = this.mode.is("Telly") && this.tellyReady()
-               || this.mode.is("Snap") && this.data != null && (mc.player.hasEffect(MobEffects.SPEED) || this.doesNotContainBlock(1))
-               || !this.mode.is("Telly") && !this.mode.is("Snap");
-            if (this.placeMode.is("Simulate")) {
-               // 1.8 posX/posY/posZ = ...: moves the position only, not the bounding box
-               mc.player.setPosRaw(mc.player.getX() + mc.player.getDeltaMovement().x, mc.player.getY() + mc.player.getDeltaMovement().y, mc.player.getZ() + mc.player.getDeltaMovement().z);
-            }
-
-            if (this.data == null) {
-               this.placeNote = "no data";
-            }
-
-            // 向下自救：上面的搜索都找不到可贴的面（已经掉离桥了），下面又没有近处的地面
-            if (this.data == null && this.tryDownRescue(true)) {
-               this.placeNote = "down rescue start";
-               if (this.placeMode.is("Simulate")) {
-                  mc.player.setPosRaw(mc.player.getX() - mc.player.getDeltaMovement().x, mc.player.getY() - mc.player.getDeltaMovement().y, mc.player.getZ() - mc.player.getDeltaMovement().z);
-               }
-
-               return;
-            }
-
-            if (this.fallFix.get() && this.data == null) {
-               // old.jar 这里 data 为 null 时 place() 空指针，跳过下面的还原，Simulate 下客户端位置被平白推前一个 motion
-               if (this.placeMode.is("Simulate")) {
-                  // 1.8 posX/posY/posZ = ...: moves the position only, not the bounding box
-                  mc.player.setPosRaw(mc.player.getX() - mc.player.getDeltaMovement().x, mc.player.getY() - mc.player.getDeltaMovement().y, mc.player.getZ() - mc.player.getDeltaMovement().z);
-               }
-
-               return;
-            }
-
-            this.getRotations();
-            if (this.stuckRescue.get() && this.canPlace && !this.rescuing && this.needsStuck() && this.startRescue()) {
-               this.placeNote = "stuck rescue start";
-            } else if (this.rotations.is("Grim")) {
-               this.grimPlace(this.data.blockPos, this.data.facing);
-            } else if (this.rotations.is("OnTick")) {
-               this.onTickPlace(this.data.blockPos, this.data.facing);
-            } else {
-               this.place(this.data.blockPos, this.data.facing, this.getVec3(this.data));
-            }
-
-            if (this.placeMode.is("Simulate")) {
-               // 1.8 posX/posY/posZ = ...: moves the position only, not the bounding box
-               mc.player.setPosRaw(mc.player.getX() - mc.player.getDeltaMovement().x, mc.player.getY() - mc.player.getDeltaMovement().y, mc.player.getZ() - mc.player.getDeltaMovement().z);
-            }
-
-            // 有可贴的面但正常放置接不住（日志里掉落时 OnTick 每 tick REJECTED：目标格和碰撞箱重叠），连续 2 tick 还在往下掉就向下自救
-            if (!this.rescuing && this.tryDownRescue(false)) {
-               this.placeNote = this.placeNote + " | down rescue start";
-            }
-         }
-      }
-   }
-
-   /**
-    * 原版是 Keep Y 只在 Speed 关着时生效、Speed 开着要另开 Speed Keep Y。Speed 常驻开着（如 EntityCollide 只在贴人时加速）时
-    * Keep Y 永远不生效、Speed Keep Y 又没有自动起跳，两个都等于没用，所以 Keep Y 不再看 Speed。
-    */
-   /**
-    * Telly 什么时候开始放。Flux 模式照 FluxRecode Scaffold：不按跳跃时斜向（yaw 离正方向 &gt;10°）离地 3 tick、正向 4 tick（接近顶点）；
-    * 按着跳跃时 1 / 2 tick；水平速度不大时，起跳头 1 tick（两轴都在动）/ 2 tick（贴着轴走或原地）不放。
-    */
-   private boolean tellyReady() {
-      int off = mc.player.ed().offGroundTicks;
-      if (!this.tellyTiming.is("Flux")) {
-         return off >= this.tellyTicks;
-      }
-
-      if (mc.player.onGround()) {
-         return false;
-      }
-
-      // 已经掉到起跳层下面了就别等，马上放
-      if (mc.player.getBoundingBox().minY < this.onGroundY - 0.5) {
-         return true;
-      }
-
-      float yaw = (mc.player.yRot % 360.0F + 360.0F) % 360.0F;
-      float toAxis = yaw % 90.0F;
-      boolean diagonal = toAxis > 10.0F && toAxis < 80.0F;
-      boolean jump = mc.options.keyJump.isDown();
-      int need = jump ? (diagonal ? 1 : 2) : (diagonal ? 3 : 4);
-      double mx = Math.abs(mc.player.getDeltaMovement().x);
-      double mz = Math.abs(mc.player.getDeltaMovement().z);
-      if (Math.max(mx, mz) <= 0.4) {
-         need = Math.max(need, mx >= 0.03 && mz >= 0.03 ? 2 : 3);
-      }
-
-      return off >= need;
-   }
-
-   private boolean keepYActive() {
-      return this.addons.isEnabled("Keep Y") || this.addons.isEnabled("Speed Keep Y") && this.isEnabled(Speed.class);
-   }
-
-   public boolean doesNotContainBlock(int down) {
-      return mc.level.getBlockState(wtf.moonlight.core.ext.BlockPosExt.of(mc.player).down(down)).canBeReplaced();
-   }
-
-   @EventTarget
-   public void onRotationUpdate(UpdateEvent event) {
-      boolean isTellyMode = this.mode.is("Telly") && this.smoothRotations.get();
-      if (!isTellyMode && (this.rotations.is("Grim") || this.rotations.is("OnTick"))) {
-         // Grim / OnTick：转头只在 grimPlace / onTickPlace 真放块时发，其余 tick 服务端转头 = 视角，这里不转
-         return;
-      }
-
-      if (isTellyMode || this.canPlace || this.mode.is("Telly") && this.earlyRotation.get() && !mc.player.onGround()) {
-         float[] targetRotation = isTellyMode ? this.smoothRotation : this.rotation;
-         if (Clutch.isWorking()) {
-            return;
-         }
-
-         if (this.customRotationSetting.get()) {
-            RotationUtil.setRotation(
-               targetRotation,
-               this.smoothMode.getValue(),
-               this.addons.isEnabled("Movement Fix") ? MovementCorrection.SILENT : MovementCorrection.OFF,
-               this.minYawRotSpeed.getValue(),
-               this.maxYawRotSpeed.getValue(),
-               this.minPitchRotSpeed.getValue(),
-               this.maxPitchRotSpeed.getValue(),
-               this.bezierP0.getValue(),
-               this.bezierP1.getValue(),
-               this.bezierP2.getValue(),
-               this.bezierP3.getValue(),
-               this.bezierP4.getValue(),
-               this.bezierP5.getValue(),
-               this.bezierP6.getValue(),
-               this.bezierP7.getValue(),
-               this.elasticity.getValue(),
-               this.dampingFactor.getValue(),
-               this.smoothlyResetRotation.get()
-            );
-         } else {
-            RotationUtil.setRotation(
-               targetRotation, this.addons.isEnabled("Movement Fix") ? MovementCorrection.SILENT : MovementCorrection.OFF, this.applyGCD.get()
-            );
-         }
-      }
-   }
-
-   @EventTarget
-   public void onSafeWalk(SafeWalkEvent event) {
-      if (this.addons.isEnabled("Safe Walk") && mc.player.onGround() || this.addons.isEnabled("Safe Walk When No Data") && this.data == null) {
-         event.setCancelled(true);
-      }
-   }
-
-   @EventTarget
-   public void onMovementInput(MoveInputEvent event) {
-      if (!this.isEnabled(KillAura.class)
-         || this.getModule(KillAura.class).noScaffold.get()
-         || this.getModule(KillAura.class).target == null
-         || !this.getModule(KillAura.class).shouldAttack()
-         || this.data != null) {
-         if (this.mode.is("NCP") && this.towerMoving() && !this.isEnabled(Speed.class) && this.towerMove.is("Jump")) {
-            event.setJumping(this.placing);
-         }
-
-         if (this.addons.isEnabled("AD Strafe")
-            && MovementUtil.isMoving()
-            && MovementUtil.isMovingStraight()
-            && mc.gui.screen() == null
-            && !Keyboard.isKeyDown(Keys.defaultCode(mc.options.keyJump))
-            && mc.player.onGround()) {
-            BlockPos b = BlockPos.containing(mc.player.getX(), mc.player.getY() - 0.5, mc.player.getZ());
-            if (Direction.fromYRot(mc.player.yRot + 180.0F) == Direction.EAST) {
-               if (b.getZ() + 0.5 > mc.player.getZ()) {
-                  event.setStrafe(1.0F);
-               } else {
-                  event.setStrafe(-1.0F);
-               }
-            } else if (Direction.fromYRot(mc.player.yRot + 180.0F) == Direction.WEST) {
-               if (b.getZ() + 0.5 < mc.player.getZ()) {
-                  event.setStrafe(1.0F);
-               } else {
-                  event.setStrafe(-1.0F);
-               }
-            } else if (Direction.fromYRot(mc.player.yRot + 180.0F) == Direction.SOUTH) {
-               if (b.getX() + 0.5 < mc.player.getX()) {
-                  event.setStrafe(1.0F);
-               } else {
-                  event.setStrafe(-1.0F);
-               }
-            } else if (b.getX() + 0.5 > mc.player.getX()) {
-               event.setStrafe(1.0F);
-            } else {
-               event.setStrafe(-1.0F);
-            }
-         }
-
-         if (this.addons.isEnabled("Sneak")) {
-            double dif = 0.5;
-            BlockPos blockPos = wtf.moonlight.core.ext.BlockPosExt.of(mc.player).below();
-
-            for (Direction side : Direction.values()) {
-               if (side.getAxis() != Direction.Axis.Y) {
-                  BlockPos neighbor = blockPos.offset(side);
-                  if (PlayerUtil.isReplaceable(neighbor)) {
-                     double calcDif = side.getAxis() == Direction.Axis.Z
-                        ? Math.abs(neighbor.getZ() + 0.5 - mc.player.getZ())
-                        : Math.abs(neighbor.getX() + 0.5 - mc.player.getX()) - 0.5;
-                     if (calcDif < dif) {
-                        dif = calcDif;
-                     }
-                  }
-               }
-            }
-
-            if (mc.player.onGround()
-               && (PlayerUtil.isReplaceable(blockPos) || dif < this.sneakDistance.getValue().floatValue())
-               && this.blocksPlaced == this.blocksToSneak.getValue()) {
-               event.setSneaking(true);
-            }
-
-            if (this.blocksPlaced > this.blocksToSneak.getValue()) {
-               this.blocksPlaced = 0;
-            }
-         }
-
-         if (!(PlayerUtil.getBlock(mc.player.blockPosition()) instanceof LiquidBlock)
-            && !this.towering()
-            && !this.isEnabled(Speed.class)
-            && this.unFlagged.get()
-            && this.flagged) {
-            event.setSneaking(true);
-            if (this.blocksPlaced > 1) {
-               this.flagged = false;
-            }
-         }
-      }
-   }
-
-   @EventTarget
-   public void onStrafe(StrafeEvent event) {
-      if (!this.isEnabled(KillAura.class)
-         || this.getModule(KillAura.class).noScaffold.get()
-         || this.getModule(KillAura.class).target == null
-         || !this.getModule(KillAura.class).shouldAttack()
-         || this.data != null) {
-         if (this.wdLowhop.canDisplay() && this.wdLowhop.is("7 Tick") && this.placed && !this.towering() && !this.isEnabled(Speed.class) && !this.towerMoving()
-            )
-          {
-            switch (mc.player.ed().offGroundTicks) {
-               case 1:
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y + (0.057F), mc.player.getDeltaMovement().z);
-               case 2:
-               default:
-                  break;
-               case 3:
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.1309F), mc.player.getDeltaMovement().z);
-                  break;
-               case 4:
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.2), mc.player.getDeltaMovement().z);
-            }
-         }
-
-         if (this.towerMove.is("Low") && this.towerMoving()) {
-            if (mc.player.ed().offGroundTicks == 1) {
-               mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y + (0.057F), mc.player.getDeltaMovement().z);
-               MovementUtil.strafe(Math.max(MovementUtil.getSpeed(), 0.33F + MovementUtil.getSpeedEffect() * 0.075));
-            }
-
-            if (mc.player.ed().offGroundTicks == 3) {
-               mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.1309F), mc.player.getDeltaMovement().z);
-            }
-
-            if (mc.player.ed().offGroundTicks == 4) {
-               mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.2), mc.player.getDeltaMovement().z);
-            }
-         }
-
-         if (mc.player.onGround()
-            && (this.addons.isEnabled("Keep Y") || this.mode.is("Telly") || this.keepYList.canDisplay())
-            && MovementUtil.isMoving()
-            && !this.towering()
-            && !this.towerMoving()
-            && this.addons.isEnabled("Keep Y")
-            && (!this.isEnabled(Speed.class) || !this.getModule(Speed.class).mode.is("NCP"))) {
-            mc.player.jumpFromGround();
-         }
-
-         if (this.addons.isEnabled("Jump")) {
-            if (mc.player.onGround()
-               && !mc.options.keyJump.isDown()
-               && MovementUtil.isMoving()
-               && MovementUtil.isMovingStraight()
-               && !mc.player.isShiftKeyDown()) {
-               if (this.blocksPlaced >= this.blocksToJump.getValue()) {
-                  mc.player.jumpFromGround();
-                  this.blocksPlaced = 0;
-               }
-            } else {
-               this.blocksPlaced = 0;
-            }
-         }
-      }
-   }
-
-   @EventTarget
-   public void onMove(MoveEvent event) {
-      if (!this.isEnabled(KillAura.class)
-         || this.getModule(KillAura.class).noScaffold.get()
-         || this.getModule(KillAura.class).target == null
-         || !this.getModule(KillAura.class).shouldAttack()
-         || this.data != null) {
-         if (this.tower.canDisplay() && this.tower.getValue().equals("Vanilla") && !mc.player.hasEffect(MobEffects.JUMP_BOOST) && this.towering()) {
-            mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.42, mc.player.getDeltaMovement().z);
-            event.setY(0.42);
-         }
-
-         if (this.towerMove.canDisplay()
-            && this.towerMove.getValue().equals("Vanilla")
-            && MovementUtil.isMoving()
-            && MovementUtil.getSpeed() > 0.1
-            && !mc.player.hasEffect(MobEffects.JUMP_BOOST)
-            && this.towerMoving()) {
-            mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.42F, mc.player.getDeltaMovement().z);
-         }
-      }
-   }
-
-   @EventTarget
-   public void onAfterJump(AfterJumpEvent event) {
-      if (!this.isEnabled(KillAura.class)
-         || this.getModule(KillAura.class).noScaffold.get()
-         || this.getModule(KillAura.class).target == null
-         || !this.getModule(KillAura.class).shouldAttack()
-         || this.data != null) {
-         if (this.mode.is("NCP") && mc.options.keyJump.isDown() && this.towerMove.is("Jump") && this.placing) {
-            MovementUtil.strafe(0.4);
-         }
-      }
-   }
-
-   /** 掉落诊断：每 tick 记一行，掉到起跳层 1 格以下时把最近 FALL_TRACE_SIZE tick 写进 latest.log（[ScaffoldFall]），每次下落只写一次。 */
-   private static final int FALL_TRACE_SIZE = 40;
-   private final java.util.ArrayDeque<String> fallTrace = new java.util.ArrayDeque<>();
-   private String placeNote = "";
-   /** 定身自救的记录单独存：冻结的 tick 没有 POST，place() 又会覆盖 placeNote，之前自救记录几乎全丢了。 */
-   private String rescueNote = "";
-   private boolean fallDumped;
-
-   @EventTarget
-   public void onFallTraceMotion(MotionEvent event) {
-      if (!event.isPost() || mc.player == null) {
-         return;
-      }
-
-      double minY = mc.player.getBoundingBox().minY;
-      KillAura ka = this.getModule(KillAura.class);
-      boolean kaSkip = this.isEnabled(KillAura.class) && !ka.noScaffold.get() && ka.target != null && ka.shouldAttack() && this.data == null;
-      float[] server = RotationUtil.serverRotation;
-      String line = String.format(
-         "t=%d g=%s off=%d y=%.3f my=%.3f gY=%.3f tgt=%s data=%s can=%s rot=%s srv=%s place=[%s]%s%s%s%s%s held=%s",
-         mc.player.tickCount,
-         mc.player.onGround() ? "1" : "0",
-         mc.player.ed().offGroundTicks,
-         minY,
-         mc.player.getDeltaMovement().y,
-         this.onGroundY,
-         this.targetBlock == null ? "-" : this.targetBlock.getX() + "," + this.targetBlock.getY() + "," + this.targetBlock.getZ(),
-         this.data == null ? "-" : this.data.blockPos.getX() + "," + this.data.blockPos.getY() + "," + this.data.blockPos.getZ() + "/" + this.data.facing,
-         this.canPlace ? "1" : "0",
-         this.rotation == null ? "-" : String.format("%.1f/%.1f", this.rotation[0], this.rotation[1]),
-         server == null || server.length < 2 ? "-" : String.format("%.1f/%.1f", server[0], server[1]),
-         this.placeNote,
-         this.rescueNote.isEmpty() ? "" : " rescue=[" + this.rescueNote.trim() + "]" + (this.bigVelocityTicks > 0 ? " KB" + this.bigVelocityTicks : ""),
-         kaSkip ? " KA-SKIP" : "",
-         Clutch.isWorking() ? " CLUTCH" : "",
-         mc.player.isUsingItem() ? " USING" : "",
-         this.isEnabled(Speed.class) ? " SPEED" : "",
-         mc.player.getMainHandItem() == null ? "-" : mc.player.getMainHandItem().getItem().getDescriptionId() + "x" + mc.player.getMainHandItem().getCount()
-      );
-      this.placeNote = "";
-      this.rescueNote = "";
-      if (this.fallTrace.size() >= FALL_TRACE_SIZE) {
-         this.fallTrace.pollFirst();
-      }
-
-      this.fallTrace.addLast(line);
-      if (liveTrace) {
-         wtf.moonlight.Client.LOGGER.info("[ScaffoldTrace] {}", line);
-      }
-      if (mc.player.onGround()) {
-         this.fallDumped = false;
-      } else if (!this.fallDumped && minY < this.onGroundY - 1.0) {
-         this.fallDumped = true;
-         StringBuilder sb = new StringBuilder();
-         for (String s : this.fallTrace) {
-            sb.append("\n  ").append(s);
-         }
-
-         wtf.moonlight.Client.LOGGER.info("[ScaffoldFall] fell below bridge layer (mode={} place={} rotations={} addons fallFix={} stuck={}), last {} ticks:{}",
-            this.mode.getValue(), this.placeMode.getValue(), this.rotations.getValue(), this.fallFix.get(), this.stuckRescue.get(), this.fallTrace.size(), sb);
-      }
-   }
-
-   /** Simulate 放置自己排进原版右键队列的次数；其余右键（玩家手点、按住连点）都不是 Scaffold 的。 */
-   private int ownClicks;
-
-   /**
-    * 搭路时吞掉玩家自己的右键：手里是方块（Scaffold 换上的）时，手点/按住右键会按准星多放方块，
-    * 放到身边/脚下错误的位置会挡住或打乱 Scaffold 的放置，导致掉下去。Simulate 自己排的右键照常放行。
-    */
-   @EventTarget
-   public void onManualRightClick(wtf.moonlight.events.player.RightClickEvent event) {
+      this.resetMove();
       if (mc.player == null) {
          return;
       }
 
-      if (this.ownClicks > 0) {
-         this.ownClicks--;
-         return;
+      float[] server = RotationUtil.serverRotation;
+      if (server != null && server.length >= 2) {
+         // 服务端 yaw 就近接续，可能和视角差整圈：视角挪同样的整圈（画面不变），转回视角那个包 |Δyaw| 不超过 180（Grim AimModulo360）
+         float turns = Math.round((server[0] - mc.player.getYRot()) / 360.0F) * 360.0F;
+         if (turns != 0.0F) {
+            mc.player.yRot += turns;
+            mc.player.yRotO += turns;
+            mc.player.yBodyRot += turns;
+            mc.player.yBodyRotO += turns;
+            mc.player.yHeadRot += turns;
+            mc.player.yHeadRotO += turns;
+         }
       }
 
-      if (this.tryPearlThrow()) {
-         event.setCancelled(true);
-         return;
+      if (this.aca() && RotationUtil.currentRotation != null) {
+         // ACA：关掉时不一下转回视角（一下 180° = ACA 放块前大幅转头/1 秒总量/方差），交给 Grim 平滑慢慢转回去，
+         // 每步 ≤34°，1 秒内总量和方差按 ACA ScaffoldRotation 的上限控制
+         float[] cur = RotationUtil.currentRotation.clone();
+         RotationUtil.setRotation(cur, GrimRotation.MODE, MovementCorrection.SILENT, 30.0F, 34.0F, 30.0F, 34.0F,
+            0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1, true);
       }
 
-      ItemStack held = mc.player.getMainHandItem();
-      if (held != null && InventoryUtil.isBlock(held)) {
-         event.setCancelled(true);
-         this.placeNote = this.placeNote + " manual-rclick-blocked";
+      boolean wasSpoofing = SpoofSlotComponent.isSpoofing();
+      if (wasSpoofing) {
+         SpoofSlotComponent.stopSpoofing(this);
+      }
+
+      if (!wasSpoofing) {
+         mc.player.getInventory().setSelectedSlot(this.oldSlot);
+      }
+      if (this.eagle.get()) {
+         mc.options.keyShift.setDown(false);
+      }
+
+      this.holdingInput = false;
+      this.rotateCount = 0;
+      this.data = this.lastData = null;
+      this.rot = null;
+      this.blockSlot = null;
+      this.placedThisTick = false;
+   }
+
+   private void selectSlot(int slot) {
+      if (this.spoofItem.get()) {
+         SpoofSlotComponent.startSpoofing(this, slot);
+      } else {
+         if (SpoofSlotComponent.isSpoofing()) {
+            SpoofSlotComponent.stopSpoofing(this);
+         }
+
+         mc.player.getInventory().setSelectedSlot(slot);
       }
    }
 
-   /** 扔完珍珠后让出的 tick 数：这期间 onUpdate 不换回方块、不放块。 */
-   private int pearlPause;
+   private ItemStack stackOf(SlotData slot) {
+      return slot.hand == InteractionHand.OFF_HAND ? mc.player.getOffhandItem() : mc.player.getInventory().getItem(slot.slot);
+   }
+
+   /** Southside SlotData.check() 的反面：这一格还有方块。 */
+   private boolean hasBlocks(SlotData slot) {
+      ItemStack stack = this.stackOf(slot);
+      return !stack.isEmpty() && stack.getItem() instanceof BlockItem;
+   }
+   /** Southside isValid：方块物品、不在黑名单、适合搭路（不会掉落、碰撞箱是整格）。 */
+   private boolean isValid(ItemStack stack) {
+      if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem) || !ScaffoldUtil.isBlockValid(stack)) {
+         return false;
+      }
+
+      Block block = blockItem.getBlock();
+      if (block instanceof net.minecraft.world.level.block.FallingBlock || block instanceof net.minecraft.world.level.block.TntBlock) {
+         return false;
+      }
+
+      VoxelShape shape = block.defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+      return Block.isShapeFullBlock(shape);
+   }
+
+   private int hotbarBlockSlot() {
+      if (this.mostBlocks()) {
+         // 选中的那一格用完之前不换：每放一块就换到"现在最多"的那组（几组都是 64 时每块都换）= ACA FastSwitch
+         if (this.mostBlocksSlot >= 0 && this.mostBlocksSlot <= 8 && this.isValid(mc.player.getInventory().getItem(this.mostBlocksSlot))) {
+            return this.mostBlocksSlot;
+         }
+
+         int selected = mc.player.getInventory().getSelectedSlot();
+         int best = -1;
+         int bestCount = -1;
+         ItemStack selectedStack = mc.player.getInventory().getItem(selected);
+         if (this.isValid(selectedStack)) {
+            best = selected;
+            bestCount = selectedStack.getCount();
+         }
+
+         for (int i = 0; i <= 8; i++) {
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (this.isValid(stack) && stack.getCount() > bestCount) {
+               best = i;
+               bestCount = stack.getCount();
+            }
+         }
+
+         this.mostBlocksSlot = best;
+         return best;
+      }
+
+      int slot = -1;
+      for (int i = 0; i <= 8; i++) {
+         if (this.isValid(mc.player.getInventory().getItem(i))) {
+            slot = i;
+         }
+      }
+
+      return slot;
+   }
+   @EventTarget
+   public void onUpdate(UpdateEvent event) {
+      if (!this.southside()) {
+         this.setTag(this.engine.getValue());
+         return;
+      }
+
+      this.setTag(this.mode.getValue());
+      if (mc.player == null || mc.level == null) {
+         return;
+      }
+
+      this.placedThisTick = false;
+      this.placeNote = "";
+      this.blockSlot = null;
+      if (this.bigVelocityTicks > 0) {
+         this.bigVelocityTicks--;
+      }
+
+      if (mc.player.onGround()) {
+         if (this.bigVelocityTicks <= 30) {
+            this.bigVelocityTicks = 0;
+         }
+
+         this.onGroundY = mc.player.getBoundingBox().minY;
+         this.stuckBudget = STUCK_BUDGET;
+      }
+      if (this.isValid(mc.player.getOffhandItem())) {
+         this.blockSlot = new SlotData(-1, InteractionHand.OFF_HAND);
+      }
+
+      if (this.blockSlot == null && !this.mostBlocks() && this.isValid(mc.player.getMainHandItem())) {
+         this.blockSlot = new SlotData(mc.player.getInventory().getSelectedSlot(), InteractionHand.MAIN_HAND);
+      }
+
+      if (this.blockSlot == null) {
+         int hotbar = this.hotbarBlockSlot();
+         if (hotbar != -1) {
+            this.blockSlot = new SlotData(hotbar, InteractionHand.MAIN_HAND);
+         }
+      }
+
+      if (this.blockSlot == null || !this.hasBlocks(this.blockSlot) || Clutch.isWorking()) {
+         this.placeNote = this.blockSlot == null ? "no blocks" : "clutch";
+         this.trace();
+         return;
+      }
+
+      if (this.acaFlatTelly()) {
+         this.updateFlatTelly();
+         return;
+      }
+
+      if (mc.player.onGround()) {
+         this.posY = Math.floor(mc.player.getY() - 1.0);
+      }
+
+      if (mc.options.keyJump.isDown() || this.acaSingleUpTelly()) {
+         this.posY = mc.player.getBlockY() - 1;
+      }
+
+      int fx = Mth.floor(mc.player.getX());
+      int fz = Mth.floor(mc.player.getZ());
+      this.targetBlock = new BlockPos(fx, (int)this.posY, fz);
+      wtf.moonlight.module.impl.movement.Scaffold.PlaceData possible = this.isAir(new BlockPos(fx, Mth.floor(mc.player.getY()), fz))
+         ? this.getBlockData(this.targetBlock)
+         : null;
+      if (possible != null) {
+         this.data = possible;
+      }
+
+      this.lastData = possible;
+      this.laneTargetData = null;
+      this.laneActive = false;
+      if (this.aca() && this.acaDoubleLane.get() && !this.acaSingleUpTelly() && !this.acaPace.get() && this.mode.is("Telly")) {
+         wtf.moonlight.module.impl.movement.Scaffold.PlaceData lane = this.laneTarget();
+         if (lane != null) {
+            this.data = this.lastData = this.laneTargetData = lane;
+         }
+      }
+      int off = mc.player.ed().offGroundTicks;
+      int on = mc.player.ed().onGroundTicks;
+      boolean jump = mc.options.keyJump.isDown();
+      if (this.mode.is("Normal")) {
+         this.canPlace = true;
+      } else if (this.mode.is("Snap")) {
+         this.canPlace = this.doesNotContainBlock(1);
+      } else {
+         this.canPlace = off >= this.placeTick.getValue().intValue();
+         if (this.safeMode.get() && this.testOnGround.get() && !this.canPlace && jump) {
+            this.canPlace = on == 1;
+         }
+      }
+
+      if (this.blockSlot.hand == InteractionHand.MAIN_HAND) {
+         this.selectSlot(this.blockSlot.slot);
+      }
+
+      // 往后推两 tick：下一 tick 的眼睛离脚下那格太远，或者脚已经低于要贴的方块 → 正常放来不及，停下输入专心补脚下
+      FallingPlayer falling = new FallingPlayer(mc.player);
+      boolean reachable = true;
+      falling.calculate(1);
+      Vec3 nextEye = new Vec3(falling.getX(), falling.getY() + mc.player.getEyeHeight(), falling.getZ());
+      falling.calculate(1);
+      wtf.moonlight.module.impl.movement.Scaffold.PlaceData placement = this.getBlockData(new BlockPos(fx, mc.player.getBlockY() - 1, fz));
+      boolean force = false;
+      if (placement != null) {
+         if (this.safeMode.get() && this.testOnGround.get() && on == 1 && jump) {
+            force = true;
+         }
+
+         double distance = nextEye.distanceTo(Vec3.atCenterOf(placement.blockPos));
+         if (distance >= this.safeDistance.getValue() || placement.blockPos.getY() > falling.getY()) {
+            this.canPlace = true;
+            reachable = false;
+            this.data = this.lastData = placement;
+         }
+      }
+
+      if (this.data != null) {
+         BlockPos p = this.data.blockPos;
+         AABB box = new AABB(p.getX(), p.getY() - 1, p.getZ(), p.getX() + 1, p.getY() + 1, p.getZ() + 1);
+         if (p.getY() > falling.getY() && !box.contains(mc.player.position())) {
+            this.canPlace = true;
+            reachable = false;
+            this.posY = mc.player.getBlockY() - 1;
+            this.data = this.lastData = this.getBlockData(new BlockPos(fx, Mth.floor(this.posY), fz));
+         }
+      }
+      if (!reachable && this.rotateCount < 8) {
+         if (this.dbgV.get() && this.rotateCount == 1) {
+            wtf.moonlight.util.DebugUtil.sendMessage("Scaffold: working");
+         }
+
+         this.holdingInput = true;
+         this.cancelMove();
+         this.rotateCount++;
+      } else {
+         this.holdingInput = false;
+         this.rotateCount = 0;
+      }
+
+      float[] server = this.server();
+      this.rotIsLast = false;
+      this.acaDiagTick = false;
+      float[] r = this.computeRotation(force);
+      this.rot = r == null ? null : r.clone();
+      if (this.rot != null && this.heypixel() && this.duplicateRotPlace.get()) {
+         this.rot[1] -= MathUtil.randomizeFloat(0.001F, 0.003F);
+         this.rot[0] -= MathUtil.randomizeFloat(1.0E-4F, 3.0E-4F);
+         do {
+            this.rot[1] -= MathUtil.randomizeFloat(0.001F, 0.003F);
+         } while (this.rot[1] > 90.0F);
+
+         if (this.rot[1] < -90.0F) {
+            this.rot[1] = -90.0F;
+         }
+      }
+
+      if (this.data == null || this.rot == null || !this.hits(this.rot, this.data.blockPos, this.data.facing)) {
+         this.holdingInput = false;
+         this.rotateCount = 0;
+         this.resetMove();
+      }
+
+      if (this.cancelMove && this.frozenMotion != null) {
+         // Southside MovementUtils.onUpdate：冻结中速度保持
+         mc.player.setDeltaMovement(this.frozenMotion);
+         mc.player.fallDistance = this.frozenFall;
+      }
+
+      boolean held = false;
+      if (this.heldRot != null && this.data != null && this.heldTarget != null && this.heldTarget.equals(this.data.blockPos)
+         && this.hitsFrom(this.claimedEye(), this.heldRot, this.data.blockPos, this.data.facing)) {
+         // 上一 tick 等 pre-flying：转头原样再发一次（不发转头），这 tick 服务端的"上一个转头"就看着方块了
+         this.rot = this.heldRot.clone();
+         held = true;
+      }
+
+      this.heldRot = null;
+      this.heldTarget = null;
+      if (this.rot != null && !held) {
+         // yaw 就近接在服务端转头后面（不跨整圈），再按鼠标灵敏度对齐 GCD
+         this.rot[0] = server[0] + Mth.wrapDegrees(this.rot[0] - server[0]);
+         if (this.fixRotation.get()) {
+            this.rot = RotationUtil.applyGCDFix(server, this.rot);
+         }
+
+         if (!this.rotations.is("Unfair Smart Center")) {
+            this.rot[1] = Mth.clamp(this.rot[1], -90.0F, 90.0F);
+         }
+
+         if (this.aca() || this.acaDiagTick) {
+            // GCD 对齐也可能把边缘射线推开，重新选一个最近且实际命中的面上角度。
+            if (this.data != null && !this.hits(this.rot, this.data.blockPos, this.data.facing)) {
+               float[] hitRotation = this.closestToFace(this.data.blockPos, this.data.facing, server[0], server[1]);
+               if (this.fixRotation.get()) {
+                  hitRotation = RotationUtil.applyGCDFix(server, hitRotation);
+               }
+
+               if (this.hits(hitRotation, this.data.blockPos, this.data.facing)) {
+                  this.rot = hitRotation;
+               }
+            }
+
+            // AimStep 只在最终转头上补一次鼠标计数，并保留已经命中的边缘射线。
+            float[] aimed = this.acaAimStep(server, this.rot);
+            if (this.data == null || !this.hits(this.rot, this.data.blockPos, this.data.facing)
+               || this.hits(aimed, this.data.blockPos, this.data.facing)) {
+               this.rot = aimed;
+            }
+         }
+
+         if (this.rotIsLast) {
+            this.lastRotation = this.rot.clone();
+         }
+      }
+
+      if (this.rot != null) {
+         RotationUtil.setRotation(this.rot, MovementCorrection.SILENT, false);
+      }
+      if (this.data != null && !this.mode.is("Telly") && this.waitingForEagleSneak) {
+         this.tellyJumpTicks++;
+         if (this.tellyJumpTicks == this.tellyEagleTick.getValue().intValue() && !mc.options.keyShift.isDown()) {
+            mc.options.keyShift.setDown(true);
+         }
+
+         if (this.tellyJumpTicks == this.tellyEagleTick.getValue().intValue() + this.keepEagleSneakTick.getValue().intValue()) {
+            mc.options.keyShift.setDown(false);
+            this.waitingForEagleSneak = false;
+            this.tellyJumpTicks = 0;
+         }
+      }
+
+      // 向下自救：搜不到可贴的面（已经掉离桥了），下面又没有近处的地面
+      if (this.data == null && this.tryDownRescue(true)) {
+         this.placeNote = "down rescue start";
+         this.trace();
+         return;
+      }
+
+      // 定身自救：正在下落，2 tick 后脚已经低于要贴的方块，正常放来不及
+      if (this.stuckRescue.get() && this.data != null && this.canPlace && !this.rescuing && this.needsStuck() && this.startRescue()) {
+         this.placeNote = "stuck rescue start";
+         if (this.rotation != null) {
+            float[] sent = this.server();
+            this.rot = new float[]{sent[0] + Mth.wrapDegrees(this.rotation[0] - sent[0]), Mth.clamp(this.rotation[1], -90.0F, 90.0F)};
+            RotationUtil.setRotation(this.rot, MovementCorrection.SILENT, false);
+         }
+
+         this.trace();
+         return;
+      }
+
+      this.place();
+      // 有可贴的面但正常放置接不住，连续 2 tick 还在往下掉就向下自救
+      if (!this.rescuing && this.tryDownRescue(false)) {
+         this.placeNote = this.placeNote + " | down rescue start";
+      }
+
+      this.trace();
+   }
 
    /**
-    * OnTick 扔珍珠：玩家看到的手持槽（Spoof 下是 prevSlot，Silent/Switch 下是 currentItem）是珍珠时右键，
-    * 本 tick 发 C09(珍珠) → C08(-1 使用)，然后让出一 tick 再切回方块。OnTick 平时服务端转头 = 视角，
-    * 所以珍珠就按准星方向飞；自救/定身/Clutch 扔珍珠期间不让。
+    * 被打飞（水平 ≥1.5）：Knockback Rescue 的 60 tick 窗口。
+    * Southside MovementUtils.onPacketRec：冻结中收到击退，解冻后用新速度。
     */
-   private boolean tryPearlThrow() {
-      if (!this.pearlThrow.get()
-         || !this.rotations.is("OnTick")
-         || this.mode.is("Telly") && this.smoothRotations.get()
-         || this.rescuing
-         || this.rescuePending
-         || Clutch.isWorking()
-         || mc.player.isUsingItem()) {
-         return false;
-      }
-
-      String switchMode = this.switchBlock.getValue();
-      int slot = switchMode.equals("Spoof") && SpoofSlotComponent.isSpoofing() ? SpoofSlotComponent.getSpoofedSlot() : mc.player.getInventory().getSelectedSlot();
-      ItemStack stack = mc.player.getInventory().getItem(slot);
-      if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof net.minecraft.world.item.EnderpearlItem)) {
-         return false;
-      }
-
-      int real = mc.player.getInventory().getSelectedSlot();
-      if (switchMode.equals("Silent")) {
-         // Silent 绕过了 PlayerControllerMP 的槽位记录（它以为服务端还是 currentItem），只能自己发
-         this.sendPacketNoEvent(new ServerboundSetCarriedItemPacket(slot));
-      } else {
-         // Spoof/Switch：走原版同步，记录跟着变成珍珠槽，下一 tick 切回方块时原版会补发 C09
-         mc.player.getInventory().setSelectedSlot(slot);
-         mc.gameMode.ensureHasSentCarriedItem();
-      }
-
-      // 1.8 C08(stack) + Item.useItemRightClick: 26.2 use-item packet, then the local item use (cooldown, stack shrink)
-      this.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
-      stack.use(mc.level, mc.player, InteractionHand.MAIN_HAND);
-      mc.player.getInventory().setSelectedSlot(real);
-      mc.rightClickDelay = 4;
-      this.pearlPause = 1;
-      this.placeNote = this.placeNote + " pearl thrown slot=" + slot;
-      return true;
-   }
-
-   @EventTarget
-   public void onFallTraceClick(wtf.moonlight.events.player.RightClickEvent event) {
-      HitResult mop = mc.hitResult;
-      this.placeNote = this.placeNote + " vclick="
-         + (mop == null ? "null" : mop.getType() == HitResult.Type.BLOCK ? mop.getBlockPos().getX() + "," + mop.getBlockPos().getY() + "," + mop.getBlockPos().getZ() + "/" + mop.getDirection() : mop.getType().name())
-         + (mc.gameMode.getIsHittingBlock() ? "(hitting)" : "");
-   }
-
-   @EventTarget
-   public void onMotion(MotionEvent event) {
-      if (!event.isPost()) {
-         if (!this.isEnabled(KillAura.class)
-            || this.getModule(KillAura.class).noScaffold.get()
-            || this.getModule(KillAura.class).target == null
-            || !this.getModule(KillAura.class).shouldAttack()
-            || this.data != null) {
-            if (this.blink.get()) {
-               if (!this.blinkStart) {
-                  if ((float)this.packetTime > 2000.0F + this.limitTick.getValue() * 50.0F) {
-                     this.blinkStart = true;
-                  }
-
-                  PingSpoofComponent.spoof(Math.round(2000.0F + this.limitTick.getValue() * 50.0F), true, false, true, false, false, false, false, false);
-                  if (PingSpoofComponent.packets.peek() != null) {
-                     this.packetTime = System.currentTimeMillis() - PingSpoofComponent.packets.peek().getMillis();
-                  }
-               } else if (mc.player.xxa == 0.0F && mc.player.zza == 0.0F) {
-                  PingSpoofComponent.spoof(99999999, true, false);
-                  this.stopTick++;
-               } else {
-                  PingSpoofComponent.spoof(
-                     Math.round(this.limitTick.getValue() * 50.0F + this.stopTick * 50), true, false, true, false, false, false, false, false
-                  );
-                  if (this.stopTick > 0) {
-                     this.stopTick--;
-                  }
-               }
-            }
-
-            if (this.mode.is("Telly") && this.smoothRotations.get()) {
-               float f = mc.player.yRot;
-               float wrapAngleTo180_float2 = Mth.wrapDegrees(f);
-               boolean z2 = Math.abs(wrapAngleTo180_float2 % 90.0F) <= 10.0F || Math.abs(wrapAngleTo180_float2 % 90.0F) >= 80.0F;
-               if (!mc.player.onGround()) {
-                  this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 90.0F;
-                  if (mc.player.ed().offGroundTicks > 0) {
-                     this.canPlace = true;
-                  }
-               } else {
-                  this.canPlace = false;
-               }
-
-               if (!mc.options.keyRight.isDown() || !mc.options.keyLeft.isDown()) {
-                  if (this.canPlace) {
-                     if (mc.options.keyJump.isDown()) {
-                        this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 115.0F;
-                     } else {
-                        this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 125.0F;
-                     }
-                  } else if (mc.player.onGround()) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot);
-                  }
-               }
-
-               if (mc.options.keyLeft.isDown() && mc.options.keyUp.isDown() && !z2) {
-                  if (this.canPlace) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 155.0F;
-                  } else if (mc.player.onGround()) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 150.0F;
-                  }
-               } else if (mc.options.keyLeft.isDown() && mc.options.keyUp.isDown() && z2) {
-                  if (this.canPlace) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 155.0F;
-                  } else if (mc.player.onGround()) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 150.0F;
-                  }
-               }
-
-               if (mc.options.keyRight.isDown() && mc.options.keyUp.isDown() && z2) {
-                  if (this.canPlace) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 133.0F;
-                  } else if (mc.player.onGround()) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 128.0F;
-                  }
-               } else if (mc.options.keyRight.isDown() && mc.options.keyUp.isDown()) {
-                  if (this.canPlace) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 133.0F;
-                  } else if (mc.player.onGround()) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 128.0F;
-                  }
-               }
-
-               if (mc.options.keyLeft.isDown() && !mc.options.keyUp.isDown()) {
-                  if (this.canPlace) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 127.0F;
-                  } else if (mc.player.onGround()) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot);
-                  }
-               }
-
-               if (mc.options.keyRight.isDown() && !mc.options.keyUp.isDown()) {
-                  if (this.canPlace) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot) - 125.0F;
-                  } else if (mc.player.onGround()) {
-                     this.smoothRotation[0] = MovementUtil.getBindsDirection(mc.player.yRot);
-                  }
-               }
-
-               for (int i = 85; i > 60.0F; i--) {
-                  float[] tryRot = new float[]{this.smoothRotation[0], i};
-                  HitResult mop = RotationUtil.rayTrace(tryRot, mc.player.blockInteractionRange(), 1.0F);
-                  if (mop.getType() == HitResult.Type.BLOCK && mop.getDirection() != Direction.UP) {
-                     this.smoothRotation[1] = i;
-                  }
-               }
-            }
-
-            if (!(PlayerUtil.getBlock(mc.player.blockPosition()) instanceof LiquidBlock)
-               && !this.towering()
-               && !this.isEnabled(Speed.class)
-               && !this.towerMoving()
-               && this.wdSprint.canDisplay()
-               && !(this.addons.isEnabled("Speed Keep Y") & this.isEnabled(Speed.class))
-               && !this.addons.isEnabled("Keep Y")) {
-               if (this.wdSprint.is("Offset") && mc.player.onGround()) {
-                  event.setY(event.getY() + 1.0E-13F);
-               }
-
-               if (!this.isEnabled(Speed.class)
-                  && mc.player.onGround()
-                  && this.sprintBoost.get()
-                  && (this.unFlagged.get() && !this.flagged || !this.unFlagged.get())) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x * (1.14 - MovementUtil.getSpeedEffect() * 0.01), mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z);
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z * (1.14 - MovementUtil.getSpeedEffect() * 0.01));
-               }
-            }
-
-            if (this.keepYList.canDisplay()
-               && (this.addons.isEnabled("Speed Keep Y") && this.isEnabled(Speed.class) || !this.addons.isEnabled("Speed Keep Y"))
-               && !this.towering()
-               && !this.isEnabled(Speed.class)
-               && !this.towerMoving()
-               && !this.isEnabled(Speed.class)
-               && this.addons.isEnabled("Sprint")
-               && mc.player.onGround()
-               && MovementUtil.isMoving()) {
-               MovementUtil.strafe(
-                  MovementUtil.getSpeed() * (MovementUtil.isMovingStraight() ? this.straightSpeed.getValue() : this.diagonalSpeed.getValue()).floatValue()
-               );
-            }
-
-            if (this.wdLowhop.canDisplay()
-               && this.wdLowhop.is("8 Tick")
-               && this.placed
-               && !this.towering()
-               && !this.isEnabled(Speed.class)
-               && !this.towerMoving()) {
-               int simpleY = (int)Math.round(event.y % 1.0 * 10000.0);
-               if (simpleY == 13) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.02483), mc.player.getDeltaMovement().z);
-               }
-
-               if (simpleY == 2000) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y - (0.1913), mc.player.getDeltaMovement().z);
-               }
-            }
-
-            if (this.tower.canDisplay()
-               && this.tower.getValue().equals("NCP")
-               && !mc.player.hasEffect(MobEffects.JUMP_BOOST)
-               && (!this.towerStop.get() || this.towerStop.get() && mc.player.ed().offGroundTicks < this.towerStopTick.getValue())
-               && this.towering()) {
-               MovementUtil.stopXZ();
-               if (mc.player.getY() % 1.0 == 0.5) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.42F, mc.player.getDeltaMovement().z);
-               }
-
-               int valY = (int)Math.round(event.y % 1.0 * 10000.0);
-               if (valY == 0) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.42F, mc.player.getDeltaMovement().z);
-               } else if (valY > 4000 && valY < 4300) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.33, mc.player.getDeltaMovement().z);
-               } else if (valY > 7000) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 1.0 - mc.player.getY() % 1.0, mc.player.getDeltaMovement().z);
-               }
-            }
-
-            if (this.towerMove.canDisplay()
-               && this.towerMove.is("NCP")
-               && MovementUtil.isMoving()
-               && MovementUtil.getSpeed() > 0.1
-               && !mc.player.hasEffect(MobEffects.JUMP_BOOST)
-               && (!this.towerMoveStop.get() || this.towerMoveStop.get() && mc.player.ed().offGroundTicks < this.towerMoveStopTick.getValue())
-               && this.towerMoving()) {
-               int valY = (int)Math.round(event.y % 1.0 * 10000.0);
-               if (valY == 0) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.42F, mc.player.getDeltaMovement().z);
-                  MovementUtil.strafe(0.24F + MovementUtil.getSpeedEffect() * 0.04);
-               } else if (valY > 4000 && valY < 4300) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 0.33, mc.player.getDeltaMovement().z);
-                  MovementUtil.strafe(0.2F + MovementUtil.getSpeedEffect() * 0.04);
-               } else if (valY > 7000) {
-                  mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, 1.0 - mc.player.getY() % 1.0, mc.player.getDeltaMovement().z);
-               }
-            }
-         }
-      }
-   }
-
-   @EventTarget
-   public void onRender3D(Render3DEvent event) {
-      if (!this.isEnabled(KillAura.class)
-         || this.getModule(KillAura.class).noScaffold.get()
-         || this.getModule(KillAura.class).target == null
-         || !this.getModule(KillAura.class).shouldAttack()
-         || this.data != null) {
-         if (this.addons.isEnabled("Target Block ESP") && this.data != null) {
-            RenderUtil.renderBlock(this.data.blockPos, this.getModule(Interface.class).color(0, 100.0F), false, true);
-         }
-      }
-   }
-
    @EventTarget
    public void onPacket(PacketEvent event) {
-      if (event.getPacket() instanceof ClientboundSetEntityMotionPacket velocity
+      if (!this.southside()) return;
+      if (event.getPacket() instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket use && mc.level != null) {
+         // ACA 服务端只记下"水平放、四周只有被点那一块"的放置（ScaffoldBatch.lastAdded）；照着记，双道选领先道用
+         BlockPos against = use.getHitResult().getBlockPos();
+         Direction dir = use.getHitResult().getDirection();
+         BlockPos placed = against.relative(dir);
+         if (dir.getAxis().isHorizontal()) {
+            int around = 0;
+            for (Direction d : Direction.values()) {
+               BlockPos n = placed.relative(d);
+               if (!mc.level.getBlockState(n).isAir() && mc.level.getFluidState(n).isEmpty()) {
+                  around++;
+               }
+            }
+
+            if (around == 1) {
+               this.acaWireLast = placed;
+            }
+         }
+      }
+
+      if (event.getPacket() instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket velocity
          && mc.player != null
-         && velocity.id() == mc.player.getId()
-         && Math.hypot(velocity.movement().x, velocity.movement().z) >= 1.5) {
-         this.bigVelocityTicks = 60;
-      }
+         && velocity.id() == mc.player.getId()) {
+         if (Math.hypot(velocity.movement().x, velocity.movement().z) >= 1.5) {
+            this.bigVelocityTicks = 60;
+         }
 
-      if (event.getPacket() instanceof ClientboundPlayerPositionPacket
-         && this.wdSprint.canDisplay()
-         && !(PlayerUtil.getBlock(mc.player.blockPosition()) instanceof LiquidBlock)
-         && this.wdSprint.is("Offset")) {
-         this.blocksPlaced = 0;
-         this.flagged = true;
+         if (this.cancelMove) {
+            this.frozenMotion = velocity.movement();
+         }
       }
    }
 
+   private void cancelMove() {
+      if (!this.cancelMove && mc.player != null) {
+         this.cancelMove = true;
+         this.frozenMotion = mc.player.getDeltaMovement();
+         this.frozenFall = mc.player.fallDistance;
+      }
+   }
+
+   private void resetMove() {
+      if (this.cancelMove && mc.player != null && this.frozenMotion != null) {
+         mc.player.setDeltaMovement(this.frozenMotion);
+         mc.player.fallDistance = this.frozenFall;
+      }
+
+      this.cancelMove = false;
+      this.frozenMotion = null;
+   }
+
+   /** Southside MovementUtils.onTick PRE：每 tick 开头恢复被冻结的速度。 */
    @EventTarget
-   public void onWorld(WorldEvent event) {
-      this.setEnabled(false);
+   public void onFreezeTick(TickEvent event) {
+      if (!this.southside()) return;
+      this.resetMove();
    }
+
+   /** Southside EntityMoveEvent：冻结中这一 tick 不移动。 */
+   @EventTarget
+   public void onFreezeMove(wtf.moonlight.events.player.MoveEvent event) {
+      if (!this.southside()) return;
+      if (this.cancelMove && this.frozenMotion != null) {
+         mc.player.setDeltaMovement(this.frozenMotion);
+         mc.player.fallDistance = this.frozenFall;
+         event.setCancelled(true);
+      }
+   }
+
+   /** Southside RotationAppliedEvent → place()：只用本 tick 要发出去的转头做射线。 */
+   private void place() {
+      if (this.data == null || this.blockSlot == null) {
+         return;
+      }
+
+      if (!this.canPlace) {
+         this.placeNote = "skip canPlace";
+         return;
+      }
+
+      if (this.rotations.is("OnTick") && !this.holdingInput) {
+         this.onTickPlace(this.data.blockPos, this.data.facing);
+         return;
+      }
+
+      if (this.rot == null) {
+         this.placeNote = "no rotation";
+         return;
+      }
+
+      BlockHitResult ray = this.ray(this.rot);
+      boolean hit = this.hitsFrom(this.claimedEye(), this.rot, this.data.blockPos, this.data.facing);
+      if (!hit && (this.heypixel() || this.aca() || this.holdingInput)) {
+         this.placeNote = "miss " + (ray == null ? "null" : ray.getBlockPos().toShortString() + "/" + ray.getDirection());
+         return;
+      }
+
+      if (hit && (this.heypixel() || this.aca() || this.holdingInput) && this.duplicateRotPlace.get()) {
+         if (!this.avoidDuplicateRotation()) {
+            return;
+         }
+
+         ray = this.ray(this.rot);
+      }
+      if (this.laneActive && this.data != this.laneTargetData && !this.holdingInput) {
+         this.placeNote = "lane hold";
+         return;
+      }
+
+      if (this.laneTargetData != null && this.data == this.laneTargetData && this.laneTargetLead && !this.holdingInput
+         && !this.acaAngleOk(this.server(), this.data.facing)) {
+         // 领先的那块 ACA 会查 Angle（用上一个发出去的转头）：先转到位再放
+         this.placeNote = "lane angle";
+         return;
+      }
+
+      if ((this.acaPaceOn() || this.acaDiagTick) && !this.holdingInput) {
+         String blocked = this.acaPlaceBlocked(ray);
+         if (blocked != null) {
+            this.placeNote = blocked;
+            return;
+         }
+      }
+
+      if (!GrimPlaceComponent.preFlyingOk(this.data.blockPos)) {
+         // 刚被 RotationPlace 标记过：Grim 这段时间还要求放块前的（上一个包的）转头也看着方块，否则取消放置。
+         // 这 tick 只转头，下一 tick 转头没变（lastRotation 仍命中）时再放
+         this.placeNote = "wait pre-flying";
+         this.heldRot = this.rot.clone();
+         this.heldTarget = this.data.blockPos;
+         return;
+      }
+
+      if (this.blockSlot.hand == InteractionHand.MAIN_HAND) {
+         this.selectSlot(this.blockSlot.slot);
+      }
+
+      if (this.interactItem.get()) {
+         mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+      }
+
+      BlockHitResult target = hit && ray != null
+         ? ray
+         : new BlockHitResult(this.faceCenter(this.data), this.data.facing, this.data.blockPos, false);
+      InteractionResult result = mc.gameMode.useItemOn(mc.player, this.blockSlot.hand, target);
+      if (!result.consumesAction()) {
+         this.placeNote = "rejected " + result;
+         return;
+      }
+
+      this.placeCount++;
+      this.placedThisTick = true;
+      this.lastPlacePosition = this.data.blockPos.relative(this.data.facing);
+      this.previousBlock = this.lastPlacePosition;
+      this.lastPlacedDeltaYaw = Math.abs(Mth.wrapDegrees(this.rot[0] - this.server()[0]));
+      this.acaOnPlaced(this.data);
+      if (this.acaFlatTelly()) {
+         this.flatPhase = FlatTellyPhase.LAND;
+      }
+      if (this.laneTargetData != null && this.data == this.laneTargetData && this.laneTargetLead) {
+         this.laneLead = this.laneTargetLane;
+      }
+      this.placeNote = "placed " + this.lastPlacePosition.toShortString();
+      if (this.noSwing.get()) {
+         mc.getConnection().send(new ServerboundSwingPacket(this.blockSlot.hand));
+      } else {
+         mc.player.swing(this.blockSlot.hand);
+      }
+   }
+
+   /**
+    * Grim DuplicateRotPlace：放块时的 |Δyaw| &gt; 2 且与上次放块时相同（差 &lt; 1e-4）会被标记。
+    * 先把 yaw 挪一个鼠标计数，还射得中就用挪过的转头（同时改本 tick 要发的转头），否则这 tick 不放。
+    */
+   private boolean avoidDuplicateRotation() {
+      float delta = Math.abs(Mth.wrapDegrees(this.rot[0] - this.server()[0]));
+      if (delta <= 2.0F || Float.isNaN(this.lastPlacedDeltaYaw) || Math.abs(delta - this.lastPlacedDeltaYaw) >= 1.0E-4F) {
+         return true;
+      }
+
+      float f = (float)(mc.options.sensitivity().get() * 0.6F + 0.2F);
+      float step = f * f * f * 8.0F * 0.15F;
+      for (float sign : new float[]{1.0F, -1.0F}) {
+         float[] moved = new float[]{this.rot[0] + sign * step, this.rot[1]};
+         if (this.hitsFrom(this.claimedEye(), moved, this.data.blockPos, this.data.facing)) {
+            this.rot = moved;
+            this.lastRotation = moved.clone();
+            RotationUtil.setRotation(moved, MovementCorrection.SILENT, false);
+            return true;
+         }
+      }
+
+      this.placeNote = "duplicate rot";
+      return false;
+   }
+   /**
+    * Southside 在 StrafeEvent 里 jump() + spoofJumpInput()：1.21.2+ 服务端（Grim knownInput）只在发出去的 PlayerInput 里有跳跃键时才算跳。
+    * 这里直接把跳跃键写进输入：原版本 tick 起跳，PlayerInput 包也带上 jump。
+    */
+   @EventTarget
+   public void onMoveInput(MoveInputEvent event) {
+      if (!this.southside()) return;
+      if (mc.player == null || this.blockSlot == null || !this.hasBlocks(this.blockSlot)) {
+         return;
+      }
+
+      if (this.acaFlatTelly()) return;
+
+      if (this.holdingInput) {
+         // Southside MovementUtils.requestInputHold：移动键清零，跳跃/潜行保留
+         event.setForward(0.0F);
+         event.setStrafe(0.0F);
+      } else if (this.laneCoast && this.laneTargetData != null) {
+         event.setForward(0.0F);
+         event.setStrafe(0.0F);
+      } else if (this.acaPaceBudget > 0 && mc.player.onGround() && mc.player.tickCount - this.acaLastCoastTick >= 2
+         && this.rotations.is("Heypixel") && !this.mode.is("Telly")) {
+         event.setForward(0.0F);
+         event.setStrafe(0.0F);
+         this.acaPaceBudget--;
+         this.acaLastCoastTick = mc.player.tickCount;
+         this.acaCoasts++;
+      } else if (this.acaShouldCoast()) {
+         event.setForward(0.0F);
+         event.setStrafe(0.0F);
+         this.acaLastCoastTick = mc.player.tickCount;
+         this.acaCoasts++;
+      }
+
+      // 持续跳跃输入保留原版跳跃冷却，与玩家一直按住空格的阶梯上搭时序一致。
+      // 只在落地 tick 按下会在空中松开输入、重置冷却，导致阶梯起跳频率过高。
+      boolean acaJumpHeld = this.acaSingleUpTelly() && this.jumpMode.is("Normal") && MovementUtil.isMoving();
+      if (acaJumpHeld) {
+         event.setJumping(true);
+      }
+
+      int needGround = this.smoothed.get() && this.safeMode.get() && !this.testOnGround.get() ? 1 : 0;
+      if (this.mode.is("Telly")
+         && mc.player.ed().onGroundTicks > needGround
+         && !acaJumpHeld
+         && !mc.options.keyJump.isDown()
+         && MovementUtil.isMoving()) {
+         boolean doJump = switch (this.jumpMode.getValue()) {
+            case "Normal" -> true;
+            case "Parkour" -> {
+               double yaw = Math.toRadians(mc.player.getYRot());
+               double dx = -Math.sin(yaw);
+               double dz = Math.cos(yaw);
+               BlockPos front1 = BlockPos.containing(mc.player.getX() + dx, mc.player.getY() - 0.1, mc.player.getZ() + dz);
+               BlockPos front2 = BlockPos.containing(mc.player.getX() + dx * 2.0, mc.player.getY() - 0.1, mc.player.getZ() + dz * 2.0);
+               yield mc.level.getBlockState(front1).isAir() || mc.level.getBlockState(front2).isAir();
+            }
+            default -> false;
+         };
+         if (doJump) {
+            event.setJumping(true);
+         }
+
+         if (this.eagle.get()) {
+            this.waitingForEagleSneak = true;
+            this.tellyJumpTicks = 0;
+         }
+      }
+
+      if (this.mode.is("Telly") && this.eagle.get()) {
+         event.setSneaking(this.placeCount % 4 == 0);
+      }
+   }
+
+   /** 普通输入和静默转头修正之后，只用正常按键移动、潜行和起跳。 */
+   @EventTarget
+   @com.cubk.EventPriority(20)
+   public void onFlatTellyInput(MoveInputEvent event) {
+      if (!this.southside()) return;
+      if (mc.player == null || !this.acaFlatTelly() || this.blockSlot == null || !this.hasBlocks(this.blockSlot)) return;
+      boolean requested = this.flatMoveRequested();
+      event.setForward(0.0F);
+      event.setStrafe(0.0F);
+      event.setJumping(false);
+      event.setSneaking(mc.options.keyShift.isDown()
+         || requested && this.flatPhase != FlatTellyPhase.HOP && this.flatPhase != FlatTellyPhase.LAND);
+      if (!requested) {
+         event.setJumping(mc.options.keyJump.isDown());
+         return;
+      }
+      if (this.flatFront == null || this.flatDirection == null) return;
+      boolean advance = this.flatPhase == FlatTellyPhase.APPROACH
+         || this.flatPhase == FlatTellyPhase.LAND && !mc.player.onGround() && mc.player.ed().offGroundTicks <= 7;
+      if (advance) {
+         float yaw = RotationUtil.currentRotation != null ? RotationUtil.currentRotation[0] : mc.player.getYRot();
+         float best = Float.MAX_VALUE;
+         for (int f = -1; f <= 1; f++) for (int s = -1; s <= 1; s++) {
+            if (f == 0 && s == 0) continue;
+            float candidate = (float)Math.toDegrees(MovementUtil.direction(yaw, f, s));
+            float difference = Math.abs(Mth.wrapDegrees(candidate - this.flatDirection.toYRot()));
+            if (difference < best) {
+               best = difference;
+               event.setForward(f);
+               event.setStrafe(s);
+            }
+         }
+      } else if (this.flatPhase == FlatTellyPhase.HOP && !this.flatJumpIssued && mc.player.onGround() && !this.jumpMode.is("None")) {
+         event.setJumping(true);
+         this.flatJumpIssued = true;
+      }
+   }
+
+   private boolean flatMoveRequested() {
+      return mc.options.keyUp.isDown() || mc.options.keyDown.isDown()
+         || mc.options.keyLeft.isDown() || mc.options.keyRight.isDown();
+   }
+
+   private void updateFlatTelly() {
+      long now = System.currentTimeMillis();
+      Vec3 feet = GrimPlaceComponent.claimedFeet();
+      // 用真正发出的坐标计时；松键后惯性还会移动，不能从松键那一刻开始等。
+      if (this.flatLastClaim == null || feet.x != this.flatLastClaim.x || feet.z != this.flatLastClaim.z) {
+         this.flatLastMovedAt = now;
+      }
+      this.flatLastClaim = feet;
+      boolean requested = this.flatMoveRequested();
+      if (this.flatFront == null && requested) {
+         float f = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
+         float s = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
+         this.flatDirection = Direction.fromYRot(MovementUtil.getRawDirectionRotation(mc.player.getYRot(), s, f));
+         BlockPos start = BlockPos.containing(feet.x, Math.floor(feet.y - 1.0), feet.z);
+         for (int down = 0; down <= 2 && this.flatFront == null; down++) {
+            for (int back = 0; back <= 2; back++) {
+               BlockPos candidate = start.below(down).relative(this.flatDirection.getOpposite(), back);
+               if (this.isPosSolid(candidate)) { this.flatFront = candidate; break; }
+            }
+         }
+      }
+      this.data = this.lastData = null;
+      this.canPlace = false;
+      this.holdingInput = false;
+      this.laneActive = false;
+      this.laneTargetData = null;
+      this.resetMove();
+      if (this.flatFront == null) {
+         this.placeNote = "flat: no support";
+         this.trace();
+         return;
+      }
+      if (this.flatPhase == FlatTellyPhase.LAND && mc.player.onGround()) {
+         this.flatPhase = FlatTellyPhase.APPROACH;
+      }
+      if (this.flatPhase == FlatTellyPhase.APPROACH) {
+         for (int i = 0; i < 4 && this.isPosSolid(this.flatFront.relative(this.flatDirection)); i++) {
+            this.flatFront = this.flatFront.relative(this.flatDirection);
+         }
+         Vec3 actual = mc.player.getBoundingBox().getBottomCenter();
+         if (this.acaPastPlane(this.flatFront, this.flatDirection, actual) >= 0.08) {
+            this.flatPhase = FlatTellyPhase.SETTLE;
+            this.flatSyncStage = 0;
+         }
+      }
+      this.posY = this.flatFront.getY();
+      this.targetBlock = this.flatFront.relative(this.flatDirection);
+      if (this.isAir(this.targetBlock)) {
+         this.data = this.lastData = new PlaceData(this.flatFront, this.flatDirection);
+      }
+      if (this.flatPhase == FlatTellyPhase.SETTLE && now - this.flatLastMovedAt >= 150L && this.flatSyncStage == 0) {
+         this.flatSyncStage = 1;
+         this.flatCheckRotation = this.server().clone();
+      }
+      if (requested && this.flatPhase == FlatTellyPhase.SETTLE && this.flatSyncStage == 3 && mc.player.onGround()
+         && now - this.flatLookSettledAt >= 650L
+         && now - this.flatLastMovedAt >= 650L && this.data != null
+         && this.hits(this.server(), this.data.blockPos, this.data.facing)) {
+         this.flatPhase = FlatTellyPhase.HOP;
+         this.flatHopTick = mc.player.tickCount;
+         this.flatJumpIssued = false;
+      }
+      if (this.flatPhase == FlatTellyPhase.HOP && this.flatJumpIssued && mc.player.onGround()
+         && mc.player.tickCount - this.flatHopTick > 16) {
+         // 无方块、延迟回滚或未成功起跳时重新停稳，避免一直处于可放块状态。
+         this.flatPhase = FlatTellyPhase.SETTLE;
+         this.flatSyncStage = 0;
+      }
+      int off = mc.player.ed().offGroundTicks;
+      this.canPlace = requested && this.flatPhase == FlatTellyPhase.HOP && this.flatJumpIssued
+         && !mc.player.onGround() && off >= Math.max(2, this.placeTick.getValue().intValue())
+         && now - this.flatLastMovedAt >= 650L && now - this.flatLookSettledAt >= 650L;
+      if (this.blockSlot.hand == InteractionHand.MAIN_HAND) this.selectSlot(this.blockSlot.slot);
+      float[] server = this.server();
+      // Bukkit 可合并小于移动事件阈值的水平位移。停稳后轻微偏头再对准侧面，
+      // 让服务端的移动事件基准跟上最终落脚点，随后才开始等待并起跳。
+      boolean syncLook = this.flatPhase == FlatTellyPhase.SETTLE && this.flatSyncStage == 1;
+      boolean restoreLook = this.flatPhase == FlatTellyPhase.SETTLE && this.flatSyncStage == 2;
+      float lookStep = 4.35F;
+      float peekYaw = this.flatCheckRotation == null ? server[0]
+         : this.flatCheckRotation[0] + (this.placeCount % 2 == 0 ? 13.05F : -13.05F);
+      this.rot = syncLook ? this.acaFinish(server, new float[]{peekYaw, this.flatCheckRotation[1]}, lookStep)
+         : restoreLook ? this.acaFinish(server, this.flatCheckRotation, lookStep) : this.acaRot();
+      this.rot[0] = server[0] + Mth.wrapDegrees(this.rot[0] - server[0]);
+      if (this.fixRotation.get()) this.rot = RotationUtil.applyGCDFix(server, this.rot);
+      if (!syncLook && !restoreLook && this.data != null && !this.hits(this.rot, this.data.blockPos, this.data.facing)) {
+         float[] hit = this.closestToFace(this.data.blockPos, this.data.facing, server[0], server[1]);
+         if (this.fixRotation.get()) hit = RotationUtil.applyGCDFix(server, hit);
+         if (this.hits(hit, this.data.blockPos, this.data.facing)) this.rot = hit;
+      }
+      float[] aimed = this.acaAimStep(server, this.rot);
+      if (syncLook || restoreLook || this.data == null || this.hits(aimed, this.data.blockPos, this.data.facing)) this.rot = aimed;
+      this.rot = this.flatRotationStep(server, this.rot);
+      RotationUtil.setRotation(this.rot, MovementCorrection.SILENT, false);
+      if (syncLook && Math.abs(Mth.wrapDegrees(this.rot[0] - peekYaw)) < 0.3F) {
+         this.flatSyncStage = 2;
+      } else if (this.flatPhase == FlatTellyPhase.SETTLE && this.flatSyncStage == 2
+         && Math.abs(Mth.wrapDegrees(this.rot[0] - this.flatCheckRotation[0])) < 0.3F
+         && this.data != null && this.hits(this.rot, this.data.blockPos, this.data.facing)) {
+         this.flatSyncStage = 3;
+         this.flatLookSettledAt = now;
+      }
+      this.placeNote = "flat " + this.flatPhase + " quiet=" + (now - this.flatLastMovedAt);
+      if (this.canPlace) this.place();
+      this.trace();
+   }
+
+   /** 保持鼠标计数对齐，避免落地切换眼高时反复出现恰好 3°、0.75° 的转头。 */
+   private float[] flatRotationStep(float[] from, float[] to) {
+      float sensitivity = (float)(mc.options.sensitivity().get() * 0.6F + 0.2F);
+      float unit = sensitivity * sensitivity * sensitivity * 8.0F * 0.15F;
+      float[] next = to.clone();
+      boolean hit = this.data != null && this.hits(next, this.data.blockPos, this.data.facing);
+      for (int axis = 0; axis < 2; axis++) {
+         if (!this.flatExactStep((double)next[axis] - from[axis])) continue;
+         for (int count : new int[]{1, -1, 2, -2}) {
+            float[] candidate = next.clone();
+            candidate[axis] += count * unit;
+            if (axis == 1 && Math.abs(candidate[1]) > 90.0F) continue;
+            if (!this.flatExactStep((double)candidate[axis] - from[axis])
+               && (!hit || this.hits(candidate, this.data.blockPos, this.data.facing))) {
+               next = candidate;
+               break;
+            }
+         }
+      }
+      return next;
+   }
+
+   private boolean flatExactStep(double delta) {
+      if (Math.abs(delta) < 1.0E-10) return false;
+      return Math.abs(delta / 0.1 - Math.rint(delta / 0.1)) < 1.0E-10
+         || Math.abs(delta / 0.25 - Math.rint(delta / 0.25)) < 1.0E-10;
+   }
+   private float[] server() {
+      return RotationUtil.serverRotation != null && RotationUtil.serverRotation.length >= 2
+         ? RotationUtil.serverRotation
+         : new float[]{mc.player.getYRot(), mc.player.getXRot()};
+   }
+
+   /** 本 tick 要发的转头；null = 不转（OnTick 只在放块那一 tick 自己发；Telly 下其它模式没到放块时机也不转）。 */
+   private float[] computeRotation(boolean force) {
+      if (this.aca()) {
+         return this.acaRot();
+      }
+
+      if (this.holdingInput && !this.heypixel()) {
+         // Southside 定身自救（所有模式同款）：冻结中对准脚下要补的那一面，yaw 改动最小
+         if (this.data == null) {
+            return null;
+         }
+
+         float[] server = this.server();
+         return this.closestToFace(this.data.blockPos, this.data.facing, server[0], server[1]);
+      }
+
+      switch (this.rotations.getValue()) {
+         case "Heypixel":
+            if (this.heypixelAcaDiagonal()) {
+               // Grim + ACA：Heypixel 斜搭时两个面轮流点，getBRot 每块都甩 40~170° yaw（还会甩到前方触发疾跑）
+               // → ACA Scaffold Rotation（方差/单次 >35°）+ Sprinting。斜搭改用 ACA 那套：yaw 固定在走路方向正后方、只调 pitch
+               this.acaDiagTick = true;
+               return this.acaRot();
+            }
+
+            return this.getBRot(force);
+         case "Unfair Smart Center": {
+            if (this.data == null || !this.canPlace) {
+               return null;
+            }
+
+            float[] temp = RotationUtil.getRotations(this.smartCenter(this.data));
+            return Math.abs(temp[0] - mc.player.getYRot()) > 135.0F ? new float[]{temp[0] + 180.0F, 180.0F - temp[1]} : temp;
+         }
+         case "Hypixel": {
+            if (!this.canPlace || this.targetBlock == null) {
+               return null;
+            }
+
+            float yaw = MovementUtil.getRawDirection();
+            if (MovementUtil.isMovingStraight()) {
+               float toTarget = RotationUtil.getRotations(this.targetBlock)[0];
+               if (Math.abs(Mth.wrapDegrees(toTarget - MovementUtil.getRawDirection() - 118.0F))
+                  < Math.abs(Mth.wrapDegrees(toTarget - MovementUtil.getRawDirection() + 118.0F))) {
+                  yaw += 118.0F;
+               } else {
+                  yaw -= 118.0F;
+               }
+            } else {
+               yaw += 132.0F;
+            }
+
+            if (this.data != null) {
+               this.hypixelPitch = this.getBestRotation(this.data.blockPos, this.data.facing)[1];
+            }
+
+            return new float[]{yaw, this.hypixelPitch};
+         }
+         default:
+            return null;
+      }
+   }
+   /**
+    * ACA：像正常玩家搭路那样，背对搭路方向、低头看着脚下那块的侧面，直线搭路时转头基本不动。
+    * AntiCheatAddition 判定放块时用的是服务端最后收到的位置和转头（放块包先于本 tick 的移动包到达）：
+    * <ul>
+    *   <li>转头只在射不中时才改（ACA ScaffoldRotation 只统计真正发出去的转头包，不动就没有数据）。</li>
+    *   <li>目标 = 从服务端已知的眼睛，直着往后看要贴那一面的中间（yaw 正对搭路反方向，pitch 按眼睛离面的距离算）；
+    *       眼睛还没越过那一面时按下一 tick 的眼睛预瞄。拐弯/斜搭/够不着时退回 closestToFace。</li>
+    *   <li>每 tick 最多转 30°（ACA 放块前 125ms 内单次 Δyaw&gt;35 记一次），不平滑、不等待，所以不拖慢放块。</li>
+    * </ul>
+    * 放块条件（ACA Angle / 放置速率）在 {@link #acaPlaceBlocked()}。
+    */
+   private float[] acaRot() {
+      float[] server = this.server();
+      float back = this.acaBackYaw();
+      if (this.data == null) {
+         // 还在实心方块上走：先转成往后低头的姿势，到边缘时不用一下转 180°
+         if (Float.isNaN(back) || !mc.player.onGround()) {
+            return new float[]{server[0], server[1]};
+         }
+
+         float pitch = server[1] > 70.0F ? server[1] : 82.0F;
+         return this.acaFinish(server, new float[]{server[0] + Mth.wrapDegrees(back - server[0]), pitch}, 90.0F);
+      }
+
+      BlockPos pos = this.data.blockPos;
+      Direction face = this.data.facing;
+      if (this.acaSingleUpTelly() && !this.isAir(pos.relative(face))) {
+         // 已经放好的阶梯遮住了旧目标，等搜块切换目标，避免对着被遮挡的面反复转头。
+         return new float[]{server[0], server[1]};
+      }
+
+      if (this.hits(server, pos, face) && this.acaAngleOk(server, face)) {
+         return new float[]{server[0], server[1]};
+      }
+
+      float[] target = null;
+      // Heypixel 半斜借用时一律走"yaw 固定在背后、只调 pitch"：直线段也一样，不在两套瞄法之间切
+      boolean straight = !this.acaDiagTick && (Float.isNaN(back) || Math.abs(Mth.wrapDegrees(face.getOpposite().toYRot() - back)) < 12.0F);
+      if (face.getAxis().isHorizontal() && !straight) {
+         if (!this.isAir(pos.relative(face))) {
+            // 这一块刚放好，data 还没换到下一块（下一块点哪个面还不知道）：先不动
+            return new float[]{server[0], server[1]};
+         }
+
+         // 斜着搭：yaw 保持在走路方向的正后方（两个面轮流点），只在这个 yaw 附近找射得中的点。
+         // 找不到（或要偏开 15° 以上）就 yaw 不动、只调 pitch：两个面之间来回甩 yaw 时，Grim 偶尔拿上一个转头判，会 RotationPlace
+         float backYaw = server[0] + Mth.wrapDegrees(back - server[0]);
+         target = this.closestToFace(pos, face, backYaw, server[1]);
+         if (!this.hits(target, pos, face) || Math.abs(Mth.wrapDegrees(target[0] - back)) > 15.0F) {
+            Vec3 eye = this.claimedEye();
+            Vec3 c = this.faceCenter(this.data);
+            float pitch = RotationUtil.getRotations(c.x, c.y, c.z, eye.x, eye.y, eye.z)[1];
+            target = new float[]{backYaw, Mth.clamp(pitch, -90.0F, 90.0F)};
+         }
+      } else if (face.getAxis().isHorizontal()) {
+         // 刚放下的那块已经占了位置（data 要等脚下变成空气才换到它）：直接按下一块来瞄，不来回摆
+         BlockPos sup = pos;
+         for (int i = 0; i < 3 && !this.isAir(sup.relative(face)); i++) {
+            sup = sup.relative(face);
+         }
+
+         Vec3 eye = this.claimedEye();
+         target = sup.equals(pos) ? this.acaPose(pos, face, eye) : null;
+         if (target == null || !this.hits(target, pos, face)) {
+            // 眼睛还没越过那一面：按下一 tick 的眼睛预瞄（转头这 tick 先到位，下一 tick 放的时候不用再转）
+            Vec3 motion = mc.player.getDeltaMovement();
+            float[] pre = this.acaPose(sup, face, eye.add(motion.x, 0.0, motion.z));
+            if (pre == null) {
+               // 还差得远：假设眼睛越过面 0.12 来瞄，走过去的这段时间转头保持不变
+               double along = this.acaPastPlane(sup, face, eye);
+               Vec3 shifted = eye.add(face.getStepX() * (0.12 - along), 0.0, face.getStepZ() * (0.12 - along));
+               pre = this.acaPose(sup, face, shifted);
+            }
+
+            target = pre;
+         }
+      } else if (face == Direction.UP && this.acaSingleUpTelly() && !Float.isNaN(back)) {
+         // 顶面也沿搭路方向的正后方瞄准，避免顶面/侧面交替时横向甩头。
+         Vec3 eye = this.claimedEye();
+         double yawRad = Math.toRadians(back);
+         double dx = -Math.sin(yawRad);
+         double dz = Math.cos(yawRad);
+         double distance = (pos.getX() + 0.5 - eye.x) * dx + (pos.getZ() + 0.5 - eye.z) * dz;
+         if (distance > 0.01 && eye.y > pos.getY() + 1.0) {
+            float pitch = (float)Math.toDegrees(Math.atan2(eye.y - pos.getY() - 1.0, distance));
+            float[] top = new float[]{server[0] + Mth.wrapDegrees(back - server[0]), pitch};
+            if (this.hits(top, pos, face)) {
+               target = top;
+            }
+         }
+      }
+
+      if (target == null || !this.acaAngleOk(target, face)) {
+         target = this.closestToFace(pos, face, server[0], server[1]);
+      }
+
+      // ACA ScaffoldRotation 只在连续搭路的放块上查（放块前 125ms 单次 Δyaw>35）；新位置（开头、拐弯）可以转快一点
+      boolean continuous = this.acaLastBlock != null && (this.acaLastBlock.equals(pos) || this.acaLastBlock.equals(pos.relative(face)));
+      // ACA 方差（1 秒内每 tick 转动量的方差 >70）：一次 40° 就够了，Heypixel 斜搭借用时压到 18°
+      return this.acaFinish(server, target, this.acaDiagTick ? 18.0F : continuous ? 30.0F : 90.0F);
+   }
+
+   /**
+    * ACA Double Lane：两格宽、两条道交替往前放。ACA 只在"连续搭路"（点的就是上一块被 ACA 记下的方块）时查
+    * 疾跑 / 跳跃 / 放置速率 / 转头统计 / SafeWalk；ACA 只记下"四周只有一个相邻方块"的放置。
+    * 顺序（A、B 两条道，k 往前）：A(k+1) 领先 → B(k+1) 补齐（两边都有邻块，ACA 不记）→ B(k+2) 领先（点的 B(k+1) 不是 ACA 记下的 A(k+1)
+    * → 新位置）→ A(k+2) 补齐 → …。每一块 ACA 要么不记、要么算新位置，上面那些检查全部不跑；只剩 Face / Angle / Position。
+    * 转头、Telly、速度照 Heypixel；方块用量翻倍。斜着走（离轴超过 40°）退回单格；只在 Telly 下用。
+    */
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData laneTarget() {
+      this.laneActive = false;
+      this.laneTargetLane = -1;
+      this.laneCoast = false;
+      float back = this.acaBackYaw();
+      if (Float.isNaN(back)) {
+         return null;
+      }
+
+      float fwdYaw = Mth.wrapDegrees(back + 180.0F);
+      Direction f = Direction.fromYRot(fwdYaw);
+      if (Math.abs(Mth.wrapDegrees(f.toYRot() - fwdYaw)) > 40.0F) {
+         return null;
+      }
+
+      int y = (int)this.posY;
+      if (f != this.laneDir || this.laneY != y) {
+         // 新方向：A 道 = 脚下这一列，B 道放在玩家偏向的那一侧
+         this.laneDir = f;
+         this.laneY = y;
+         Direction side = f.getClockWise();
+         BlockPos feet = BlockPos.containing(mc.player.getX(), y, mc.player.getZ());
+         double lat = (mc.player.getX() - (feet.getX() + 0.5)) * side.getStepX() + (mc.player.getZ() - (feet.getZ() + 0.5)) * side.getStepZ();
+         this.laneSide = lat >= 0.0 ? side : side.getOpposite();
+         this.laneA = feet;
+         this.laneLead = 0;
+      }
+
+      int along = this.alongOf(BlockPos.containing(mc.player.getX(), y, mc.player.getZ()));
+      int frontA = Integer.MIN_VALUE;
+      int frontB = Integer.MIN_VALUE;
+      for (int k = along - 4; k <= along + 3; k++) {
+         if (this.isPosSolid(this.lanePos(0, k))) {
+            frontA = k;
+         }
+
+         if (this.isPosSolid(this.lanePos(1, k))) {
+            frontB = k;
+         }
+      }
+
+      if (frontA == Integer.MIN_VALUE && frontB == Integer.MIN_VALUE) {
+         return null;
+      }
+
+      // 从这里起双道在管：这一 tick 就算没有目标，也不让单格逻辑在脚下补一块（同一条道连放两块 = ACA 连续搭路）
+      this.laneActive = true;
+
+      // 玩家站的那条道前面还没补上、已经走到边缘：这一 tick 先不往前走（地面走路时两块之间只有一 tick 的余量）
+      BlockPos feetCol = BlockPos.containing(mc.player.getX(), y, mc.player.getZ());
+      int playerLane = feetCol.equals(this.lanePos(0, this.alongOf(feetCol))) ? 0 : feetCol.equals(this.lanePos(1, this.alongOf(feetCol))) ? 1 : -1;
+      int playerFront = playerLane == 0 ? frontA : playerLane == 1 ? frontB : Integer.MIN_VALUE;
+      this.laneCoast = playerFront != Integer.MIN_VALUE && mc.player.onGround()
+         && this.acaPastPlane(this.lanePos(playerLane, playerFront), f, mc.player.position()) > -0.1;
+
+      wtf.moonlight.module.impl.movement.Scaffold.PlaceData d;
+      if (frontB == Integer.MIN_VALUE) {
+         // 只有 A 道：从 A 的最前一块侧面补出 B
+         d = new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(this.lanePos(0, frontA), this.laneSide);
+         this.laneTargetLane = 1;
+         this.laneTargetLead = false;
+      } else if (frontA == Integer.MIN_VALUE) {
+         d = new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(this.lanePos(1, frontB), this.laneSide.getOpposite());
+         this.laneTargetLane = 0;
+         this.laneTargetLead = false;
+      } else if (frontA > frontB) {
+         // B 落后：补齐（两边都有邻块，ACA 不记）
+         d = new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(this.lanePos(1, frontB), f);
+         this.laneTargetLane = 1;
+         this.laneTargetLead = false;
+      } else if (frontB > frontA) {
+         d = new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(this.lanePos(0, frontA), f);
+         this.laneTargetLane = 0;
+         this.laneTargetLead = false;
+      } else {
+         // 平齐：领先的那条道点的方块不能是 ACA 刚记下的那块（否则算连续搭路），都不是就轮换
+         int lead = 1 - this.laneLead;
+         if (this.acaWireLast != null) {
+            if (this.lanePos(lead, frontA).equals(this.acaWireLast)) {
+               lead = 1 - lead;
+            } else if (!this.lanePos(1 - lead, frontA).equals(this.acaWireLast)) {
+               // ACA 记下的不在这两块：哪条都行，保持轮换
+            }
+         }
+
+         d = new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(this.lanePos(lead, lead == 0 ? frontA : frontB), f);
+         this.laneTargetLane = lead;
+         this.laneTargetLead = true;
+      }
+
+      if (!this.isAir(d.blockPos.relative(d.facing))) {
+         this.laneTargetLane = -1;
+         return null;
+      }
+
+      return d;
+   }
+
+   /** 沿搭路方向的坐标（越往前越大）。 */
+   private int alongOf(BlockPos pos) {
+      return pos.getX() * this.laneDir.getStepX() + pos.getZ() * this.laneDir.getStepZ();
+   }
+
+   /** 第 lane 条道（0 = A，1 = B）沿搭路方向坐标为 k 的那一格。 */
+   private BlockPos lanePos(int lane, int k) {
+      BlockPos onAxis = this.laneA.relative(this.laneDir, k - this.alongOf(this.laneA));
+      BlockPos p = new BlockPos(onAxis.getX(), this.laneY, onAxis.getZ());
+      return lane == 0 ? p : p.relative(this.laneSide);
+   }
+
+   /** 走路方向的正后方（接近 45° 的倍数时吸附过去）；没在走返回 NaN。 */
+   /** Heypixel（非 Telly）走路搭路（直线 / 半斜 / 斜）：改用 acaRot 的背身只调 pitch 瞄法，松开移动键 40 tick 内保持。 */
+   private boolean heypixelAcaDiagonal() {
+      if (this.mode.is("Telly") || this.data == null || !this.data.facing.getAxis().isHorizontal()) {
+         this.acaDiagLatch = 0;
+         return false;
+      }
+
+      // 直线、半斜、斜着都一样：yaw 固定在想走的方向正后方、只调 pitch。
+      // getBRot 每块按最近的面重新找 yaw（直线也会甩 30~70°，半斜在两个面之间甩），ACA Scaffold Rotation 的方差/大幅转头就是这么来的
+      float back = this.intendedBackYaw();
+      if (!Float.isNaN(back)) {
+         this.acaDiagLatch = 40;
+         this.acaDiagBack = back;
+      } else if (this.acaDiagLatch > 0) {
+         // 松开移动键（边缘停一下）时保持原来的朝向
+         this.acaDiagLatch--;
+      }
+
+      return this.acaDiagLatch > 0;
+   }
+
+   private float acaBackYaw() {
+      if (this.acaDiagTick) {
+         // Heypixel 半斜：按玩家想走的方向（视角 + 按键）定背身 yaw。不能用速度：静默移动修正按 8 个方向取整，
+         // 背身 yaw 跟着速度走就会自己锁到轴上，玩家斜着按 W 实际却直着走
+         float back = this.intendedBackYaw();
+         if (Float.isNaN(back)) {
+            return this.acaDiagBack;
+         }
+
+         this.acaDiagBack = back;
+         return back;
+      }
+
+      return this.rawBackYaw();
+   }
+
+   /** 视角 + 实际按下的移动键 → 想走的方向的反方向；没按移动键返回 NaN。 */
+   private float intendedBackYaw() {
+      float forward = (mc.options.keyUp.isDown() ? 1.0F : 0.0F) - (mc.options.keyDown.isDown() ? 1.0F : 0.0F);
+      float strafe = (mc.options.keyLeft.isDown() ? 1.0F : 0.0F) - (mc.options.keyRight.isDown() ? 1.0F : 0.0F);
+      if (forward == 0.0F && strafe == 0.0F) {
+         return Float.NaN;
+      }
+
+      float dir = MovementUtil.getRawDirectionRotation(mc.player.getYRot(), strafe, forward);
+      float back = Mth.wrapDegrees(dir + 180.0F);
+      float snapped = Math.round(back / 45.0F) * 45.0F;
+      return Math.abs(Mth.wrapDegrees(back - snapped)) < 3.0F ? snapped : back;
+   }
+
+   private float rawBackYaw() {
+      // 用实际速度的方向（静默转头下 xxa/zza 已经按服务端转头换算过，不能拿来算方向）
+      Vec3 v = mc.player.getDeltaMovement();
+      if (!MovementUtil.isMoving() || v.x * v.x + v.z * v.z < 0.0025) {
+         return Float.NaN;
+      }
+
+      float back = Mth.wrapDegrees((float)Math.toDegrees(Math.atan2(-v.x, v.z)) + 180.0F);
+      float snapped = Math.round(back / 45.0F) * 45.0F;
+      return Math.abs(Mth.wrapDegrees(back - snapped)) < 10.0F ? snapped : back;
+   }
+
+   /** 限速并按 GCD 对齐；ACA AimStep 在统一的转头收尾阶段只应用一次。 */
+   private float[] acaFinish(float[] server, float[] target, float maxStep) {
+      float[] next = limitRotation(server, target, maxStep);
+      return RotationUtil.applyGCDFix(server, next);
+   }
+
+   /** ACA PacketAnalysis AimStep：一个轴动了超过 1°、另一个轴完全没动会被记一次（计数器 8，+20）；没动的那个轴补一个鼠标计数。 */
+   private float[] acaAimStep(float[] server, float[] next) {
+      next = next.clone();
+      // ACA PacketAnalysis AimStep：一个轴动了超过 1°、另一个轴完全没动会被记一次（计数器 8）；没动的那个轴补一个鼠标计数
+      float f = (float)(mc.options.sensitivity().get() * 0.6F + 0.2F);
+      float unit = f * f * f * 8.0F * 0.15F;
+      float dYaw = next[0] - server[0];
+      float dPitch = next[1] - server[1];
+      if (Math.abs(dYaw) < unit * 0.5F && Math.abs(dPitch) > 0.9F) {
+         this.acaNudge = -this.acaNudge;
+         next[0] = server[0] + this.acaNudge * unit * (1 + (this.placeCount % 3));
+      } else if (Math.abs(dPitch) < unit * 0.5F && Math.abs(dYaw) > 0.9F && Math.abs(server[1]) < 89.0F) {
+         next[1] = server[1] + (server[1] > 0.0F ? -unit : unit);
+      }
+
+      return next;
+   }
+
+   /** 从 eye 直着往后看 face 那一面的中间；eye 没越过面（或离得太远够不着）时返回 null。 */
+   private float[] acaPose(BlockPos pos, Direction face, Vec3 eye) {
+      double past = this.acaPastPlane(pos, face, eye);
+      if (past <= 0.01 || past > 1.5) {
+         return null;
+      }
+
+      double px = face.getStepX() > 0 ? pos.getX() + 1.0 : face.getStepX() < 0 ? pos.getX() : Mth.clamp(eye.x, pos.getX() + 0.2, pos.getX() + 0.8);
+      double pz = face.getStepZ() > 0 ? pos.getZ() + 1.0 : face.getStepZ() < 0 ? pos.getZ() : Mth.clamp(eye.z, pos.getZ() + 0.2, pos.getZ() + 0.8);
+      double py = Mth.clamp(eye.y - 2.1, pos.getY() + 0.2, pos.getY() + 0.8);
+      float[] r = RotationUtil.getRotations(px, py, pz, eye.x, eye.y, eye.z);
+      float[] server = this.server();
+      r[0] = server[0] + Mth.wrapDegrees(r[0] - server[0]);
+      r[1] = Mth.clamp(r[1], -90.0F, 90.0F);
+      return r;
+   }
+
+   /** 眼睛越过 face 那一面多远（沿面的法线方向，正数 = 在方块外面）。 */
+   private double acaPastPlane(BlockPos pos, Direction face, Vec3 eye) {
+      return switch (face) {
+         case EAST -> eye.x - (pos.getX() + 1.0);
+         case WEST -> pos.getX() - eye.x;
+         case SOUTH -> eye.z - (pos.getZ() + 1.0);
+         case NORTH -> pos.getZ() - eye.z;
+         default -> 0.0;
+      };
+   }
+
+   /** ACA ScaffoldAngle：视线和"新方块指向被点方块"的方向夹角不超过 90°。 */
+   private boolean acaAngleOk(float[] rotation, Direction face) {
+      Vec3 look = mc.player.getLookCustom(rotation[0], rotation[1]);
+      return look.x * -face.getStepX() + look.y * -face.getStepY() + look.z * -face.getStepZ() >= 0.0;
+   }
+
+   /** 每 tick 最多转 maxStep 度（按距离等比缩小两个轴）。 */
+   private static float[] limitRotation(float[] from, float[] to, float maxStep) {
+      float dYaw = Mth.wrapDegrees(to[0] - from[0]);
+      float dPitch = to[1] - from[1];
+      double dist = Math.hypot(dYaw, dPitch);
+      if (dist <= maxStep) {
+         return new float[]{from[0] + dYaw, to[1]};
+      }
+
+      float k = (float)(maxStep / dist);
+      return new float[]{from[0] + dYaw * k, Mth.clamp(from[1] + dPitch * k, -90.0F, 90.0F)};
+   }
+
+   /**
+    * ACA 放块前检查，返回不能放的原因（null = 可以放）。服务端用的是最后收到的位置和转头：
+    * <ul>
+    *   <li>Angle：上一个发出去的转头也得朝着被点的方块（计数器 4，+15）。</li>
+    *   <li>放置速率：客户端照着 ACA ScaffoldBatch 记（连续搭路 6 块一批，批内 5 个间隔的平均值不能低于 238ms，
+    *       相邻两块面互相垂直的那一对按 138ms 算）。每批第 6 块到得太早就等，只要下一 tick 还站得住；
+    *       批与批之间的间隔 ACA 不算。</li>
+    * </ul>
+    */
+   private String acaPlaceBlocked(BlockHitResult ray) {
+      if (!this.acaAngleOk(this.server(), this.data.facing)) {
+         return "aca angle";
+      }
+
+      // Grim RotationPlace post-flying：照 GrimPlaceComponent 的模型（两个眼高、上一个/这一个 yaw）再确认一次
+      if (this.rot != null && !GrimPlaceComponent.postFlyingHits(this.data.blockPos, this.rot[0], this.rot[1])) {
+         return "grim post miss";
+      }
+
+      // Grim PositionPlace：眼睛高度范围（加移动阈值）整个都得在被点的面外面
+      Vec3 aim = ray != null ? ray.getLocation() : this.faceCenter(this.data);
+      return GrimPlaceComponent.placeVerdict(this.data.blockPos, this.data.facing, new AABB(this.data.blockPos), aim) == 1 ? "grim position" : null;
+   }
+
+   /**
+    * ACA 放置速率：每 tick 看当前这一批（连续搭路，最多 6 块）是不是比 ACA 要求的快。
+    * 走路直线搭路约 231ms 一块，ACA 要批内平均 ≥238ms；放块本身不能晚（第一次射得中时已经越过边缘 0.1~0.25），
+    * 所以快了就松开移动键 1 tick（少走约 0.2 格 ≈ 50ms），不停下（停下 175ms 以上是 ACA SafewalkTiming）。
+    */
+   private boolean acaShouldCoast() {
+      if (!this.acaPaceOn() || this.acaBatchSize <= 0 || this.acaLastBlock == null || this.holdingInput || !mc.player.onGround()) {
+         return false;
+      }
+
+      if (mc.player.tickCount - this.acaLastCoastTick < 2) {
+         return false;
+      }
+
+      // 下一块按直线算，加上前面几块的期望值 × (1 + 3%) + 余量，现在离下一次放块还早就不用管
+      long elapsed = System.currentTimeMillis() - this.acaBatchStart;
+      // 前两块的面互相垂直 = 斜着搭，下一对也按 138ms 算
+      double nextExpected = this.acaOrthogonal(this.acaPrevFace, this.acaLastFace) && this.acaOrthogonal(this.acaPrev2Face, this.acaPrevFace) ? 138.0 : ACA_DELAY;
+      double ideal = (this.acaExpected + nextExpected) * 1.03 + ACA_MARGIN * this.acaBatchSize / (ACA_BATCH - 1.0);
+      double eta = this.acaEtaMillis();
+      return eta >= 0.0 && elapsed + eta < ideal;
+   }
+
+   /** 按现在的速度，还要多少毫秒眼睛越过下一块的面（越过 0.1 才射得中）；不在直线搭路上返回 -1。 */
+   private double acaEtaMillis() {
+      Direction face = this.acaLastFace == null ? null : this.acaLastFace.getOpposite();
+      if (face == null || !face.getAxis().isHorizontal()) {
+         return -1.0;
+      }
+
+      double past = this.acaPastPlane(this.acaLastBlock, face, this.claimedEye());
+      Vec3 motion = mc.player.getDeltaMovement();
+      double speed = motion.x * face.getStepX() + motion.z * face.getStepZ();
+      if (speed < 0.05 || past > 0.3) {
+         return -1.0;
+      }
+
+      return Math.max(0.0, 0.1 - past) / speed * 50.0;
+   }
+
+   /** 放块成功后更新 ACA 批次的客户端记录。 */
+   private void acaOnPlaced(wtf.moonlight.module.impl.movement.Scaffold.PlaceData d) {
+      if (!this.acaQualifies(d)) {
+         return;
+      }
+
+      BlockPos placed = d.blockPos.relative(d.facing);
+      Direction placeFace = d.facing.getOpposite();
+      long now = System.currentTimeMillis();
+      if (!this.acaContinues(d) || this.acaBatchSize == 0) {
+         this.acaBatchSize = 1;
+         this.acaBatchStart = now;
+         this.acaExpected = 0.0;
+      } else {
+         this.acaExpected += this.acaOrthogonal(this.acaLastFace, placeFace) ? 138.0 : ACA_DELAY;
+         if (++this.acaBatchSize >= ACA_BATCH) {
+            this.acaBatchSize = 0;
+         }
+      }
+
+      this.acaLastBlock = placed;
+      if (this.rotations.is("Heypixel") && !this.mode.is("Telly")) {
+         // ACA 批内平均间隔要 ≥ 期望值（直线那对 238ms、互相垂直那对 138ms）。正常走路直线 ~231ms、半斜 ~180ms 都略快，
+         // 每放一块看看这一批已经快了多少，下一块之前补上（松一 tick 移动键约慢 40ms）
+         double ahead = this.acaBatchSize == 0 || this.acaBatchSize == 1 ? 0.0 : this.acaExpected * 1.05 + 15.0 - (now - this.acaBatchStart);
+         this.acaPaceBudget = ahead > 0.0 ? Math.min(4, (int)Math.ceil(ahead / 35.0)) : 0;
+      }
+      this.acaPrev2Face = this.acaPrevFace;
+      this.acaPrevFace = this.acaLastFace;
+      this.acaLastFace = placeFace;
+   }
+
+   /** ACA Scaffold 的前提：水平放、新方块周围只有被点的那一块。 */
+   private boolean acaQualifies(wtf.moonlight.module.impl.movement.Scaffold.PlaceData d) {
+      if (!d.facing.getAxis().isHorizontal()) {
+         return false;
+      }
+
+      BlockPos placed = d.blockPos.relative(d.facing);
+      int around = 0;
+      for (Direction dir : Direction.values()) {
+         BlockPos n = placed.relative(dir);
+         if (!mc.level.getBlockState(n).isAir() && mc.level.getFluidState(n).isEmpty()) {
+            around++;
+         }
+      }
+
+      return around == 1;
+   }
+
+   /** ACA：这次点的就是上一块放下的方块 = 连续搭路。 */
+   private boolean acaContinues(wtf.moonlight.module.impl.movement.Scaffold.PlaceData d) {
+      return this.acaLastBlock != null && this.acaLastBlock.equals(d.blockPos);
+   }
+
+   private boolean acaOrthogonal(Direction a, Direction b) {
+      return a != null && b != null && a != b && a != b.getOpposite();
+   }
+
+   /** Southside getBRot（Heypixel）。rotIsLast = 返回的就是 lastRotation（Southside 里是同一个对象，后面的抖动/GCD 会写回去）。 */
+   private float[] getBRot(boolean force) {
+      float[] server = this.server();
+      float yaw = mc.player.getYRot();
+      wtf.moonlight.module.impl.movement.Scaffold.PlaceData d = this.data;
+      float[] rotation;
+      if (d != null && d == this.laneTargetData && this.laneDir != null) {
+         // 双道：两条道的面都从正后方去找（站在道上方几乎垂直往下看，按服务端 yaw 就近找会来回乱甩）
+         float backYaw = server[0] + Mth.wrapDegrees(this.laneDir.getOpposite().toYRot() - server[0]);
+         rotation = this.closestToFace(d.blockPos, d.facing, backYaw, server[1]);
+      } else {
+         rotation = d != null ? this.closestToFace(d.blockPos, d.facing, server[0], server[1]) : null;
+      }
+      if (rotation == null) {
+         rotation = Math.abs(Mth.wrapDegrees(yaw + 100.0F - server[0])) < Math.abs(Mth.wrapDegrees(yaw - 100.0F - server[0]))
+            ? new float[]{yaw + 100.0F, server[1]}
+            : new float[]{yaw - 100.0F, server[1]};
+      }
+
+      if (this.holdingInput) {
+         return d == null ? rotation : this.closestToFace(d.blockPos, d.facing, server[0], server[1]);
+      }
+
+      float diff = Mth.wrapDegrees(rotation[0] - server[0]);
+      int off = mc.player.ed().offGroundTicks;
+      int on = mc.player.ed().onGroundTicks;
+      int rotTicks = this.rotTick.getValue().intValue();
+      boolean jump = mc.options.keyJump.isDown();
+      if (this.mode.is("Telly")) {
+         if (jump && this.noUptelly.get()) {
+            return rotation;
+         }
+
+         if (jump && this.randomSlow.get()) {
+            this.ups++;
+            if (this.ups % 2 == 0) {
+               return rotation;
+            }
+         }
+
+         if (!this.smoothed.get() || off >= rotTicks && !this.safeMode.get()) {
+            if (this.snap.get() && jump) {
+               if (this.lastData == null || off < rotTicks) {
+                  return new float[]{yaw, 85.0F + (float)Math.random()};
+               }
+            } else if (off < rotTicks) {
+               return new float[]{yaw, 85.0F + (float)Math.random()};
+            }
+         } else if (on > 0) {
+            if (!this.safeMode.get() || this.testOnGround.get() && !jump) {
+               return new float[]{yaw, 75.5F};
+            }
+
+            if (on == 1) {
+               if (!force) {
+                  rotation[0] = server[0] + smooth(diff, diff / 2.0F);
+                  rotation[1] = 75.5F;
+               } else if (d != null) {
+                  rotation = this.closestToFace(d.blockPos, d.facing, yaw, server[1]);
+               }
+            } else if (on == 2) {
+               return new float[]{yaw, 75.5F};
+            }
+         } else {
+            float step = off == 1 ? 80.0F : 50.0F;
+            step -= MathUtil.randomizeFloat(0.001F, 0.005F);
+            rotation[0] = server[0] + smooth(diff, step);
+         }
+      }
+
+      if (this.lastRotation != null && d != null && this.hits(this.lastRotation, d.blockPos, d.facing)) {
+         this.rotIsLast = true;
+         return this.lastRotation;
+      } else if (this.lastRotation != null && d != null && !this.alwaysUpdateRot.get() && off >= rotTicks && !this.hits(rotation, d.blockPos, d.facing)) {
+         this.lastRotation[0] += (float)Math.random();
+         this.rotIsLast = true;
+         return this.lastRotation;
+      } else {
+         this.lastRotation = rotation;
+         this.rotIsLast = true;
+         return rotation;
+      }
+   }
+
+   /** Southside RotationUtils.smooth：把 diff 限制在 ±value。 */
+   private static float smooth(float diff, float value) {
+      if (Math.abs(diff) < value) {
+         return diff;
+      }
+
+      return diff > 0.0F ? value : diff < 0.0F ? -value : 0.0F;
+   }
+
+   /** 从服务端已知位置的眼睛（最近一个带位置的飞行包）发出的方块射线；Grim 处理排队放置时用的就是这个位置。 */
+   private BlockHitResult ray(float[] rotation) {
+      return this.rayFrom(this.claimedEye(), rotation);
+   }
+
+   private BlockHitResult rayFrom(Vec3 eye, float[] rotation) {
+      Vec3 look = mc.player.getLookCustom(rotation[0], rotation[1]);
+      double reach = mc.player.blockInteractionRange();
+      return wtf.moonlight.util.player.WorldUtil.rayTraceBlocks(mc.level, eye, eye.add(look.x * reach, look.y * reach, look.z * reach), false, true, false);
+   }
+
+   private boolean hits(BlockHitResult ray, BlockPos pos, Direction face) {
+      return ray != null && ray.getType() == HitResult.Type.BLOCK && ray.getDirection() == face && ray.getBlockPos().equals(pos);
+   }
+
+   /**
+    * 选转头用：从现在的服务端眼睛和本 tick 移动后的眼睛（下一 tick 的服务端眼睛）都要射中。
+    * Grim 收到 C08 时马上用上一个包的转头 + 现在的服务端位置做 pre-flying 检查（被标记过后会取消放置），
+    * 所以这 tick 发的转头下一 tick 放块时也得从那时的位置射中；两个都满足，放块就不依赖 Grim 的 buffer 状态。
+    */
+   private boolean hits(float[] rotation, BlockPos pos, Direction face) {
+      return this.hitsFrom(this.claimedEye(), rotation, pos, face);
+   }
+
+   private boolean hitsFrom(Vec3 eye, float[] rotation, BlockPos pos, Direction face) {
+      return this.hits(this.rayFrom(eye, rotation), pos, face) && this.safeHitFrom(eye, rotation, pos);
+   }
+
+   private boolean safeHit(float[] rotation, BlockPos pos) {
+      return this.safeHitFrom(this.claimedEye(), rotation, pos);
+   }
+
+   private boolean safeHitFrom(Vec3 eye, float[] rotation, BlockPos pos) {
+      AABB box = new AABB(pos);
+      if (box.contains(eye)) {
+         return true;
+      }
+
+      Vec3 look = mc.player.getLookCustom(rotation[0], rotation[1]);
+      Vec3 end = eye.add(look.x * 4.49, look.y * 4.49, look.z * 4.49);
+      return box.deflate(0.02).clip(eye, end).isPresent();
+   }
+
+   /** 服务端最近收到的位置上的眼睛。 */
+   private Vec3 claimedEye() {
+      Vec3 feet = GrimPlaceComponent.claimedFeet();
+      return new Vec3(feet.x, feet.y + mc.player.getEyeHeight(), feet.z);
+   }
+   /**
+    * Southside RotationUtils.getClosestToBlockFace：当前（服务端）转头射得中就不动；否则在目标面上取候选点
+    * （眼睛投影点、面中心、沿 yaw 方向与面的交点、整面 5x5 网格），选能射中该面且 yaw 改动最小的。
+    */
+   private float[] closestToFace(BlockPos pos, Direction face, float lastYaw, float lastPitch) {
+      float[] current = new float[]{lastYaw, lastPitch};
+      if (this.hits(current, pos, face)) {
+         return current;
+      }
+
+      VoxelShape shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+      AABB box = shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
+      Vec3 eye = this.claimedEye();
+      double inset = MathUtil.randomizeFloat(0.1F, 0.15F);
+      List<Vec3> points = new ArrayList<>();
+      double fx = face.getStepX() > 0 ? box.maxX : face.getStepX() < 0 ? box.minX : (box.minX + box.maxX) * 0.5;
+      double fy = face.getStepY() > 0 ? box.maxY : face.getStepY() < 0 ? box.minY : (box.minY + box.maxY) * 0.5;
+      double fz = face.getStepZ() > 0 ? box.maxZ : face.getStepZ() < 0 ? box.minZ : (box.minZ + box.maxZ) * 0.5;
+      if (face.getAxis() == Direction.Axis.Y) {
+         points.add(new Vec3(Mth.clamp(eye.x, box.minX + inset, box.maxX - inset), fy, Mth.clamp(eye.z, box.minZ + inset, box.maxZ - inset)));
+         points.add(new Vec3(fx, fy, fz));
+      } else {
+         points.add(new Vec3(fx, fy, fz));
+         double yawRad = Math.toRadians(lastYaw);
+         double dirX = -Math.sin(yawRad);
+         double dirZ = Math.cos(yawRad);
+         double bestX = fx;
+         double bestZ = fz;
+         if (face.getAxis() == Direction.Axis.Z && Math.abs(dirZ) > 1.0E-4) {
+            double t = (fz - eye.z) / dirZ;
+            if (t > 0.0) {
+               bestX = Mth.clamp(eye.x + t * dirX, box.minX + inset, box.maxX - inset);
+            }
+         } else if (face.getAxis() == Direction.Axis.X && Math.abs(dirX) > 1.0E-4) {
+            double t = (fx - eye.x) / dirX;
+            if (t > 0.0) {
+               bestZ = Mth.clamp(eye.z + t * dirZ, box.minZ + inset, box.maxZ - inset);
+            }
+         }
+
+         for (double y = box.minY + 0.1; y < box.maxY; y += 0.4) {
+            points.add(new Vec3(bestX, y, bestZ));
+         }
+
+         points.add(new Vec3(bestX, box.maxY - 0.1, bestZ));
+         points.add(new Vec3(bestX, box.minY + 0.1, bestZ));
+      }
+      for (int i = 1; i <= 5; i++) {
+         for (int j = 1; j <= 5; j++) {
+            double a = (i - 0.5) / 5.0;
+            double b = (j - 0.5) / 5.0;
+            switch (face.getAxis()) {
+               case X -> points.add(new Vec3(fx, Mth.lerp(a, box.minY, box.maxY), Mth.lerp(b, box.minZ, box.maxZ)));
+               case Y -> points.add(new Vec3(Mth.lerp(a, box.minX, box.maxX), fy, Mth.lerp(b, box.minZ, box.maxZ)));
+               case Z -> points.add(new Vec3(Mth.lerp(a, box.minX, box.maxX), Mth.lerp(b, box.minY, box.maxY), fz));
+            }
+         }
+      }
+
+      float[] best = null;
+      double bestDiff = Double.MAX_VALUE;
+      for (Vec3 p : points) {
+         float[] r = RotationUtil.getRotations(p.x, p.y, p.z, eye.x, eye.y, eye.z);
+         if (Math.abs(r[1]) > 89.9F) {
+            r[0] = lastYaw;
+         }
+
+         r[0] = lastYaw + Mth.wrapDegrees(r[0] - lastYaw);
+         if (!this.hits(r, pos, face)) {
+            continue;
+         }
+
+         double diff = Math.abs(Mth.wrapDegrees(r[0] - lastYaw)) + Math.abs(r[1] - lastPitch) * 0.01;
+         if (diff < bestDiff) {
+            bestDiff = diff;
+            best = r;
+         }
+      }
+
+      if (best == null) {
+         best = RotationUtil.getRotations(fx, fy, fz, eye.x, eye.y, eye.z);
+         best[0] = lastYaw + Mth.wrapDegrees(best[0] - lastYaw);
+      }
+
+      return best;
+   }
+
+   private Vec3 faceCenter(wtf.moonlight.module.impl.movement.Scaffold.PlaceData d) {
+      return new Vec3(
+         d.blockPos.getX() + 0.5 + d.facing.getStepX() * 0.5,
+         d.blockPos.getY() + 0.5 + d.facing.getStepY() * 0.5,
+         d.blockPos.getZ() + 0.5 + d.facing.getStepZ() * 0.5
+      );
+   }
+   private Vec3 smartCenter(wtf.moonlight.module.impl.movement.Scaffold.PlaceData d) {
+      VoxelShape shape = mc.level.getBlockState(d.blockPos).getShape(mc.level, d.blockPos);
+      AABB box = shape.isEmpty() ? new AABB(d.blockPos) : shape.bounds().move(d.blockPos);
+      double cx = (box.minX + box.maxX) / 2.0;
+      double cy = (box.minY + box.maxY) / 2.0;
+      double cz = (box.minZ + box.maxZ) / 2.0;
+      if (mc.level.getBlockState(d.blockPos).getBlock() instanceof StairBlock) {
+         cy += 0.1;
+      }
+
+      return switch (d.facing) {
+         case UP -> new Vec3(cx, box.maxY, cz);
+         case DOWN -> new Vec3(cx, box.minY, cz);
+         case NORTH -> new Vec3(cx, cy, box.minZ);
+         case SOUTH -> new Vec3(cx, cy, box.maxZ);
+         case WEST -> new Vec3(box.minX, cy, cz);
+         case EAST -> new Vec3(box.maxX, cy, cz);
+      };
+   }
+
+   /** 旧版 getBestRotation：面上 0.1 网格里离当前转头最近的点（Hypixel 用它的 pitch）。 */
+   public float[] getBestRotation(BlockPos blockPos, Direction face) {
+      float minX = face.getStepX() == 0 ? 0.1F : face.getStepX() > 0 ? 1.0F : 0.0F;
+      float maxX = face.getStepX() == 0 ? 0.9F : minX;
+      float minY = face.getStepY() == 0 ? 0.1F : face.getStepY() > 0 ? 1.0F : 0.0F;
+      float maxY = face.getStepY() == 0 ? 0.9F : minY;
+      float minZ = face.getStepZ() == 0 ? 0.1F : face.getStepZ() > 0 ? 1.0F : 0.0F;
+      float maxZ = face.getStepZ() == 0 ? 0.9F : minZ;
+      float[] bestRot = RotationUtil.getRotations(blockPos);
+      double bestDist = RotationUtil.getRotationDifference(bestRot);
+      for (float x = minX; x <= maxX; x += 0.1F) {
+         for (float y = minY; y <= maxY; y += 0.1F) {
+            for (float z = minZ; z <= maxZ; z += 0.1F) {
+               Vec3 world = new Vec3(blockPos.getX() + x, blockPos.getY() + y, blockPos.getZ() + z);
+               double diff = RotationUtil.getRotationDifference(world);
+               if (diff < bestDist) {
+                  bestDist = diff;
+                  bestRot = RotationUtil.getRotations(world);
+               }
+            }
+         }
+      }
+
+      return bestRot;
+   }
+   /**
+    * OnTick（LiquidBounce ModuleScaffold RotationTiming.ON_TICK）：平时服务端转头 = 视角，客户端不转、不改移动；
+    * 只在放块的这一 tick 用 C06 转过去 → C08 → C06 转回视角（{@link #onTickDuplicatePlace}），所有目标版本都这样发。
+    * 射线都从服务端位置的眼睛（最近一个 C03 的位置）发出。
+    */
+   private void onTickPlace(BlockPos support, Direction facing) {
+      Vec3 eye = this.claimedEye();
+      Vec3 aimPoint = this.faceAimPoint(support, facing);
+      if (!GrimPlaceComponent.legalPlace(support, facing, new AABB(support), aimPoint)) {
+         this.placeNote = "ontick illegal";
+         return;
+      }
+
+      float[] aim = this.onTickAim(eye, aimPoint);
+      if (!GrimPlaceComponent.postFlyingHits(support, aim[0], aim[1])) {
+         this.placeNote = "ontick aim miss";
+         return;
+      }
+
+      this.onTickDuplicatePlace(support, facing, eye, aimPoint, aim);
+   }
+
+   /**
+    * 真 OnTick（与 LiquidBounce 相同）：C06 转过去 → C08 → C06 转回视角，本 tick 自己的 C03 仍是视角，视角和移动全程不受影响。
+    * <p>两个 C06 都带服务端已知的位置、上一个包的 onGround：1.17+ 目标版本下 Grim 认为这是 Mojang 的重复包（isMojangStupid），
+    * 只更新转头，不算一 tick（不模拟移动，Timer / Post / AimDuplicateLook 都跳过）。
+    * RotationPlace 1.9+ 多一个 (lastXRot, lastYRot) 方向 = 转过去的那个转头，post-flying 命中。
+    */
+   private void onTickDuplicatePlace(BlockPos support, Direction facing, Vec3 eye, Vec3 aimPoint, float[] aim) {
+      Vec3 feet = GrimPlaceComponent.claimedFeet();
+      boolean ground = GrimPlaceComponent.lastSentOnGround();
+      float[] server = RotationUtil.serverRotation != null && RotationUtil.serverRotation.length >= 2
+         ? RotationUtil.serverRotation
+         : new float[]{mc.player.getYRot(), mc.player.getXRot()};
+      if (aim[0] != server[0] || aim[1] != server[1]) {
+         this.sendPacketNoEvent(new ServerboundMovePlayerPacket.PosRot(feet.x, feet.y, feet.z, aim[0], aim[1], ground, mc.player.horizontalCollision));
+      }
+
+      Vec3 look = mc.player.getLookCustom(aim[0], aim[1]);
+      double reach = mc.player.blockInteractionRange();
+      HitResult ray = wtf.moonlight.util.player.WorldUtil.rayTraceBlocks(mc.level, eye, eye.add(look.x * reach, look.y * reach, look.z * reach), false, false, false);
+      Vec3 hitVec = ray != null && ray.getLocation() != null && ray.getType() == HitResult.Type.BLOCK && ray.getDirection() == facing && support.equals(ray.getBlockPos())
+         ? ray.getLocation()
+         : aimPoint;
+      boolean clicked = mc.gameMode.onPlayerRightClick(mc.player, mc.level, mc.player.getMainHandItem(), support, facing, hitVec);
+      if (clicked) {
+         if (this.noSwing.get()) {
+            mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+         } else {
+            mc.player.swing(InteractionHand.MAIN_HAND);
+         }
+      }
+
+      // 转回本 tick C03 要发的转头（不管放没放成功，都不把服务端转头留在方块上）。
+      // KillAura 等还在接管转头时转回视角 = 方块→视角→目标，每放一块来回甩两次（疯狂转头）
+      float[] view = RotationUtil.currentRotation != null && RotationUtil.currentRotation.length >= 2
+         ? RotationUtil.currentRotation.clone()
+         : new float[]{mc.player.getYRot(), mc.player.getXRot()};
+      float[] now = RotationUtil.serverRotation;
+      if (now == null || now.length < 2 || now[0] != view[0] || now[1] != view[1]) {
+         this.sendPacketNoEvent(new ServerboundMovePlayerPacket.PosRot(feet.x, feet.y, feet.z, view[0], view[1], ground, mc.player.horizontalCollision));
+      }
+
+      if (!clicked) {
+         this.placeNote = "ontick REJECTED";
+         return;
+      }
+
+      this.placeNote = "ontick ok (dup)";
+      this.placeCount++;
+      this.placedThisTick = true;
+      this.lastPlacePosition = this.previousBlock = support.relative(facing);
+   }
+
+   /** support 那一面的中心往方块里 0.1。 */
+   private Vec3 faceAimPoint(BlockPos support, Direction facing) {
+      return new Vec3(
+         support.getX() + 0.5 + facing.getStepX() * 0.4,
+         support.getY() + 0.5 + facing.getStepY() * 0.4,
+         support.getZ() + 0.5 + facing.getStepZ() * 0.4
+      );
+   }
+
+   /** 从 eye 看向 aimPoint，yaw 就近接在服务端转头后面（不绕整圈），再套 GCD。 */
+   private float[] onTickAim(Vec3 eye, Vec3 aimPoint) {
+      float[] server = RotationUtil.serverRotation != null && RotationUtil.serverRotation.length >= 2
+         ? RotationUtil.serverRotation
+         : new float[]{mc.player.getYRot(), mc.player.getXRot()};
+      double dx = aimPoint.x - eye.x;
+      double dy = aimPoint.y - eye.y;
+      double dz = aimPoint.z - eye.z;
+      float yaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+      float pitch = (float)(-Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
+      float[] aim = RotationUtil.applyGCDFix(server, new float[]{server[0] + Mth.wrapDegrees(yaw - server[0]), pitch});
+      aim[1] = Mth.clamp(aim[1], -90.0F, 90.0F);
+      return aim;
+   }
+   // ---- Southside 方块搜索
+
+   public boolean doesNotContainBlock(int down) {
+      return mc.level.getBlockState(BlockPos.containing(mc.player.getX(), mc.player.getY() - down, mc.player.getZ())).canBeReplaced();
+   }
+
+   /** Southside ClientRayTraceUtil.isIgnoredBlock：空气、液体、草等可替换的。 */
+   private boolean isAir(BlockPos pos) {
+      return mc.level.getBlockState(pos).canBeReplaced();
+   }
+
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData getBlockData(BlockPos pos) {
+      wtf.moonlight.module.impl.movement.Scaffold.PlaceData d = this.getPos(pos);
+      if (d == null) {
+         BlockPos near = this.nearestSolidBelow();
+         if (near == null) {
+            return null;
+         }
+
+         Direction side = this.getPlaceSide(near);
+         if (side == null) {
+            return null;
+         }
+
+         d = new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(near, side);
+      }
+
+      return this.isAir(d.blockPos.relative(d.facing)) ? d : null;
+   }
+
+   private Direction getPlaceSide(BlockPos blockPos) {
+      BlockPos playerPos = BlockPos.containing(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+      List<wtf.moonlight.module.impl.movement.Scaffold.PlaceData> list = new ArrayList<>();
+      for (Direction dir : new Direction[]{Direction.EAST, Direction.NORTH, Direction.SOUTH, Direction.WEST}) {
+         BlockPos side = blockPos.relative(dir);
+         if (this.isAir(side) && !side.equals(playerPos)) {
+            list.add(new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(side, dir));
+         }
+      }
+
+      list.sort(Comparator.comparingDouble(e -> e.blockPos.distSqr(playerPos)));
+      list.removeIf(e -> !this.isAir(e.blockPos.relative(e.facing)));
+      return list.isEmpty() ? null : list.get(0).facing;
+   }
+   /** Southside getBlockPos：周围 10x10x10 里低于脚的实心方块，离玩家最近的那个。 */
+   private BlockPos nearestSolidBelow() {
+      BlockPos playerPos = BlockPos.containing(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+      BlockPos best = null;
+      double bestDist = Double.MAX_VALUE;
+      int bx = mc.player.getBlockX();
+      int by = mc.player.getBlockY();
+      int bz = mc.player.getBlockZ();
+      for (int x = 5; x >= -4; x--) {
+         for (int y = 5; y >= -4; y--) {
+            for (int z = 5; z >= -4; z--) {
+               BlockPos pos = new BlockPos(bx + x, by + y, bz + z);
+               if (pos.getY() >= playerPos.getY() || !this.isPosSolid(pos)) {
+                  continue;
+               }
+
+               double dist = pos.distSqr(playerPos);
+               if (dist < bestDist) {
+                  bestDist = dist;
+                  best = pos;
+               }
+            }
+         }
+      }
+
+      return best;
+   }
+
+   private wtf.moonlight.module.impl.movement.Scaffold.PlaceData getPos(BlockPos pos) {
+      if (this.acaSingleUpTelly()) {
+         // 阶梯优先从下方抬高，再沿前进方向延伸，避免横向邻块抢走顶面目标。
+         if (this.isPosSolid(pos.below())) {
+            return new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(pos.below(), Direction.UP);
+         }
+
+         float back = this.acaBackYaw();
+         if (!Float.isNaN(back)) {
+            Direction forward = Direction.fromYRot(back + 180.0F);
+            BlockPos support = pos.relative(forward.getOpposite());
+            if (this.isPosSolid(support)) {
+               return new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(support, forward);
+            }
+         }
+      }
+
+      if (this.isPosSolid(pos.offset(-1, 0, 0))) {
+         return new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(pos.offset(-1, 0, 0), Direction.EAST);
+      } else if (this.isPosSolid(pos.offset(1, 0, 0))) {
+         return new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(pos.offset(1, 0, 0), Direction.WEST);
+      } else if (this.isPosSolid(pos.offset(0, 0, 1))) {
+         return new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(pos.offset(0, 0, 1), Direction.NORTH);
+      } else if (this.isPosSolid(pos.offset(0, 0, -1))) {
+         return new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(pos.offset(0, 0, -1), Direction.SOUTH);
+      } else {
+         return this.isPosSolid(pos.offset(0, -1, 0)) ? new wtf.moonlight.module.impl.movement.Scaffold.PlaceData(pos.offset(0, -1, 0), Direction.UP) : null;
+      }
+   }
+   /** Southside isPosSolid：能贴上去的实心方块（排除门/活板门/栅栏门、箱子等可交互方块、按钮、花、告示牌…）。 */
+   private boolean isPosSolid(BlockPos pos) {
+      BlockState state = mc.level.getBlockState(pos);
+      Block block = state.getBlock();
+      if (state.canBeReplaced()
+         || block instanceof net.minecraft.world.level.block.TrapDoorBlock
+         || block instanceof net.minecraft.world.level.block.DoorBlock
+         || block instanceof net.minecraft.world.level.block.FenceGateBlock
+         || block instanceof net.minecraft.world.level.block.AnvilBlock
+         || block instanceof net.minecraft.world.level.block.AbstractSkullBlock
+         || block instanceof net.minecraft.world.level.block.SignBlock
+         || block instanceof net.minecraft.world.level.block.ButtonBlock
+         || block instanceof net.minecraft.world.level.block.FlowerPotBlock
+         || block instanceof net.minecraft.world.level.block.ChorusFlowerBlock
+         || block instanceof net.minecraft.world.level.block.FlowerBlock
+         || block instanceof net.minecraft.world.level.block.TallFlowerBlock
+         || block instanceof net.minecraft.world.level.block.WebBlock
+         || block instanceof net.minecraft.world.level.block.DaylightDetectorBlock
+         || block instanceof net.minecraft.world.level.block.NoteBlock
+         || block instanceof net.minecraft.world.level.block.CraftingTableBlock
+         || ScaffoldUtil.isContainer(block)) {
+         return false;
+      }
+
+      return !state.getCollisionShape(mc.level, pos).isEmpty();
+   }
+
+   // ---- 旧 Scaffold 的定身自救（Stuck Rescue）和向下自救（Down Rescue），原样搬过来
+
+   private static final int STUCK_CHAIN_MAX = 8;
+   private static final int STUCK_BUDGET = 16;
+   private static final int DOWN_CHAIN_MAX = 12;
+   /** 起跳那一层的脚底高度（落地时更新）：向下自救判断"已经掉离搭路层"用。 */
+   private double onGroundY;
+   /** 定身自救的记录（写进 trace）。 */
+   private String rescueNote = "";
 
    /**
     * Fall Fix：原版搜索都没找到时，按当前脚下往下 3 层、水平 ±2 格找一个空格子（不与玩家碰撞箱重叠、够得着），
@@ -1432,13 +2288,12 @@ public class Scaffold extends Module {
     * 每一步按 Grim 的规则判（从服务端位置的眼睛）：FarPlace 超距 / RotationPlace 射线打不中的不走；
     * PositionPlace（眼睛不在被点面外侧）在悬空时躲不掉——点底面要求眼睛在方块底面以下，脚下的格子永远不满足——
     * 所以算作"代价"：Dijkstra 先让被标记的步数最少，再让方块数最少。
-    * Grim PositionPlace 的 VL 不衰减，到 5 以后标记的放置全被取消（吞方块），
-    * 所以整条路径的标记步数 + 本连接已有的估计 VL 不能超过 Down Flag Limit，超了就不救（不白扔方块）。
+    * 不限制路径的标记步数，也不因本连接已有的估计 VL 放弃自救；仍优先选标记最少的路径。
     * 虚拟方块按整格算；路径上的格子不能和玩家/其他实体重叠（原版和服务端都会拒绝）。
     * 每个 tick 冻结后重新搜一次：已经放下的方块成了真实方块，下一步自然从它开始。
     */
    private wtf.moonlight.module.impl.movement.Scaffold.PlaceData downSearch() {
-      return this.downSearch(mc.player.getBoundingBox(), null, Math.max(0, this.downFlagLimit.getValue().intValue() - GrimPlaceComponent.positionVL()));
+      return this.downSearch(mc.player.getBoundingBox(), null, Integer.MAX_VALUE);
    }
 
    /**
@@ -1696,61 +2551,6 @@ public class Scaffold extends Module {
       return false;
    }
 
-   /**
-    * 落地预测（给 InvManager 用：只在地面上换方块，要提前知道哪一 tick 落地，好把点击额度留给那一 tick）。
-    * 照原版重力/阻力逐 tick 推，碰撞箱扫到脚下的方块就算落地；Keep Y 搭路时脚下那一层是 Scaffold 自己马上要放的，
-    * 世界里可能还没有，额外把起跳那一层（onGroundY）当成地面——前提是快捷栏还有方块可放。
-    * @return 0 = 现在就在地面；n = 再过 n tick 落地；-1 = maxTicks 内不会落地（或 Scaffold 没开）
-    */
-   public int predictGroundTicks(int maxTicks) {
-      if (!this.isEnabled() || mc.player == null || mc.level == null) {
-         return -1;
-      }
-
-      if (mc.player.onGround()) {
-         return 0;
-      }
-
-      AABB bb = mc.player.getBoundingBox();
-      boolean keepYPlane = this.keepYActive()
-         && !mc.options.keyJump.isDown()
-         && !this.towering()
-         && ScaffoldUtil.getBlockSlot() != -1
-         && bb.minY > this.onGroundY + 1.0E-3;
-      double mx = mc.player.getDeltaMovement().x;
-      double my = mc.player.getDeltaMovement().y;
-      double mz = mc.player.getDeltaMovement().z;
-      double dx = 0.0;
-      double dy = 0.0;
-      double dz = 0.0;
-
-      for (int i = 1; i <= maxTicks; i++) {
-         dx += mx;
-         dz += mz;
-         if (my < 0.0) {
-            double feet = bb.minY + dy;
-            if (keepYPlane && feet + my <= this.onGroundY + 1.0E-3) {
-               return i;
-            }
-
-            // 这一 tick 的竖直位移扫一遍；只认脚底以下的碰撞箱（侧面撞到桥边/墙不算落地）
-            AABB sweep = bb.move(dx, dy, dz).expandTowards(0.0, my, 0.0);
-            for (AABB box : wtf.moonlight.util.player.WorldUtil.getCollidingBoundingBoxes(mc.level, mc.player, sweep)) {
-               if (box.maxY <= feet + 1.0E-3) {
-                  return i;
-               }
-            }
-         }
-
-         dy += my;
-         mx *= 0.91;
-         mz *= 0.91;
-         my = (my - 0.08) * 0.98F;
-      }
-
-      return -1;
-   }
-
    /** fallSearch 选中的那一面的瞄准点（被点面中心往里 0.1）。 */
    private Vec3 fallAim;
    /** 定身自救进行中：之后每个 tick 在 TickEvent 里决定冻结/放下一块/结束。 */
@@ -1766,17 +2566,11 @@ public class Scaffold extends Module {
       double dz = aim.z - eye.z;
       float yaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
       float pitch = (float)(-Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
-      if (this.rotations.is("Unfair Smart Center") && Math.abs(Mth.wrapDegrees(yaw - mc.player.yRot)) > 135.0F) {
+      if (this.rotations.is("Unfair Smart Center") && Math.abs(Mth.wrapDegrees(yaw - mc.player.getYRot())) > 135.0F) {
          return new float[]{yaw + 180.0F, 180.0F - pitch};
       }
 
       return new float[]{yaw, pitch};
-   }
-
-   /** 服务端最近收到的位置上的眼睛：C08 到达时 Grim 用这个位置做 FarPlace/PositionPlace/RotationPlace。 */
-   private Vec3 claimedEye() {
-      Vec3 feet = GrimPlaceComponent.claimedFeet();
-      return new Vec3(feet.x, feet.y + mc.player.getEyeHeight(), feet.z);
    }
 
    /**
@@ -1810,7 +2604,7 @@ public class Scaffold extends Module {
          this.rescueNote = this.rescueNote + " #1 now " + first.blockPos + "/" + first.facing;
       } else {
          // 下一 tick 才放：那时服务端位置 = 本 tick C06 的位置，从那里瞄
-         boolean simulate = this.placeMode.is("Simulate");
+         boolean simulate = false;
          Vec3 eye = new Vec3(
             mc.player.getX() + (simulate ? 0.0 : mc.player.getDeltaMovement().x),
             mc.player.getY() + (simulate ? 0.0 : mc.player.getDeltaMovement().y) + mc.player.getEyeHeight(),
@@ -1826,6 +2620,7 @@ public class Scaffold extends Module {
 
    @EventTarget
    public void onRescueTick(TickEvent event) {
+      if (!this.southside()) return;
       if (!this.rescuing && this.legalLimitDue()) {
          // 定在合法放置的极限：这一 tick 再动一下，路径就只剩会被 PositionPlace 标记的了
          this.rescueDown = true;
@@ -1850,7 +2645,6 @@ public class Scaffold extends Module {
       while (mc.options.keyUse.consumeClick()) {
       }
 
-      this.ownClicks = 0;
       if (mc.player.onGround() || this.landingSupported()) {
          this.finishRescue("landed");
          return;
@@ -1916,13 +2710,17 @@ public class Scaffold extends Module {
       this.rotation = this.aimFrom(this.claimedEye(), this.fallAim);
       float yaw = this.rotation[0];
       float pitch = this.rotation[1];
+      float[] sent = RotationUtil.serverRotation;
+      if (sent != null && sent.length >= 2) {
+         // yaw 就近接在上一个发出的转头后面：差整圈的 yaw 等价，但 |Δyaw| 接近 360 会被 Grim AimModulo360 标记
+         yaw = sent[0] + Mth.wrapDegrees(yaw - sent[0]);
+      }
       float[] last = GrimPlaceComponent.lastSentRotation();
       if (last != null && last[0] == yaw && last[1] == pitch) {
          pitch += 0.0153F; // Grim AimDuplicateLook：连续两个飞行包转头完全相同会标记
       }
 
       this.sendPacketNoEvent(new ServerboundMovePlayerPacket.Rot(yaw, pitch, mc.player.onGround(), mc.player.horizontalCollision));
-      RotationUtil.serverRotation = new float[]{yaw, pitch};
       // 只冻结这一 tick 的玩家更新；下一 tick 在这里重新决定
       playerStuckTicks = 1;
    }
@@ -2043,7 +2841,7 @@ public class Scaffold extends Module {
 
    /**
     * 只确认有路径、进入自救状态，这一 tick 不放：第一块在下一 tick 开头的 onRescueTick 里放，紧跟对准它的 C05。
-    * 之前触发 tick 就放，OnTick/Grim 转头模式下这一 tick 的 C06 是视角（onRotationUpdate 不转），post-flying 打不中。
+    * 之前触发 tick 就放，OnTick 转头模式下这一 tick 的 C06 是视角（onRotationUpdate 不转），post-flying 打不中。
     */
    private boolean startDownRescue() {
       if (this.downSearch() == null) {
@@ -2113,533 +2911,247 @@ public class Scaffold extends Module {
          return false;
       }
 
-      if (!mc.gameMode.onPlayerRightClick(mc.player, mc.level, mc.player.getMainHandItem(), this.data.blockPos, this.data.facing, this.getVec3(this.data))) {
+      if (!mc.gameMode.onPlayerRightClick(mc.player, mc.level, mc.player.getMainHandItem(), this.data.blockPos, this.data.facing, this.faceCenter(this.data))) {
          return false;
       }
 
-      if (this.addons.isEnabled("Swing")) {
-         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-         mc.gameRenderer.itemInHandRenderer.itemUsed(InteractionHand.MAIN_HAND);
-      } else {
+      if (this.noSwing.get()) {
          mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+      } else {
+         mc.player.swing(InteractionHand.MAIN_HAND);
       }
 
-      this.underPos = null;
-      this.placing = true;
-      this.blocksPlaced++;
-      this.placed = true;
+      this.placeCount++;
+      this.placedThisTick = true;
+      this.lastPlacePosition = this.previousBlock = this.data.blockPos.relative(this.data.facing);
       return true;
    }
 
-   public void getRotations() {
-      String var1 = this.rotations.getValue();
-      switch (var1) {
-         case "Normal":
-            if (this.data != null) {
-               this.rotation = RotationUtil.getRotations(this.getVec3(this.data));
-            }
-            break;
-         case "Normal 2":
-            if (this.data != null) {
-               this.rotation = RotationUtil.getRotations(this.data.blockPos);
-            }
-            break;
-         case "Normal 3":
-            if (this.data != null) {
-               this.rotation = this.getBestRotation(this.data.blockPos, this.data.facing);
-            }
-            break;
-         case "Smart Center":
-            if (this.data != null) {
-               this.rotation = RotationUtil.getRotations(this.getSmartCenterVec3(this.data));
-            }
-            break;
-         case "Strict":
-            if (this.data != null) {
-               this.rotation = RotationUtil.getRotations(ScaffoldUtil.getHitVecOptimized(this.data.blockPos, this.data.facing));
-            }
-            break;
-         case "Back":
-            if (this.data != null) {
-               this.rotation = new float[]{
-                  RotationUtil.oppositeYaw(MovementUtil.getBindsDirection(mc.player.yRot)),
-                  (float)(75.0 + Math.random() + mc.player.ed().offGroundTicks * 0.2)
-               };
-            }
-            break;
-         case "God Bridge":
-            float movingYaw = MovementUtil.getRawDirection() + 180.0F;
-            if (mc.player.onGround()) {
-               this.isOnRightSide = Math.floor(mc.player.getX() + Math.cos(Math.toRadians(movingYaw)) * 0.5) != Math.floor(mc.player.getX())
-                  || Math.floor(mc.player.getZ() + Math.sin(Math.toRadians(movingYaw)) * 0.5) != Math.floor(mc.player.getZ());
-               BlockPos posInDirection = mc.player.blockPosition().offset(Direction.fromYRot(movingYaw), 1);
-               boolean isLeaningOffBlock = mc.level.getBlockState(mc.player.blockPosition().below()).getBlock() instanceof AirBlock;
-               boolean nextBlockIsAir = mc.level.getBlockState(posInDirection.below()).getBlock() instanceof AirBlock;
-               if (isLeaningOffBlock && nextBlockIsAir) {
-                  this.isOnRightSide = !this.isOnRightSide;
-               }
-            }
+   // ---- 其他模块用到的接口
 
-            float yawx = MovementUtil.isMovingStraight() ? movingYaw + (this.isOnRightSide ? 45 : -45) : movingYaw;
-            float finalYaw = Math.round(yawx / 45.0F) * 45.0F;
-
-            for (float ix = this.minPitch.getValue(); ix < this.maxPitch.getValue(); ix += 0.01F) {
-               float[] rot = new float[]{finalYaw, ix};
-               HitResult ray = RotationUtil.rayTrace(rot, mc.player.blockInteractionRange(), 1.0F);
-               if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equalsBlockPos(this.data.blockPos)) {
-                  this.rotation = rot;
-               }
-            }
-            break;
-         case "Custom":
-            float customYawVal = MovementUtil.getRawDirection() + this.customYaw.getValue();
-
-            for (float i = this.minPitch.getValue(); i < this.maxPitch.getValue(); i += 0.01F) {
-               float[] rot = new float[]{customYawVal, i};
-               HitResult ray = RotationUtil.rayTrace(rot, mc.player.blockInteractionRange(), 1.0F);
-               if (ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().equalsBlockPos(this.data.blockPos)) {
-                  this.rotation = rot;
-               }
-            }
-            break;
-         case "Hypixel":
-            float yaw = MovementUtil.getRawDirection();
-            if (MovementUtil.isMovingStraight()) {
-               if (Math.abs(Mth.wrapDegrees(RotationUtil.getRotations(this.targetBlock)[0] - MovementUtil.getRawDirection() - 118.0F))
-                  < Math.abs(Mth.wrapDegrees(RotationUtil.getRotations(this.targetBlock)[0] - MovementUtil.getRawDirection() + 118.0F))) {
-                  yaw += 118.0F;
-               } else {
-                  yaw -= 118.0F;
-               }
-            } else {
-               yaw += 132.0F;
-            }
-
-            this.rotation[0] = yaw;
-            if (this.data != null) {
-               this.rotation[1] = this.getBestRotation(this.data.blockPos, this.data.facing)[1];
-            } else {
-               this.rotation = new float[]{yaw, this.previousRotation[1]};
-            }
-            break;
-         case "Unfair Pitch": {
-            float[] tempRotation = RotationUtil.getRotations(this.getSmartCenterVec3(this.data));
-            this.rotation = new float[]{mc.player.yRot, 180.0F - tempRotation[1]};
-            break;
-         }
-         case "Unfair Smart Center": {
-            float[] tempRotation = RotationUtil.getRotations(this.getSmartCenterVec3(this.data));
-            if (Math.abs(tempRotation[0] - mc.player.yRot) > 135.0F) {
-               this.rotation = new float[]{tempRotation[0] + 180.0F, 180.0F - tempRotation[1]};
-            } else {
-               this.rotation = tempRotation;
-            }
-            break;
-         }
-         case "Derp":
-            this.rotation = new float[]{this.derpYaw, 85.0F};
-            break;
-         case "Grim":
-         case "OnTick":
-            // OnTick：平时不转，转头只在 grimPlace 里放的那一 tick 发
-            this.rotation = new float[]{mc.player.yRot, mc.player.xRot};
-      }
-
-      if (this.unPatch.canDisplay()
-         && (this.addons.isEnabled("Speed Keep Y") && this.isEnabled(Speed.class) || !this.addons.isEnabled("Speed Keep Y"))
-         && this.unPatch.get()
-         && (mc.player.ed().offGroundTicks == 1 || mc.player.onGround())
-         && !this.towering()
-         && !this.towerMoving()) {
-         this.rotation = new float[]{mc.player.yRot, this.previousRotation[1]};
-         this.canPlace = false;
-      }
-
-      this.previousRotation = this.rotation;
+   public boolean isTelly() {
+      return this.mode.is("Telly");
    }
 
-   /** OpenRise targetYaw/targetPitch：最近一次找到的对准方块的转头。 */
-   private float[] grimTarget;
+   /** LiquidBounce isBlockBelow：碰撞箱四周外扩 0.5、下移 1.05 后有方块碰撞。 */
+   private boolean vulcanBlockBelow() {
+      return mc.level.getBlockCollisions(mc.player, mc.player.getBoundingBox().inflate(0.5, 0.0, 0.5).move(0.0, -1.05, 0.0)).iterator().hasNext();
+   }
 
+   /** Rise PlayerUtil.blockNear：玩家脚下坐标周围 ±range 立方内有非空气方块。 */
+   private boolean riseBlockNear(int range) {
+      BlockPos base = mc.player.blockPosition();
+      for (int x = -range; x <= range; x++) {
+         for (int y = -range; y <= range; y++) {
+            for (int z = -range; z <= range; z++) {
+               if (!mc.level.getBlockState(base.offset(x, y, z)).isAir()) {
+                  return true;
+               }
+            }
+         }
+      }
+
+      return false;
+   }
+
+   /** Sprint 模块据此不按疾跑键（Rise VulcanSprint 每 tick setSprinting(false)）。 */
    /**
-    * Grim（OnTick）转头：平时服务端转头 = 视角，疾跑方向和视角一致，不用 Movement Fix、不用跳就能全疾跑搭路。
-    * 只有真正放下方块的这一 tick：
-    * <ol>
-    * <li>照 OpenRise 找一个能射到 support 那一面的转头（先套 GCD，再用套完的转头射线确认）；</li>
-    * <li>马上发 C08（hitVec 用这条射线的命中点）；</li>
-    * <li>把这个转头只交给本 tick 的 C03 —— Grim 1.8 的 RotationPlace 正是用 C08 之后那个飞行包的转头做射线。</li>
-    * </ol>
-    * 下一 tick 不再 setRotation，RotationUtil 立刻回到视角（不平滑）。
-    * Simulate 下这时客户端位置已推到本 tick 移动之后 = 本 tick C03 的位置，射线和 Grim 回放用的眼睛一致。
+    * Rise MoveUtil.strafe 的方向 = 玩家视角 + 按键。NextGen 的 MovementUtil.strafe 用视角 yaw 配 input 里的移动向量，
+    * 而 Scaffold 静默转头时那个向量已经按服务端转头换算过（移动修正），两者一叠就转了 90°/180°，会往侧面走。
+    * 这里只用视角 yaw + 实际按下的方向键。
     */
-   private void grimPlace(BlockPos support, Direction facing) {
-      if (!this.canPlace) {
-         this.placeNote = "skip canPlace=false";
+   private void vulcanStrafe(double speed) {
+      float f = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
+      float st = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
+      if (f == 0.0F && st == 0.0F) {
          return;
       }
 
-      if (this.grimTarget == null) {
-         this.grimTarget = new float[]{mc.player.yRot - 180.0F, 90.0F};
-      }
+      double yaw = Math.toRadians(MovementUtil.getRawDirectionRotation(mc.player.getYRot(), st, f));
+      Vec3 m = mc.player.getDeltaMovement();
+      mc.player.setDeltaMovement(-Math.sin(yaw) * speed, m.y, Math.cos(yaw) * speed);
+   }
 
-      if (!this.hitsFace(this.grimTarget, support, facing)) {
-         this.grimSearch(support, facing);
-      }
+   public boolean blocksSprint() {
+      return this.isEnabled() && this.sprintMode.is("Vulcan");
+   }
 
-      float[] last = RotationUtil.serverRotation != null && RotationUtil.serverRotation.length >= 2
-         ? RotationUtil.serverRotation
-         : new float[]{mc.player.yRot, mc.player.xRot};
-      float[] rot = RotationUtil.applyGCDFix(last, this.grimTarget);
-      rot[1] = Mth.clamp(rot[1], -90.0F, 90.0F);
-      HitResult ray = mc.player.rayTraceCustom(mc.player.blockInteractionRange(), rot[0], rot[1]);
-      if (ray == null || ray.getLocation() == null || ray.getType() != HitResult.Type.BLOCK || ray.getDirection() != facing || !support.equals(ray.getBlockPos())) {
-         this.placeNote = "grim no ray " + (ray == null ? "null" : ray.getType() + " " + ray.getBlockPos() + "/" + ray.getDirection());
+   @EventTarget
+   public void onVulcanSprintMotion(wtf.moonlight.events.player.MotionEvent event) {
+      if (!this.southside()) return;
+      if (!event.isPre() || !this.sprintMode.is("Vulcan") || mc.player == null) {
          return;
       }
 
-      if (!mc.gameMode.onPlayerRightClick(mc.player, mc.level, mc.player.getMainHandItem(), support, facing, ray.getLocation())) {
-         this.placeNote = "grim REJECTED";
+      mc.player.setSprinting(false);
+      double speed = this.vulcanSprintSpeed.getValue();
+      if (!mc.options.keyJump.isDown() && speed > 0.9 && mc.player.ed().onGroundTicks >= 2 && this.vulcanBlockTicks <= 10) {
+         this.vulcanStrafe(MovementUtil.getAllowedHorizontalDistance() * speed);
+         // Rise: jump() 后立刻 motionY = 0.0125（不疾跑时 jump 只改 motionY），只留一个极低的跳
+         Vec3 m = mc.player.getDeltaMovement();
+         mc.player.setDeltaMovement(m.x, 0.012500047683714, m.z);
+      }
+
+      if (mc.player.onGround()) {
+         this.vulcanStrafe(MovementUtil.getSpeed());
+      }
+
+      this.vulcanSneakTime++;
+      this.vulcanBlockTicks++;
+      if (this.vulcanSneakTime == 1) {
+         wtf.moonlight.util.ProtocolUtil.sendLegacySneak(true);
+      } else if (this.vulcanSneakTime == 10) {
+         this.vulcanSneakTime = 0;
+      }
+   }
+
+   @EventTarget
+   public void onVulcanSprintPacket(PacketEvent event) {
+      if (!this.southside()) return;
+      if (this.sprintMode.is("Vulcan") && event.getPacket() instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) {
+         this.vulcanBlockTicks = 0;
+      }
+   }
+
+   @EventTarget
+   public void onRiseVulcanTower(wtf.moonlight.events.player.MotionEvent event) {
+      if (!this.southside()) return;
+      if (!event.isPre() || !this.towerMode.is("Vulcan (Rise)") || mc.player == null || !mc.options.keyJump.isDown()
+         || mc.player.ed().offGroundTicks <= 3 || !this.riseBlockNear(2)) {
          return;
       }
 
-      if (this.addons.isEnabled("Swing")) {
-         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-         mc.gameRenderer.itemInHandRenderer.itemUsed(InteractionHand.MAIN_HAND);
+      net.minecraft.world.item.ItemStack held = mc.player.getMainHandItem();
+      if (held.isEmpty() || held.getCount() > 2) {
+         // Rise: C08PacketPlayerBlockPlacement(null) = 对空气右键
+         wtf.moonlight.util.packet.PacketUtils.sendPacketNoEvent(new net.minecraft.network.protocol.game.ServerboundUseItemPacket(
+            InteractionHand.MAIN_HAND, 0, mc.player.getYRot(), mc.player.getXRot()));
+      }
+
+      Vec3 m = mc.player.getDeltaMovement();
+      mc.player.setDeltaMovement(m.x, 0.42F, m.z);
+   }
+
+   @EventTarget
+   public void onVulcanTowerTick(TickEvent event) {
+      if (!this.southside()) return;
+      if (!this.towerMode.is("Vulcan") || mc.player == null || mc.level == null || !mc.options.keyJump.isDown()
+         || wtf.moonlight.util.player.ScaffoldUtil.getBlockCount() <= 0 || !this.vulcanBlockBelow()) {
+         return;
+      }
+
+      Vec3 m = mc.player.getDeltaMovement();
+      if (mc.player.tickCount % 2 == 0) {
+         mc.player.setDeltaMovement(m.x, 0.7, m.z);
       } else {
-         mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
-      }
-
-      // 只这一 tick：keepLength 默认 0，下一 tick 的 TickEvent 就把它关掉
-      RotationUtil.setRotation(rot, this.addons.isEnabled("Movement Fix") ? MovementCorrection.SILENT : MovementCorrection.OFF, false);
-      this.placeNote = "grim ok";
-      this.underPos = null;
-      this.placing = true;
-      this.blocksPlaced++;
-      this.placed = true;
-   }
-
-   /**
-    * OnTick（LiquidBounce ModuleScaffold RotationTiming.ON_TICK）：平时服务端转头 = 视角，客户端不转、不改移动；
-    * 只在放块的这一 tick 用 C06 转过去 → C08 → C06 转回视角（{@link #onTickDuplicatePlace}），所有目标版本都这样发。
-    * 射线都从服务端位置的眼睛（最近一个 C03 的位置）发出。
-    */
-   private void onTickPlace(BlockPos support, Direction facing) {
-      if (!this.canPlace) {
-         this.placeNote = "skip canPlace=false";
-         return;
-      }
-
-      Vec3 eye = this.claimedEye();
-      Vec3 aimPoint = this.faceAimPoint(support, facing);
-      if (!GrimPlaceComponent.legalPlace(support, facing, new AABB(support), aimPoint)) {
-         this.placeNote = "ontick illegal";
-         return;
-      }
-
-      float[] aim = this.onTickAim(eye, aimPoint);
-      if (!GrimPlaceComponent.postFlyingHits(support, aim[0], aim[1])) {
-         this.placeNote = "ontick aim miss";
-         return;
-      }
-
-      this.onTickDuplicatePlace(support, facing, eye, aimPoint, aim);
-   }
-
-   /**
-    * 真 OnTick（与 LiquidBounce 相同）：C06 转过去 → C08 → C06 转回视角，本 tick 自己的 C03 仍是视角，视角和移动全程不受影响。
-    * <p>两个 C06 都带服务端已知的位置、上一个包的 onGround：1.17+ 目标版本下 Grim 认为这是 Mojang 的重复包（isMojangStupid），
-    * 只更新转头，不算一 tick（不模拟移动，Timer / Post / AimDuplicateLook 都跳过）。
-    * RotationPlace 1.9+ 多一个 (lastXRot, lastYRot) 方向 = 转过去的那个转头，post-flying 命中。
-    */
-   private void onTickDuplicatePlace(BlockPos support, Direction facing, Vec3 eye, Vec3 aimPoint, float[] aim) {
-      Vec3 feet = GrimPlaceComponent.claimedFeet();
-      boolean ground = GrimPlaceComponent.lastSentOnGround();
-      float[] server = RotationUtil.serverRotation != null && RotationUtil.serverRotation.length >= 2
-         ? RotationUtil.serverRotation
-         : new float[]{mc.player.yRot, mc.player.xRot};
-      if (aim[0] != server[0] || aim[1] != server[1]) {
-         this.sendPacketNoEvent(new ServerboundMovePlayerPacket.PosRot(feet.x, feet.y, feet.z, aim[0], aim[1], ground, mc.player.horizontalCollision));
-         RotationUtil.serverRotation = new float[]{aim[0], aim[1]};
-      }
-
-      Vec3 look = mc.player.getLookCustom(aim[0], aim[1]);
-      double reach = mc.player.blockInteractionRange();
-      HitResult ray = wtf.moonlight.util.player.WorldUtil.rayTraceBlocks(mc.level, eye, eye.add(look.x * reach, look.y * reach, look.z * reach), false, false, false);
-      Vec3 hitVec = ray != null && ray.getLocation() != null && ray.getType() == HitResult.Type.BLOCK && ray.getDirection() == facing && support.equals(ray.getBlockPos())
-         ? ray.getLocation()
-         : aimPoint;
-      boolean clicked = mc.gameMode.onPlayerRightClick(mc.player, mc.level, mc.player.getMainHandItem(), support, facing, hitVec);
-      if (clicked) {
-         if (this.addons.isEnabled("Swing")) {
-            mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-            mc.gameRenderer.itemInHandRenderer.itemUsed(InteractionHand.MAIN_HAND);
-         } else {
-            mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
-         }
-      }
-
-      // 转回视角（不管放没放成功，都不把服务端转头留在方块上）
-      float[] view = new float[]{mc.player.yRot, mc.player.xRot};
-      float[] now = RotationUtil.serverRotation;
-      if (now == null || now.length < 2 || now[0] != view[0] || now[1] != view[1]) {
-         this.sendPacketNoEvent(new ServerboundMovePlayerPacket.PosRot(feet.x, feet.y, feet.z, view[0], view[1], ground, mc.player.horizontalCollision));
-         RotationUtil.serverRotation = view;
-      }
-
-      if (!clicked) {
-         this.placeNote = "ontick REJECTED";
-         return;
-      }
-
-      this.placeNote = "ontick ok (dup)";
-      this.underPos = null;
-      this.placing = true;
-      this.blocksPlaced++;
-      this.placed = true;
-   }
-
-   /** support 那一面的中心往方块里 0.1。 */
-   private Vec3 faceAimPoint(BlockPos support, Direction facing) {
-      return new Vec3(
-         support.getX() + 0.5 + facing.getStepX() * 0.4,
-         support.getY() + 0.5 + facing.getStepY() * 0.4,
-         support.getZ() + 0.5 + facing.getStepZ() * 0.4
-      );
-   }
-
-   /** 从 eye 看向 aimPoint，yaw 就近接在服务端转头后面（不绕整圈），再套 GCD。 */
-   private float[] onTickAim(Vec3 eye, Vec3 aimPoint) {
-      float[] server = RotationUtil.serverRotation != null && RotationUtil.serverRotation.length >= 2
-         ? RotationUtil.serverRotation
-         : new float[]{mc.player.yRot, mc.player.xRot};
-      double dx = aimPoint.x - eye.x;
-      double dy = aimPoint.y - eye.y;
-      double dz = aimPoint.z - eye.z;
-      float yaw = (float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-      float pitch = (float)(-Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
-      float[] aim = RotationUtil.applyGCDFix(server, new float[]{server[0] + Mth.wrapDegrees(yaw - server[0]), pitch});
-      aim[1] = Mth.clamp(aim[1], -90.0F, 90.0F);
-      return aim;
-   }
-
-   /** OpenRise Scaffold.getRotations：眼睛降到要放那格中心的高度，水平扫一圈，找第一条能对准 support 那一面的射线。 */
-   private void grimSearch(BlockPos support, Direction facing) {
-      BlockPos placePos = support.offset(facing);
-      double difference = mc.player.getY() + mc.player.getEyeHeight() - placePos.getY() - 0.5 - (Math.random() - 0.5) * 0.1;
-      // 不挪玩家（setPosition 会重建碰撞箱，Simulate 下会把人推前/压进地里），直接从降低后的眼睛发射线
-      Vec3 eye = new Vec3(mc.player.getX(), mc.player.getY() + mc.player.getEyeHeight() - difference, mc.player.getZ());
-
-      for (int offset = -180; offset <= 180; offset += 45) {
-         Vec3 look = mc.player.getLookCustom(mc.player.yRot + offset * 3, 0.0F);
-         HitResult ray = wtf.moonlight.util.player.WorldUtil.rayTraceBlocks(mc.level, eye, eye.add(look.x * 4.5, look.y * 4.5, look.z * 4.5), false, false, false);
-         if (ray == null || ray.getLocation() == null) {
-            return;
-         }
-
-         float[] rot = RotationUtil.getRotations(ray.getLocation());
-         if (this.hitsFace(rot, support, facing)) {
-            this.grimTarget = rot;
-            return;
-         }
-      }
-
-      // Backup：目标本来就对不上时，对准 support 那一面的中心
-      if (!this.hitsFace(this.grimTarget, support, facing)) {
-         this.grimTarget = RotationUtil.getRotations(
-            support.getX() + 0.5 + facing.getUnitVec3i().getX() * 0.5,
-            support.getY() + 0.5 + facing.getUnitVec3i().getY() * 0.5,
-            support.getZ() + 0.5 + facing.getUnitVec3i().getZ() * 0.5
-         );
+         mc.player.setDeltaMovement(m.x, MovementUtil.isMoving() ? 0.42F : 0.6, m.z);
+         mc.player.awardStat(net.minecraft.stats.Stats.JUMP);
       }
    }
 
-   private boolean hitsFace(float[] rot, BlockPos support, Direction facing) {
-      HitResult ray = mc.player.rayTraceCustom(4.5, rot[0], rot[1]);
-      return ray != null && ray.getLocation() != null && ray.getType() == HitResult.Type.BLOCK && ray.getDirection() == facing && support.equals(ray.getBlockPos());
+   @EventTarget
+   public void onVulcanTowerMotion(wtf.moonlight.events.player.MotionEvent event) {
+      if (!this.southside()) return;
+      if (event.isPre() && this.towerMode.is("Vulcan") && mc.options.keyJump.isDown() && !MovementUtil.isMoving() && mc.player.tickCount % 2 == 0) {
+         event.setX(event.getX() + 0.1);
+         event.setZ(event.getZ() + 0.1);
+      }
    }
 
    public boolean towering() {
-      return Keyboard.isKeyDown(Keys.code(mc.options.keyJump)) && !MovementUtil.isMoving();
+      return mc.options.keyJump.isDown() && !MovementUtil.isMoving();
    }
 
    public boolean towerMoving() {
-      return Keyboard.isKeyDown(Keys.code(mc.options.keyJump)) && MovementUtil.isMoving();
+      return mc.options.keyJump.isDown() && MovementUtil.isMoving();
    }
 
    public boolean isSwingAddonEnabled() {
-      return this.addons.isEnabled("Swing");
+      return !this.noSwing.get();
    }
 
    public boolean isPlacementPending() {
-      return this.isEnabled() && mc.player != null && (this.placing || this.canPlace && this.data != null);
+      return this.isEnabled() && mc.player != null && (this.placedThisTick || this.canPlace && this.data != null);
    }
 
    public boolean isBridging() {
-      return this.isEnabled() && mc.player != null && (this.placed || this.data != null);
+      return this.isEnabled() && mc.player != null && (this.placeCount > 0 || this.data != null);
    }
-
-   private void place(BlockPos pos, Direction facing, Vec3 hitVec) {
-      if (!this.canPlace || this.data == null) {
-         this.placeNote = "skip canPlace=" + this.canPlace;
+   /**
+    * 落地预测（InvManager 用：只在地面上换方块）。照原版重力/阻力逐 tick 推，碰撞箱扫到脚下的方块就算落地。
+    * @return 0 = 现在就在地面；n = 再过 n tick 落地；-1 = maxTicks 内不会落地（或 Scaffold 没开）
+    */
+   public int predictGroundTicks(int maxTicks) {
+      if (!this.isEnabled() || mc.player == null || mc.level == null) {
+         return -1;
       }
 
-      if (this.canPlace && this.data != null) {
-         if (!this.addons.isEnabled("Ray Trace")) {
-            if (this.placeMode.is("Packet")) {
-               boolean clicked = mc.gameMode.onPlayerRightClick(mc.player, mc.level, mc.player.getMainHandItem(), pos, facing, hitVec);
-               this.placeNote = clicked ? "packet ok" : "packet REJECTED";
-               if (clicked) {
-                  if (this.addons.isEnabled("Swing")) {
-                     mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-                     mc.gameRenderer.itemInHandRenderer.itemUsed(InteractionHand.MAIN_HAND);
-                  } else {
-                     mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
-                  }
-
-                  this.underPos = null;
-                  this.placing = true;
-                  this.blocksPlaced++;
-                  this.placed = true;
-               }
-            } else {
-               HitResult ray = mc.player.rayTraceCustom(mc.player.blockInteractionRange(), this.rotation[0], this.rotation[1]);
-               this.placeNote = "sim ray=" + (ray == null ? "null" : ray.getType() + " " + ray.getBlockPos() + "/" + ray.getDirection());
-               if (ray.getBlockPos().equalsBlockPos(pos) && (!ray.getDirection().equals(Direction.UP) || ray.getDirection() == facing)) {
-                  this.placeNote = this.placeNote + " queued";
-                  Keys.click(Keys.code(mc.options.keyUse));
-                  this.ownClicks++;
-                  this.underPos = null;
-                  this.placing = true;
-                  this.blocksPlaced++;
-                  this.placed = true;
-               }
-            }
-         } else {
-            HitResult ray = mc.player.rayTraceCustom(mc.player.blockInteractionRange(), this.rotation[0], this.rotation[1]);
-            this.placeNote = "raytrace ray=" + (ray == null ? "null" : ray.getType() + " " + ray.getBlockPos() + "/" + ray.getDirection());
-            if (ray.getDirection() == facing
-               && ray.getBlockPos().equalsBlockPos(pos)
-               && mc.gameMode.onPlayerRightClick(mc.player, mc.level, mc.player.getMainHandItem(), ray.getBlockPos(), ray.getDirection(), ray.getLocation())) {
-               if (this.addons.isEnabled("Swing")) {
-                  mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-                  mc.gameRenderer.itemInHandRenderer.itemUsed(InteractionHand.MAIN_HAND);
-               } else {
-                  mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
-               }
-
-               this.placing = true;
-               this.underPos = null;
-               this.blocksPlaced++;
-               this.placed = true;
-            }
-         }
-      }
-   }
-
-   public float[] getBestRotation(BlockPos blockPos, Direction face) {
-      Vec3i faceVec = face.getUnitVec3i();
-      float minX;
-      float maxX;
-      if (faceVec.getX() == 0) {
-         minX = 0.1F;
-         maxX = 0.9F;
-      } else if (faceVec.getX() == 1) {
-         maxX = 1.0F;
-         minX = 1.0F;
-      } else if (faceVec.getX() == -1) {
-         maxX = 0.0F;
-         minX = 0.0F;
-      } else {
-         minX = 0.1F;
-         maxX = 0.9F;
+      if (mc.player.onGround()) {
+         return 0;
       }
 
-      float minY;
-      float maxY;
-      if (faceVec.getY() == 0) {
-         minY = 0.1F;
-         maxY = 0.9F;
-      } else if (faceVec.getY() == 1) {
-         maxY = 1.0F;
-         minY = 1.0F;
-      } else if (faceVec.getY() == -1) {
-         maxY = 0.0F;
-         minY = 0.0F;
-      } else {
-         minY = 0.1F;
-         maxY = 0.9F;
-      }
-
-      float minZ;
-      float maxZ;
-      if (faceVec.getZ() == 0) {
-         minZ = 0.1F;
-         maxZ = 0.9F;
-      } else if (faceVec.getZ() == 1) {
-         maxZ = 1.0F;
-         minZ = 1.0F;
-      } else if (faceVec.getZ() == -1) {
-         maxZ = 0.0F;
-         minZ = 0.0F;
-      } else {
-         minZ = 0.1F;
-         maxZ = 0.9F;
-      }
-
-      float[] bestRot = RotationUtil.getRotations(blockPos);
-      double bestDist = RotationUtil.getRotationDifference(bestRot);
-
-      for (float x = minX; x <= maxX; x += 0.1F) {
-         for (float y = minY; y <= maxY; y += 0.1F) {
-            for (float z = minZ; z <= maxZ; z += 0.1F) {
-               Vec3 candidateLocal = new Vec3(x, y, z);
-               Vec3 candidateWorld = candidateLocal.add(new Vec3(blockPos.getX(), blockPos.getY(), blockPos.getZ()));
-               double diff = RotationUtil.getRotationDifference(candidateWorld);
-               if (diff < bestDist) {
-                  bestDist = diff;
-                  bestRot = RotationUtil.getRotations(candidateWorld);
+      AABB bb = mc.player.getBoundingBox();
+      double mx = mc.player.getDeltaMovement().x;
+      double my = mc.player.getDeltaMovement().y;
+      double mz = mc.player.getDeltaMovement().z;
+      double dx = 0.0;
+      double dy = 0.0;
+      double dz = 0.0;
+      for (int i = 1; i <= maxTicks; i++) {
+         dx += mx;
+         dz += mz;
+         if (my < 0.0) {
+            double feet = bb.minY + dy;
+            AABB sweep = bb.move(dx, dy, dz).expandTowards(0.0, my, 0.0);
+            for (AABB box : wtf.moonlight.util.player.WorldUtil.getCollidingBoundingBoxes(mc.level, mc.player, sweep)) {
+               if (box.maxY <= feet + 1.0E-3) {
+                  return i;
                }
             }
          }
+
+         dy += my;
+         mx *= 0.91;
+         mz *= 0.91;
+         my = (my - 0.08) * 0.98F;
       }
 
-      return bestRot;
+      return -1;
    }
-
-   private Vec3 getVec3(wtf.moonlight.module.impl.movement.Scaffold.PlaceData data) {
-      BlockPos pos = data.blockPos;
-      Direction face = data.facing;
-      double x = pos.getX() + 0.5;
-      double y = pos.getY() + 0.5;
-      double z = pos.getZ() + 0.5;
-      x += face.getStepX() / 2.0;
-      z += face.getStepZ() / 2.0;
-      y += face.getStepY() / 2.0;
-      return new Vec3(x, y, z);
-   }
-
-   private Vec3 getSmartCenterVec3(wtf.moonlight.module.impl.movement.Scaffold.PlaceData data) {
-      AABB box = mc.level.getBlockState(data.blockPos).getShape(mc.level, data.blockPos).bounds().move(data.blockPos);
-      double centerX = (box.minX + box.maxX) / 2.0;
-      double centerY = (box.minY + box.maxY) / 2.0;
-      double centerZ = (box.minZ + box.maxZ) / 2.0;
-      if (data.blockPos.getBlock() instanceof StairBlock) {
-         centerY += 0.1;
+   private void trace() {
+      if (!liveTrace || mc.player == null) {
+         this.rescueNote = "";
+         return;
       }
-      return switch (data.facing) {
-         case UP -> new Vec3(centerX, box.maxY, centerZ);
-         case DOWN -> new Vec3(centerX, box.minY, centerZ);
-         case NORTH -> new Vec3(centerX, centerY, box.minZ);
-         case SOUTH -> new Vec3(centerX, centerY, box.maxZ);
-         case WEST -> new Vec3(box.minX, centerY, centerZ);
-         case EAST -> new Vec3(box.maxX, centerY, centerZ);
-      };
+
+      float[] server = RotationUtil.serverRotation;
+      wtf.moonlight.Client.LOGGER.info("[ScaffoldTrace] {}", String.format(
+         "t=%d g=%s off=%d on=%d y=%.3f my=%.3f data=%s can=%s hold=%s rot=%s srv=%s place=[%s]%s slot=%s spr=%s xz=%.3f,%.3f yaw=%.1f c=%d L=%d",
+         mc.player.tickCount,
+         mc.player.onGround() ? "1" : "0",
+         mc.player.ed().offGroundTicks,
+         mc.player.ed().onGroundTicks,
+         mc.player.getY(),
+         mc.player.getDeltaMovement().y,
+         this.data == null ? "-" : this.data.blockPos.toShortString() + "/" + this.data.facing,
+         this.canPlace ? "1" : "0",
+         this.holdingInput ? "1" : "0",
+         this.rot == null ? "-" : String.format("%.2f/%.2f", this.rot[0], this.rot[1]),
+         server == null || server.length < 2 ? "-" : String.format("%.2f/%.2f", server[0], server[1]),
+         this.placeNote,
+         this.rescueNote.isEmpty() ? "" : " rescue=[" + this.rescueNote.trim() + "]" + (this.rescuing ? " FROZEN" : ""),
+         this.blockSlot == null ? "-" : this.blockSlot.hand == InteractionHand.OFF_HAND ? "off" : String.valueOf(this.blockSlot.slot),
+         mc.player.isSprinting() ? "1" : "0",
+         mc.player.getX(),
+         mc.player.getZ(),
+         mc.player.getYRot(),
+         this.acaCoasts,
+         this.acaDiagLatch
+      ));
+      this.rescueNote = "";
    }
 
-   static enum HoverState {
-      JUMP,
-      FALL,
-      DONE;
+   private record SlotData(int slot, InteractionHand hand) {
    }
 
    public static class PlaceData {

@@ -1,14 +1,11 @@
 package wtf.moonlight.script;
 
+import org.mozilla.javascript.Scriptable;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import org.luaj.vm2.LuaError;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
 import wtf.moonlight.module.values.Value;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ColorValue;
@@ -18,7 +15,7 @@ import wtf.moonlight.module.values.impl.RangeValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.module.values.impl.StringValue;
 
-/** 设置（Value）与 Lua 的互转，以及脚本模块 / HUD 句柄上的 slider/bool/mode/... 声明方法。 */
+/** 设置（Value）与 JS 的互转，以及脚本模块 / HUD 句柄上的 slider/bool/mode/... 声明方法。 */
 public final class ScriptValues {
    private ScriptValues() {
    }
@@ -45,46 +42,44 @@ public final class ScriptValues {
       }
    }
 
-   /** 值 → Lua：slider 数字、bool、mode 字符串、text 字符串、color ARGB 整数、multi {名字=bool}、range {low, high}。 */
-   public static LuaValue get(Value v) {
+   /** 值 → JS：slider 数字、bool、mode 字符串、text 字符串、color ARGB 整数、multi {名字: bool}、range {low, high}。 */
+   public static Object get(Value v) {
       if (v instanceof SliderValue s) {
-         return LuaValue.valueOf(s.getValue());
+         return (double)s.getValue();
       } else if (v instanceof BoolValue b) {
-         return LuaValue.valueOf(b.get());
+         return b.get();
       } else if (v instanceof ListValue l) {
-         return LuaValue.valueOf(l.getValue());
+         return l.getValue();
       } else if (v instanceof StringValue s) {
-         return LuaValue.valueOf(s.getValue());
+         return s.getValue();
       } else if (v instanceof ColorValue c) {
-         return LuaValue.valueOf(c.getValue().getRGB());
+         return c.getValue().getRGB();
       } else if (v instanceof MultiBoolValue m) {
-         LuaTable t = new LuaTable();
+         Scriptable t = Js.obj();
          for (BoolValue b : m.getValues()) {
-            t.set(b.getName(), LuaValue.valueOf(b.get()));
+            Js.set(t, b.getName(), b.get());
          }
 
          return t;
       } else if (v instanceof RangeValue r) {
-         LuaTable t = new LuaTable();
-         t.set(1, LuaValue.valueOf(r.getLow()));
-         t.set(2, LuaValue.valueOf(r.getHigh()));
-         t.set("low", LuaValue.valueOf(r.getLow()));
-         t.set("high", LuaValue.valueOf(r.getHigh()));
+         Scriptable t = Js.obj();
+         Js.set(t, "low", (double)r.getLow());
+         Js.set(t, "high", (double)r.getHigh());
          return t;
       } else if (v instanceof wtf.moonlight.module.values.impl.KeyValue k) {
-         return LuaValue.valueOf(k.get());
+         return k.get();
       } else {
-         return v instanceof wtf.moonlight.module.values.impl.LabelValue ? LuaValue.valueOf(v.getName()) : Lua.of(v);
+         return v instanceof wtf.moonlight.module.values.impl.LabelValue ? v.getName() : Js.of(v);
       }
    }
 
-   public static void set(Value v, LuaValue x) {
+   public static void set(Value v, Object x) {
       if (v instanceof SliderValue s) {
-         s.setValue((float)x.checkdouble());
+         s.setValue((float)Js.num(x));
       } else if (v instanceof BoolValue b) {
-         b.set(x.toboolean());
+         b.set(Js.truthy(x));
       } else if (v instanceof ListValue l) {
-         String mode = x.checkjstring();
+         String mode = Js.str(x);
          for (String m : l.getModes()) {
             if (m.equalsIgnoreCase(mode)) {
                l.setValue(m);
@@ -92,70 +87,71 @@ public final class ScriptValues {
             }
          }
 
-         throw new LuaError("'" + mode + "' is not a mode of " + v.getName());
+         throw Js.error("'" + mode + "' is not a mode of " + v.getName());
       } else if (v instanceof StringValue s) {
-         s.setText(x.tojstring());
+         s.setText(Js.str(x));
       } else if (v instanceof ColorValue c) {
-         c.setValue(new Color(Lua.color(x, -1), true));
+         c.setValue(new Color(Js.color(x, -1), true));
       } else if (v instanceof MultiBoolValue m) {
-         if (!x.istable()) {
-            throw new LuaError("table expected for " + v.getName());
+         if (!Js.isObj(x)) {
+            throw Js.error("object or array expected for " + v.getName());
          }
 
-         // 数组形式 = 选中列表；键值形式 = 逐个设置
-         boolean array = !x.get(1).isnil();
+         // 数组 = 选中列表；对象 = 逐个设置
+         boolean array = Js.isArr(x);
+         List<Object> selected = array ? Js.list(x) : null;
          for (BoolValue b : m.getValues()) {
             if (array) {
                boolean on = false;
-               for (LuaValue e : Lua.array(x)) {
-                  if (e.tojstring().equalsIgnoreCase(b.getName())) {
+               for (Object e : selected) {
+                  if (Js.str(e).equalsIgnoreCase(b.getName())) {
                      on = true;
                   }
                }
 
                b.set(on);
-            } else if (!x.get(b.getName()).isnil()) {
-               b.set(x.get(b.getName()).toboolean());
+            } else if (!Js.isNil(Js.get(x, b.getName()))) {
+               b.set(Js.truthy(Js.get(x, b.getName())));
             }
          }
       } else if (v instanceof RangeValue r) {
-         LuaValue lo = x.get("low").isnil() ? x.get(1) : x.get("low");
-         LuaValue hi = x.get("high").isnil() ? x.get(2) : x.get("high");
-         r.setRange((float)lo.checkdouble(), (float)hi.checkdouble());
+         Object lo = Js.isNil(Js.get(x, "low")) ? Js.get(x, 0) : Js.get(x, "low");
+         Object hi = Js.isNil(Js.get(x, "high")) ? Js.get(x, 1) : Js.get(x, "high");
+         r.setRange((float)Js.num(lo), (float)Js.num(hi));
       } else if (v instanceof wtf.moonlight.module.values.impl.KeyValue k) {
-         k.set(x.isnumber() ? x.toint() : ScriptInputLib.key(x));
+         k.set(x instanceof Number n ? n.intValue() : ScriptInputLib.key(x));
       } else {
-         throw new LuaError(v.getName() + " cannot be set from scripts");
+         throw Js.error(v.getName() + " cannot be set from scripts");
       }
    }
 
    /** 选项信息（modules.settings 用）。 */
-   public static LuaTable describe(Value v) {
-      LuaTable t = new LuaTable();
-      t.set("name", v.getName());
-      t.set("type", kind(v));
-      t.set("value", get(v));
+   public static Scriptable describe(Value v) {
+      Scriptable t = Js.obj();
+      Js.set(t, "name", v.getName());
+      Js.set(t, "type", kind(v));
+      Js.set(t, "value", get(v));
       if (v instanceof SliderValue s) {
-         t.set("min", LuaValue.valueOf(s.getMin()));
-         t.set("max", LuaValue.valueOf(s.getMax()));
-         t.set("step", LuaValue.valueOf(s.getIncrement()));
+         Js.set(t, "min", s.getMin());
+         Js.set(t, "max", s.getMax());
+         Js.set(t, "step", s.getIncrement());
       } else if (v instanceof RangeValue r) {
-         t.set("min", LuaValue.valueOf(r.getMin()));
-         t.set("max", LuaValue.valueOf(r.getMax()));
-         t.set("step", LuaValue.valueOf(r.getIncrement()));
+         Js.set(t, "min", r.getMin());
+         Js.set(t, "max", r.getMax());
+         Js.set(t, "step", r.getIncrement());
       } else if (v instanceof ListValue l) {
-         t.set("modes", Lua.strings(List.of(l.getModes())));
+         Js.set(t, "modes", Js.strings(List.of(l.getModes())));
       } else if (v instanceof MultiBoolValue m) {
          List<String> names = new ArrayList<>();
          for (BoolValue b : m.getValues()) {
             names.add(b.getName());
          }
 
-         t.set("options", Lua.strings(names));
+         Js.set(t, "options", Js.strings(names));
       }
 
       try {
-         t.set("visible", LuaValue.valueOf(v.getVisible() == null || v.canDisplay()));
+         Js.set(t, "visible", v.getVisible() == null || v.canDisplay());
       } catch (Throwable ignored) {
       }
 
@@ -164,19 +160,19 @@ public final class ScriptValues {
 
    /**
     * 在句柄上装 slider / bool / mode / text / color / multi / range。
-    * 每个方法返回设置句柄：s:get()、s:set(v)、s:visible(fn)、s.name、s.raw。
+    * 每个方法返回设置句柄：s.get()、s.set(v)、s.visible(fn)、s.onChange(fn)、s.name、s.raw。
     */
-   static void install(Script script, LuaTable handle, List<Value> sink) {
+   static void install(Script script, Scriptable handle, List<Value> sink) {
       Consumer<Value> add = v -> {
          for (Value o : sink) {
             if (o.getName().equalsIgnoreCase(v.getName())) {
-               throw new LuaError("setting '" + v.getName() + "' already exists");
+               throw Js.error("setting '" + v.getName() + "' already exists");
             }
          }
 
          sink.add(v);
       };
-      handle.set("slider", Lua.method(handle, "slider", a -> {
+      Js.def(handle, "slider", a -> {
          Opts o = new Opts(a);
          float def = o.f(2, "default", 0.0F);
          float min = o.f(3, "min", 0.0F);
@@ -186,24 +182,24 @@ public final class ScriptValues {
          SliderValue v = new SliderValue(o.name(), def, min, max, step, null, vis);
          add.accept(v);
          return settingHandle(script, v, vis);
-      }));
-      handle.set("bool", Lua.method(handle, "bool", a -> {
+      });
+      Js.def(handle, "bool", a -> {
          Opts o = new Opts(a);
          VisibleRef vis = new VisibleRef(script, o.opt("visible"));
          BoolValue v = new BoolValue(o.name(), o.b(2, "default", false), null, vis);
          add.accept(v);
          return settingHandle(script, v, vis);
-      }));
-      handle.set("mode", Lua.method(handle, "mode", a -> {
+      });
+      Js.def(handle, "mode", a -> {
          Opts o = new Opts(a);
-         LuaValue list = o.get(2, "modes");
+         Object list = o.get(2, "modes");
          List<String> modes = new ArrayList<>();
-         for (LuaValue e : Lua.array(list)) {
-            modes.add(e.tojstring());
+         for (Object e : Js.list(list)) {
+            modes.add(Js.str(e));
          }
 
          if (modes.isEmpty()) {
-            throw new LuaError("mode '" + o.name() + "' needs at least one option");
+            throw Js.error("mode '" + o.name() + "' needs at least one option");
          }
 
          String def = o.s(3, "default", modes.get(0));
@@ -215,31 +211,31 @@ public final class ScriptValues {
          ListValue v = new ListValue(o.name(), modes.toArray(new String[0]), def, null, vis);
          add.accept(v);
          return settingHandle(script, v, vis);
-      }));
-      handle.set("text", Lua.method(handle, "text", a -> {
+      });
+      Js.def(handle, "text", a -> {
          Opts o = new Opts(a);
          VisibleRef vis = new VisibleRef(script, o.opt("visible"));
          StringValue v = new StringValue(o.name(), o.s(2, "default", ""), o.b(3, "numbers", false), null, vis);
          add.accept(v);
          return settingHandle(script, v, vis);
-      }));
-      handle.set("color", Lua.method(handle, "color", a -> {
+      });
+      Js.def(handle, "color", a -> {
          Opts o = new Opts(a);
          VisibleRef vis = new VisibleRef(script, o.opt("visible"));
-         ColorValue v = new ColorValue(o.name(), new Color(Lua.color(o.get(2, "default"), -1), true), null, vis);
+         ColorValue v = new ColorValue(o.name(), new Color(Js.color(o.get(2, "default"), -1), true), null, vis);
          add.accept(v);
          return settingHandle(script, v, vis);
-      }));
-      handle.set("multi", Lua.method(handle, "multi", a -> {
+      });
+      Js.def(handle, "multi", a -> {
          Opts o = new Opts(a);
-         LuaValue list = o.get(2, "options");
-         LuaValue on = o.get(3, "default");
+         Object list = o.get(2, "options");
+         Object on = o.get(3, "default");
          List<BoolValue> options = new ArrayList<>();
-         for (LuaValue e : Lua.array(list)) {
-            String n = e.tojstring();
+         for (Object e : Js.list(list)) {
+            String n = Js.str(e);
             boolean sel = false;
-            for (LuaValue d : Lua.array(on)) {
-               sel |= d.tojstring().equals(n);
+            for (Object d : Js.list(on)) {
+               sel |= Js.str(d).equals(n);
             }
 
             options.add(new BoolValue(n, sel));
@@ -249,8 +245,8 @@ public final class ScriptValues {
          MultiBoolValue v = new MultiBoolValue(o.name(), options, null, vis);
          add.accept(v);
          return settingHandle(script, v, vis);
-      }));
-      handle.set("range", Lua.method(handle, "range", a -> {
+      });
+      Js.def(handle, "range", a -> {
          Opts o = new Opts(a);
          float low = o.f(2, "low", 0.0F);
          float high = o.f(3, "high", 1.0F);
@@ -261,112 +257,114 @@ public final class ScriptValues {
          RangeValue v = new RangeValue(o.name(), low, high, min, max, step, null, vis);
          add.accept(v);
          return settingHandle(script, v, vis);
-      }));
-      handle.set("setting", Lua.method(handle, "setting", a -> {
-         String name = a.checkjstring(1);
+      });
+      Js.def(handle, "setting", a -> {
+         String name = a.str(1);
          for (Value v : sink) {
             if (v.getName().equalsIgnoreCase(name)) {
                return get(v);
             }
          }
 
-         return LuaValue.NIL;
-      }));
+         return null;
+      });
    }
 
-   private static LuaTable settingHandle(Script script, Value v, VisibleRef vis) {
-      LuaTable h = new LuaTable();
-      h.set("name", v.getName());
-      h.set("type", kind(v));
-      h.set("raw", Lua.of(v));
-      h.set("get", Lua.method(h, "get", a -> get(v)));
-      h.set("set", Lua.method(h, "set", a -> {
-         set(v, a.arg1());
-         return LuaValue.NONE;
-      }));
-      h.set("is", Lua.method(h, "is", a -> LuaValue.valueOf(get(v).tojstring().equalsIgnoreCase(a.checkjstring(1)))));
-      h.set("visible", Lua.method(h, "visible", a -> {
-         vis.fn = a.arg1().isfunction() ? a.arg1() : null;
+   private static Scriptable settingHandle(Script script, Value v, VisibleRef vis) {
+      Scriptable h = Js.obj();
+      Js.set(h, "name", v.getName());
+      Js.set(h, "type", kind(v));
+      Js.set(h, "raw", v);
+      Js.def(h, "get", a -> get(v));
+      Js.defProc(h, "set", a -> set(v, a.arg1()));
+      Js.def(h, "is", a -> Js.str(get(v)).equalsIgnoreCase(a.str(1)));
+      Js.def(h, "visible", a -> {
+         vis.fn = a.isFn(1) ? a.arg1() : null;
          return h;
-      }));
-      // multi: s:has("Players")
-      h.set("has", Lua.method(h, "has", a -> {
+      });
+      // 设置变了就调用 fn(新值, 旧值)（ClickGUI、.命令、脚本自己改都算）
+      Js.def(h, "onChange", a -> {
+         ScriptSettingWatch.watch(script, v, a.fn(1));
+         return h;
+      });
+      // multi: s.has("Players")
+      Js.def(h, "has", a -> {
          if (v instanceof MultiBoolValue m) {
-            String n = a.checkjstring(1);
+            String n = a.str(1);
             for (BoolValue b : m.getValues()) {
                if (b.getName().equalsIgnoreCase(n)) {
-                  return LuaValue.valueOf(b.get());
+                  return b.get();
                }
             }
          }
 
-         return LuaValue.FALSE;
-      }));
+         return false;
+      });
       return h;
    }
 
-   /** 设置的可见条件（Lua 函数）；没有函数时总是可见。 */
+   /** 设置的可见条件（JS 函数）；没有函数时总是可见。 */
    static final class VisibleRef implements Supplier<Boolean> {
       final Script script;
-      LuaValue fn;
+      Object fn;
 
-      VisibleRef(Script script, LuaValue fn) {
+      VisibleRef(Script script, Object fn) {
          this.script = script;
-         this.fn = fn != null && fn.isfunction() ? fn : null;
+         this.fn = Js.isFn(fn) ? fn : null;
       }
 
       @Override
       public Boolean get() {
-         LuaValue f = this.fn;
+         Object f = this.fn;
          if (f == null) {
             return true;
          }
 
-         Varargs r = this.script.invoke("setting visibility", f, LuaValue.NONE, Script.FRAME_BUDGET);
-         return r == null || r.arg1().toboolean();
+         Object r = this.script.invoke("setting visibility", f, null, new Object[0], Script.FRAME_BUDGET);
+         return r == Script.FAILED || Js.truthy(r);
       }
    }
 
-   /** 位置参数或单个选项表：m:slider("Speed", 1, 0, 5, 0.1) 等于 m:slider{name="Speed", default=1, min=0, max=5, step=0.1}。 */
+   /** 位置参数或一个选项对象：m.slider("Speed", 1, 0, 5, 0.1) 等于 m.slider({name: "Speed", default: 1, min: 0, max: 5, step: 0.1})。 */
    static final class Opts {
-      final Varargs a;
-      final LuaValue table;
+      final Args a;
+      final Scriptable table;
 
-      Opts(Varargs a) {
+      Opts(Args a) {
          this.a = a;
-         this.table = a.arg1().istable() ? a.arg1() : null;
+         this.table = a.isObj(1) && !Js.isArr(a.arg1()) ? (Scriptable)a.arg1() : null;
       }
 
       String name() {
-         String n = this.table != null ? this.table.get("name").optjstring(null) : this.a.arg1().optjstring(null);
-         if (n == null || n.isEmpty()) {
-            throw new LuaError("setting name expected");
+         Object v = this.table != null ? Js.get(this.table, "name") : this.a.arg1();
+         if (Js.isNil(v) || Js.str(v).isEmpty()) {
+            throw Js.error("setting name expected");
          }
 
-         return n;
+         return Js.str(v);
       }
 
-      LuaValue get(int index, String key) {
-         return this.table != null ? this.table.get(key) : this.a.arg(index);
+      Object get(int index, String key) {
+         return this.table != null ? Js.get(this.table, key) : this.a.arg(index);
       }
 
-      LuaValue opt(String key) {
-         return this.table != null ? this.table.get(key) : LuaValue.NIL;
+      Object opt(String key) {
+         return this.table != null ? Js.get(this.table, key) : null;
       }
 
       float f(int index, String key, float def) {
-         LuaValue v = this.get(index, key);
-         return v.isnumber() ? (float)v.todouble() : def;
+         Object v = this.get(index, key);
+         return v instanceof Number n ? n.floatValue() : def;
       }
 
       boolean b(int index, String key, boolean def) {
-         LuaValue v = this.get(index, key);
-         return v.isnil() ? def : v.toboolean();
+         Object v = this.get(index, key);
+         return Js.isNil(v) ? def : Js.truthy(v);
       }
 
       String s(int index, String key, String def) {
-         LuaValue v = this.get(index, key);
-         return v.isnil() ? def : v.tojstring();
+         Object v = this.get(index, key);
+         return Js.isNil(v) ? def : Js.str(v);
       }
    }
 }

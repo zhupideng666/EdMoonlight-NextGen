@@ -11,6 +11,9 @@
 	"icon": "assets/edmoonlight/icon.png",
 	"environment": "client",
 	"entrypoints": {
+		"preLaunch": [
+			"wtf.moonlight.EdMoonlightPreLaunch"
+		],
 		"client": [
 			"wtf.moonlight.EdMoonlightClient"
 		]
@@ -60,7 +63,6 @@
 		"lithium": "*",
 		"ferritecore": "*",
 		"immediatelyfast": "*",
-		"entityculling": "*",
 		"viafabricplus": "*"
 	},
 	"custom": {

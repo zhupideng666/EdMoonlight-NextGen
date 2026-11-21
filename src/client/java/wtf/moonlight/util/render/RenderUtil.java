@@ -26,6 +26,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
@@ -180,12 +181,24 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static TextureSetup texture(Identifier id) {
+      return texture(id, FilterMode.LINEAR);
+   }
+
+   public static TextureSetup texture(Identifier id, FilterMode filter) {
       AbstractTexture texture = MC.getTextureManager().getTexture(id);
-      return TextureSetup.singleTexture(texture.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+      return TextureSetup.singleTexture(texture.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(filter));
    }
 
    public static void bindTexture(Identifier texture) {
-      wtf.moonlight.util.render.legacy.LegacyGL.texture(texture(texture));
+      bindTexture(texture, FilterMode.LINEAR);
+   }
+
+   public static void bindTexture(Identifier texture, FilterMode filter) {
+      wtf.moonlight.util.render.legacy.LegacyGL.texture(texture(texture, filter));
+   }
+
+   public static void bindHeadTexture(Identifier skin) {
+      bindTexture(skin, FilterMode.NEAREST);
    }
 
    public static void bindTexture(int texture) {
@@ -470,11 +483,14 @@ public class RenderUtil implements InstanceAccess {
    public static void renderPlayer2D(LivingEntity abstractClientPlayer, float x, float y, float size, float radius, int color) {
       if (abstractClientPlayer instanceof AbstractClientPlayer player) {
          drawHead(player.getSkin().body().texturePath(), x, y, size, size, radius, color, false);
+         if (player.isModelPartShown(PlayerModelPart.HAT)) {
+            drawHead(player.getSkin().body().texturePath(), x, y, size, size, radius, color, true);
+         }
       }
    }
 
    public static void drawHead(Identifier skin, float x, float y, float size, float radius, float alpha) {
-      drawHead(skin, x, y, size, size, radius, ColorUtil.applyOpacity(-1, alpha), true);
+      drawHead(skin, x, y, size, radius, ColorUtil.applyOpacity(-1, alpha));
    }
 
    public static void drawHead(PlayerSkin skin, float x, float y, float size, float radius, float alpha) {
@@ -482,7 +498,7 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void drawHead(Identifier skin, float x, float y, float width, float height, float radius, int color, boolean hatLayer) {
-      TextureSetup texture = texture(skin);
+      TextureSetup texture = texture(skin, FilterMode.NEAREST);
       float u0 = (hatLayer ? 40.0F : 8.0F) / 64.0F;
       Draw2D.textureRound(texture, x, y, width, height, u0, 8.0F / 64.0F, u0 + 8.0F / 64.0F, 16.0F / 64.0F, radius, color);
    }
@@ -694,19 +710,39 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void drawEntityOnScreen(float yaw, float pitch, LivingEntity entityLivingBase) {
-      GuiGraphicsExtractor g = RenderContext.graphics();
-      if (g != null) {
-         InventoryScreen.extractEntityInInventoryFollowsMouse(g, -50, -100, 50, 0, 50, 0.0625F, yaw * 2.0F, pitch * 2.0F, entityLivingBase);
-      }
+      extractHudEntity(-50, -100, 50, 0, 50, yaw * 2.0F, pitch * 2.0F, entityLivingBase);
    }
 
    public static void drawEntityOnScreen(float posX, float posY, float scale, LivingEntity ent) {
-      GuiGraphicsExtractor g = RenderContext.graphics();
-      if (g != null) {
-         int size = Math.max(1, Math.round(scale));
-         InventoryScreen.extractEntityInInventoryFollowsMouse(g, Math.round(posX - scale), Math.round(posY - scale * 2.0F),
-            Math.round(posX + scale), Math.round(posY), size, 0.0625F, posX, posY - scale, ent);
-      }
+      extractHudEntity(posX - scale, posY - scale * 2.0F, posX + scale, posY, scale, posX, posY - scale, ent);
+   }
+
+   private static void extractHudEntity(float x0, float y0, float x1, float y1, float size,
+                                        float mouseX, float mouseY, LivingEntity entity) {
+      GuiGraphicsExtractor graphics = RenderContext.graphics();
+      if (graphics == null || entity == null) return;
+      // Entity picture-in-picture states use absolute GUI coordinates and do not capture graphics.pose().
+      // Apply the caller's HUD position and scale before submitting the preview, including opening animations.
+      var pose = graphics.pose();
+      float ax = pose.m00() * x0 + pose.m10() * y0 + pose.m20();
+      float ay = pose.m01() * x0 + pose.m11() * y0 + pose.m21();
+      float bx = pose.m00() * x1 + pose.m10() * y0 + pose.m20();
+      float by = pose.m01() * x1 + pose.m11() * y0 + pose.m21();
+      float cx = pose.m00() * x0 + pose.m10() * y1 + pose.m20();
+      float cy = pose.m01() * x0 + pose.m11() * y1 + pose.m21();
+      float dx = pose.m00() * x1 + pose.m10() * y1 + pose.m20();
+      float dy = pose.m01() * x1 + pose.m11() * y1 + pose.m21();
+      int left = Math.round(Math.min(Math.min(ax, bx), Math.min(cx, dx)));
+      int top = Math.round(Math.min(Math.min(ay, by), Math.min(cy, dy)));
+      int right = Math.round(Math.max(Math.max(ax, bx), Math.max(cx, dx)));
+      int bottom = Math.round(Math.max(Math.max(ay, by), Math.max(cy, dy)));
+      float previewScale = size * (float)Math.sqrt(Math.abs(pose.determinant()));
+      if (!Float.isFinite(previewScale) || previewScale < 0.5F || right <= left || bottom <= top) return;
+      // Keep the same look direction when the widget is resized or moved.
+      float lookX = (left + right) / 2.0F - ((x0 + x1) / 2.0F - mouseX);
+      float lookY = (top + bottom) / 2.0F - ((y0 + y1) / 2.0F - mouseY);
+      InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left, top, right, bottom,
+         Math.max(1, Math.round(previewScale)), 0.0625F, lookX, lookY, entity);
    }
 
    public static void drawElipse(float x, float y, float rx, float ry, float start, float end, float radius, int color, int stage1) {
@@ -986,14 +1022,10 @@ public class RenderUtil implements InstanceAccess {
     * looking towards the offset (mouseX, mouseY) relative to it. 1.21 renders into a box and derives the look from a mouse position.
     */
    public static void drawEntityOnScreen(float posX, float posY, float scale, float mouseX, float mouseY, net.minecraft.world.entity.LivingEntity entity) {
-      net.minecraft.client.gui.GuiGraphicsExtractor g = wtf.moonlight.util.render.engine.RenderContext.graphics();
-      if (g == null || entity == null) {
-         return;
-      }
       int s = Math.max(1, Math.round(scale));
       int x1 = Math.round(posX - s), x2 = Math.round(posX + s);
       int y1 = Math.round(posY - s * 2.2F), y2 = Math.round(posY + s * 0.1F);
       float cx = (x1 + x2) / 2.0F, cy = (y1 + y2) / 2.0F;
-      net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, s, 0.0625F, cx - mouseX, cy - mouseY, entity);
+      extractHudEntity(x1, y1, x2, y2, s, cx - mouseX, cy - mouseY, entity);
    }
 }

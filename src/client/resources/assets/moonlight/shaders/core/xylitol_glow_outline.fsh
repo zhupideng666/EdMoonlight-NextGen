@@ -26,5 +26,9 @@ void main() {
         center += alphaCurrent1 + alphaCurrent2;
     }
 
-    fragColor = vec4(center.rgb / center.a, center.a);
+    // Transparent pixels have no premultiplied colour.  Avoid 0/0 here:
+    // Vulkan propagates the resulting NaN through the blend pass and can make
+    // the whole GlowESP composite disappear or corrupt the frame.
+    vec3 unpremultiplied = center.a > 0.00001 ? center.rgb / center.a : vec3(0.0);
+    fragColor = vec4(unpremultiplied, center.a);
 }

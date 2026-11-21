@@ -106,7 +106,7 @@ final class ScriptDraw {
 
    static void push() {
       if (depth >= 64) {
-         throw new org.luaj.vm2.LuaError("draw.push: too deep (missing draw.pop?)");
+         throw Js.error("draw.push: too deep (missing draw.pop?)");
       }
 
       stack[depth * 3] = ox;

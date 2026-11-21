@@ -12,17 +12,15 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.minecraft.client.Minecraft;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.Varargs;
+import org.mozilla.javascript.Scriptable;
 
 /**
  * http.get / http.post / http.request：后台线程请求，回调在主线程执行：callback(body, status, headers)，
- * 失败时 callback(nil, 0, errorMessage)。没有同步版本（会卡住游戏）。
+ * 失败时 callback(null, 0, errorMessage)。没有同步版本（会卡住游戏）。
  */
 final class ScriptHttp {
    static final ExecutorService POOL = Executors.newFixedThreadPool(3, r -> {
-      Thread t = new Thread(r, "EdMoonlight-Lua-HTTP");
+      Thread t = new Thread(r, "EdMoonlight-JS-HTTP");
       t.setDaemon(true);
       return t;
    });
@@ -30,22 +28,23 @@ final class ScriptHttp {
    private ScriptHttp() {
    }
 
-   private static void request(Script script, String method, String url, String body, LuaValue headers, LuaValue callback) {
+   private static void request(Script script, String method, String url, String body, Object headers, Object callback) {
       Map<String, String> hs = new LinkedHashMap<>();
-      if (headers.istable()) {
-         for (Varargs k = headers.next(LuaValue.NIL); !k.arg1().isnil(); k = headers.next(k.arg1())) {
-            hs.put(k.arg1().tojstring(), k.arg(2).tojstring());
+      if (Js.isObj(headers)) {
+         for (Object k : Js.keys(headers)) {
+            String key = String.valueOf(k);
+            hs.put(key, Js.str(Js.get(headers, key)));
          }
       }
 
       POOL.submit(() -> {
-         LuaValue[] result;
+         Object[] result;
          try {
             HttpURLConnection c = (HttpURLConnection)new URL(url).openConnection();
             c.setRequestMethod(method);
             c.setConnectTimeout(10000);
             c.setReadTimeout(20000);
-            c.setRequestProperty("User-Agent", "EdMoonlight-Lua");
+            c.setRequestProperty("User-Agent", "EdMoonlight-JS");
             hs.forEach(c::setRequestProperty);
             if (body != null) {
                c.setDoOutput(true);
@@ -63,56 +62,61 @@ final class ScriptHttp {
                }
             }
 
-            LuaTable rh = new LuaTable();
+            Map<String, String> rh = new LinkedHashMap<>();
             for (Map.Entry<String, List<String>> e : c.getHeaderFields().entrySet()) {
                if (e.getKey() != null && !e.getValue().isEmpty()) {
-                  rh.set(e.getKey().toLowerCase(), e.getValue().get(0));
+                  rh.put(e.getKey().toLowerCase(), e.getValue().get(0));
                }
             }
 
-            result = new LuaValue[]{LuaValue.valueOf(buf.toString(StandardCharsets.UTF_8)), LuaValue.valueOf(status), rh};
+            result = new Object[]{buf.toString(StandardCharsets.UTF_8), status, rh};
          } catch (Exception e) {
-            result = new LuaValue[]{LuaValue.NIL, LuaValue.valueOf(0), LuaValue.valueOf(e.toString())};
+            result = new Object[]{null, 0, e.toString()};
          }
 
-         LuaValue[] r = result;
-         if (callback.isfunction()) {
+         Object[] r = result;
+         if (Js.isFn(callback)) {
             Minecraft.getInstance().execute(() -> {
                if (script.active()) {
-                  script.invoke("http callback", callback, LuaValue.varargsOf(r));
+                  script.invoke("http callback", callback, null, r, Script.FRAME_BUDGET);
                }
             });
          }
       });
    }
 
-   static LuaTable create(Script script) {
-      LuaTable t = new LuaTable();
+   static Scriptable create(Script script) {
+      Scriptable t = Js.obj();
       // get(url, callback, [headers])
-      t.set("get", Lua.proc("get", a -> request(script, "GET", a.checkjstring(1), null, a.arg(3), a.arg(2))));
-      // post(url, body | table(按 JSON 发送), callback, [headers])
-      t.set("post", Lua.proc("post", a -> {
-         LuaValue body = a.arg(2);
-         LuaValue headers = a.arg(4).istable() ? a.arg(4) : new LuaTable();
+      Js.defProc(t, "get", a -> request(script, "GET", a.str(1), null, a.arg(3), a.arg(2)));
+      // post(url, body | object(按 JSON 发送), callback, [headers])
+      Js.defProc(t, "post", a -> {
+         Object body = a.arg(2);
+         Scriptable headers = a.isObj(4) ? a.obj(4) : Js.obj();
          String text;
-         if (body.istable()) {
+         if (Js.isObj(body)) {
             text = ScriptJson.encode(body, false);
-            if (headers.get("Content-Type").isnil()) {
-               headers.set("Content-Type", "application/json");
+            if (Js.isNil(Js.get(headers, "Content-Type"))) {
+               Js.set(headers, "Content-Type", "application/json");
             }
          } else {
-            text = body.optjstring("");
+            text = a.s(2, "");
          }
 
-         request(script, "POST", a.checkjstring(1), text, headers, a.arg(3));
-      }));
+         request(script, "POST", a.str(1), text, headers, a.arg(3));
+      });
       // request{method="PUT", url=..., body=..., headers={...}, callback=fn}
-      t.set("request", Lua.proc("request", a -> {
-         LuaValue o = a.checktable(1);
-         LuaValue body = o.get("body");
-         request(script, Lua.s(o, "method", "GET").toUpperCase(), o.get("url").checkjstring(),
-            body.isnil() ? null : body.istable() ? ScriptJson.encode(body, false) : body.tojstring(), o.get("headers"), o.get("callback"));
-      }));
+      Js.defProc(t, "request", a -> {
+         Scriptable o = a.obj(1);
+         Object body = Js.get(o, "body");
+         Object url = Js.get(o, "url");
+         if (Js.isNil(url)) {
+            throw Js.error("http.request: url expected");
+         }
+
+         request(script, Js.s(o, "method", "GET").toUpperCase(), Js.str(url),
+            Js.isNil(body) ? null : Js.isObj(body) ? ScriptJson.encode(body, false) : Js.str(body), Js.get(o, "headers"), Js.get(o, "callback"));
+      });
       return t;
    }
 }

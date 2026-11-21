@@ -80,6 +80,7 @@ public class Notification implements InstanceAccess {
          case XylitolNotification.MODE -> XylitolNotification.width(this);
          case NavenNotification.MODE -> NavenNotification.width(this);
          case SouthsideNotification.MODE -> SouthsideNotification.width(this);
+         case FluxNotification.MODE -> FluxNotification.width(this);
          case "Augustus 2" -> Math.max(mc.font.width(this.getTitle()), mc.font.width(this.getDescription())) + 10;
          default -> 0.0;
       };
@@ -101,6 +102,7 @@ public class Notification implements InstanceAccess {
          case XylitolNotification.MODE -> XylitolNotification.HEIGHT;
          case NavenNotification.MODE -> NavenNotification.HEIGHT;
          case SouthsideNotification.MODE -> SouthsideNotification.height(this);
+         case FluxNotification.MODE -> FluxNotification.HEIGHT;
          default -> 0.0;
       };
    }

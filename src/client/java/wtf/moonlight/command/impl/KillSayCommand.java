@@ -10,7 +10,6 @@ import java.util.TreeMap;
 import wtf.moonlight.Client;
 import wtf.moonlight.command.Command;
 import wtf.moonlight.module.impl.misc.KillSay;
-import wtf.moonlight.util.DebugUtil;
 
 public class KillSayCommand extends Command {
    private static final int MAX_LISTED_CUSTOM_ENTRIES = 10;
@@ -21,7 +20,7 @@ public class KillSayCommand extends Command {
 
    @Override
    public String getUsage() {
-      return "killsay <edit/mode/list/add/set/insert/remove/move/swap/renumber/preview/openfolder>";
+      return "killsay <edit|mode|list|add|set|insert|remove|move|swap|renumber|preview|openfolder>";
    }
 
    @Override
@@ -71,11 +70,11 @@ public class KillSayCommand extends Command {
    }
 
    private void sendHelp() {
-      DebugUtil.sendMessage("Usage: ." + this.getUsage());
-      DebugUtil.sendMessage(".killsay edit - open KillSay in the ClickGUI (same as .killsay)");
-      DebugUtil.sendMessage(".killsay add <text> | set <n> <text> | insert <n> <text>");
-      DebugUtil.sendMessage(".killsay remove <n> | move <from> <to> | swap <a> <b> | renumber");
-      DebugUtil.sendMessage(".killsay preview [streak] [name]");
+      this.usage();
+      this.info("§f.killsay edit §8— §7在 ClickGUI 中打开编辑器（同 .killsay）");
+      this.info("§f.killsay add <文本> §8| §fset <序号> <文本> §8| §finsert <序号> <文本>");
+      this.info("§f.killsay remove <序号> §8| §fmove <原序号> <新序号> §8| §fswap <序号A> <序号B> §8| §frenumber");
+      this.info("§f.killsay preview [连杀数] [玩家名]");
    }
 
    // ───────────── 布局调整（只改 Custom 列表，即 killsay.txt） ─────────────
@@ -89,11 +88,12 @@ public class KillSayCommand extends Command {
    private void commit(TreeMap<Integer, String> entries, String message) {
       KillSay killSay = this.getKillSay();
       if (!killSay.saveCustomMessages(entries)) {
-         DebugUtil.sendMessage("Failed to write killsay.txt.");
+         this.error("写入 killsay.txt 失败。");
          return;
       }
 
-      DebugUtil.sendMessage(message + (killSay.mode.is("Custom") ? "" : " (Mode is " + killSay.mode.getValue() + "; use .killsay mode Custom to use it.)"));
+      this.success(message + "。" + (killSay.mode.is("Custom") ? "" : "当前模式为 " + killSay.mode.getValue()
+         + "，输入 .killsay mode Custom 后才会使用自定义文本。"));
    }
 
    private static Integer parseIndex(String raw) {
@@ -112,27 +112,27 @@ public class KillSayCommand extends Command {
    private void handleAdd(String[] args) {
       String text = args.length > 2 ? joinFrom(args, 2) : "";
       if (text.isEmpty()) {
-         DebugUtil.sendMessage("Usage: .killsay add <text>");
+         this.usage("killsay add <文本>");
          return;
       }
 
       TreeMap<Integer, String> entries = this.entries();
       int index = entries.isEmpty() ? 1 : entries.lastKey() + 1;
       entries.put(index, text);
-      this.commit(entries, "Added " + index + ". " + text);
+      this.commit(entries, "已添加第 " + index + " 条：" + text);
    }
 
    private void handleSet(String[] args) {
       Integer index = args.length > 3 ? parseIndex(args[2]) : null;
       String text = args.length > 3 ? joinFrom(args, 3) : "";
       if (index == null || text.isEmpty()) {
-         DebugUtil.sendMessage("Usage: .killsay set <index> <text>");
+         this.usage("killsay set <序号> <文本>");
          return;
       }
 
       TreeMap<Integer, String> entries = this.entries();
       entries.put(index, text);
-      this.commit(entries, "Set " + index + ". " + text);
+      this.commit(entries, "已设置第 " + index + " 条：" + text);
    }
 
    /** 在 index 处插入，原来 >= index 的条目序号整体 +1 */
@@ -140,7 +140,7 @@ public class KillSayCommand extends Command {
       Integer index = args.length > 3 ? parseIndex(args[2]) : null;
       String text = args.length > 3 ? joinFrom(args, 3) : "";
       if (index == null || text.isEmpty()) {
-         DebugUtil.sendMessage("Usage: .killsay insert <index> <text>");
+         this.usage("killsay insert <序号> <文本>");
          return;
       }
 
@@ -151,19 +151,20 @@ public class KillSayCommand extends Command {
       }
 
       shifted.put(index, text);
-      this.commit(shifted, "Inserted " + index + ". " + text);
+      this.commit(shifted, "已在第 " + index + " 条插入：" + text);
    }
 
    private void handleRemove(String[] args) {
       Integer index = args.length > 2 ? parseIndex(args[2]) : null;
       TreeMap<Integer, String> entries = this.entries();
       if (index == null || !entries.containsKey(index)) {
-         DebugUtil.sendMessage("Usage: .killsay remove <index> (existing: " + entries.keySet() + ")");
+         this.error("序号无效，现有序号：" + entries.keySet() + "。");
+         this.usage("killsay remove <序号>");
          return;
       }
 
       String removed = entries.remove(index);
-      this.commit(entries, "Removed " + index + ". " + removed);
+      this.commit(entries, "已删除第 " + index + " 条：" + removed);
    }
 
    /**
@@ -175,18 +176,19 @@ public class KillSayCommand extends Command {
       Integer to = args.length > 3 ? parseIndex(args[3]) : null;
       TreeMap<Integer, String> entries = this.entries();
       if (from == null || to == null || !entries.containsKey(from)) {
-         DebugUtil.sendMessage("Usage: .killsay move <from> <to> (existing: " + entries.keySet() + ")");
+         this.error("原序号或目标序号无效，现有序号：" + entries.keySet() + "。");
+         this.usage("killsay move <原序号> <新序号>");
          return;
       }
 
       if (from.equals(to)) {
-         DebugUtil.sendMessage("Nothing to move.");
+         this.info("原序号与目标序号相同，无需移动。");
          return;
       }
 
       if (!entries.containsKey(to)) {
          entries.put(to, entries.remove(from));
-         this.commit(entries, "Moved " + from + " -> " + to + ".");
+         this.commit(entries, "已将第 " + from + " 条移到第 " + to + " 条");
          return;
       }
 
@@ -200,7 +202,7 @@ public class KillSayCommand extends Command {
          reordered.put(keys.get(i), values.get(i));
       }
 
-      this.commit(reordered, "Moved " + from + " -> " + to + ".");
+      this.commit(reordered, "已将第 " + from + " 条移到第 " + to + " 条");
    }
 
    private void handleSwap(String[] args) {
@@ -208,14 +210,15 @@ public class KillSayCommand extends Command {
       Integer b = args.length > 3 ? parseIndex(args[3]) : null;
       TreeMap<Integer, String> entries = this.entries();
       if (a == null || b == null || !entries.containsKey(a) || !entries.containsKey(b)) {
-         DebugUtil.sendMessage("Usage: .killsay swap <a> <b> (existing: " + entries.keySet() + ")");
+         this.error("序号无效，现有序号：" + entries.keySet() + "。");
+         this.usage("killsay swap <序号A> <序号B>");
          return;
       }
 
       String ta = entries.get(a);
       entries.put(a, entries.get(b));
       entries.put(b, ta);
-      this.commit(entries, "Swapped " + a + " <-> " + b + ".");
+      this.commit(entries, "已交换第 " + a + " 条与第 " + b + " 条");
    }
 
    private void handleRenumber() {
@@ -226,25 +229,29 @@ public class KillSayCommand extends Command {
          renumbered.put(i++, value);
       }
 
-      this.commit(renumbered, "Renumbered " + renumbered.size() + " entries to 1.." + renumbered.size() + ".");
+      this.commit(renumbered, "已将 " + renumbered.size() + " 条文本重新编号为 1–" + renumbered.size());
    }
 
    private void handlePreview(String[] args) {
       KillSay killSay = this.getKillSay();
       Integer streak = args.length > 2 ? parseIndex(args[2]) : Integer.valueOf(Math.max(1, killSay.getKillStreak() + 1));
       if (streak == null) {
-         DebugUtil.sendMessage("Usage: .killsay preview [streak] [name]");
+         this.usage("killsay preview [连杀数] [玩家名]");
          return;
       }
 
       String name = args.length > 3 ? args[3] : "Steve";
       String message = killSay.previewMessage(streak, name);
-      DebugUtil.sendMessage(message == null ? "Streak " + streak + ": nothing would be sent." : "Streak " + streak + ": " + message);
+      if (message == null) {
+         this.info("连杀数 " + streak + " 没有可发送的文本。");
+      } else {
+         this.info("预览（连杀数 " + streak + "）：§f" + message);
+      }
    }
 
    private void handleMode(String[] args) {
       if (args.length < 3) {
-         DebugUtil.sendMessage("Usage: .killsay mode <Southside|EdMoonlight|Custom>");
+         this.usage("killsay mode <Southside|EdMoonlight|Custom>");
          return;
       }
 
@@ -259,7 +266,8 @@ public class KillSayCommand extends Command {
       }
 
       if (matchedMode == null) {
-         DebugUtil.sendMessage("Usage: .killsay mode <Southside|EdMoonlight|Custom>");
+         this.error("未知模式：" + args[2] + "。");
+         this.usage("killsay mode <Southside|EdMoonlight|Custom>");
          return;
       }
 
@@ -270,47 +278,49 @@ public class KillSayCommand extends Command {
       }
 
       if (Client.INSTANCE.getConfigManager().saveConfig(Client.INSTANCE.getConfigManager().getSetting())) {
-         DebugUtil.sendMessage("KillSay mode set to " + matchedMode + ".");
+         this.success("KillSay 模式已设为 " + matchedMode + "。");
       } else {
-         DebugUtil.sendMessage("KillSay mode set to " + matchedMode + ", but failed to save the config.");
+         this.error("KillSay 模式已设为 " + matchedMode + "，但保存配置失败。");
       }
    }
 
    private void handleOpenFolder() {
       if (this.getKillSay().openFolder()) {
-         DebugUtil.sendMessage("Opened killsay folder.");
+         this.success("已打开 KillSay 文件夹。");
+      } else {
+         this.error("无法打开 KillSay 文件夹。");
       }
    }
 
    private void handleList() {
       KillSay killSay = this.getKillSay();
-      DebugUtil.sendMessage("Mode: " + killSay.mode.getValue());
+      this.info("当前模式：§f" + killSay.mode.getValue());
 
       if (killSay.mode.is("Custom")) {
          killSay.reloadCustomMessages();
          File file = killSay.getKillSayFile();
-         DebugUtil.sendMessage("Custom file: " + file.getAbsolutePath() + " (" + killSay.getCustomMessages().size() + " entries)");
+         this.info("自定义文件：§f" + file.getAbsolutePath() + " §7（共 " + killSay.getCustomMessages().size() + " 条）");
          int shown = 0;
 
          for (Map.Entry<Integer, String> entry : killSay.getCustomMessages().entrySet()) {
             if (shown >= MAX_LISTED_CUSTOM_ENTRIES) {
-               DebugUtil.sendMessage("... and " + (killSay.getCustomMessages().size() - MAX_LISTED_CUSTOM_ENTRIES) + " more");
+               this.info("……另有 " + (killSay.getCustomMessages().size() - MAX_LISTED_CUSTOM_ENTRIES) + " 条未显示。");
                break;
             }
 
-            DebugUtil.sendMessage(entry.getKey() + ". " + entry.getValue());
+            this.info("§f" + entry.getKey() + ". §7" + entry.getValue());
             shown++;
          }
       } else {
-         DebugUtil.sendMessage(killSay.mode.getValue() + " messages:");
+         this.info(killSay.mode.getValue() + " 预设文本：");
          String[] presetMessages = killSay.presetMessages();
 
          for (int i = 0; i < presetMessages.length; i++) {
-            DebugUtil.sendMessage((i + 1) + ". " + presetMessages[i]);
+            this.info("§f" + (i + 1) + ". §7" + presetMessages[i]);
          }
       }
 
-      DebugUtil.sendMessage("Current streak: " + killSay.getKillStreak());
+      this.info("当前连杀数：§f" + killSay.getKillStreak());
    }
 
    private KillSay getKillSay() {

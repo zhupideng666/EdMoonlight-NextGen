@@ -3,7 +3,7 @@ package wtf.moonlight.component;
 import com.cubk.EventTarget;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -33,7 +33,7 @@ import wtf.moonlight.util.player.InventoryUtil;
  * <p>两个指标：</p>
  * <ul>
  *   <li><b>Uptime</b>：最近 {@link #WINDOW} tick 里，目标在 KillAura 格挡距离内的 tick 中，服务端处于格挡的占比；</li>
- *   <li><b>Hits</b>：战斗中自己受击（S19 opCode 2）时服务端是否在格挡，保留最近 {@link #HIT_HISTORY} 次。</li>
+ *   <li><b>Hits</b>：战斗中自己收到 DamageEvent（含 Via 翻译的旧版受击）时服务端是否在格挡，保留最近 {@link #HIT_HISTORY} 次。</li>
  * </ul>
  * 脱战超过 {@link #IDLE_RESET_TICKS} tick 后下次进入战斗重新统计。
  */
@@ -58,7 +58,7 @@ public final class BlockRateComponent implements InstanceAccess {
    private static final ConcurrentLinkedQueue<Boolean> pendingHits = new ConcurrentLinkedQueue<>();
 
    private static int idleTicks = IDLE_RESET_TICKS;
-   private static long lastCombatTime;
+   private static volatile long lastCombatTime;
 
    /** 开始格挡时服务端的手持槽；手持物被换掉（C0E 换物）时置 true。两者都只在下一个 C03 才生效。 */
    private static volatile int blockSlot = -1;
@@ -133,14 +133,22 @@ public final class BlockRateComponent implements InstanceAccess {
 
    @EventTarget
    public void onPacket(PacketEvent event) {
-      if (event.getState() == PacketEvent.State.INCOMING
-         && event.getPacket() instanceof ClientboundEntityEventPacket status
-         && status.getEventId() == 2
-         && mc.player != null
-         && status.getEntity(mc.level) == mc.player
-         && inCombat()) {
+      if (event.getState() != PacketEvent.State.INCOMING || mc.player == null) {
+         return;
+      }
+
+      // 26.2 uses DamageEvent for damage; HurtAnimation only controls the camera's hurt direction.
+      // Via also translates legacy status 2 into DamageEvent. Count one authoritative signal per hit.
+      if (event.getPacket() instanceof ClientboundDamageEventPacket hurt && hurt.entityId() == mc.player.getId()
+         && (inCombat() || combatOpportunity())) {
          pendingHits.add(serverBlocking);
       }
+   }
+
+   private static boolean combatOpportunity() {
+      KillAura ka = INSTANCE.getModuleManager().getModule(KillAura.class);
+      return ka.isEnabled() && !ka.autoBlock.is("None") && ka.target != null && mc.player != null
+         && mc.player.isAlive() && mc.player.distanceTo(ka.target) <= ka.blockRange.getValue() + 1.0F;
    }
 
    @EventTarget
@@ -157,16 +165,11 @@ public final class BlockRateComponent implements InstanceAccess {
          }
       }
 
-      KillAura ka = INSTANCE.getModuleManager().getModule(KillAura.class);
-      boolean opportunity = ka.isEnabled()
-         && !ka.autoBlock.is("None")
-         && ka.target != null
-         && mc.player.isAlive()
-         && mc.player.distanceTo(ka.target) <= ka.blockRange.getValue() + 1.0F;
+      boolean opportunity = combatOpportunity();
 
       if (opportunity) {
          if (idleTicks >= IDLE_RESET_TICKS) {
-            reset();
+            resetSamples();
          }
 
          idleTicks = 0;
@@ -194,6 +197,8 @@ public final class BlockRateComponent implements InstanceAccess {
       blockSlot = -1;
       heldSwapped = false;
       idleTicks = IDLE_RESET_TICKS;
+      lastCombatTime = 0L;
+      resetSamples();
       pendingHits.clear();
    }
 
@@ -214,13 +219,12 @@ public final class BlockRateComponent implements InstanceAccess {
       windowHead = (windowHead + 1) % WINDOW;
    }
 
-   private static void reset() {
+   private static void resetSamples() {
       windowSize = 0;
       windowHead = 0;
       windowBlocked = 0;
       hitsTotal = 0;
       hitsBlocked = 0;
       java.util.Arrays.fill(hitHistory, (byte)0);
-      pendingHits.clear();
    }
 }

@@ -33,6 +33,8 @@ public final class BlurEngine {
     private static float gaussRadius;
     private static float gaussStep;
     private static @Nullable RenderTarget gaussTemp;
+    private static @Nullable RenderTarget blurredTarget;
+    private static boolean gaussFullRes;
 
     private BlurEngine() {
     }
@@ -75,14 +77,20 @@ public final class BlurEngine {
 
     /** 1.8 KawaseBlur.endBlur(radius, compression): Gaussian blur of the scene instead of the Kawase chain. */
     public static void setGaussian(float radius, float compression) {
+        setGaussian(radius, compression, false);
+    }
+
+    /** Sets the HUD Gaussian and whether its intermediate targets should stay at full resolution. */
+    public static void setGaussian(float radius, float compression, boolean fullRes) {
         gaussRadius = radius;
         gaussStep = compression;
+        gaussFullRes = fullRes;
     }
 
     /** Texture of the blurred scene for the current frame (requests the blur). */
     public static @Nullable TextureSetup texture() {
         requested = true;
-        RenderTarget result = chain[0];
+        RenderTarget result = blurredTarget != null ? blurredTarget : chain[0];
         if (result == null || result.getColorTextureView() == null) {
             return null;
         }
@@ -98,6 +106,8 @@ public final class BlurEngine {
         // the Gaussian settings hold for one frame (PostProcessing sets them every HUD frame)
         float radius = gaussRadius;
         gaussRadius = 0;
+        boolean fullRes = gaussFullRes;
+        gaussFullRes = false;
         requestedLastFrame = requested;
         requested = false;
         if (!wanted) return;
@@ -105,16 +115,30 @@ public final class BlurEngine {
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         ensureChain(main.width, main.height);
         if (radius > 0) {
-            gaussTemp = PostFx.ensure(gaussTemp, "blur gauss", main.width, main.height);
-            RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
-                    main.getColorTexture(), chain[0].getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
             float r = Math.min(radius, 120);
-            PostFx.run(GAUSS, gaussTemp, new float[]{r, gaussStep, 0, 0, 1.0F / main.width, 1.0F / main.height}, false,
-                    "InSampler", chain[0].getColorTextureView());
-            PostFx.run(GAUSS, chain[0], new float[]{r, 0, gaussStep, 0, 1.0F / main.width, 1.0F / main.height}, false,
-                    "InSampler", gaussTemp.getColorTextureView());
+            if (fullRes) {
+                gaussTemp = PostFx.ensure(gaussTemp, "blur gauss", main.width, main.height);
+                RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+                        main.getColorTexture(), chain[0].getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
+                PostFx.run(GAUSS, gaussTemp, new float[]{r, gaussStep, 0, 0, 1.0F / main.width, 1.0F / main.height}, false,
+                        "InSampler", chain[0].getColorTextureView());
+                PostFx.run(GAUSS, chain[0], new float[]{r, 0, gaussStep, 0, 1.0F / main.width, 1.0F / main.height}, false,
+                        "InSampler", gaussTemp.getColorTextureView());
+                blurredTarget = chain[0];
+            } else {
+                RenderTarget halfRes = chain[1];
+                gaussTemp = PostFx.ensure(gaussTemp, "blur gauss", halfRes.width, halfRes.height);
+                float stepX = gaussStep * halfRes.width / main.width;
+                float stepY = gaussStep * halfRes.height / main.height;
+                PostFx.run(GAUSS, gaussTemp, new float[]{r, stepX, 0, 0, 1.0F / halfRes.width, 1.0F / halfRes.height}, true,
+                        "InSampler", main.getColorTextureView());
+                PostFx.run(GAUSS, halfRes, new float[]{r, 0, stepY, 0, 1.0F / halfRes.width, 1.0F / halfRes.height}, true,
+                        "InSampler", gaussTemp.getColorTextureView());
+                blurredTarget = halfRes;
+            }
             return;
         }
+        blurredTarget = chain[0];
         int depth = levels;
         // chain[0] = full-size copy that holds the final result; chain[i] = 1/2^i size
         RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(

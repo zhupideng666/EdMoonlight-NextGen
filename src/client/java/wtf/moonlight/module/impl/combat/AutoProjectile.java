@@ -384,7 +384,7 @@ public class AutoProjectile extends Module {
       this.updatePrediction();
       if (PingSpoofComponent.packets.isEmpty() && this.getModule(ChestStealer.class).tick <= 0 && !Clutch.isWorking()) {
          if (this.target == null && this.wasThrowing) {
-            mc.player.getInventory().setSelectedSlot(this.switchBack);
+            this.restoreSlot();
             SpoofSlotComponent.stopSpoofing(this);
             this.wasThrowing = false;
          }
@@ -444,11 +444,21 @@ public class AutoProjectile extends Module {
             }
          } else {
             if (this.wasThrowing) {
-               mc.player.getInventory().setSelectedSlot(this.switchBack);
+               this.restoreSlot();
                SpoofSlotComponent.stopSpoofing(this);
                this.wasThrowing = false;
             }
          }
+      }
+   }
+
+   /**
+    * 1.8 wrote inventory.currentItem = switchBack even when it was -1 (getCurrentItem then just returned null);
+    * 26.2 setSelectedSlot throws for -1, which skipped stopSpoofing and left wasThrowing set, so the module threw every tick.
+    */
+   private void restoreSlot() {
+      if (this.switchBack >= 0 && this.switchBack < 9) {
+         mc.player.getInventory().setSelectedSlot(this.switchBack);
       }
    }
 

@@ -8,6 +8,9 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import wtf.moonlight.accessory.AccessoryAssets;
 import wtf.moonlight.accessory.PixelImage;
@@ -26,6 +29,8 @@ public final class LunarCapes {
    private static String activeId;
    private static StripTexture active;
    private static String error;
+   private static final int THUMBNAIL_CAPACITY = 24;
+   private static final Map<String, CompletableFuture<StripTexture>> THUMBNAILS = new LinkedHashMap<>(32, 0.75F, true);
 
    private LunarCapes() {
    }
@@ -72,6 +77,38 @@ public final class LunarCapes {
       }
 
       return null;
+   }
+
+   /** 目录里的动态披风纹理；各项独立缓存，下载中 / 失败返回 null。只在渲染线程调用。 */
+   public static StripTexture thumbnail(Entry e) {
+      if (e == null || e.frameTime() <= 0) {
+         return null;
+      }
+
+      CompletableFuture<StripTexture> f = THUMBNAILS.get(e.id());
+      if (f == null) {
+         f = AccessoryAssets.async(() -> {
+            try {
+               return compose(e, PixelImage.decode(fetch(e.sha1())));
+            } catch (Exception ex) {
+               AccessoryAssets.LOG.warn("[Accessories] cape thumbnail {} ({}) failed: {}", e.name(), e.sha1(), ex.toString());
+               return null;
+            }
+         });
+         THUMBNAILS.put(e.id(), f);
+         Iterator<Map.Entry<String, CompletableFuture<StripTexture>>> it = THUMBNAILS.entrySet().iterator();
+         while (THUMBNAILS.size() > THUMBNAIL_CAPACITY && it.hasNext()) {
+            CompletableFuture<StripTexture> evicted = it.next().getValue();
+            it.remove();
+            evicted.thenAccept(t -> {
+               if (t != null) {
+                  net.minecraft.client.Minecraft.getInstance().execute(t::delete);
+               }
+            });
+         }
+      }
+
+      return f.isDone() ? f.getNow(null) : null;
    }
 
    /** 状态文字（下载中 / 失败原因），没有返回 null。 */
@@ -139,10 +176,14 @@ public final class LunarCapes {
          throw new IOException("checksum mismatch");
       }
 
-      File tmp = new File(file.getPath() + ".tmp");
-      Files.write(tmp.toPath(), data);
-      Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-      return data;
+      java.nio.file.Path tmp = Files.createTempFile(file.getParentFile().toPath(), sha1, ".tmp");
+      try {
+         Files.write(tmp, data);
+         Files.move(tmp, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+         return data;
+      } finally {
+         Files.deleteIfExists(tmp);
+      }
    }
 
    private static String sha1(byte[] data) {

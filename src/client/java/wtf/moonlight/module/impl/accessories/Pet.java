@@ -30,6 +30,10 @@ public class Pet extends Module {
    private PetInstance preview;
 
    private String status() {
+      if (wtf.moonlight.util.LunarCompat.isLunar()) {
+         return "Off on Lunar Client";
+      }
+
       Catalog.Entry e = this.item.selected();
       if (e == null) {
          return null;

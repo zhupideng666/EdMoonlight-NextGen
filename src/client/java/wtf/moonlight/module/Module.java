@@ -44,7 +44,7 @@ public abstract class Module implements InstanceAccess {
       this.keyBind = wtf.moonlight.config.impl.ModuleConfig.lwjgl2ToGlfw(this.moduleInfo.key());
    }
 
-   /** Lua 脚本模块用：没有 @ModuleInfo，名字和分类在运行时给出。keyBind 已是 GLFW 键码。 */
+   /** JS 脚本模块用：没有 @ModuleInfo，名字和分类在运行时给出。keyBind 已是 GLFW 键码。 */
    protected Module(String name, Categor category, int keyBind) {
       this.moduleInfo = null;
       this.name = name;
@@ -114,6 +114,8 @@ public abstract class Module implements InstanceAccess {
             this.onPreDisable();
             this.disable();
          }
+
+         wtf.moonlight.script.ScriptSettingWatch.moduleToggled(this, enabled);
       }
    }
 

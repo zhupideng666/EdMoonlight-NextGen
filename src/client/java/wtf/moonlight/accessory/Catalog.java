@@ -3,9 +3,12 @@ package wtf.moonlight.accessory;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -13,6 +16,7 @@ import net.minecraft.util.LightCoordsUtil;
 import wtf.moonlight.accessory.cape.LunarCapes;
 import wtf.moonlight.accessory.wearable.WearableModel;
 import wtf.moonlight.accessory.wearable.WearableRenderer;
+import wtf.moonlight.gui.click.dropdown.DropdownGUI;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.engine.Draw2D;
 import wtf.moonlight.util.render.engine.MoonPipelines;
@@ -20,7 +24,7 @@ import wtf.moonlight.util.render.engine.Offscreen;
 
 /**
  * 可选饰品的目录（头饰 / 翅膀 / 披风 / 宠物），供 ClickGUI 选择器列出、搜索、画缩略图。
- * 头饰和翅膀没有预览图，缩略图直接画 3D 模型；披风和宠物用打包的预览 PNG。
+ * 头饰和翅膀没有预览图，缩略图直接画 3D 模型；动态披风使用原始动画贴图，其余披风和宠物用打包的预览 PNG。
  */
 public final class Catalog {
    public static final class Entry {
@@ -46,7 +50,9 @@ public final class Catalog {
    }
 
    private static final TextureCache PREVIEWS = new TextureCache(400);
-   private static Offscreen.Target modelPreview;
+   private static final int MODEL_PREVIEW_CAPACITY = 24;
+   private static final float MODEL_PREVIEW_SUPERSAMPLING = 2.0F;
+   private static final Map<String, Offscreen.Target> MODEL_PREVIEWS = new LinkedHashMap<>(32, 0.75F, true);
    private static Catalog headwear;
    private static Catalog wings;
    private static Catalog capes;
@@ -144,28 +150,16 @@ public final class Catalog {
     * 返回 false = 还没加载好（调用方可画占位）。
     */
    public boolean drawThumbnail(Entry e, float x, float y, float w, float h, float alpha, float spin) {
+      if (e.cape != null && e.cape.frameTime() > 0) {
+         StripTexture animated = LunarCapes.thumbnail(e.cape);
+         if (animated != null && drawImage(animated, x, y, w, h, alpha, true)) {
+            return true;
+         }
+      }
+
       if (e.preview != null) {
          StripTexture t = PREVIEWS.get(e.preview);
-         if (t == null) {
-            return PREVIEWS.failed(e.preview);
-         }
-
-         float ar = (float)t.canvasH / Math.max(1, t.canvasW);
-         float dw = w, dh = w * ar;
-         if (dh > h) {
-            dh = h;
-            dw = h / ar;
-         }
-
-         float dx = x + (w - dw) / 2.0F, dy = y + (h - dh) / 2.0F;
-         var texture = t.bind();
-         if (texture == null) {
-            return false;
-         }
-
-         int color = Math.round(Math.max(0.0F, Math.min(1.0F, alpha)) * 255.0F) << 24 | 0xFFFFFF;
-         Draw2D.texture(RenderUtil.texture(texture), dx, dy, dw, dh, color);
-         return true;
+         return t == null ? PREVIEWS.failed(e.preview) : drawImage(t, x, y, w, h, alpha, false);
       }
 
       WearableModel m = WearableRenderer.model(e.path);
@@ -177,16 +171,20 @@ public final class Catalog {
          return false;
       }
 
-      float[] b = m.bounds;
-      float size = Math.max(b[3] - b[0], Math.max(b[4] - b[1], b[5] - b[2]));
-      float scale = Math.min(w, h) * 0.78F / Math.max(1.0E-3F, size);
-      modelPreview = Offscreen.ensure(modelPreview);
-      modelPreview.setClearColor(0.0F, 0.0F, 0.0F, 0.0F);
-      modelPreview.clear();
-      Offscreen.begin(modelPreview);
+      float pixels = Math.max(1.0F, DropdownGUI.currentPixelScale()) * MODEL_PREVIEW_SUPERSAMPLING;
+      int targetW = Math.max(64, Math.min(1024, (int)Math.ceil(w * pixels)));
+      int targetH = Math.max(64, Math.min(1024, (int)Math.ceil(h * pixels)));
+      Offscreen.Target target = modelTarget(e.path, targetW, targetH);
+      target.setClearColor(0.0F, 0.0F, 0.0F, 0.0F);
+      target.clear();
+      Offscreen.begin(target, targetW, targetH);
       try {
+         float[] b = m.bounds;
+         float size = Math.max(b[3] - b[0], Math.max(b[4] - b[1], b[5] - b[2]));
+         float scale = Math.min(targetW, targetH) * 0.78F / Math.max(1.0E-3F, size);
          PoseStack pose = new PoseStack();
-         pose.translate(x + w / 2.0F, y + h / 2.0F, 150.0F);
+         pose.translate(0.0F, 0.0F, -2000.0F);
+         pose.translate(targetW / 2.0F, targetH / 2.0F, 150.0F);
          // GUI 的 y 向下：绕 X 转 180°（y、z 同时取反，行列式仍为正，背面剔除不受影响）
          pose.scale(scale, -scale, -scale);
          pose.mulPose(Axis.XP.rotationDegrees(-18.0F));
@@ -198,11 +196,49 @@ public final class Catalog {
          Offscreen.end();
       }
 
-      Minecraft mc = Minecraft.getInstance();
-      float guiScale = mc.getWindow().getGuiScale();
-      float guiW = mc.getWindow().getWidth() / guiScale;
-      float guiH = mc.getWindow().getHeight() / guiScale;
-      Draw2D.texture(MoonPipelines.SHAPE_TEX_PREMUL, modelPreview.texture(), 0.0F, 0.0F, guiW, guiH, 0.0F, 1.0F, 1.0F, 0.0F, -1);
+      int a = Math.round(Math.max(0.0F, Math.min(1.0F, alpha)) * 255.0F);
+      Draw2D.texture(MoonPipelines.SHAPE_TEX_PREMUL, target.texture(FilterMode.LINEAR), x, y, w, h, 0.0F, 1.0F, 1.0F, 0.0F,
+         a << 24 | a << 16 | a << 8 | a);
+      return true;
+   }
+
+   private static Offscreen.Target modelTarget(String path, int width, int height) {
+      Offscreen.Target target = Offscreen.ensure(MODEL_PREVIEWS.get(path), width, height);
+      MODEL_PREVIEWS.put(path, target);
+      Iterator<Map.Entry<String, Offscreen.Target>> it = MODEL_PREVIEWS.entrySet().iterator();
+      while (MODEL_PREVIEWS.size() > MODEL_PREVIEW_CAPACITY && it.hasNext()) {
+         it.next().getValue().destroy();
+         it.remove();
+      }
+
+      return target;
+   }
+
+   private static boolean drawImage(StripTexture t, float x, float y, float w, float h, float alpha, boolean cape) {
+      var texture = t.bind();
+      if (texture == null) {
+         return false;
+      }
+
+      float imageW = t.canvasW;
+      float imageH = t.canvasH;
+      if (cape) {
+         float scale = Math.max(1.0F, t.canvasW / 64.0F);
+         boolean region = Math.abs((float)t.regionW / t.regionH - 22.0F / 17.0F) < 0.02F;
+         imageW = region ? t.regionW / 2.0F : Math.min(t.regionW, 11.0F * scale);
+         imageH = region ? t.regionH : Math.min(t.regionH, 17.0F * scale);
+      }
+
+      float ar = imageH / Math.max(1.0F, imageW);
+      float dw = w, dh = w * ar;
+      if (dh > h) {
+         dh = h;
+         dw = h / ar;
+      }
+
+      float dx = x + (w - dw) / 2.0F, dy = y + (h - dh) / 2.0F;
+      int color = Math.round(Math.max(0.0F, Math.min(1.0F, alpha)) * 255.0F) << 24 | 0xFFFFFF;
+      Draw2D.texture(RenderUtil.texture(texture), dx, dy, dw, dh, 0.0F, 0.0F, imageW / t.canvasW, imageH / t.canvasH, color);
       return true;
    }
 }

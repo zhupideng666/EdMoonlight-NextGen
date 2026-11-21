@@ -11,7 +11,8 @@ import wtf.moonlight.module.values.impl.CatalogValue;
 /** 头饰（Hoplite 的 284 顶帽子 / 眼镜 / 面具），只画在自己身上。 */
 @ModuleInfo(name = "Headwear", category = Categor.Accessories)
 public class Headwear extends Module {
-   public final CatalogValue item = new CatalogValue("Headwear", this, Catalog::headwear, null);
+   public final CatalogValue item = new CatalogValue("Headwear", this, Catalog::headwear,
+      () -> wtf.moonlight.util.LunarCompat.isLunar() ? "Off on Lunar Client" : null);
    public final BoolValue shiny = new BoolValue("Shiny", false, this, () -> {
       Catalog.Entry e = this.item.selected();
       return e != null && e.hasShiny;

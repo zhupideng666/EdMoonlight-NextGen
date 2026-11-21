@@ -36,24 +36,42 @@ public class Watermark extends Module {
    public static final String[] STYLES = new String[]{
       "EdMoonlight", "Text", "Styles 2", "Rect", "Nursultan", "Exhi", "Exhi 2", "Exhi 3", "Nursultan 2", "NeverLose", "Novo", "Novo 2", "Novo 3", "OneTap",
       // Xylitol 的 TitleBar 样式（XylitolWatermarks）
-      "Neon (Xylitol)", "Shit (Xylitol)", "NeverLose (Xylitol)", "OneTap (Xylitol)"
+      "Neon (Xylitol)", "Shit (Xylitol)", "NeverLose (Xylitol)", "OneTap (Xylitol)",
+      // Flux-NG 的水印（FluxWatermarks）
+      "Flux", "Flux Icon"
    };
-   // 样式改到每个 Watermark 实例里选；这里只用于读取旧配置做迁移，不在设置里显示
-   public final ListValue watemarkMode = new ListValue("Watermark Mode", STYLES, "EdMoonlight", this, () -> false);
+   // 第一个 Watermark 实例的样式（与 HUD 编辑器里的实例样式双向同步，见 syncStyle）；其余实例在 HUD 编辑器里各自选
+   public final ListValue watemarkMode = new ListValue("Watermark Mode", STYLES, "EdMoonlight", this);
    // NeverLose 样式的显示项：所有 NeverLose 样式的实例共用，在实例设置里显示
    public final MultiBoolValue nlOptions = new MultiBoolValue(
       "NeverLose Options",
       Arrays.asList(new BoolValue("User", true), new BoolValue("FPS", true), new BoolValue("Time", false)),
       this,
-      () -> wtf.moonlight.gui.hud.HudManager.get().anyWatermark("NeverLose")
+      () -> this.usesStyle("NeverLose")
    );
-   // EdMoonlight 样式的显示项，同 nlOptions
+   // EdMoonlight 样式的显示项，同 nlOptions。
+   // 灵动岛已经显示 客户端名 + 玩家名 + FPS，水印默认改显示岛上没有的 服务器 · 延迟 · 时间。
+   // 名字从 "EdMoonlight Options" 改掉：旧配置存的是 "User, FPS"，读进来会和灵动岛一模一样，改名后旧值不再生效、用新默认
    public final MultiBoolValue edOptions = new MultiBoolValue(
-      "EdMoonlight Options",
-      Arrays.asList(new BoolValue("User", true), new BoolValue("FPS", true), new BoolValue("Ping", false)),
+      "EdMoonlight Info",
+      Arrays.asList(
+         new BoolValue("Server", true),
+         new BoolValue("Ping", true),
+         new BoolValue("Time", true),
+         new BoolValue("Version", false),
+         new BoolValue("User", false),
+         new BoolValue("FPS", false)
+      ),
       this,
-      () -> wtf.moonlight.gui.hud.HudManager.get().anyWatermark("EdMoonlight")
+      () -> this.usesStyle("EdMoonlight")
    );
+   // Flux 水印下方的 TabGUI（方向键操作），所有 Flux 样式的实例共用
+   public final BoolValue fluxTabGui = new BoolValue(
+      "Flux TabGUI", true, this, () -> this.usesStyle("Flux") || this.usesStyle("Flux Icon")
+   );
+   private final DateFormat clockFormat = new SimpleDateFormat("HH:mm");
+   /** 上次同步时模块和第一个实例共同的样式；null = 还没同步过（以实例为准）。 */
+   private String syncedStyle;
    private final DateFormat dateFormat = new SimpleDateFormat("hh:mm");
    private final DateFormat dateFormat2 = new SimpleDateFormat("hh:mm:ss");
    private final DecimalFormat bpsFormat = new DecimalFormat("0.00");
@@ -62,6 +80,58 @@ public class Watermark extends Module {
 
    public Watermark() {
       this.setEnabled(true);
+   }
+
+   /** 模块上选的样式，或者任一水印实例用的样式。 */
+   private boolean usesStyle(String style) {
+      return this.watemarkMode.is(style) || wtf.moonlight.gui.hud.HudManager.get().anyWatermark(style);
+   }
+
+   /**
+    * ClickGUI 里的 Watermark Mode 与第一个水印实例的样式双向同步（HudManager 每帧调用）。
+    * 哪边变了就以哪边为准；第一次同步以实例为准（实例样式是 HUD 配置里存的）。
+    */
+   /** 没有水印实例时：ClickGUI 里改了 Watermark Mode 返回 true（HudManager 据此建一个实例）。 */
+   public boolean styleChangedWithoutInstance() {
+      String mod = this.watemarkMode.getValue();
+      if (this.syncedStyle == null) {
+         this.syncedStyle = mod;
+         return false;
+      }
+
+      if (!mod.equals(this.syncedStyle)) {
+         this.syncedStyle = mod;
+         return true;
+      }
+
+      return false;
+   }
+
+   public void syncStyle(wtf.moonlight.gui.hud.WatermarkHud first) {
+      if (first == null) {
+         return;
+      }
+
+      String mod = this.watemarkMode.getValue();
+      String inst = first.style.getValue();
+      if (this.syncedStyle == null) {
+         this.watemarkMode.setValue(inst);
+         this.syncedStyle = inst;
+      } else if (!mod.equals(this.syncedStyle)) {
+         first.style.setValue(mod);
+         this.syncedStyle = mod;
+      } else if (!inst.equals(this.syncedStyle)) {
+         this.watemarkMode.setValue(inst);
+         this.syncedStyle = inst;
+      }
+   }
+
+   /** Flux TabGUI 的方向键（游戏内没开界面时）。 */
+   @EventTarget
+   public void onKey(wtf.moonlight.events.misc.KeyPressEvent event) {
+      if (this.fluxTabGui.get() && (wtf.moonlight.gui.hud.HudManager.get().anyWatermark("Flux") || wtf.moonlight.gui.hud.HudManager.get().anyWatermark("Flux Icon"))) {
+         wtf.moonlight.gui.widget.impl.FluxWatermarks.onKey(event.getKey());
+      }
    }
 
    @Override
@@ -82,6 +152,11 @@ public class Watermark extends Module {
 
       if (wtf.moonlight.gui.widget.impl.XylitolWatermarks.is(style)) {
          wtf.moonlight.gui.widget.impl.XylitolWatermarks.draw(style);
+         return;
+      }
+
+      if (wtf.moonlight.gui.widget.impl.FluxWatermarks.is(style)) {
+         wtf.moonlight.gui.widget.impl.FluxWatermarks.draw(style);
          return;
       }
 
@@ -151,7 +226,7 @@ public class Watermark extends Module {
                   boolean shouldChange = RenderUtil.COLOR_PATTERN.matcher(clientName).find();
                   String text = shouldChange
                      ? "§r" + clientName
-                     : clientName.charAt(0) + "§r§f" + clientName.substring(1) + " §7[§f" + mc.getFps() + " FPS§7]§r ";
+                     : (clientName.isEmpty() ? "" : clientName.charAt(0) + "§r§f" + clientName.substring(1)) + " §7[§f" + mc.getFps() + " FPS§7]§r ";
                   RenderUtil.drawVanillaShadow(mc.font, text, 2.0F, 2.0F, this.setting.color());
                   break;
                }
@@ -159,7 +234,7 @@ public class Watermark extends Module {
                   boolean shouldChange = RenderUtil.COLOR_PATTERN.matcher(clientName).find();
                   String text = shouldChange
                      ? "§r" + clientName
-                     : clientName.charAt(0) + "§r§f" + clientName.substring(1) + " §7[§f" + mc.getFps() + " FPS§7]§r ";
+                     : (clientName.isEmpty() ? "" : clientName.charAt(0) + "§r§f" + clientName.substring(1)) + " §7[§f" + mc.getFps() + " FPS§7]§r ";
                   Fonts.Tahoma.get(15.0F).drawStringWithShadow(text, 1.0F, 2.0F, this.setting.color());
                   break;
                }
@@ -223,7 +298,7 @@ public class Watermark extends Module {
                   break;
                case "Novo": {
                   float x = 1.0F;
-                  String name = clientName.charAt(0) + clientName.substring(1);
+                  String name = clientName;
 
                   for (int i = 0; i < name.length(); i++) {
                      if (i == 0) {
@@ -247,7 +322,7 @@ public class Watermark extends Module {
                }
                case "Novo 3": {
                   float x = 1.0F;
-                  String name = clientName.charAt(0) + clientName.substring(1);
+                  String name = clientName;
 
                   for (int i = 0; i < name.length(); i++) {
                      if (i == 0) {
@@ -290,7 +365,7 @@ public class Watermark extends Module {
                      + this.fpsFormat.format(mc.getFps())
                      + " FPS";
                   float x = 9.0F;
-                  String name = clientName.charAt(0) + clientName.substring(1);
+                  String name = clientName;
                   RenderUtil.drawRect(
                      x - 2.5F,
                      5.5F,
@@ -421,9 +496,13 @@ public class Watermark extends Module {
             return wtf.moonlight.gui.widget.impl.XylitolWatermarks.bounds(style);
          }
 
+         if (wtf.moonlight.gui.widget.impl.FluxWatermarks.is(style)) {
+            return wtf.moonlight.gui.widget.impl.FluxWatermarks.bounds(style);
+         }
+
          switch (style) {
             case "EdMoonlight":
-               return new float[]{ED_X, ED_Y, this.edLayout(clientName)[0], ED_H};
+               return new float[]{ED_X, ED_Y, this.edLayout(clientName)[0], ED_BOX_H};
             case "Text":
                return textBox(Fonts.interBold.get(30.0F), clientName, 10.0F, 10.0F);
             case "Styles 2": {
@@ -486,23 +565,31 @@ public class Watermark extends Module {
    }
 
    // ---------------- EdMoonlight 样式 ----------------
-   // 单行卡片，底色同 Nearby（Interface 背景色实底）：
-   // [呼吸柔光月牙]  E̲d̲Moonlight（大号粗体，前两个字母逐字主题色流动渐变，其余白色）  │  玩家名 · 783 fps · 42 ms（小号暗字）
+   // 月亮铭牌：左边一颗真实渲染的月球（主菜单同一个 menu_moon 着色器，相位 = 今天真实的月相），
+   // 比铭牌高、压在铭牌左端上方；铭牌从月亮背后伸出来，两行字：
+   //   ( ◐ )╮ E̲d̲Moonlight
+   //   (   )╯ hypixel.net · 42 ms · 19:42
+   // 暗面 = 铭牌底色 + 一点地照，新月时只剩一圈淡淡的轮廓光；亮面越多月晕越亮。
    private static final float ED_X = 6.0F;
    private static final float ED_Y = 6.0F;
-   private static final float ED_H = 24.0F;
+   /** 月亮半径；整个水印的高度 = 月亮直径。 */
+   private static final float ED_MOON_R = 15.0F;
+   private static final float ED_PLATE_H = 24.0F;
    private static final float ED_RADIUS = 7.0F;
-   private static final float ED_PAD = 8.0F;
-   private static final float ED_ICON = 14.0F;
-   private static final float ED_GAP = 7.0F;
-   private static final net.minecraft.resources.Identifier ED_LOGO = Client.id("texture/logo/edmoonlightlogo_256.png");
+   private static final float ED_PAD = 9.0F;
+   private static final float ED_TEXT_GAP = 8.0F;
+   private static final float ED_BOX_H = ED_MOON_R * 2.0F;
+   /** 参考新月：2000-01-06 18:14 UTC；朔望月 29.530588853 天。 */
+   private static final long NEW_MOON_EPOCH = 947182440000L;
+   private static final double SYNODIC_DAYS = 29.530588853;
+   private static final Color MOON_TINT = new Color(250, 247, 240);
 
    private static wtf.moonlight.gui.font.FontRenderer edTitle() {
-      return Fonts.interBold.get(20.0F);
+      return Fonts.interBold.get(17.0F);
    }
 
    private static wtf.moonlight.gui.font.FontRenderer edText() {
-      return Fonts.interMedium.get(13.0F);
+      return Fonts.interMedium.get(12.0F);
    }
 
    /** 同 PlayerListWidget.textOffset：cap 高度在中线上垂直居中时 drawString 的 y 偏移。 */
@@ -512,19 +599,51 @@ public class Watermark extends Module {
       return -(baseline - capTop) / 2.0F - capTop;
    }
 
+   /**
+    * 今天的月相：{光照方位 dir（度，0 = 右），相位角（0 = 满月，180 = 新月），亮面比例}。
+    * 北半球看：上弦（盈）亮在右，下弦（亏）亮在左；光稍微从上方来，像夜空里斜挂的月亮。
+    */
+   /** gametest 用：>= 0 时固定月龄（0 = 新月，0.5 = 满月）。 */
+   public static double testPhase = -1.0;
+
+   public static float[] moonPhase() {
+      double days = (System.currentTimeMillis() - NEW_MOON_EPOCH) / 86400000.0;
+      double f = testPhase >= 0.0 ? testPhase : ((days / SYNODIC_DAYS) % 1.0 + 1.0) % 1.0;
+      float angle = (float)(f < 0.5 ? 180.0 - 360.0 * f : 360.0 * f - 180.0);
+      float dir = f < 0.5 ? -15.0F : 195.0F;
+      float lit = (float)((1.0 + Math.cos(Math.toRadians(angle))) / 2.0);
+      return new float[]{dir, angle, lit};
+   }
+
    private String edInfo() {
       java.util.List<String> parts = new java.util.ArrayList<>();
+      if (this.edOptions.isEnabled("Server")) {
+         if (mc.hasSingleplayerServer()) {
+            parts.add("Singleplayer");
+         } else if (mc.getCurrentServer() != null) {
+            parts.add(mc.getCurrentServer().ip.toLowerCase());
+         }
+      }
+
+      if (this.edOptions.isEnabled("Ping") && !mc.hasSingleplayerServer()) {
+         PlayerInfo info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
+         parts.add((info == null ? 0 : info.getLatency()) + " ms");
+      }
+
+      if (this.edOptions.isEnabled("Time")) {
+         parts.add(this.clockFormat.format(new Date()));
+      }
+
+      if (this.edOptions.isEnabled("Version")) {
+         parts.add(ProtocolUtil.targetVersion().getName());
+      }
+
       if (this.edOptions.isEnabled("User")) {
          parts.add(mc.player.getName().getString());
       }
 
       if (this.edOptions.isEnabled("FPS")) {
          parts.add(this.fpsFormat.format(mc.getFps()) + " fps");
-      }
-
-      if (this.edOptions.isEnabled("Ping")) {
-         PlayerInfo info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
-         parts.add((info == null ? 0 : info.getLatency()) + " ms");
       }
 
       return String.join("  ·  ", parts);
@@ -535,49 +654,56 @@ public class Watermark extends Module {
       return clientName.startsWith("Ed") ? 2 : Math.min(1, clientName.length());
    }
 
-   /** {总宽, 标题起点 x, 分隔线 x}。 */
+   /** {总宽, 铭牌起点 x, 文字起点 x}。铭牌从月亮圆心开始（左半段压在月亮下面）。 */
    private float[] edLayout(String clientName) {
-      float titleX = ED_X + ED_PAD + ED_ICON + 7.0F;
-      float right = titleX + edTitle().getStringWidth(clientName);
-      float divX = right + ED_GAP + 1.0F;
+      float plateX = ED_X + ED_MOON_R;
+      float textX = ED_X + ED_MOON_R * 2.0F + ED_TEXT_GAP;
+      float textW = edTitle().getStringWidth(clientName);
       String info = this.edInfo();
       if (!info.isEmpty()) {
-         right = divX + 0.5F + ED_GAP + edText().getStringWidth(info);
+         textW = Math.max(textW, edText().getStringWidth(info));
       }
 
-      return new float[]{right + ED_PAD + 1.0F - ED_X, titleX, divX};
+      return new float[]{textX + textW + ED_PAD - ED_X, plateX, textX};
    }
 
-   /** mask = true 时只画底板形状（Shader2D 的 blur / shadow pass）。 */
+   /** mask = true 时只画形状（Shader2D 的 blur / shadow pass）：铭牌 + 月亮圆盘。 */
    private void drawEdMoonlight(String clientName, boolean mask) {
       float[] layout = this.edLayout(clientName);
-      float width = layout[0];
+      float right = ED_X + layout[0];
+      float cx = ED_X + ED_MOON_R;
+      float cy = ED_Y + ED_MOON_R;
+      float plateY = cy - ED_PLATE_H / 2.0F;
       int bg = this.setting.bgColor();
       Color base = mask ? Color.BLACK : new Color(bg >>> 24 == 0 ? bg : bg | 0xFF000000, true);
-      RoundedUtil.drawRound(ED_X, ED_Y, width, ED_H, ED_RADIUS, base);
+      RoundedUtil.drawRound(layout[1], plateY, right - layout[1], ED_PLATE_H, ED_RADIUS, base);
       if (mask) {
+         RoundedUtil.drawRound(cx - ED_MOON_R, cy - ED_MOON_R, ED_MOON_R * 2.0F, ED_MOON_R * 2.0F, ED_MOON_R, Color.BLACK);
          return;
       }
 
-      Color accent = new Color(ColorUtil.swapAlpha(this.setting.color(0), 255.0F), true);
-      float midY = ED_Y + ED_H / 2.0F;
-
-      // 月牙：主题色着色，背后两圈柔光随时间呼吸（约 2.4s 一周期）
-      float iconX = ED_X + ED_PAD;
-      float cx = iconX + ED_ICON / 2.0F;
-      float breath = 0.5F + 0.5F * (float)Math.sin(System.currentTimeMillis() % 2400L / 2400.0 * Math.PI * 2.0);
-      for (int i = 2; i >= 1; i--) {
-         float r = ED_ICON / 2.0F + i * 1.8F + breath * 0.8F;
-         int a = (int)((i == 1 ? 34 : 18) * (0.6F + 0.4F * breath));
-         RoundedUtil.drawRound(cx - r, midY - r, r * 2.0F, r * 2.0F, r, new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), a));
+      float[] phase = moonPhase();
+      float lit = phase[2];
+      // 月晕：亮面越多越亮；最内一圈同时是新月时的轮廓光
+      for (int i = 3; i >= 1; i--) {
+         float r = ED_MOON_R + i * 1.4F;
+         int a = (int)((i == 1 ? 46 : i == 2 ? 22 : 10) * (0.35F + 0.65F * lit));
+         RoundedUtil.drawRound(cx - r, cy - r, r * 2.0F, r * 2.0F, r, new Color(MOON_TINT.getRed(), MOON_TINT.getGreen(), MOON_TINT.getBlue(), a));
       }
 
-      drawLogo(ED_LOGO, iconX, midY - ED_ICON / 2.0F, (int)ED_ICON, accent);
+      // 暗面 = 主菜单夜空的颜色（不透明圆盘，挡住月晕和铭牌左端）；铭牌底色透明时也不会是一块纯黑
+      float[] dark = wtf.moonlight.gui.main.MenuSky.skyAt(0.35F, lit);
+      if (!drawMoonDisc(cx, cy, ED_MOON_R, wtf.moonlight.gui.main.MenuSky.lightVector(phase[0], phase[1]), dark)) {
+         // 没有 GUI 上下文（理论上不会）：退回一个实心圆
+         RoundedUtil.drawRound(cx - ED_MOON_R, cy - ED_MOON_R, ED_MOON_R * 2.0F, ED_MOON_R * 2.0F, ED_MOON_R, MOON_TINT);
+      }
 
       // 标题：前缀逐字取主题色（不同 counter，Fade/Dynamic 下颜色沿字流动），其余白色
+      String info = this.edInfo();
       wtf.moonlight.gui.font.FontRenderer title = edTitle();
-      float x = layout[1];
-      float ty = midY + edOffset(20.0F);
+      float x = layout[2];
+      float titleMid = info.isEmpty() ? cy : cy - 4.5F;
+      float ty = titleMid + edOffset(17.0F);
       int accentLen = edAccentLen(clientName);
       for (int i = 0; i < accentLen; i++) {
          String c = String.valueOf(clientName.charAt(i));
@@ -586,15 +712,38 @@ public class Watermark extends Module {
       }
 
       title.drawString(clientName.substring(accentLen), x, ty, -1);
+      if (!info.isEmpty()) {
+         edText().drawString(info, layout[2], cy + 5.5F + edOffset(12.0F), new Color(255, 255, 255, 140).getRGB());
+      }
+   }
 
-      String info = this.edInfo();
-      if (info.isEmpty()) {
-         return;
+   /**
+    * 用主菜单的 menu_moon 着色器画一颗带月面的月亮。着色器按 gl_FragCoord 算，圆心 / 半径要换算成帧缓冲像素，
+    * 所以先用当前 pose（HUD 实例的平移 + 缩放）把 GUI 坐标变换到屏幕上。
+    */
+   private static boolean drawMoonDisc(float cx, float cy, float r, float[] light, float[] dark) {
+      net.minecraft.client.gui.GuiGraphicsExtractor g = wtf.moonlight.util.render.engine.RenderContext.graphics();
+      if (g == null) {
+         return false;
       }
 
-      float divX = layout[2];
-      RenderUtil.drawRect(divX, midY - 5.0F, 0.5F, 10.0F, new Color(255, 255, 255, 40).getRGB());
-      edText().drawString(info, divX + 0.5F + ED_GAP, midY + edOffset(13.0F), new Color(255, 255, 255, 150).getRGB());
+      org.joml.Matrix3x2f pose = new org.joml.Matrix3x2f(g.pose());
+      org.joml.Vector2f c = pose.transformPosition(cx, cy, new org.joml.Vector2f());
+      float poseScale = (float)Math.sqrt(pose.m00 * pose.m00 + pose.m01 * pose.m01);
+      float gs = (float)mc.getWindow().getGuiScale();
+      float pad = 2.0F;
+      wtf.moonlight.util.render.engine.Draw2D.customQuad(
+         wtf.moonlight.util.render.engine.MoonPipelines.MENU_MOON,
+         net.minecraft.client.gui.render.TextureSetup.noTexture(),
+         cx - r - pad, cy - r - pad, (r + pad) * 2.0F, (r + pad) * 2.0F, 0.0F, 0.0F, 1.0F, 1.0F,
+         MOON_TINT.getRGB() | 0xFF000000,
+         new float[]{
+            c.x * gs, mc.getWindow().getHeight() - c.y * gs, r * poseScale * gs, 0.07F,
+            1.6F, 1.0F, 1.0F, wtf.moonlight.gui.main.MenuSky.time(),
+            light[0], light[1], light[2], dark[0], dark[1], dark[2]
+         }
+      );
+      return true;
    }
 
    /** WatermarkHud.drawMask 调用：EdMoonlight 底板的毛玻璃 / 阴影形状，坐标同 drawStyle。 */
@@ -603,11 +752,6 @@ public class Watermark extends Module {
       if (mc.player != null && style.equals("EdMoonlight")) {
          this.drawEdMoonlight(this.setting.clientName.getValue(), true);
       }
-   }
-
-   /** 白色 logo 乘上 tint 着色；256px 缩小显示（26.2 的 GUI 纹理采样器是线性过滤）。 */
-   private static void drawLogo(net.minecraft.resources.Identifier tex, float x, float y, int size, Color tint) {
-      wtf.moonlight.util.render.engine.Draw2D.texture(RenderUtil.texture(tex), x, y, size, size, tint.getRGB() | 0xFF000000);
    }
 
    private String oneTapInfo() {

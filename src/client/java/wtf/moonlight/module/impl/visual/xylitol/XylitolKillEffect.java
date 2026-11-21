@@ -11,11 +11,14 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.squid.Squid;
 import net.minecraft.world.level.block.Blocks;
+import java.util.ArrayList;
+import java.util.List;
 
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.notification.NotificationManager;
 import wtf.moonlight.gui.notification.NotificationType;
 import wtf.moonlight.util.misc.InstanceAccess;
+import wtf.moonlight.util.ClientVisualEntities;
 import wtf.moonlight.util.render.SoundUtil;
 import wtf.moonlight.util.render.animations.advanced.ContinualAnimation;
 
@@ -41,6 +44,8 @@ public final class XylitolKillEffect implements InstanceAccess {
    private int kills = 0;
    private LivingEntity target;
    private Squid squid;
+   private final List<LightningBolt> lightning = new ArrayList<>();
+   private String activeEffect;
    private double percent = 0.0;
    private final ContinualAnimation anim = new ContinualAnimation();
 
@@ -54,18 +59,27 @@ public final class XylitolKillEffect implements InstanceAccess {
 
    // onEnable / onDisable / onWorld：开了 TipsKills 就清零击杀数
    public void reset(boolean tipsKills) {
+      this.onWorldChange();
       if (tipsKills) {
          this.kills = 0;
       }
    }
 
    public void onAttack(Entity entity) {
-      if (entity instanceof LivingEntity living) {
+      if (entity instanceof LivingEntity living && !ClientVisualEntities.isVisual(entity)) {
          this.target = living;
       }
    }
 
    public void onUpdate(String effect, boolean squidSound, boolean tipsKills) {
+      if (this.activeEffect != null && !this.activeEffect.equals(effect)) {
+         this.onWorldChange();
+      }
+      this.activeEffect = effect;
+      this.lightning.removeIf(Entity::isRemoved);
+      if (!is(effect)) {
+         return;
+      }
       if (mc.level == null || mc.player == null) {
          return;
       }
@@ -83,17 +97,18 @@ public final class XylitolKillEffect implements InstanceAccess {
                   mc.particleEngine.createTrackingEmitter(this.squid, ParticleTypes.FLAME);
                }
 
-               mc.level.removeEntity(this.squid.getId(), Entity.RemovalReason.DISCARDED);
-               this.squid = null;
+               this.removeSquid();
                return;
             }
          } else {
-            this.percent = 0.0;
+            this.removeSquid();
          }
 
-         double easeInOutCirc = this.easeInOutCirc(1.0 - this.percent);
-         this.anim.animate((float)easeInOutCirc, 450);
-         this.squid.setPos(this.squid.getX(), this.squid.getY() + this.anim.getOutput() * 0.9, this.squid.getZ());
+         if (this.squid != null) {
+            double easeInOutCirc = this.easeInOutCirc(1.0 - this.percent);
+            this.anim.animate((float)easeInOutCirc, 450);
+            this.squid.setPos(this.squid.getX(), this.squid.getY() + this.anim.getOutput() * 0.9, this.squid.getZ());
+         }
       }
 
       if (this.squid != null && effect.equals("Squid (Xylitol)")) {
@@ -117,8 +132,7 @@ public final class XylitolKillEffect implements InstanceAccess {
          if (effect.equals("LightningBolt (Xylitol)")) {
             LightningBolt entityLightningBolt = new LightningBolt(net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT, mc.level);
             entityLightningBolt.setPos(this.target.getX(), this.target.getY(), this.target.getZ());
-            entityLightningBolt.setId((int)(-Math.random() * 100000.0));
-            mc.level.addEntity(entityLightningBolt);
+            this.lightning.add(ClientVisualEntities.add(mc.level, entityLightningBolt));
             mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 1.0F, 1.0F, false);
             mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.0F, 1.0F, false);
 
@@ -130,10 +144,10 @@ public final class XylitolKillEffect implements InstanceAccess {
          }
 
          if (effect.equals("Squid (Xylitol)")) {
+            this.removeSquid();
             this.squid = new Squid(net.minecraft.world.entity.EntityTypes.SQUID, mc.level);
-            this.squid.setId(-8);
             this.squid.setPos(this.target.getX(), this.target.getY(), this.target.getZ());
-            mc.level.addEntity(this.squid);
+            ClientVisualEntities.add(mc.level, this.squid);
          }
 
          this.target = null;
@@ -179,11 +193,21 @@ public final class XylitolKillEffect implements InstanceAccess {
       }
    }
 
-   // 切世界时丢掉引用（旧世界的实体）
-   public void onWorldChange() {
-      this.target = null;
+   private void removeSquid() {
+      ClientVisualEntities.remove(this.squid);
       this.squid = null;
       this.percent = 0.0;
+   }
+
+   // Remove from the entity's own world when disabling, changing modes or leaving a world.
+   public void onWorldChange() {
+      this.target = null;
+      this.removeSquid();
+      for (LightningBolt bolt : this.lightning) {
+         ClientVisualEntities.remove(bolt);
+      }
+      this.lightning.clear();
+      this.activeEffect = null;
    }
 
    /** 1.8 theWorld.loadedEntityList.contains(entity) */

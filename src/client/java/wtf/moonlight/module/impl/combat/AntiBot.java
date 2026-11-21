@@ -53,6 +53,10 @@ public class AntiBot extends Module {
    );
    public final Set<Player> bots = new HashSet<>();
    private final Set<String> playerName = ConcurrentHashMap.newKeySet();
+   private static final Pattern BW4_KILL_PATTERN = Pattern.compile("杀死了 (.*?)\\(");
+   private static final Pattern BW4_DEATH_PATTERN = Pattern.compile("起床战争>> (.*?) (\\((((.*?) 死了!)))");
+   private static final Pattern BW16_KILL_PATTERN = Pattern.compile("击败了 (.*?)!");
+   private static final Pattern BW16_DEATH_PATTERN = Pattern.compile("玩家 (.*?)死了！");
    private static final String VALID_USERNAME_REGEX = "^[a-zA-Z0-9_]{1,16}+$";
 
    @EventTarget
@@ -69,8 +73,8 @@ public class AntiBot extends Module {
       if (mc.player != null && mc.level != null) {
          Packet<?> packet = event.getPacket();
          if (this.options.isEnabled("HYT Get Name") && packet instanceof ClientboundSystemChatPacket s02PacketChat) {
-            if (s02PacketChat.content().getString().contains("获得胜利!")
-               || s02PacketChat.content().getString().contains("游戏开始 ...")) {
+            String text = s02PacketChat.content().getString();
+            if (text.contains("获得胜利!") || text.contains("游戏开始 ...")) {
                this.playerName.clear();
             }
 
@@ -79,69 +83,18 @@ public class AntiBot extends Module {
                case "Bw4v4":
                case "Bw1v1":
                case "Bw32":
-                  Matcher matcherx = Pattern.compile("杀死了 (.*?)\\(").matcher(s02PacketChat.content().getString());
-                  Matcher matcher2x = Pattern.compile("起床战争>> (.*?) (\\((((.*?) 死了!)))").matcher(s02PacketChat.content().getString());
-                  if (matcherx.find() && !s02PacketChat.content().getString().contains(": 起床战争>>")
-                     || !s02PacketChat.content().getString().contains(": 杀死了")) {
-                     String name = matcherx.group(1).trim();
-                     if (!name.isEmpty() && this.playerName.add(name)) {
-                        Workers.IO.execute(() -> {
-                           try {
-                              Thread.sleep(6000L);
-                              this.playerName.remove(name);
-                           } catch (InterruptedException var3x) {
-                              throw new RuntimeException(var3x);
-                           }
-                        });
-                     }
-                  }
-
-                  if (matcher2x.find() && !s02PacketChat.content().getString().contains(": 起床战争>>")
-                     || !s02PacketChat.content().getString().contains(": 杀死了")) {
-                     String name = matcher2x.group(1).trim();
-                     if (!name.isEmpty() && this.playerName.add(name)) {
-                        Workers.IO.execute(() -> {
-                           try {
-                              Thread.sleep(6000L);
-                              this.playerName.remove(name);
-                           } catch (InterruptedException var3x) {
-                              throw new RuntimeException(var3x);
-                           }
-                        });
-                     }
+                  if (!text.contains(": 起床战争>>") && !text.contains(": 杀死了")) {
+                     this.rememberName(BW4_KILL_PATTERN.matcher(text), 6000L);
+                     this.rememberName(BW4_DEATH_PATTERN.matcher(text), 6000L);
                   }
                   break;
                case "Bw16":
-                  Matcher matcher = Pattern.compile("击败了 (.*?)!").matcher(s02PacketChat.content().getString());
-                  Matcher matcher2 = Pattern.compile("玩家 (.*?)死了！").matcher(s02PacketChat.content().getString());
-                  if (matcher.find() && !s02PacketChat.content().getString().contains(": 击败了")
-                     || !s02PacketChat.content().getString().contains(": 玩家 ")) {
-                     String name = matcher.group(1).trim();
-                     if (!name.isEmpty() && this.playerName.add(name)) {
-                        Workers.IO.execute(() -> {
-                           try {
-                              Thread.sleep(10000L);
-                              this.playerName.remove(name);
-                           } catch (InterruptedException var3x) {
-                              throw new RuntimeException(var3x);
-                           }
-                        });
-                     }
+                  if (!text.contains(": 击败了")) {
+                     this.rememberName(BW16_KILL_PATTERN.matcher(text), 10000L);
                   }
 
-                  if (matcher2.find() && !s02PacketChat.content().getString().contains(": 击败了")
-                     || !s02PacketChat.content().getString().contains(": 玩家 ")) {
-                     String name = matcher2.group(1).trim();
-                     if (!name.isEmpty() && this.playerName.add(name)) {
-                        Workers.IO.execute(() -> {
-                           try {
-                              Thread.sleep(10000L);
-                              this.playerName.remove(name);
-                           } catch (InterruptedException var3x) {
-                              throw new RuntimeException(var3x);
-                           }
-                        });
-                     }
+                  if (!text.contains(": 玩家 ")) {
+                     this.rememberName(BW16_DEATH_PATTERN.matcher(text), 10000L);
                   }
             }
          }
@@ -158,6 +111,24 @@ public class AntiBot extends Module {
                }
             }
          }
+      }
+   }
+
+   private void rememberName(Matcher matcher, long durationMs) {
+      if (!matcher.find()) {
+         return;
+      }
+
+      String name = matcher.group(1).trim();
+      if (!name.isEmpty() && this.playerName.add(name)) {
+         Workers.IO.execute(() -> {
+            try {
+               Thread.sleep(durationMs);
+               this.playerName.remove(name);
+            } catch (InterruptedException e) {
+               Thread.currentThread().interrupt();
+            }
+         });
       }
    }
 

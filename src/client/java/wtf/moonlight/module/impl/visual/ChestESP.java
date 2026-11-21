@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 
 import com.cubk.EventTarget;
 import java.awt.Color;
-import java.util.ArrayList;
+import java.util.Set;
 import wtf.moonlight.events.render.Render3DEvent;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
@@ -37,7 +37,7 @@ public class ChestESP extends Module {
 
    @EventTarget
    public void onRender3D(Render3DEvent event) {
-      ArrayList<BlockPos> openedChest = ChestStealer.getOpenedChest();
+      Set<BlockPos> openedChest = ChestStealer.getOpenedChest();
       if (!this.mode.is("Default")) {
          // Xylitol BlockESP 的渲染方式，对象换成箱子 / 末影箱（BlockID / Radius 搜索不需要）
          Color base = this.rainbow.get() ? XylitolBlockESP.rainbow() : (this.syncColor.get() ? new Color(this.getModule(Interface.class).color(0), true) : this.color.getValue());

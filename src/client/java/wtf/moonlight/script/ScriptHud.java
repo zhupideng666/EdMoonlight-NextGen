@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import wtf.moonlight.util.render.ScaledResolution;
-import org.luaj.vm2.LuaTable;
-import org.luaj.vm2.LuaValue;
+import org.mozilla.javascript.Function;
+import org.mozilla.javascript.Scriptable;
 import wtf.moonlight.gui.hud.HudItem;
 import wtf.moonlight.module.values.Value;
 import wtf.moonlight.module.values.impl.SliderValue;
@@ -18,7 +18,7 @@ public final class ScriptHud implements HudItem {
    private static final Minecraft mc = Minecraft.getInstance();
    final Script script;
    final String name;
-   final LuaTable handle;
+   final Scriptable handle;
    final ScriptModule module;
    final SliderValue scale = new SliderValue("Scale", 1.0F, 0.5F, 3.0F, 0.05F, null);
    final List<Value> values = new ArrayList<>();
@@ -29,7 +29,7 @@ public final class ScriptHud implements HudItem {
    String title;
    float[] lastBounds;
 
-   ScriptHud(Script script, String name, LuaTable handle, ScriptModule module) {
+   ScriptHud(Script script, String name, Scriptable handle, ScriptModule module) {
       this.script = script;
       this.name = name;
       this.title = name;
@@ -54,7 +54,7 @@ public final class ScriptHud implements HudItem {
 
    @Override
    public String subtitle() {
-      return "Lua · " + this.script.name;
+      return "JS · " + this.script.name;
    }
 
    @Override
@@ -72,11 +72,11 @@ public final class ScriptHud implements HudItem {
    }
 
    float width() {
-      return Math.max(1.0F, Lua.f(this.handle, "width", 60.0F));
+      return Math.max(1.0F, Js.f(this.handle, "width", 60.0F));
    }
 
    float height() {
-      return Math.max(1.0F, Lua.f(this.handle, "height", 20.0F));
+      return Math.max(1.0F, Js.f(this.handle, "height", 20.0F));
    }
 
    /** 本帧绘制区域（夹在屏幕内）。 */
@@ -117,8 +117,8 @@ public final class ScriptHud implements HudItem {
       return this.values;
    }
 
-   LuaValue drawFn() {
-      LuaValue f = this.handle.rawget("draw");
-      return f.isfunction() ? f : this.handle.rawget("onDraw");
+   Object drawFn() {
+      Object f = Js.get(this.handle, "draw");
+      return f instanceof Function ? f : Js.get(this.handle, "onDraw");
    }
 }

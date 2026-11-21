@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.protocol.common.*;
 import net.minecraft.network.protocol.game.*;
-import org.luaj.vm2.LuaError;
 
 /**
  * 1.8 包名 ↔ 26.2 包类。脚本（EdMoonlight 自己的 packet.* 和 Raven B4）按 1.8 名字认包："C03"、"S12PacketEntityVelocity"。
@@ -187,7 +186,7 @@ public final class PacketNames {
          try {
             return Class.forName(name);
          } catch (ClassNotFoundException e) {
-            throw new LuaError("no class " + name);
+            throw Js.error("no class " + name);
          }
       }
 
@@ -218,7 +217,7 @@ public final class PacketNames {
          }
       }
 
-      throw new LuaError("unknown packet '" + name + "'");
+      throw Js.error("unknown packet '" + name + "'");
    }
 
    /** 一个 1.8 名字对应的全部 26.2 类（未知名字 → 空）。 */

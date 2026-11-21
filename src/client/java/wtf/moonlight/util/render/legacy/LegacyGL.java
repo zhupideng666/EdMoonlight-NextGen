@@ -39,7 +39,8 @@ public final class LegacyGL {
     private static @Nullable TextureSetup texture;
     private static boolean world;
     private static final Matrix4fStack worldMatrix = new Matrix4fStack(64);
-    private static final Map<Integer, Boolean> enabled = new HashMap<>();
+    // primitive int keys: isEnabled runs for every legacy primitive (boxed HashMap lookups showed up in profiles)
+    private static final it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap enabled = new it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap();
     private static boolean scissorActive;
     private static int scissorDepth;
 
@@ -70,7 +71,7 @@ public final class LegacyGL {
 
     public static void endWorld() {
         if (depthBeforeWorld != null) {
-            enabled.put(0x0B71, depthBeforeWorld);
+            enabled.put(0x0B71, depthBeforeWorld.booleanValue());
             depthBeforeWorld = null;
         }
         world = false;
@@ -307,23 +308,41 @@ public final class LegacyGL {
         v = tv;
     }
 
+    /** Reused vertex arrays of glVertex (render thread only; emit consumes them before the next glBegin). */
+    private static float[][] vertexPool = new float[256][];
+
     public static void vertex(double x, double y, double z) {
         if (mode < 0) return;
-        vertices.add(new float[]{(float) x, (float) y, (float) z, u, v, Float.intBitsToFloat(color)});
+        int i = vertices.size();
+        if (i >= vertexPool.length) vertexPool = java.util.Arrays.copyOf(vertexPool, vertexPool.length * 2);
+        float[] p = vertexPool[i];
+        if (p == null) p = vertexPool[i] = new float[6];
+        p[0] = (float) x;
+        p[1] = (float) y;
+        p[2] = (float) z;
+        p[3] = u;
+        p[4] = v;
+        p[5] = Float.intBitsToFloat(color);
+        vertices.add(p);
     }
 
     public static void end() {
         if (mode < 0) return;
-        List<float[]> verts = new ArrayList<>(vertices);
         int m = mode;
         mode = -1;
-        vertices.clear();
-        boolean textured = texture2D && texture != null && hasUv(verts);
-        if (recording != null) {
-            recording.add(new Recorded(m, verts, lineWidth, texture, textured));
-            return;
+        boolean textured = texture2D && texture != null && hasUv(vertices);
+        try {
+            if (recording != null) {
+                // display lists keep the vertices: copy them out of the pool
+                List<float[]> copy = new ArrayList<>(vertices.size());
+                for (float[] p : vertices) copy.add(p.clone());
+                recording.add(new Recorded(m, copy, lineWidth, texture, textured));
+                return;
+            }
+            emit(m, vertices, lineWidth, textured ? texture : null);
+        } finally {
+            vertices.clear();
         }
-        emit(m, verts, lineWidth, textured ? texture : null);
     }
 
     /** Draws a primitive built elsewhere (Tessellator emulation). */
@@ -402,23 +421,82 @@ public final class LegacyGL {
                 for (int i = 0; i + 1 < n; i++) line2(v.get(i), v.get(i + 1), width);
                 if (m == LINE_LOOP && n > 2) line2(v.get(n - 1), v.get(0), width);
             }
+            // one GUI element per glBegin/glEnd (see Draw2D.quads); a triangle is a quad with the last corner repeated
             case TRIANGLES -> {
-                for (int i = 0; i + 2 < n; i += 3) tri2(v.get(i), v.get(i + 1), v.get(i + 2), tex);
+                GuiBatch b = GuiBatch.begin(n / 3);
+                for (int i = 0; i + 2 < n; i += 3) b.add(v.get(i), v.get(i + 1), v.get(i + 2), v.get(i + 2));
+                b.submit(tex);
             }
+            // two strip / fan triangles per quad, same coverage (quads are drawn as (0,1,2) + (0,2,3)), see emitWorldPlain
             case TRIANGLE_STRIP -> {
-                for (int i = 0; i + 2 < n; i++) tri2(v.get(i), v.get(i + 1), v.get(i + 2), tex);
+                GuiBatch b = GuiBatch.begin(n);
+                int i = 0;
+                for (; i + 3 < n; i += 2) b.add(v.get(i + 1), v.get(i + 3), v.get(i + 2), v.get(i));
+                if (i + 2 < n) b.add(v.get(i), v.get(i + 1), v.get(i + 2), v.get(i + 2));
+                b.submit(tex);
             }
             case TRIANGLE_FAN, POLYGON -> {
-                for (int i = 1; i + 1 < n; i++) tri2(v.get(0), v.get(i), v.get(i + 1), tex);
+                GuiBatch b = GuiBatch.begin(n);
+                int i = 1;
+                for (; i + 2 < n; i += 2) b.add(v.get(0), v.get(i), v.get(i + 1), v.get(i + 2));
+                if (i + 1 < n) b.add(v.get(0), v.get(i), v.get(i + 1), v.get(i + 1));
+                b.submit(tex);
             }
             case QUADS -> {
-                for (int i = 0; i + 3 < n; i += 4) quad2(v.get(i), v.get(i + 1), v.get(i + 2), v.get(i + 3), tex);
+                GuiBatch b = GuiBatch.begin(n / 4);
+                for (int i = 0; i + 3 < n; i += 4) b.add(v.get(i), v.get(i + 1), v.get(i + 2), v.get(i + 3));
+                b.submit(tex);
             }
             case QUAD_STRIP -> {
-                for (int i = 0; i + 3 < n; i += 2) quad2(v.get(i), v.get(i + 1), v.get(i + 3), v.get(i + 2), tex);
+                GuiBatch b = GuiBatch.begin(n / 2);
+                for (int i = 0; i + 3 < n; i += 2) b.add(v.get(i), v.get(i + 1), v.get(i + 3), v.get(i + 2));
+                b.submit(tex);
             }
             default -> {
             }
+        }
+    }
+
+    /** Reused per-primitive buffer for {@link Draw2D#quads} (render thread only). */
+    private static final class GuiBatch {
+        private static final GuiBatch INSTANCE = new GuiBatch();
+        private float[] xy = new float[64];
+        private float[] uv = new float[64];
+        private int[] colors = new int[32];
+        private int quads;
+
+        static GuiBatch begin(int capacity) {
+            GuiBatch b = INSTANCE;
+            b.quads = 0;
+            if (b.colors.length < capacity * 4) {
+                int c = Integer.highestOneBit(Math.max(1, capacity * 4 - 1)) << 1;
+                b.xy = new float[c * 2];
+                b.uv = new float[c * 2];
+                b.colors = new int[c];
+            }
+            return b;
+        }
+
+        void add(float[] a, float[] b, float[] c, float[] d) {
+            int v = this.quads * 4;
+            put(v, a);
+            put(v + 1, b);
+            put(v + 2, c);
+            put(v + 3, d);
+            this.quads++;
+        }
+
+        private void put(int v, float[] p) {
+            this.xy[v * 2] = p[0];
+            this.xy[v * 2 + 1] = p[1];
+            this.uv[v * 2] = p[3];
+            this.uv[v * 2 + 1] = p[4];
+            this.colors[v] = col(p);
+        }
+
+        void submit(@Nullable TextureSetup tex) {
+            Draw2D.quads(tex, this.xy, this.uv, this.colors, this.quads);
+            this.quads = 0;
         }
     }
 
@@ -429,19 +507,6 @@ public final class LegacyGL {
     /** glLineWidth is in pixels; GUI coordinates are scaled. */
     private static void line2(float[] a, float[] b, float width) {
         Draw2D.line(a[0], a[1], b[0], b[1], Math.max(0.5F, width) / guiScale(), col(a), col(b));
-    }
-
-    private static void tri2(float[] a, float[] b, float[] c, @Nullable TextureSetup tex) {
-        quad2(a, b, c, c, tex);
-    }
-
-    private static void quad2(float[] a, float[] b, float[] c, float[] d, @Nullable TextureSetup tex) {
-        if (tex != null) {
-            Draw2D.texturedQuad(tex, a[0], a[1], a[3], a[4], col(a), b[0], b[1], b[3], b[4], col(b),
-                    c[0], c[1], c[3], c[4], col(c), d[0], d[1], d[3], d[4], col(d));
-        } else {
-            Draw2D.quad(a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], col(a), col(b), col(c), col(d));
-        }
     }
 
     private static void emitWorld(int m, List<float[]> v, float width, @Nullable TextureSetup tex) {
@@ -462,42 +527,63 @@ public final class LegacyGL {
         }
     }
 
+    /** World positions of the primitive being emitted (reused, render thread only). */
+    private static double[] wx = new double[256], wy = new double[256], wz = new double[256];
+    private static final Vector3f TMP = new Vector3f();
+
     private static void emitWorldPlain(int m, List<float[]> v, float width) {
         Vec3 cam = Draw3D.cameraPos();
-        List<Vec3> w = new ArrayList<>(v.size());
-        Vector3f t = new Vector3f();
+        int n = v.size();
+        if (wx.length < n) {
+            int c = Integer.highestOneBit(n - 1) << 1;
+            wx = new double[c];
+            wy = new double[c];
+            wz = new double[c];
+        }
+        Vector3f t = TMP;
         Matrix4f mat = worldMatrix;
-        for (float[] p : v) {
+        for (int i = 0; i < n; i++) {
+            float[] p = v.get(i);
             mat.transformPosition(p[0], p[1], p[2], t);
             // 1.8 world drawing was camera-relative (x - renderPosX); Draw3D takes world coordinates
-            w.add(new Vec3(t.x + cam.x, t.y + cam.y, t.z + cam.z));
+            wx[i] = t.x + cam.x;
+            wy[i] = t.y + cam.y;
+            wz[i] = t.z + cam.z;
         }
-        int n = w.size();
         switch (m) {
             case LINES -> {
-                for (int i = 0; i + 1 < n; i += 2) line3(w, v, i, i + 1, width);
+                for (int i = 0; i + 1 < n; i += 2) line3(v, i, i + 1, width);
             }
             case LINE_STRIP, LINE_LOOP -> {
-                for (int i = 0; i + 1 < n; i++) line3(w, v, i, i + 1, width);
-                if (m == LINE_LOOP && n > 2) line3(w, v, n - 1, 0, width);
+                for (int i = 0; i + 1 < n; i++) line3(v, i, i + 1, width);
+                if (m == LINE_LOOP && n > 2) line3(v, n - 1, 0, width);
             }
             case POINTS -> {
-                for (int i = 0; i < n; i++) point3(w.get(i), col(v.get(i)));
+                points3(n, v);
             }
+            // per-vertex colours like the GUI path (smooth shading). A quad is drawn as triangles (0,1,2) + (0,2,3), so
+            // two strip / fan triangles fit in one quad with exactly the same coverage: half the vertices of one quad
+            // per triangle
             case TRIANGLES -> {
-                for (int i = 0; i + 2 < n; i += 3) Draw3D.quad(w.get(i), w.get(i + 1), w.get(i + 2), w.get(i + 2), col(v.get(i)));
+                for (int i = 0; i + 2 < n; i += 3) quad3(v, i, i + 1, i + 2, i + 2);
             }
             case TRIANGLE_STRIP -> {
-                for (int i = 0; i + 2 < n; i++) Draw3D.quad(w.get(i), w.get(i + 1), w.get(i + 2), w.get(i + 2), col(v.get(i)));
+                int i = 0;
+                // triangles (i, i+1, i+2) and (i+1, i+3, i+2) = quad (i+1, i+3, i+2, i)
+                for (; i + 3 < n; i += 2) quad3(v, i + 1, i + 3, i + 2, i);
+                if (i + 2 < n) quad3(v, i, i + 1, i + 2, i + 2);
             }
             case TRIANGLE_FAN, POLYGON -> {
-                for (int i = 1; i + 1 < n; i++) Draw3D.quad(w.get(0), w.get(i), w.get(i + 1), w.get(i + 1), col(v.get(i)));
+                int i = 1;
+                // triangles (0, i, i+1) and (0, i+1, i+2) = quad (0, i, i+1, i+2)
+                for (; i + 2 < n; i += 2) quad3(v, 0, i, i + 1, i + 2);
+                if (i + 1 < n) quad3(v, 0, i, i + 1, i + 1);
             }
             case QUADS -> {
-                for (int i = 0; i + 3 < n; i += 4) Draw3D.quad(w.get(i), w.get(i + 1), w.get(i + 2), w.get(i + 3), col(v.get(i)));
+                for (int i = 0; i + 3 < n; i += 4) quad3(v, i, i + 1, i + 2, i + 3);
             }
             case QUAD_STRIP -> {
-                for (int i = 0; i + 3 < n; i += 2) Draw3D.quad(w.get(i), w.get(i + 1), w.get(i + 3), w.get(i + 2), col(v.get(i)));
+                for (int i = 0; i + 3 < n; i += 2) quad3(v, i, i + 1, i + 3, i + 2);
             }
             default -> {
             }
@@ -609,31 +695,68 @@ public final class LegacyGL {
     }
 
     /** GL_POINTS in the world: a camera-facing square of {@code pointSize} window pixels (glPointSize). */
-    private static void point3(Vec3 p, int color) {
-        Minecraft mc = Minecraft.getInstance();
-        net.minecraft.client.Camera camera = mc.gameRenderer.mainCamera();
-        double half = Math.max(0.5F, pointSize) / 2.0 * Draw3D.pixelSize((float) p.distanceTo(camera.position()));
-        org.joml.Vector3fc l = camera.leftVector(), u = camera.upVector();
-        Vec3 left = new Vec3(l.x() * half, l.y() * half, l.z() * half);
-        Vec3 up = new Vec3(u.x() * half, u.y() * half, u.z() * half);
-        if (!isEnabled(0x0B10)) {
-            Draw3D.quad(p.add(left).add(up), p.add(left).subtract(up), p.subtract(left).subtract(up), p.subtract(left).add(up), color);
-            return;
-        }
-        // GL_POINT_SMOOTH: round points
-        int segments = 12;
-        Vec3 prev = p.add(left);
-        for (int i = 1; i <= segments; i++) {
-            double a = Math.PI * 2.0 * i / segments;
-            Vec3 next = p.add(left.scale(Math.cos(a))).add(up.scale(Math.sin(a)));
-            Draw3D.quad(p, prev, next, next, color);
-            prev = next;
+    private static final int POINT_SEG = 12;
+    private static final double[] POINT_COS = new double[POINT_SEG + 1], POINT_SIN = new double[POINT_SEG + 1];
+
+    static {
+        for (int i = 0; i <= POINT_SEG; i++) {
+            POINT_COS[i] = Math.cos(Math.PI * 2.0 * i / POINT_SEG);
+            POINT_SIN[i] = Math.sin(Math.PI * 2.0 * i / POINT_SEG);
         }
     }
 
-    private static void line3(List<Vec3> w, List<float[]> v, int i, int j, float width) {
-        Vec3 a = w.get(i), b = w.get(j);
-        Draw3D.line(a.x, a.y, a.z, b.x, b.y, b.z, Math.max(0.5F, width), col(v.get(i)), col(v.get(j)));
+    /** GL_POINTS in the world: a camera-facing square / disc of {@code pointSize} window pixels (glPointSize). */
+    private static void points3(int n, List<float[]> v) {
+        net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+        Vec3 cam = camera.position();
+        org.joml.Vector3fc l = camera.leftVector(), u = camera.upVector();
+        float px = Math.max(0.5F, pointSize);
+        double perPixel = Draw3D.pixelSize(1.0F) * px / 2.0;
+        // GL_POINT_SMOOTH: round; a disc only reads as round above a few pixels, smaller ones are drawn as squares
+        boolean round = isEnabled(0x0B10) && px > 2.5F;
+        int step = px > 6.0F ? 1 : px > 4.0F ? 2 : 3; // 12 / 6 / 4 segments, two per quad
+        for (int k = 0; k < n; k++) {
+            double px0 = wx[k], py0 = wy[k], pz0 = wz[k];
+            int color = col(v.get(k));
+            double ddx = px0 - cam.x, ddy = py0 - cam.y, ddz = pz0 - cam.z;
+            double half = perPixel * Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+            double lx = l.x() * half, ly = l.y() * half, lz = l.z() * half;
+            double ux = u.x() * half, uy = u.y() * half, uz = u.z() * half;
+            if (!round) {
+                Draw3D.vertex(px0 + lx + ux, py0 + ly + uy, pz0 + lz + uz, color);
+                Draw3D.vertex(px0 + lx - ux, py0 + ly - uy, pz0 + lz - uz, color);
+                Draw3D.vertex(px0 - lx - ux, py0 - ly - uy, pz0 - lz - uz, color);
+                Draw3D.vertex(px0 - lx + ux, py0 - ly + uy, pz0 - lz + uz, color);
+                continue;
+            }
+            // fan quads (centre, a, b, c) = triangles (centre, a, b) + (centre, b, c)
+            double ax = px0 + lx, ay = py0 + ly, az = pz0 + lz;
+            for (int i = step; i <= POINT_SEG; i += step * 2) {
+                double c = POINT_COS[i], s = POINT_SIN[i];
+                double bx = px0 + lx * c + ux * s, by = py0 + ly * c + uy * s, bz = pz0 + lz * c + uz * s;
+                int j = Math.min(POINT_SEG, i + step);
+                double c2 = POINT_COS[j], s2 = POINT_SIN[j];
+                double cx = px0 + lx * c2 + ux * s2, cy = py0 + ly * c2 + uy * s2, cz = pz0 + lz * c2 + uz * s2;
+                Draw3D.vertex(px0, py0, pz0, color);
+                Draw3D.vertex(ax, ay, az, color);
+                Draw3D.vertex(bx, by, bz, color);
+                Draw3D.vertex(cx, cy, cz, color);
+                ax = cx;
+                ay = cy;
+                az = cz;
+            }
+        }
+    }
+
+    private static void quad3(List<float[]> v, int a, int b, int c, int d) {
+        Draw3D.vertex(wx[a], wy[a], wz[a], col(v.get(a)));
+        Draw3D.vertex(wx[b], wy[b], wz[b], col(v.get(b)));
+        Draw3D.vertex(wx[c], wy[c], wz[c], col(v.get(c)));
+        Draw3D.vertex(wx[d], wy[d], wz[d], col(v.get(d)));
+    }
+
+    private static void line3(List<float[]> v, int i, int j, float width) {
+        Draw3D.line(wx[i], wy[i], wz[i], wx[j], wy[j], wz[j], Math.max(0.5F, width), col(v.get(i)), col(v.get(j)));
     }
 
     private static int clamp(float f) {

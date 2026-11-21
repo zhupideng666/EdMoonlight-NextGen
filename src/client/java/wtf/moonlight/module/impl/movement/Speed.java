@@ -46,7 +46,7 @@ import wtf.moonlight.util.player.RotationUtil;
 )
 public class Speed extends Module {
    public final ListValue mode = new ListValue(
-      "Mode", new String[]{"Vanilla", "Watchdog", "EntityCollide", "BlocksMC", "Intave", "NCP", "Miniblox", "Grim", "Grim 2"}, "Watchdog", this
+      "Mode", new String[]{"Vanilla", "Watchdog", "EntityCollide", "BlocksMC", "Intave", "NCP", "Miniblox", "Grim", "Grim 2", "Vulcan", "NCP (NightX)", "Vulcan 2.8.6", "Vulcan 2.8.8", "Vulcan Ground 2.8.6", "Cryptix"}, "Watchdog", this
    );
    private final ListValue wdMode = new ListValue("Watchdog Mode", new String[]{"Fast", "Glide", "Ground Test"}, "Basic", this, () -> this.mode.is("Watchdog"));
    private final BoolValue fastFall = new BoolValue("Fast Fall", true, this, () -> this.mode.is("Watchdog") && this.wdMode.is("Fast"));
@@ -89,6 +89,15 @@ public class Speed extends Module {
    {
       this.riseModes.add(new GrimSpeed("Grim", this));
       this.riseModes.add(new Grim2Speed("Grim 2", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.VulcanSpeed("Vulcan", this));
+      // NightX Client Speed NCP 类型（10 个子模式）
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.NightXNCPSpeed("NCP (NightX)", this));
+      // LiquidBounce (CCBlueX) Vulcan 模式
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.Vulcan286Speed("Vulcan 2.8.6", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.Vulcan288Speed("Vulcan 2.8.8", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.VulcanGround286Speed("Vulcan Ground 2.8.6", this));
+      // Cryptix 2.7 Speed 低跳 + GroundSpeed
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.CryptixSpeed("Cryptix", this));
    }
    private boolean disable;
    private boolean disable3;
@@ -135,6 +144,9 @@ public class Speed extends Module {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
+      if (this.ravenScaffolding()) {
+         return;
+      }
       this.setTag(this.mode.getValue());
       this.ticksSinceTeleport++;
       if ((!this.liquidCheck.get() || !mc.player.isInWater() && !mc.player.isInLava())
@@ -271,6 +283,9 @@ public class Speed extends Module {
 
    @EventTarget
    public void onMotion(MotionEvent event) {
+      if (this.ravenScaffolding()) {
+         return;
+      }
       if ((!this.liquidCheck.get() || !mc.player.isInWater() && !mc.player.isInLava())
          && (!this.guiCheck.get() || !(mc.gui.screen() instanceof AbstractContainerScreen))) {
          if (!this.isEnabled(Scaffold.class) || !this.getModule(Scaffold.class).towering() && !this.getModule(Scaffold.class).towerMoving()) {
@@ -387,6 +402,9 @@ public class Speed extends Module {
 
    @EventTarget
    public void onStrafe(StrafeEvent event) {
+      if (this.ravenScaffolding()) {
+         return;
+      }
       if ((!this.liquidCheck.get() || !mc.player.isInWater() && !mc.player.isInLava())
          && (!this.guiCheck.get() || !(mc.gui.screen() instanceof AbstractContainerScreen))) {
          if (!this.mode.getValue().equals("Watchdog")
@@ -544,6 +562,9 @@ public class Speed extends Module {
 
    @EventTarget
    public void onPostStrafe(PostStrafeEvent event) {
+      if (this.ravenScaffolding()) {
+         return;
+      }
       if (this.mode.is("Watchdog") && this.wdMode.is("Fast") && this.extraStrafe.get()) {
          double attempt_angle = Mth.wrapDegrees(Math.toDegrees(MovementUtil.getDirection()));
          double movement_angle = Mth.wrapDegrees(Math.toDegrees(Math.atan2(mc.player.getDeltaMovement().z, mc.player.getDeltaMovement().x)) - 90.0);
@@ -573,6 +594,9 @@ public class Speed extends Module {
 
    @EventTarget
    public void onMoveInput(MoveInputEvent event) {
+      if (this.ravenScaffolding()) {
+         return;
+      }
       // Rise Speed 父模块没有“地面禁跳”，Rise 子模式按原版跳跃输入工作
       if (!this.mode.is("EntityCollide") && !this.riseModes.isAnySelected() && mc.player.onGround() && MovementUtil.isMoving()) {
          event.setJumping(false);
@@ -582,6 +606,17 @@ public class Speed extends Module {
    /** 对应 Rise {@code speed.getMode().getValue()}：当前选中的 Rise 子模式（非 Rise 模式时为 null）。 */
    public wtf.moonlight.module.rise.Mode<?> getRiseMode() {
       return this.riseModes.getSelected();
+   }
+
+   /**
+    * NeoRaven: Bhop/Speed stand down while Scaffold is active, and Raven's Fast Scaffold (Keep Y / Jump) does the jumping
+    * and strafing itself. Speed's own jumps and strafes on top of it fought Raven's state machine (Watchdog Speed left on
+    * = the bridge barely moves forward after tapping space).
+    */
+   private boolean ravenScaffolding() {
+      Scaffold scaffold = this.getModule(Scaffold.class);
+      return scaffold != null && scaffold.isEnabled() && scaffold.engine.is("Raven B4")
+         && wtf.moonlight.module.impl.movement.scaffold.eps.raven.RavenB4Scaffold.active;
    }
 
    private boolean canCauseSpeed(Entity entity) {

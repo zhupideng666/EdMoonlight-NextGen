@@ -108,16 +108,6 @@ public final class ClientHookHandler implements HookHandler {
     }
 
     @Override
-    public boolean cullEntity(net.minecraft.world.entity.Entity entity, double camX, double camY, double camZ) {
-        return wtf.moonlight.module.impl.performance.EntityCulling.cull(entity, camX, camY, camZ);
-    }
-
-    @Override
-    public boolean cullBlockEntity(net.minecraft.world.level.block.entity.BlockEntity blockEntity, double distanceSq) {
-        return wtf.moonlight.module.impl.performance.EntityCulling.cull(blockEntity, distanceSq);
-    }
-
-    @Override
     public boolean doRender(String what) {
         return Client.INSTANCE.getModuleManager() == null || wtf.moonlight.module.impl.visual.NoRender.doRender(what);
     }

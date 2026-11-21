@@ -30,6 +30,12 @@ public class Grim2Speed extends Mode<Speed> {
    public int strafeTicks;
    public BoolValue highPingModeMa = this.bool("High Ping Mode (May be slower)", false);
    public SliderValue speed = this.number("Speed", 1.0, 0.0, 1.0, 0.001);
+   /**
+    * 原版每 2 tick 额外发两个 C03：Grim 把每个飞行包都算一 tick（Timer.java shouldCountPacketForTimer），
+    * 平均每 tick 多 1 个 → 必 Timer（实测 x93），Timer 还会取消包让服务端位置落后 → Scaffold PositionPlace/AirLiquidPlace。
+    * 躲不掉，默认不发。
+    */
+   public BoolValue extraPackets = this.bool("Extra C03 (Timer)", false);
    public boolean sentDoublePacket;
 
    public Grim2Speed(String name, Speed speed) {
@@ -38,7 +44,7 @@ public class Grim2Speed extends Mode<Speed> {
 
    @EventTarget
    public void onJump(JumpEvent event) {
-      if (!mc.player.jumping) {
+      if (!mc.player.jumping && !this.scaffolding()) {
          event.setCancelled(true);
       }
    }
@@ -63,21 +69,34 @@ public class Grim2Speed extends Mode<Speed> {
       if (event.isPre()) {
          this.shouldJump = false;
       } else if (this.strafeTicks % 2 == 0) {
-         if (!this.highPingModeMa.get()) {
-            PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(true, mc.player.horizontalCollision));
-            PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(false, mc.player.horizontalCollision));
-         } else {
-            PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(false, mc.player.horizontalCollision));
-            PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(false, mc.player.horizontalCollision));
-         }
-
+         this.sendExtraPackets();
          this.sentDoublePacket = true;
       }
    }
 
+   /** Scaffold 开着时照常加速，只是不禁跳/不强制跳（让 Scaffold 自己管跳跃）。 */
+   private boolean scaffolding() {
+      wtf.moonlight.module.impl.movement.Scaffold scaffold = this.getModule(wtf.moonlight.module.impl.movement.Scaffold.class);
+      return scaffold != null && scaffold.isEnabled();
+   }
+
+   /**
+    * NoEvent：走 PacketUtils.sendPacket 时 RotationUtil 会把它们改写成带 KillAura 转头的 C05，
+    * 每 2 tick 多两次转头 → KillAura 限速失效、疯狂转头打人。
+    */
+   private void sendExtraPackets() {
+      if (!this.extraPackets.get()) {
+         return;
+      }
+
+      boolean first = !this.highPingModeMa.get();
+      PacketUtils.sendPacketNoEvent(new ServerboundMovePlayerPacket.StatusOnly(first, mc.player.horizontalCollision));
+      PacketUtils.sendPacketNoEvent(new ServerboundMovePlayerPacket.StatusOnly(false, mc.player.horizontalCollision));
+   }
+
    @EventTarget
    public void onMoveInput(MoveInputEvent event) {
-      if (this.shouldJump) {
+      if (this.shouldJump && !this.scaffolding()) {
          event.setJumping(true);
       }
    }
@@ -115,13 +134,7 @@ public class Grim2Speed extends Mode<Speed> {
 
    @Override
    public void onEnable() {
-      if (!this.highPingModeMa.get()) {
-         PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(true, mc.player.horizontalCollision));
-         PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(false, mc.player.horizontalCollision));
-      } else {
-         PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(false, mc.player.horizontalCollision));
-         PacketUtils.sendPacket(new ServerboundMovePlayerPacket.StatusOnly(false, mc.player.horizontalCollision));
-      }
+      this.sendExtraPackets();
 
       if (ProtocolUtil.targetVersion().equalTo(ProtocolUtil.Version.v1_8)
          || ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_18_2)) {

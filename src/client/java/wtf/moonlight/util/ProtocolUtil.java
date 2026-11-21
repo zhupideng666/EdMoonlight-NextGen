@@ -129,17 +129,42 @@ public final class ProtocolUtil {
         return !targetVersion().equalTo(Version.NATIVE);
     }
 
+    /** Cached target version (connection it was read for, the raw ViaVersion object, the converted value, read time). */
+    private record Cached(Object connection, Object raw, Version version, long readAt) {
+    }
+
+    private static volatile Cached cached;
+    /** Re-read at most this often per connection: ViaFabricPlus auto-detect can settle the version after login. */
+    private static final long REFRESH_MS = 1000L;
+
+    /**
+     * The server's protocol version. Called from dozens of places every tick and frame; the ViaFabricPlus reflection call
+     * and the conversion run at most once per second per connection (LiquidBounce reads it the same way, but through a
+     * compiled-in compatibility class).
+     */
     public static Version targetVersion() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.hasSingleplayerServer() || mc.getConnection() == null || !VFP_PRESENT || vfpBroken) {
+        Object connection = mc.getConnection();
+        if (mc.hasSingleplayerServer() || connection == null || !VFP_PRESENT || vfpBroken) {
             return Version.NATIVE;
         }
+        long now = System.currentTimeMillis();
+        Cached c = cached;
+        if (c != null && c.connection == connection && now - c.readAt < REFRESH_MS) {
+            return c.version;
+        }
         try {
-            Object version = readVfpTargetVersion();
-            if (version == null) {
-                return Version.NATIVE;
+            Object raw = readVfpTargetVersion();
+            Version version;
+            if (raw == null) {
+                version = Version.NATIVE;
+            } else if (c != null && c.raw == raw) {
+                version = c.version;
+            } else {
+                version = Via.convert(raw);
             }
-            return Via.convert(version);
+            cached = new Cached(connection, raw, version, now);
+            return version;
         } catch (Throwable t) {
             vfpBroken = true;
             return Version.NATIVE;
@@ -235,6 +260,19 @@ public final class ProtocolUtil {
     }
 
     /**
+     * 1.21.5 及以下服务端的 PLAYER_COMMAND START/STOP_SNEAKING（LiquidBounce send1_21_5Start/StopSneaking）。
+     * 1.21.6+ 客户端没有这个包（潜行随 PlayerInput 发），经 ViaFabricPlus 写成 1.21.5 的包再往下翻译；原生服务端不发。
+     */
+    public static void sendLegacySneak(boolean sneaking) {
+        if (VFP_PRESENT && isTranslating() && targetVersion().olderThanOrEqualTo(Version.v1_21_5)) {
+            try {
+                Via.sendSneak1_21_5(sneaking);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
      * ChestStealer window resync for translated servers (see ChestStealer.sendResyncClick).
      * @return true if sent through ViaFabricPlus, false if the caller must send the native packet
      */
@@ -256,6 +294,37 @@ public final class ProtocolUtil {
         } catch (Throwable ignored) {
         }
         return false;
+    }
+
+    /** 1.17 – 1.21.4 via ViaFabricPlus: a click can be written straight into the 1.21.4 protocol (see {@link #sendLegacyCarriedClick}). */
+    public static boolean canSendLegacyCarriedClick() {
+        if (!VFP_PRESENT || !isTranslating()) {
+            return false;
+        }
+        Version target = targetVersion();
+        return target.newerThanOrEqualTo(Version.v1_17) && target.olderThanOrEqualTo(Version.v1_21_4);
+    }
+
+    /**
+     * Sends an already predicted click whose carried item is the item that was in the clicked slot before the click,
+     * the way a 1.8 client through ViaBackwards (ViaMCP) sends it. Server-side ViaVersion (1.17 client on a 1.16.4- server)
+     * turns the carried item into the old "clicked item", and the old server compares that with the slot before the click:
+     * the real carried item (what this client sends) mismatches on every merge into an existing stack, the server rejects
+     * the click and drops all following clicks until the ping/pong round trip finishes. Native 1.17+ servers treat the
+     * carried item as a hint and just send a cursor correction.
+     *
+     * @return true if sent, false if the caller must send the normal packet
+     */
+    public static boolean sendLegacyCarriedClick(int containerId, int stateId, int slot, int button, int mode,
+                                                 Map<Integer, ItemStack> changed, ItemStack carried) {
+        if (!canSendLegacyCarriedClick()) {
+            return false;
+        }
+        try {
+            return Via.sendFullClick1_21_4(containerId, stateId, slot, button, mode, changed, carried);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** Everything that links ViaVersion / ViaFabricPlus classes. Loaded only when ViaFabricPlus is present. */
@@ -306,6 +375,16 @@ public final class ProtocolUtil {
             }
         }
 
+        /**
+         * scheduleSendToServer(X) starts after protocol X of this connection's pipeline and throws NoSuchElementException
+         * (asynchronously, on the event loop) when X is not in it. ViaFabricPlus' own click writer
+         * (MixinMultiPlayerGameMode 1.21.4 / 1.16.4) uses these same ViaVersion classes.
+         */
+        static boolean inPipeline(com.viaversion.viaversion.api.connection.UserConnection connection,
+                                  Class<? extends com.viaversion.viaversion.api.protocol.Protocol> protocol) {
+            return connection.getProtocolInfo().getPipeline().contains(protocol);
+        }
+
         static void sendLegacyOpenInventory() throws Exception {
             com.viaversion.viaversion.api.connection.UserConnection connection = userConnection();
             if (connection == null) {
@@ -317,17 +396,17 @@ public final class ProtocolUtil {
             wrapper.scheduleSendToServerRaw();
         }
 
-        /** 1.16 click packet, slot -999, written straight into the 1.16.4 → 1.17 protocol (ViaFabricPlus writes an empty item for slot -999). */
+        /** Slot -1 performs no action, even with a nonempty cursor; -999 would drop the carried item. */
         static boolean sendClick1_16(int containerId, short actionId, ItemStack carried) throws Exception {
             com.viaversion.viaversion.api.connection.UserConnection connection = userConnection();
             com.viaversion.viaversion.api.minecraft.item.Item item = translateItem(carried, com.viaversion.viaversion.api.protocol.version.ProtocolVersion.v1_16_4);
-            if (connection == null) {
+            if (connection == null || !inPipeline(connection, com.viaversion.viaversion.protocols.v1_16_4to1_17.Protocol1_16_4To1_17.class)) {
                 return false;
             }
             com.viaversion.viaversion.api.protocol.packet.PacketWrapper click = com.viaversion.viaversion.api.protocol.packet.PacketWrapper.create(
                 com.viaversion.viaversion.protocols.v1_16_1to1_16_2.packet.ServerboundPackets1_16_2.CONTAINER_CLICK, connection);
             click.write(com.viaversion.viaversion.api.type.Types.BYTE, (byte) containerId);
-            click.write(com.viaversion.viaversion.api.type.Types.SHORT, (short) -999);
+            click.write(com.viaversion.viaversion.api.type.Types.SHORT, (short) -1);
             click.write(com.viaversion.viaversion.api.type.Types.BYTE, (byte) 0);
             click.write(com.viaversion.viaversion.api.type.Types.SHORT, actionId);
             click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, 0); // PICKUP
@@ -339,7 +418,7 @@ public final class ProtocolUtil {
         /** 1.21.4 click packet with stateId -1 (server answers with a full window resend). */
         static boolean sendClick1_21_4(int containerId, ItemStack carried) throws Exception {
             com.viaversion.viaversion.api.connection.UserConnection connection = userConnection();
-            if (connection == null) {
+            if (connection == null || !inPipeline(connection, com.viaversion.viaversion.protocols.v1_21_4to1_21_5.Protocol1_21_4To1_21_5.class)) {
                 return false;
             }
             com.viaversion.viaversion.api.minecraft.item.Item item = translateItem(carried, com.viaversion.viaversion.api.protocol.version.ProtocolVersion.v1_21_4);
@@ -347,13 +426,64 @@ public final class ProtocolUtil {
                 com.viaversion.viaversion.protocols.v1_21_2to1_21_4.packet.ServerboundPackets1_21_4.CONTAINER_CLICK, connection);
             click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, containerId);
             click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, -1);
-            click.write(com.viaversion.viaversion.api.type.Types.SHORT, (short) -999);
+            click.write(com.viaversion.viaversion.api.type.Types.SHORT, (short) -1);
             click.write(com.viaversion.viaversion.api.type.Types.BYTE, (byte) 0);
             click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, 0); // PICKUP
             click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, 0);
             click.write(com.viaversion.viaversion.api.type.types.version.VersionedTypes.V1_21_4.item, item);
             click.scheduleSendToServer(com.viaversion.viaversion.protocols.v1_21_4to1_21_5.Protocol1_21_4To1_21_5.class);
             return true;
+        }
+
+        static boolean sendFullClick1_21_4(int containerId, int stateId, int slot, int button, int mode,
+                                           Map<Integer, ItemStack> changed, ItemStack carried) throws Exception {
+            com.viaversion.viaversion.api.connection.UserConnection connection = userConnection();
+            if (connection == null || !inPipeline(connection, com.viaversion.viaversion.protocols.v1_21_4to1_21_5.Protocol1_21_4To1_21_5.class)) {
+                return false;
+            }
+            com.viaversion.viaversion.api.protocol.version.ProtocolVersion v = com.viaversion.viaversion.api.protocol.version.ProtocolVersion.v1_21_4;
+            // Empty stacks must be translated too (ViaFabricPlus gives an empty Item): the 1.21.4 item handler NPEs on null,
+            // on the event loop, and the click is silently lost.
+            com.viaversion.viaversion.api.minecraft.item.Item carriedItem = translateItem(carried, v);
+            if (carriedItem == null) {
+                return false;
+            }
+            java.util.List<Map.Entry<Integer, com.viaversion.viaversion.api.minecraft.item.Item>> items = new java.util.ArrayList<>();
+            for (Map.Entry<Integer, ItemStack> entry : changed.entrySet()) {
+                com.viaversion.viaversion.api.minecraft.item.Item item = translateItem(entry.getValue(), v);
+                if (item == null) {
+                    return false;
+                }
+                items.add(new java.util.AbstractMap.SimpleEntry<>(entry.getKey(), item));
+            }
+            com.viaversion.viaversion.api.protocol.packet.PacketWrapper click = com.viaversion.viaversion.api.protocol.packet.PacketWrapper.create(
+                com.viaversion.viaversion.protocols.v1_21_2to1_21_4.packet.ServerboundPackets1_21_4.CONTAINER_CLICK, connection);
+            click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, containerId);
+            click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, stateId);
+            click.write(com.viaversion.viaversion.api.type.Types.SHORT, (short) slot);
+            click.write(com.viaversion.viaversion.api.type.Types.BYTE, (byte) button);
+            click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, mode);
+            click.write(com.viaversion.viaversion.api.type.Types.VAR_INT, items.size());
+            for (Map.Entry<Integer, com.viaversion.viaversion.api.minecraft.item.Item> entry : items) {
+                click.write(com.viaversion.viaversion.api.type.Types.SHORT, entry.getKey().shortValue());
+                click.write(com.viaversion.viaversion.api.type.types.version.VersionedTypes.V1_21_4.item, entry.getValue());
+            }
+            click.write(com.viaversion.viaversion.api.type.types.version.VersionedTypes.V1_21_4.item, carriedItem);
+            click.scheduleSendToServer(com.viaversion.viaversion.protocols.v1_21_4to1_21_5.Protocol1_21_4To1_21_5.class);
+            return true;
+        }
+
+        static void sendSneak1_21_5(boolean sneaking) throws Exception {
+            com.viaversion.viaversion.api.connection.UserConnection connection = userConnection();
+            if (connection == null || net.minecraft.client.Minecraft.getInstance().player == null) {
+                return;
+            }
+            com.viaversion.viaversion.api.protocol.packet.PacketWrapper wrapper = com.viaversion.viaversion.api.protocol.packet.PacketWrapper.create(
+                com.viaversion.viaversion.protocols.v1_21_4to1_21_5.packet.ServerboundPackets1_21_5.PLAYER_COMMAND, connection);
+            wrapper.write(com.viaversion.viaversion.api.type.Types.VAR_INT, net.minecraft.client.Minecraft.getInstance().player.getId());
+            wrapper.write(com.viaversion.viaversion.api.type.Types.VAR_INT, sneaking ? 0 : 1); // 0 = START_SNEAKING, 1 = STOP_SNEAKING
+            wrapper.write(com.viaversion.viaversion.api.type.Types.VAR_INT, 0);
+            wrapper.scheduleSendToServer(com.viaversion.viaversion.protocols.v1_21_5to1_21_6.Protocol1_21_5To1_21_6.class);
         }
     }
 

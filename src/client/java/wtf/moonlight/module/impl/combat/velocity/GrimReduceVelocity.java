@@ -6,6 +6,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -32,6 +34,7 @@ import wtf.moonlight.module.rise.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.MovementCorrection;
+import wtf.moonlight.util.ProtocolUtil;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.PlayerUtil;
 import wtf.moonlight.util.player.RotationUtil;
@@ -235,7 +238,30 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          return;
       }
 
-      PlayerUtil.attack(entityLivingBase, true);
+      this.attackWithLegacyOrder(entityLivingBase);
+   }
+
+   /** Legacy 1.8 target: send C02 before C0A and still run the local attack side effects used by prediction. */
+   private void attackWithLegacyOrder(Entity target) {
+      KillAura aura = this.getModule(KillAura.class);
+      if (aura.isEnabled() && (!(target instanceof LivingEntity living) || !aura.canAttackTarget(living))) {
+         return;
+      }
+      try (var ignored = wtf.moonlight.util.player.AuraAttackGuard.begin(target instanceof LivingEntity living ? living : null, aura)) {
+      if (ProtocolUtil.isOlderThanOrEqual1_8()) {
+         mc.gameMode.ensureHasSentCarriedItem();
+         var attack = PacketUtils.attackPacket(target);
+         if (!wtf.moonlight.util.player.AuraAttackGuard.allowReplay(attack)) return;
+         PacketUtils.sendPacket(attack);
+         if (!mc.gameMode.isSpectator()) {
+            mc.player.attack(target);
+            mc.player.resetAttackStrengthTicker();
+         }
+         PacketUtils.sendPacket(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+      } else {
+         PlayerUtil.attack(target, true);
+      }
+      }
    }
 
    @EventTarget

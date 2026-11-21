@@ -35,7 +35,7 @@ public final class InfoHud extends HudInstance {
    private final BoolValue seconds = new BoolValue("Seconds", false);
    private final BoolValue coordsLabel = new BoolValue("XYZ Labels", true);
    // Coordinates 的样式：Xylitol 的 Information（坐标 + FPS）/ Debug（血量、坐标、速度、受击、朝向）
-   private final ListValue coordsStyle = new ListValue("Style", new String[]{"Capsule", "Information (Xylitol)", "Debug (Xylitol)"}, "Capsule", null);
+   private final ListValue coordsStyle = new ListValue("Style", new String[]{"Capsule", "Information (Xylitol)", "Debug (Xylitol)", "Flux"}, "Capsule", null);
 
    public InfoHud(String uid, String type) {
       super(uid, type);
@@ -117,11 +117,35 @@ public final class InfoHud extends HudInstance {
 
    /** Coordinates 选了 Xylitol 样式时返回样式名，否则 null。 */
    private String xylitolStyle() {
-      return this.type.equals("Coordinates") && !this.coordsStyle.is("Capsule") ? this.coordsStyle.getValue() : null;
+      return this.type.equals("Coordinates") && !this.coordsStyle.is("Capsule") && !this.coordsStyle.is("Flux") ? this.coordsStyle.getValue() : null;
+   }
+
+   private boolean flux() {
+      return this.type.equals("Coordinates") && this.coordsStyle.is("Flux");
+   }
+
+   /** Flux-NG HudRenderer.drawPosition：{"XYZ: ", 坐标, "bl/sec: ", 速度}。 */
+   private static String[] fluxParts() {
+      if (mc.player == null) {
+         return new String[]{"XYZ: ", "0 0 0", "bl/sec: ", "0.0"};
+      }
+
+      double xDiff = (mc.player.getX() - mc.player.xo) * 2.0;
+      double zDiff = (mc.player.getZ() - mc.player.zo) * 2.0;
+      double bps = Math.sqrt(xDiff * xDiff + zDiff * zDiff) * 10.0;
+      String speed = Double.toString(new java.math.BigDecimal(bps).setScale(2, java.math.RoundingMode.HALF_UP).doubleValue());
+      String pos = Math.round(mc.player.getX()) + " " + Math.round(mc.player.getY()) + " " + Math.round(mc.player.getZ());
+      return new String[]{"XYZ: ", pos, "bl/sec: ", speed};
    }
 
    @Override
    public float[] size() {
+      if (this.flux()) {
+         String[] p = fluxParts();
+         wtf.moonlight.module.impl.display.FluxHud.Font f = wtf.moonlight.module.impl.display.FluxHud.font();
+         return new float[]{f.width(p[0] + " " + p[1] + " ") + f.width(p[2] + p[3]) + 2.0F, f.height() + 1.0F};
+      }
+
       String xy = this.xylitolStyle();
       if (xy != null) {
          return XylitolInfo.size(xy);
@@ -142,6 +166,18 @@ public final class InfoHud extends HudInstance {
 
    @Override
    public void draw() {
+      if (this.flux()) {
+         String[] p = fluxParts();
+         wtf.moonlight.module.impl.display.FluxHud.Font f = wtf.moonlight.module.impl.display.FluxHud.font();
+         int hudCol = wtf.moonlight.module.impl.display.FluxHud.color(0);
+         f.draw(p[0], 0.0F, 0.0F, 0xFFAAAAAA, true);
+         f.draw(p[1], f.width(p[0]), 0.0F, hudCol, true);
+         float bpsX = f.width(p[0] + " " + p[1] + " ");
+         f.draw(p[2], bpsX, 0.0F, 0xFFAAAAAA, true);
+         f.draw(p[3], bpsX + f.width(p[2]), 0.0F, hudCol, true);
+         return;
+      }
+
       String xy = this.xylitolStyle();
       if (xy != null) {
          XylitolInfo.draw(xy);
@@ -164,8 +200,8 @@ public final class InfoHud extends HudInstance {
 
    @Override
    public void drawMask(boolean blurPass) {
-      // Xylitol 的 Information / Debug 没有 onShader，不画遮罩
-      if (this.xylitolStyle() != null) {
+      // Xylitol 的 Information / Debug、Flux 都没有 onShader，不画遮罩
+      if (this.xylitolStyle() != null || this.flux()) {
          return;
       }
 

@@ -8,10 +8,19 @@ public class ContinualAnimation {
    private Animation animation = new SmoothStepAnimation(0, 0.0, Direction.BACKWARDS);
 
    public void animate(float destination, int ms) {
-      this.output = (float)(this.endpoint - this.animation.getOutput());
-      this.endpoint = destination;
-      if (this.output != this.endpoint - destination) {
-         this.animation = new SmoothStepAnimation(ms, this.endpoint - this.output, Direction.BACKWARDS);
+      if (!Float.isFinite(destination)) {
+         destination = 0.0F;
+      }
+
+      // Keep the current point, and only restart when the destination changes.
+      // Comparing output to (endpoint - destination) used to be true on every
+      // frame, so the reverse animation was reset forever and the bar stayed
+      // at its first-frame width.
+      float current = this.getOutput();
+      if (Float.compare(this.endpoint, destination) != 0) {
+         this.output = current;
+         this.endpoint = destination;
+         this.animation = new SmoothStepAnimation(Math.max(1, ms), this.endpoint - this.output, Direction.BACKWARDS);
       }
    }
 

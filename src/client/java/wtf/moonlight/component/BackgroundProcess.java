@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.world.item.ItemStack;
 import wtf.moonlight.Client;
 import wtf.moonlight.events.packet.PacketEvent;
+import wtf.moonlight.events.misc.TickEvent;
 import wtf.moonlight.events.render.Render2DEvent;
 import wtf.moonlight.events.render.Shader2DEvent;
 import wtf.moonlight.gui.font.FontRenderer;
@@ -19,6 +20,7 @@ import wtf.moonlight.module.impl.movement.Scaffold;
 import wtf.moonlight.util.MathUtil;
 import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.player.ScaffoldUtil;
+import wtf.moonlight.util.ServerUtil;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
@@ -29,6 +31,9 @@ import wtf.moonlight.util.render.animations.advanced.Direction;
 import wtf.moonlight.util.render.animations.advanced.impl.DecelerateAnimation;
 import wtf.moonlight.util.render.engine.Draw2D;
 import wtf.moonlight.util.render.engine.RenderContext;
+import wtf.moonlight.util.render.m3.M3Color;
+import wtf.moonlight.util.render.m3.M3Motion;
+import wtf.moonlight.util.render.m3.M3Type;
 
 public class BackgroundProcess implements InstanceAccess {
    private final Scaffold scaffold = Client.INSTANCE.getModuleManager().getModule(Scaffold.class);
@@ -40,6 +45,24 @@ public class BackgroundProcess implements InstanceAccess {
    public int blockCount = 0;
    public float alphaAnimation = 0.0F;
    public float yAxisAnimation = 0.0F;
+   private final wtf.moonlight.util.render.m3.M3WavyProgress scaffoldRing = new wtf.moonlight.util.render.m3.M3WavyProgress();
+   private final wtf.moonlight.util.render.m3.M3WavyLinear scaffoldBar = new wtf.moonlight.util.render.m3.M3WavyLinear();
+   private int linearHotbarPeak;
+   private long linearLast;
+   private double linearBps;
+   private final M3Motion scaffoldMotion = new M3Motion();
+   private String m3CounterMode = "";
+
+   @EventTarget
+   public void onWorld(wtf.moonlight.events.misc.WorldEvent event) {
+      wtf.moonlight.util.render.m3.M3WavyProgress.closeAll();
+      this.resetM3Counter();
+   }
+
+   @EventTarget
+   public void onTick(TickEvent event) {
+      ServerUtil.refreshHypixelLobby();
+   }
 
    @EventTarget
    public void onPacket(PacketEvent event) {
@@ -82,10 +105,22 @@ public class BackgroundProcess implements InstanceAccess {
 
    @EventTarget
    public void drawCounter(Render2DEvent event) {
-      if (this.scaffold.counter.is("Normal") || this.scaffold.isEnabled()) {
+      if (mc.player == null || mc.level == null) {
+         this.resetM3Counter();
+         return;
+      }
+      String mode = this.scaffold.counter.getValue();
+      boolean m3 = mode.equals("MD3 Wavy") || mode.equals("MD3 Linear");
+      if (!mode.equals(this.m3CounterMode)) {
+         this.resetM3Counter();
+         this.m3CounterMode = mode;
+      }
+      float m3Open = this.scaffoldMotion.update(m3 && this.scaffold.isEnabled(), System.nanoTime());
+      if (m3Open == 0 && !this.scaffold.isEnabled()) this.resetM3Counter();
+      if (this.scaffold.counter.is("Normal") || this.scaffold.counter.is("Flux") || this.scaffold.isEnabled() || m3 && m3Open > 0) {
          int slot = ScaffoldUtil.getBlockSlot();
          ScaledResolution sr = new ScaledResolution(mc);
-         int count = slot == -1 ? 0 : ScaffoldUtil.getAllBlockCount();
+         int count = mode.equals("MD3 Linear") ? ScaffoldUtil.getBlockCount() : slot == -1 ? 0 : ScaffoldUtil.getAllBlockCount();
          String countStr = String.valueOf(count);
          String str = countStr + " block" + (count != 1 ? "s" : "");
          FontRenderer fr = Fonts.interRegular.get(18);
@@ -93,11 +128,22 @@ public class BackgroundProcess implements InstanceAccess {
          float output = (float)this.anim.getOutput();
          String var10 = this.scaffold.counter.getValue();
          switch (var10) {
+            case "MD3 Wavy": {
+               this.drawM3Counter(sr, count, heldItem, m3Open);
+               break;
+            }
+            case "MD3 Linear": {
+               this.drawM3Counter(sr, count, heldItem, m3Open);
+               break;
+            }
             case "None":
             default:
                break;
             case "Hanabi":
                this.hanabiBlockCount(sr.getScaledWidth(), sr.getScaledHeight() / 2.0F);
+               break;
+            case "Flux":
+               wtf.moonlight.module.impl.display.FluxHud.drawBlockCount(sr.getScaledWidth(), sr.getScaledHeight(), this.scaffold.isEnabled(), count);
                break;
             case "Basic": {
                float x = sr.getScaledWidth() / 2.0F - fr.getStringWidth(str) / 2.0F + 1.0F;
@@ -118,7 +164,7 @@ public class BackgroundProcess implements InstanceAccess {
             case "Simple": {
                float percentage = Math.min(1.0F, ScaffoldUtil.getBlockCount() / 128.0F);
                int color = Color.HSBtoRGB(percentage / 3.0F, 1.0F, 1.0F);
-               if (!mc.gui.hud.getDebugOverlay().showDebugScreen()) {
+               if (!mc.debugEntries.isOverlayVisible()) {
                   fr.drawStringWithShadow(countStr, sr.getScaledWidth() / 2.0F - fr.getStringWidth(countStr) / 2.0F, sr.getScaledHeight() / 2.0F - 25.0F, color);
                }
                break;
@@ -172,6 +218,71 @@ public class BackgroundProcess implements InstanceAccess {
                Draw2D.popClip();
             }
          }
+      }
+   }
+
+   private void resetM3Counter() {
+      this.scaffoldRing.close();
+      this.scaffoldBar.close();
+      this.scaffoldMotion.reset();
+      this.linearHotbarPeak = 0;
+      this.linearLast = 0L;
+      this.linearBps = 0;
+   }
+
+   private void drawM3Counter(ScaledResolution sr, int count, ItemStack heldItem, float open) {
+      var graphics = RenderContext.graphics();
+      if (graphics == null || open <= 0) return;
+      boolean linear = this.scaffold.counter.is("MD3 Linear");
+      int seed = INSTANCE.getModuleManager().getModule(Interface.class).color(0);
+      boolean low = count < 16;
+      int active = low ? M3Color.ERROR : M3Color.primary(seed);
+      int track = low ? M3Color.ERROR_CONTAINER : M3Color.secondaryContainer(seed);
+      FontRenderer title = M3Type.title(), label = M3Type.label();
+      String number = String.valueOf(count), unit = count == 1 ? "block" : "blocks";
+      float width = linear ? 192 : 4 + 32 + 8 + Math.max(title.getStringWidth(number), label.getStringWidth(unit)) + 14;
+      float height = linear ? 48 : 40;
+      float x = (sr.getScaledWidth() - width) / 2, y = sr.getScaledHeight() / 2.0F + 18;
+      float cx = x + width / 2, cy = y + height / 2, scale = M3Motion.pop(open);
+      var pose = graphics.pose();
+      pose.pushMatrix();
+      try {
+         pose.translate(cx, cy);
+         pose.scale(scale, scale);
+         pose.translate(-cx, -cy);
+         Draw2D.round(x, y, width, height, linear ? M3Color.SHAPE_LARGE : height / 2,
+            M3Color.alpha(M3Color.SURFACE_CONTAINER_LOW, open));
+         if (linear) {
+            // Only usable hotbar blocks contribute to the count and this activation's full amount.
+            this.linearHotbarPeak = Math.max(this.linearHotbarPeak, count);
+            float ratio = this.linearHotbarPeak == 0 ? 0 : (float)count / this.linearHotbarPeak;
+            long now = System.nanoTime();
+            float dt = this.linearLast == 0 ? 0 : Math.min(0.1F, (now - this.linearLast) / 1.0E9F);
+            this.linearLast = now;
+            double speed = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z)
+               * 20 * wtf.moonlight.util.misc.GameTimer.getSpeed();
+            this.linearBps += (speed - this.linearBps) * (1 - Math.exp(-dt / 0.8));
+            float pad = 10;
+            title.drawString("Blocks", x + pad, M3Type.centered(title, M3Type.TITLE, y + 12), M3Color.alpha(M3Color.ON_SURFACE, open));
+            title.drawString(number, x + width - pad - title.getStringWidth(number), M3Type.centered(title, M3Type.TITLE, y + 12),
+               M3Color.alpha(low ? M3Color.ERROR : M3Color.ON_SURFACE, open));
+            FontRenderer value = M3Type.bodyStrong();
+            String bps = String.format(java.util.Locale.ROOT, "%.1f BPS", this.linearBps);
+            value.drawString(bps, x + pad, M3Type.centered(value, M3Type.BODY, y + 24), M3Color.alpha(active, open));
+            label.drawString(Math.round(ratio * 100) + "% remaining", x + pad + Math.max(54, value.getStringWidth(bps) + 10),
+               M3Type.centered(label, M3Type.LABEL, y + 24), M3Color.alpha(M3Color.ON_SURFACE_VARIANT, open));
+            this.scaffoldBar.setProgress(ratio);
+            this.scaffoldBar.draw(x + pad, y + 37, width - pad * 2, active, track, open);
+         } else {
+            this.scaffoldRing.setProgress(Math.min(1, count / 128.0F));
+            this.scaffoldRing.draw(x + 4, y + 4, 32, active, track, open);
+            if (heldItem != null) graphics.item(heldItem, (int)(x + 12), (int)(y + 12));
+            title.drawString(number, x + 44, M3Type.centered(title, M3Type.TITLE, y + 15),
+               M3Color.alpha(low ? M3Color.ERROR : M3Color.ON_SURFACE, open));
+            label.drawString(unit, x + 44, M3Type.centered(label, M3Type.LABEL, y + 27), M3Color.alpha(M3Color.ON_SURFACE_VARIANT, open));
+         }
+      } finally {
+         pose.popMatrix();
       }
    }
 

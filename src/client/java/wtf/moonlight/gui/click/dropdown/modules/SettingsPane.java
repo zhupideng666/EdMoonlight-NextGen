@@ -31,7 +31,7 @@ final class SettingsPane {
          return null;
       }
       SettingsView v = this.views.get(m);
-      // Lua 脚本给模块加 / 删了设置（animations.block、scaffold.counter 的模式设置）：重建这一栏
+      // JS 脚本给模块加 / 删了设置（animations.block、scaffold.counter 的模式设置）：重建这一栏
       if (v == null || v.valueCount != m.getValues().size()) {
          v = new SettingsView(m);
          this.views.put(m, v);

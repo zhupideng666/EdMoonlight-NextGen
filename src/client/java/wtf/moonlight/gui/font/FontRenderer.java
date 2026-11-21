@@ -137,20 +137,21 @@ public class FontRenderer {
 
    private static Font createCJKFallbackFont(float size, Font primary) {
       String primaryName = primary.getFontName().toLowerCase();
-      int style = !primaryName.contains("bold") && !primaryName.contains("900") && !primaryName.contains("black") && !primaryName.contains("semi")
-         ? 0
-         : 1;
-      float fallbackSize = size * 0.9F;
-      String[] candidates = new String[]{"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimSun", Font.SANS_SERIF};
+      boolean bold = primaryName.contains("bold") || primaryName.contains("900") || primaryName.contains("black") || primaryName.contains("semi");
+      // 设备中文字体（雅黑 / PingFang / Noto CJK，都没有时用自带的 MiSans），粗细已在 cjkFallbackBase 里处理
+      return FontSources.cjkFallbackBase(bold).deriveFont(size * 0.9F);
+   }
 
-      for (String name : candidates) {
-         Font candidate = new Font(name, style, 1);
-         if (candidate.canDisplay('中') && candidate.canDisplay('语')) {
-            return candidate.deriveFont(style, fallbackSize);
+   /** 字体被替换（下载完成）时释放这个渲染器和它的高清副本的字形纹理。 */
+   void dispose() {
+      for (FontRenderer raster : this.rasters.values()) {
+         if (raster != this) {
+            raster.releaseTextures();
          }
       }
 
-      return new Font(Font.SANS_SERIF, style, 1).deriveFont(style, fallbackSize);
+      this.rasters.clear();
+      this.releaseTextures();
    }
 
    /** NameHider 开启时替换名字。 */

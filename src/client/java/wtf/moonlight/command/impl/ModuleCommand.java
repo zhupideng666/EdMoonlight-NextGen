@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import wtf.moonlight.command.Command;
-import wtf.moonlight.command.CommandExecutionException;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.values.Value;
 import wtf.moonlight.module.values.impl.BoolValue;
@@ -16,7 +15,6 @@ import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.MultiBoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
-import wtf.moonlight.util.DebugUtil;
 
 public class ModuleCommand extends Command {
    private final Module module;
@@ -29,7 +27,7 @@ public class ModuleCommand extends Command {
 
    @Override
    public String getUsage() {
-      return this.module.getName().toLowerCase(Locale.getDefault()) + " <setting> <value>";
+      return this.module.getName().replace(" ", "").toLowerCase(Locale.ROOT) + " <设置> <值>";
    }
 
    @Override
@@ -70,52 +68,59 @@ public class ModuleCommand extends Command {
    }
 
    @Override
-   public void execute(String[] args) throws CommandExecutionException {
+   public void execute(String[] args) {
       if (args.length == 1) {
-         DebugUtil.sendMessage("Usage: " + this.getUsage());
-      } else {
-         Value value = this.module.getValue(args[1]);
-         if (value != null) {
-            if (value instanceof BoolValue boolValue) {
-               boolean newValue = !boolValue.get();
-               boolValue.set(newValue);
-               DebugUtil.sendMessage(this.module.getName() + " " + args[1] + " was toggled " + (newValue ? "§8on" : "§8off") + ".");
-            } else {
-               if (args.length < 3) {
-                  if (value instanceof SliderValue || value instanceof ColorValue) {
-                     DebugUtil.sendMessage(args[1].toLowerCase() + " <value>");
-                  } else if (value instanceof ListValue modeValue) {
-                     DebugUtil.sendMessage(
-                        args[1].toLowerCase()
-                           + " <"
-                           + Arrays.stream(modeValue.getModes()).map(String::toLowerCase).reduce((s1, s2) -> s1 + "/" + s2).orElse("")
-                           + ">"
-                     );
-                  }
+         this.usage();
+         return;
+      }
 
+      Value value = this.module.getValue(args[1]);
+      if (value == null) {
+         this.error("未找到设置：" + args[1] + "。");
+         return;
+      }
+
+      if (value instanceof BoolValue boolValue) {
+         boolean newValue = !boolValue.get();
+         boolValue.set(newValue);
+         this.success(this.module.getName() + " · " + args[1] + " 已" + (newValue ? "开启" : "关闭") + "。");
+         return;
+      }
+
+      if (args.length < 3) {
+         String options = value instanceof ListValue modeValue
+            ? String.join("|", modeValue.getModes())
+            : "值";
+         this.usage(this.module.getName().replace(" ", "") + " " + args[1] + " <" + options + ">");
+         return;
+      }
+
+      try {
+         if (value instanceof ColorValue colorValue) {
+            colorValue.setValue(new Color(Integer.parseInt(args[2])));
+            this.success(this.module.getName() + " · " + args[1] + " 已设为 "
+               + String.format("#%08X", colorValue.getValue().getRGB()) + "。");
+         } else if (value instanceof SliderValue sliderValue) {
+            sliderValue.setValue(Float.parseFloat(args[2]));
+            this.success(this.module.getName() + " · " + args[1] + " 已设为 " + sliderValue.getValue() + "。");
+         } else if (value instanceof MultiBoolValue multiBoolValue) {
+            for (BoolValue option : multiBoolValue.getValues()) {
+               if (Objects.equals(option.getName(), args[2])) {
+                  boolean newValue = !option.get();
+                  option.set(newValue);
+                  this.success(this.module.getName() + " · " + args[1] + " · " + option.getName()
+                     + " 已" + (newValue ? "开启" : "关闭") + "。");
                   return;
                }
-
-               if (value instanceof ColorValue colorValue) {
-                  colorValue.setValue(new Color(Integer.parseInt(args[2])));
-                  DebugUtil.sendMessage(this.module.getName() + " " + args[1] + " was set to " + colorValue.getValue() + ".");
-               } else if (value instanceof SliderValue sliderValue) {
-                  sliderValue.setValue(Float.parseFloat(args[2]));
-                  DebugUtil.sendMessage(this.module.getName() + " " + args[1] + " was set to " + sliderValue.getValue() + ".");
-               } else if (value instanceof MultiBoolValue multiBoolValue) {
-                  multiBoolValue.getValues().forEach(boolValuex -> {
-                     if (Objects.equals(boolValuex.getName(), args[2])) {
-                        boolean newValue = !boolValuex.get();
-                        boolValuex.set(newValue);
-                        DebugUtil.sendMessage(this.module.getName() + " " + args[1] + " was set to " + boolValuex.get() + ".");
-                     }
-                  });
-               } else if (value instanceof ListValue modeValue) {
-                  modeValue.setValue(args[2]);
-                  DebugUtil.sendMessage(this.module.getName() + " " + args[1] + " was set to " + modeValue.getValue() + ".");
-               }
             }
+
+            this.error("未找到选项：" + args[2] + "。");
+         } else if (value instanceof ListValue modeValue) {
+            modeValue.setValue(args[2]);
+            this.success(this.module.getName() + " · " + args[1] + " 已设为 " + modeValue.getValue() + "。");
          }
+      } catch (NumberFormatException exception) {
+         this.error("无效的数值：" + args[2] + "。");
       }
    }
 }

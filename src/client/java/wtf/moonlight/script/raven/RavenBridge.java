@@ -315,7 +315,7 @@ final class RavenBridge {
       Runnable r = () -> {
          if (mc.player != null) {
             Component message = o instanceof Raven.Message m ? m.component()
-               : Component.literal(String.valueOf(o instanceof org.luaj.vm2.LuaValue v ? v.tojstring() : o).replace('&', '§'));
+               : Component.literal(wtf.moonlight.script.Js.str(o).replace('&', '§'));
             mc.gui.hud.getChat().addClientSystemMessage(message);
          }
       };

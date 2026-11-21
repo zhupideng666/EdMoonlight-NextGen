@@ -183,6 +183,8 @@ public class NewArmorBreaker extends Module {
    /** 未被引用的公开静态队列：保留以免破坏外部（反射/二进制）兼容。 */
    public static ConcurrentLinkedQueue<TimedPacket> packets = new ConcurrentLinkedQueue<>();
    private final ArmorBreakerLadder ladder = new ArmorBreakerLadder();
+   private final ArmorBreakerLadder protectionLadder = new ArmorBreakerLadder();
+   private final ArmorBreakerLadder swordLadder = new ArmorBreakerLadder();
    /** Pre Switch：距上次攻击超过该 tick 数视为脱战，停止预换。 */
    private static final int PRE_IDLE_TICKS = 20;
    /** Pre Switch 状态：本地 tick 计数（每次 MotionEvent PRE +1）、本周期首击 tick、下一击应持梯子第几级。 */
@@ -215,6 +217,8 @@ public class NewArmorBreaker extends Module {
    private int dbgBaseDamage = -1;
    private int dbgPieces;
    private int dbgStartTick;
+   /** Debug：上一个 2 秒窗口开始时目标护甲的总损耗。 */
+   private int dbgWinDamage;
    private int dbgAttacks;
    private String dbgReason;
    /** Smart Rung：本端估计的目标 lastDamage（本周期已被接受的最高结算值）与对应目标。 */
@@ -226,6 +230,17 @@ public class NewArmorBreaker extends Module {
    private String dbgAction = "";
 
    public void onDisable() {
+      this.resetCombatState(true);
+      super.onDisable();
+   }
+
+   @EventTarget
+   public void onWorld(wtf.moonlight.events.misc.WorldEvent event) {
+      this.resetCombatState(false);
+      ArmorBreakerServerModel.reset();
+   }
+
+   private void resetCombatState(boolean restoreSprint) {
       hurtTime = 0;
       selectCount = 0;
       this.classicTarget = null;
@@ -246,7 +261,7 @@ public class NewArmorBreaker extends Module {
       this.lastTargetHurt = 0;
       // 下次开模块时若 Burst 仍开着，再提示一次
       this.burstWarned = false;
-      if (mc.player != null) {
+      if (restoreSprint && mc.player != null) {
          this.climbKbRestore();
       }
 
@@ -258,7 +273,6 @@ public class NewArmorBreaker extends Module {
       ArmorBreakerTrace.enabled = false;
       ArmorBreakerTrace.targetId = -1;
       ArmorBreakerTrace.close();
-      super.onDisable();
    }
 
    @EventTarget
@@ -836,6 +850,14 @@ public class NewArmorBreaker extends Module {
       }
 
       int since = this.preTick - this.thFreshTick;
+      int interval = this.burstInterval.getValue().intValue();
+      if (since < interval && (since >= interval - 3 || target.hurtTime > 0 && target.hurtTime <= 3)) {
+         // 免疫期快结束：这组 5 下常落在服务端新周期里成了首击（11-18 trace：客户端看到首击后第 9 tick 的 29/34 组都是）。
+         // 按爬梯挑的是最高值（16.75/18.25），成了首击后整个周期的追击都低于它、全被拒。按首击挑最小值：
+         // 落在旧周期只少爬一级，落在新周期整个梯子都还能爬
+         since = interval;
+      }
+
       boolean crit = ArmorBreakerServerModel.predictCrit(mc.player);
       boolean nextCrit = ArmorBreakerServerModel.predictNextCrit(mc.player, false);
       float attr = ArmorBreakerServerModel.serverAttr(mc.player);
@@ -861,12 +883,19 @@ public class NewArmorBreaker extends Module {
       }
    }
 
-   void beforeAttrFreeze() {
-      if (mc.player == null
-         || mc.player.containerMenu != mc.player.inventoryMenu
-         || !this.isEnabled(KillAura.class)
-         || this.getModule(KillAura.class).target == null
-         || this.preTick - this.lastAttackTick > PRE_IDLE_TICKS) {
+   /** @param reblock false when the caller sends its own C08 right after (AutoGapple burst), so the block is not sent twice */
+   void beforeAttrFreeze(boolean reblock) {
+      // 11-19 trace: this used to bail when KillAura had not attacked for 20 ticks (Tick Hit self hits do not count) or had
+      // no target at that moment; the stone sword ArmorBreaker had staged then stayed in hand and froze the whole apple at 6.
+      // Now it swaps whenever a fight is on or the held weapon is one ArmorBreaker put there.
+      if (mc.player == null || mc.player.containerMenu != mc.player.inventoryMenu) {
+         return;
+      }
+
+      boolean inCombat = this.thTarget != null
+         || this.preTick - this.lastAttackTick <= PRE_IDLE_TICKS
+         || this.isEnabled(KillAura.class) && this.getModule(KillAura.class).target != null;
+      if (!inCombat && !holdingSwapped()) {
          return;
       }
 
@@ -875,6 +904,30 @@ public class NewArmorBreaker extends Module {
          return;
       }
 
+      int best = this.bestFreezeSword();
+      if (best < 0) {
+         return;
+      }
+
+      float bestAttr = ArmorBreakerLadder.itemAttr(mc.player.getInventory().getItem(best));
+      if (!isAxe(held) && bestAttr == ArmorBreakerLadder.itemAttr(held)) {
+         return;
+      }
+
+      this.rotateClick(best);
+      if (mc.player.getMainHandItem() != held) {
+         this.spoofTicks = SPOOF_KEEP_TICKS;
+         if (reblock) {
+            this.afterSwap(true, false);
+         }
+         if (this.debug.get()) {
+            DebugUtil.sendMessage(String.format("AB freeze attr=%.2f held=%s", bestAttr, mc.player.getMainHandItem().getDisplayName()));
+         }
+      }
+   }
+
+   /** Inventory slot of the highest attr sword in the ladder (axes cannot block), or -1. */
+   private int bestFreezeSword() {
       ArmorBreakerLadder ladder = this.getSwordArr();
       int best = -1;
       float bestAttr = 0.0F;
@@ -886,23 +939,26 @@ public class NewArmorBreaker extends Module {
 
          float a = ArmorBreakerLadder.itemAttr(stack);
          if (best < 0 || a > bestAttr) {
-            best = k;
+            best = ladder.slots[k];
             bestAttr = a;
          }
       }
 
-      if (best < 0 || !isAxe(held) && bestAttr == ArmorBreakerLadder.itemAttr(held)) {
-         return;
+      return best;
+   }
+
+   /**
+    * AutoGapple, before it starts a new apple: does the last written C03 (the one that freezes attr for the whole apple)
+    * already carry the highest attr sword? Unknown server attr or no better sword counts as ready.
+    */
+   boolean attrFreezeReady() {
+      if (mc.player == null || mc.player.containerMenu != mc.player.inventoryMenu) {
+         return true;
       }
 
-      this.rotateClick(ladder.slots[best]);
-      if (mc.player.getMainHandItem() != held) {
-         this.spoofTicks = SPOOF_KEEP_TICKS;
-         this.afterSwap(true, false);
-         if (this.debug.get()) {
-            DebugUtil.sendMessage(String.format("AB freeze attr=%.2f held=%s", bestAttr, mc.player.getMainHandItem().getDisplayName()));
-         }
-      }
+      float wire = ArmorBreakerServerModel.wireAttr();
+      int best = this.bestFreezeSword();
+      return Float.isNaN(wire) || best < 0 || wire >= ArmorBreakerLadder.itemAttr(mc.player.getInventory().getItem(best));
    }
 
    void thReset() {
@@ -939,6 +995,23 @@ public class NewArmorBreaker extends Module {
     */
    private void thResync() {
       int cause = this.preTick - 1 - Math.max(0, this.ping()) / 50;
+      // 该服回包每 100ms 一批（S0B/S04 只在隔 tick 到），status 2 可能比 1 RTT 再晚 2 tick：
+      // 估算的起点之后没有任何击时，往前最多 3 tick 找引起首击的那一击（常是 Velocity 的 5 连），否则 lastDamage 会记成 0
+      boolean any = false;
+      int latestBefore = Integer.MIN_VALUE;
+      for (int k = 0; k < this.thHitTicks.length; k++) {
+         int t = this.thHitTicks[k];
+         if (t >= cause && t <= this.preTick) {
+            any = true;
+         } else if (t < cause && t >= cause - 3 && t > latestBefore) {
+            latestBefore = t;
+         }
+      }
+
+      if (!any && latestBefore != Integer.MIN_VALUE) {
+         cause = latestBefore;
+      }
+
       float last = 0.0F;
       for (int k = 0; k < this.thHitTicks.length; k++) {
          if (this.thHitTicks[k] >= cause && this.thHitVals[k] > last) {
@@ -1068,6 +1141,7 @@ public class NewArmorBreaker extends Module {
       ItemStack before = mc.player.getMainHandItem();
       if (pick >= 0) {
          this.rotateClick(ladder.slots[pick]);
+         if (!this.validatePlannedAttack(target, before)) return false;
          this.thRecordHit(this.dbgPredicted);
          this.thClimbHit = !fresh;
          this.thLast = this.dbgPredicted;
@@ -1092,6 +1166,7 @@ public class NewArmorBreaker extends Module {
       } else {
          // KillAura 这一击注定被拒：借它换上下一 tick 的 attr 源（手持本身的结算值若意外高于 thLast，也按被接受记）
          this.tickHitStage(ladder, target, nextCrit);
+         if (!this.validatePlannedAttack(target, before)) return false;
          float amount = ArmorBreakerServerModel.predictAmount(attr, crit, mc.player.getMainHandItem(), target);
          this.thRecordHit(amount);
          if (amount > this.thLast) {
@@ -1211,6 +1286,7 @@ public class NewArmorBreaker extends Module {
       this.thClimbHit = accepted && !fresh;
       if (pick >= 0) {
          this.rotateClick(ladder.slots[pick]);
+         if (!this.validatePlannedAttack(target, before)) return false;
          this.dbgPredicted = this.planner.predicted;
          this.thRecordHit(this.planner.predicted);
          if (accepted) {
@@ -1702,7 +1778,13 @@ public class NewArmorBreaker extends Module {
       this.tickHitSelf();
       // 不论本 tick 是 KillAura 用斧头打的还是自己补的斧头击：C03 之前换回剑并补格挡（不碰 AutoBlock 本身）
       if (this.thTarget != null && this.tickHitReady(true)) {
-         if (this.tickPlanner.get()) {
+         if (this.attrFrozen() && this.getModule(AutoGapple.class).freezeMoveThisTick()
+            || this.isEnabled(AutoGapple.class) && this.getModule(AutoGapple.class).freezeWaiting()) {
+            // freezeWaiting: AutoGapple is waiting to start an apple (Crit/Aim/Attr Freeze); any of these C03s may become
+            // the one that freezes attr, so keep the highest attr sword in hand instead of staging the next attr source
+            // 爆发后这一 tick 的 C03 定格下一整口苹果的 attr：只换 attr 最高的剑，不按锋利预备（否则一整口都停在石剑）
+            this.beforeAttrFreeze(true);
+         } else if (this.tickPlanner.get()) {
             // 规划器：不管本 tick 打没打，C03 前都换上下一 tick 的 attr 源（含斧头换回剑）
             this.planStage(this.thTarget);
          } else {
@@ -1722,9 +1804,7 @@ public class NewArmorBreaker extends Module {
          : !this.tickHitReady() ? "busy (container/blink/eating/scaffold/non-weapon)"
          // 格挡中照常补击，不松开/不重举（AutoBlock 完全交给 KillAura；oldgrim 不查格挡中攻击）；用别的物品（弓、食物等）不补
          : mc.player.isUsingItem() && !mc.player.isBlocking() ? "using item"
-         : !ka.shouldAttack() ? "out of attack range"
-         // 与 KillAura.attack() 一致：只有开了 Ray Cast 才要求服务端视角对准（log 里补击 90% 被这条挡掉，KillAura 自己却照打）
-         : ka.addons.isEnabled("Ray Cast") && !RotationUtil.isLookingAtEntity(target, ka.attackRange.getValue().floatValue()) ? "server rotation not on target"
+         : !ka.canAttackTarget(target) ? "KillAura attack conditions (range/wall/weapon/click/shield/rotation)"
          : "";
       if (gate == null) {
          return;
@@ -1735,6 +1815,7 @@ public class NewArmorBreaker extends Module {
          return;
       }
 
+      try (var ignored = wtf.moonlight.util.player.AuraAttackGuard.begin(target, ka)) {
       if (this.tickHitDecide(target, true)) {
          this.thSelfAttack = true;
          this.climbKbStop();
@@ -1751,6 +1832,18 @@ public class NewArmorBreaker extends Module {
             this.climbKbRestore();
          }
       }
+      }
+   }
+
+   private boolean validatePlannedAttack(LivingEntity target, ItemStack before) {
+      KillAura aura = this.getModule(KillAura.class);
+      if (aura.isEnabled() && wtf.moonlight.util.player.AuraAttackGuard.isAuraAttack(target) && !aura.canAttackTarget(target)) {
+         this.planSkip = true;
+         this.thClimbHit = false;
+         this.afterSwap(mc.player.getMainHandItem() != before, true);
+         return false;
+      }
+      return true;
    }
 
    /** 追击前停疾跑（服务端视角在疾跑时才需要）。与 C02 走同一条路径：冻结时 NoEvent 直发，否则正常发（被缓存也和 C02 同序）。 */
@@ -1788,10 +1881,9 @@ public class NewArmorBreaker extends Module {
    @EventTarget
    public void onPacket(PacketEvent event) {
       if (event.getState() == PacketEvent.State.INCOMING
-         && event.getPacket() instanceof net.minecraft.network.protocol.game.ClientboundEntityEventPacket status
-         && status.getEventId() == 2
+         && event.getPacket() instanceof net.minecraft.network.protocol.game.ClientboundDamageEventPacket status
          && mc.player != null
-         && status.getEntity(mc.level) == mc.player) {
+         && status.entityId() == mc.player.getId()) {
          // 自己被新周期首击打中（Knockback Forecast：紧跟着的 S12 才算击退）
          ArmorBreakerServerModel.onSelfHurtPacket();
       }
@@ -2043,17 +2135,28 @@ public class NewArmorBreaker extends Module {
    }
 
    /** Debug：服务端每次护甲耐久变化都会广播 S04（LivingEntity.onUpdate 装备比对），这里读到的就是目标真实耐久。 */
+   /** 目标在格挡：1.8 剑格挡（经 Via 也可能显示成副手盾）或真盾。 */
+   static boolean targetBlocking(LivingEntity target) {
+      return target != null && (wtf.moonlight.util.LegacyCombat.isSwordBlocking(target, target.getMainHandItem()) || target.isBlocking());
+   }
+
    private void debugArmorTick() {
       if (!this.debug.get()) {
          this.dbgTarget = null;
+         ArmorBreakerDebugStats.enabled = false;
          return;
       }
 
       LivingEntity target = this.lastTarget instanceof LivingEntity living && !living.isRemoved() && living.level() == mc.level ? living : null;
       if (target == null || this.preTick - this.lastAttackTick > PRE_IDLE_TICKS) {
          this.dbgTarget = null;
+         ArmorBreakerDebugStats.enabled = false;
          return;
       }
+
+      ArmorBreakerDebugStats.targetId = target.getId();
+      ArmorBreakerDebugStats.enabled = true;
+      ArmorBreakerDebugStats.tick(targetBlocking(target));
 
       int damage = 0;
       int pieces = 0;
@@ -2073,6 +2176,8 @@ public class NewArmorBreaker extends Module {
          this.dbgBaseDamage = damage;
          this.dbgStartTick = this.preTick;
          this.dbgAttacks = 0;
+         this.dbgWinDamage = damage;
+         ArmorBreakerDebugStats.reset();
          return;
       }
 
@@ -2080,6 +2185,9 @@ public class NewArmorBreaker extends Module {
       if (elapsed > 0 && elapsed % 40 == 0 && pieces > 0) {
          float perPieceSec = (damage - this.dbgBaseDamage) / (float)pieces / (elapsed / 20.0F);
          DebugUtil.sendMessage(String.format("AB armor %.2f dur/s/piece over %.1fs, %d attacks", perPieceSec, elapsed / 20.0F, this.dbgAttacks));
+         // 这 2 秒：实际扣的耐久（每件）对比被接受的击按"不格挡 / 格挡"两种公式应扣的
+         DebugUtil.sendMessage(ArmorBreakerDebugStats.drain((damage - this.dbgWinDamage) / (float)pieces));
+         this.dbgWinDamage = damage;
       }
    }
 
@@ -2284,7 +2392,7 @@ public class NewArmorBreaker extends Module {
     * 裁了保留名单就会忽大忽小，刚被裁掉的武器会被丢掉。用新的梯子实例，不动 {@link #ladder}。
     */
    public java.util.Set<Integer> ladderSlots() {
-      ArmorBreakerLadder l = new ArmorBreakerLadder();
+      ArmorBreakerLadder l = this.protectionLadder;
       l.build(
          mc.player.getInventory(),
          this.includeAxe.get(),
@@ -2332,9 +2440,10 @@ public class NewArmorBreaker extends Module {
       }
    }
 
-      private void switchToBestSword() {
-      ArmorBreakerLadder sorted_multi_sword = this.getSwordArr();
-      sorted_multi_sword.removeAxes(mc.player.getInventory());
+   private void switchToBestSword() {
+      // Filter axes first: a size limit that retained only axes used to hide every fallback sword.
+      ArmorBreakerLadder sorted_multi_sword = this.swordLadder;
+      sorted_multi_sword.build(mc.player.getInventory(), false, false, false, 0, this.usePre() || this.smartRung.get());
       if (sorted_multi_sword.size != 0) {
          this.spoofTicks = SPOOF_KEEP_TICKS;
          ItemStack before = mc.player.getMainHandItem();

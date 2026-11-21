@@ -22,16 +22,21 @@ import wtf.moonlight.Client;
 
 /**
  * Full-screen shader passes between render targets, for the 1.8 effects that ran GLSL programs over framebuffers
- * (GlowESP, PostProcessing, MotionBlur ...). A pass draws {@code core/screenquad} with a fragment shader from
+ * (GlowESP, PostProcessing ...). A pass draws {@code core/screenquad} with a fragment shader from
  * {@code assets/moonlight/shaders/core/<fragment>.fsh}; parameters arrive in the std140 block
- * {@code layout(std140) uniform EdParams { vec4 P[8]; };} (32 floats), samplers are named by the caller.
+ * {@code layout(std140) uniform EdParams { vec4 P[8]; };} (up to {@code P[16]}, 64 floats), samplers are named by the caller.
  * Built like vanilla's post-processing pipelines (POST_PROCESSING_SNIPPET, 26.2).
  */
 public final class PostFx {
-    public static final int PARAMS = 32;
+    /** Floats uploaded per pass. Shaders declare {@code vec4 P[8]} (32) or {@code vec4 P[16]} (64); a larger buffer than the block is fine. */
+    public static final int PARAMS = 64;
     private static final int UBO_BYTES = PARAMS * 4;
 
     private PostFx() {
+    }
+
+    /** A render-pass scissor in target pixel coordinates (origin at the bottom-left). */
+    public record Scissor(int x, int y, int width, int height) {
     }
 
     /** Pipeline for {@link #run}: no blending (overwrites the target). Register once per shader (static field). */
@@ -80,12 +85,28 @@ public final class PostFx {
      * ("InSampler", view, "MaskSampler", view2 ...). {@code linear} picks the filtering of every input.
      */
     public static void run(RenderPipeline pipeline, RenderTarget to, float[] params, boolean linear, Object... textures) {
-        run(pipeline, to.getColorTextureView(), params, linear, textures);
+        runClipped(pipeline, to.getColorTextureView(), params, linear, null, textures);
     }
 
     public static void run(RenderPipeline pipeline, GpuTextureView to, float[] params, boolean linear, Object... textures) {
+        runClipped(pipeline, to, params, linear, null, textures);
+    }
+
+    /** One pass with an optional Vulkan/OpenGL render-pass scissor. */
+    public static void runClipped(RenderPipeline pipeline, GpuTextureView to, float[] params, boolean linear,
+                                  @Nullable Scissor scissor, Object... textures) {
         GpuBufferSlice ubo = upload(params);
         ImmediateDraw.screenPass("EdMoonlight postfx", pipeline, to, pass -> {
+            if (scissor != null) {
+                // clamp to the real target: right after a window resize the scissor can be computed for the new size
+                // while a target still has the old one (RenderPass.enableScissor throws on out-of-bounds rectangles)
+                int tw = to.getWidth(0), th = to.getHeight(0);
+                int x0 = Math.max(0, Math.min(tw, scissor.x())), y0 = Math.max(0, Math.min(th, scissor.y()));
+                int x1 = Math.max(x0, Math.min(tw, scissor.x() + scissor.width())), y1 = Math.max(y0, Math.min(th, scissor.y() + scissor.height()));
+                if (x1 > x0 && y1 > y0) {
+                    pass.enableScissor(x0, y0, x1 - x0, y1 - y0);
+                }
+            }
             pass.setUniform("EdParams", ubo);
             for (int i = 0; i + 1 < textures.length; i += 2) {
                 pass.bindTexture((String) textures[i], (GpuTextureView) textures[i + 1],
@@ -96,8 +117,13 @@ public final class PostFx {
 
     /** Parameters of one pass, in this frame's transient memory (a later pass in the same frame gets its own slice). */
     public static GpuBufferSlice upload(float[] params) {
-        ByteBuffer data = ByteBuffer.allocateDirect(UBO_BYTES).order(ByteOrder.nativeOrder());
-        for (int i = 0; i < PARAMS; i++) {
+        return upload(params, PARAMS);
+    }
+
+    /** Same with an explicit float count (multiple of 4), for blocks larger than {@code P[16]}. */
+    public static GpuBufferSlice upload(float[] params, int floats) {
+        ByteBuffer data = ByteBuffer.allocateDirect(floats * 4).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < floats; i++) {
             data.putFloat(i < params.length ? params[i] : 0.0F);
         }
         data.flip();

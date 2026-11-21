@@ -44,7 +44,7 @@ import wtf.moonlight.Client;
  * the way 26.2's PictureInPictureRenderer does it (output texture override + own SubmitNodeStorage).
  */
 public final class Offscreen {
-    /** A window-sized colour + depth target (1.8 {@code Framebuffer}). */
+    /** A colour + depth target (1.8 {@code Framebuffer}), window-sized or explicitly sized. */
     public static final class Target {
         private TextureTarget target;
         private float clearR, clearG, clearB, clearA;
@@ -66,7 +66,11 @@ public final class Offscreen {
         }
 
         public TextureSetup texture() {
-            return TextureSetup.singleTexture(this.view(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            return this.texture(FilterMode.NEAREST);
+        }
+
+        public TextureSetup texture(FilterMode filter) {
+            return TextureSetup.singleTexture(this.view(), RenderSystem.getSamplerCache().getClampToEdge(filter));
         }
 
         public void setClearColor(float r, float g, float b, float a) {
@@ -105,10 +109,15 @@ public final class Offscreen {
 
     /** Creates or resizes {@code target} to the window size (1.8 RenderUtil.createFrameBuffer). */
     public static Target ensure(@Nullable Target target) {
-        Target t = target == null ? new Target() : target;
         Minecraft mc = Minecraft.getInstance();
-        int w = Math.max(1, mc.getWindow().getWidth());
-        int h = Math.max(1, mc.getWindow().getHeight());
+        return ensure(target, mc.getWindow().getWidth(), mc.getWindow().getHeight());
+    }
+
+    /** Creates or resizes a target with explicit physical-pixel dimensions. */
+    public static Target ensure(@Nullable Target target, int width, int height) {
+        Target t = target == null ? new Target() : target;
+        int w = Math.max(1, width);
+        int h = Math.max(1, height);
         if (t.target == null) {
             t.target = new TextureTarget("EdMoonlight offscreen", w, h, true, GpuFormat.RGBA8_UNORM);
         } else if (t.target.width != w || t.target.height != h) {
@@ -132,20 +141,25 @@ public final class Offscreen {
 
     /** 1.8 bindFramebuffer: following legacy draws go into {@code target}. */
     public static void begin(Target target) {
+        Minecraft mc = Minecraft.getInstance();
+        begin(target, (float) mc.getWindow().getWidth() / mc.getWindow().getGuiScale(),
+                (float) mc.getWindow().getHeight() / mc.getWindow().getGuiScale());
+    }
+
+    /** Binds a target whose orthographic projection uses the supplied logical dimensions. */
+    public static void begin(Target target, float width, float height) {
         if (current == null) {
             savedProjection = RenderSystem.getProjectionMatrixBuffer();
             savedType = RenderSystem.getProjectionType();
         }
         current = target;
-        Minecraft mc = Minecraft.getInstance();
         RenderSystem.outputColorTextureOverride = target.target.getColorTextureView();
         RenderSystem.outputDepthTextureOverride = target.target.getDepthTextureView();
         if (orthoBuffer == null) {
             orthoBuffer = new ProjectionMatrixBuffer("EdMoonlight offscreen");
         }
         // 1.8 GUI projection: ortho(0, w, h, 0, 1000, 3000)
-        ORTHO.setupOrtho(1000.0F, 3000.0F, (float) mc.getWindow().getWidth() / mc.getWindow().getGuiScale(),
-                (float) mc.getWindow().getHeight() / mc.getWindow().getGuiScale(), true);
+        ORTHO.setupOrtho(1000.0F, 3000.0F, width, height, true);
         RenderSystem.setProjectionMatrix(orthoBuffer.getBuffer(ORTHO), ProjectionType.ORTHOGRAPHIC);
         wtf.moonlight.util.render.legacy.LegacyGL.beginOffscreen();
     }

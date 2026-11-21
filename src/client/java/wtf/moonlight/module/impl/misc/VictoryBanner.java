@@ -330,7 +330,8 @@ public final class VictoryBanner implements InstanceAccess {
       float tagScale = 15.0F * unit / tagFont.getHeight();
       float winScale = 13.0F * unit / winFont.getHeight();
       float tagTextW = tagFont.getStringWidth("MVP") * tagScale;
-      float textW = Math.max(Math.max(nameFont.getStringWidth(name) * nameScale, winFont.getStringWidth(winsText) * winScale), tagTextW + 12.0F * unit);
+      float tagW = tagTextW + 12.0F * unit;
+      float textW = Math.max(Math.max(nameFont.getStringWidth(name) * nameScale, winFont.getStringWidth(winsText) * winScale), tagW);
       Layout l = layout(sr.getScaledWidth(), sr.getScaledHeight(), t, textW);
 
       this.beginShapes();
@@ -364,13 +365,15 @@ public final class VictoryBanner implements InstanceAccess {
          this.beginShapes();
          fillRect(l.avX - l.frame, l.avY - l.frame, l.avatar + l.frame * 2.0F, l.avatar + l.frame * 2.0F, GOLD, a);
          fillRect(l.avX, l.avY, l.avatar, l.avatar, 0x1A1A1A, a);
-         fillRect(l.tx, l.tagY, tagTextW + 12.0F * unit, l.tagH, GOLD, a);
+         fillRect(l.tx, l.tagY, tagW, l.tagH, GOLD, a);
          this.endShapes();
          this.drawAvatar(l.avX, l.avY, l.avatar, a);
          if (ab >= 4) {
-            drawScaled(tagFont, "MVP", l.tx + l.tagPad, l.tagY + (l.tagH - tagFont.getHeight() * tagScale) / 2.0F, tagScale, ab << 24);
-            drawScaled(nameFont, name, l.tx + unit, l.nameY + unit, nameScale, 0x140E04 | Math.min(ab, 0xC0) << 24);
-            drawScaled(nameFont, name, l.tx, l.nameY, nameScale, NAME | ab << 24);
+            float tagTextY = l.tagY + l.tagH / 2.0F + (capHeight(tagFont) / 2.0F - tagFont.baselineDrop()) * tagScale;
+            float nameY = capTopY(nameFont, l.nameY, nameScale);
+            drawScaled(tagFont, "MVP", l.tx + (tagW - tagTextW) / 2.0F, tagTextY, tagScale, ab << 24);
+            drawScaled(nameFont, name, l.tx + unit, nameY + unit, nameScale, 0x140E04 | Math.min(ab, 0xC0) << 24);
+            drawScaled(nameFont, name, l.tx, nameY, nameScale, NAME | ab << 24);
             drawScaled(winFont, winsText, l.tx, l.winY, winScale, 0xFFFFFF | alphaByte(a * 0.75F) << 24);
          }
       }
@@ -502,9 +505,7 @@ public final class VictoryBanner implements InstanceAccess {
       GlStateManager.enableBlend();
       GlStateManager.disableAlpha();
       OpenGlHelper.glBlendFunc(770, 771, 1, 771);
-      RenderUtil.bindTexture(player.getSkin().body().texturePath());
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+      RenderUtil.bindHeadTexture(player.getSkin().body().texturePath());
       GL11.glColor4f(1.0F, 1.0F, 1.0F, clamp(alpha));
       drawSkinRegion(x, y, size, 8.0F);
       if (player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)) {
@@ -626,6 +627,14 @@ public final class VictoryBanner implements InstanceAccess {
       } catch (RuntimeException exception) {
          return reference;
       }
+   }
+
+   private static float capHeight(FontRenderer font) {
+      return font.getSize() * 0.5F * 0.727F;
+   }
+
+   private static float capTopY(FontRenderer font, float top, float scale) {
+      return top + (capHeight(font) - font.baselineDrop()) * scale;
    }
 
    private static void drawScaled(FontRenderer font, String text, float x, float y, float scale, int argb) {

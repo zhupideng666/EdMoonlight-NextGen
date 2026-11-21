@@ -1,4 +1,5 @@
 package wtf.moonlight.module.impl.display.island.impl;
+import org.mozilla.javascript.Scriptable;
 import wtf.moonlight.util.misc.GameTimer;
 
 import net.minecraft.ChatFormatting;
@@ -153,7 +154,7 @@ public class IslandRenderer implements InstanceAccess {
          this.prewarmTab();
       }
 
-      boolean wantVisible = !tabHeld || hud().tabList.get();
+      boolean wantVisible = !tabHeld || hud().addons.isEnabled("Tab List");
       float visStep = dt * 1000.0F / VISIBILITY_MS;
       this.visibility = wantVisible ? Math.min(1.0F, this.visibility + visStep) : Math.max(0.0F, this.visibility - visStep);
 
@@ -337,46 +338,46 @@ public class IslandRenderer implements InstanceAccess {
    }
 
    /** GuiIngame 用：为 true 时不画原版 Tab，由岛展开成玩家列表。 */
-   /** Lua 脚本样式的 ctx：当前该显示的内容（和内置岛选的一样）。 */
-   public void scriptContext(org.luaj.vm2.LuaTable ctx) {
+   /** 脚本样式的 ctx：当前该显示的内容（和内置岛选的一样）。 */
+   public void scriptContext(org.mozilla.javascript.Scriptable ctx) {
       if (mc.level == null || mc.player == null) {
-         ctx.rawset("kind", org.luaj.vm2.LuaValue.valueOf("idle"));
+         wtf.moonlight.script.Js.set(ctx, "kind", "idle");
          return;
       }
 
       Content c = this.pickContent();
-      ctx.rawset("kind", org.luaj.vm2.LuaValue.valueOf(c.kind.name().toLowerCase()));
-      ctx.rawset("title", org.luaj.vm2.LuaValue.valueOf(c.title == null ? "" : c.title));
-      ctx.rawset("description", org.luaj.vm2.LuaValue.valueOf(c.description == null ? "" : c.description));
-      ctx.rawset("extra", org.luaj.vm2.LuaValue.valueOf(c.extra == null ? "" : c.extra));
-      ctx.rawset("progress", org.luaj.vm2.LuaValue.valueOf(c.progress));
-      ctx.rawset("count", org.luaj.vm2.LuaValue.valueOf(c.count));
-      ctx.rawset("flag", org.luaj.vm2.LuaValue.valueOf(c.flag));
-      ctx.rawset("item", c.stack == null ? org.luaj.vm2.LuaValue.NIL : wtf.moonlight.script.HudStyleData.stackOf(c.stack));
-      ctx.rawset("image", org.luaj.vm2.LuaValue.valueOf(c.image == null ? "" : c.image));
-      org.luaj.vm2.LuaTable chips = new org.luaj.vm2.LuaTable();
+      java.util.Map<String, Object> f = new java.util.LinkedHashMap<>();
+      f.put("kind", c.kind.name().toLowerCase());
+      f.put("title", c.title == null ? "" : c.title);
+      f.put("description", c.description == null ? "" : c.description);
+      f.put("extra", c.extra == null ? "" : c.extra);
+      f.put("progress", c.progress);
+      f.put("count", c.count);
+      f.put("flag", c.flag);
+      f.put("item", c.stack == null ? null : wtf.moonlight.script.HudStyleData.stackOf(c.stack));
+      f.put("image", c.image == null ? "" : c.image);
+      java.util.List<Object> chips = new java.util.ArrayList<>();
       for (int i = 0; i < c.chips.size(); i++) {
-         org.luaj.vm2.LuaTable chip = new org.luaj.vm2.LuaTable();
-         chip.set("module", c.chips.get(i).module);
-         chip.set("enabled", org.luaj.vm2.LuaValue.valueOf(c.chips.get(i).state));
-         chips.set(i + 1, chip);
+         org.mozilla.javascript.Scriptable chip = wtf.moonlight.script.Js.obj();
+         wtf.moonlight.script.Js.set(chip, "module", c.chips.get(i).module);
+         wtf.moonlight.script.Js.set(chip, "enabled", c.chips.get(i).state);
+         chips.add(chip);
       }
 
-      ctx.rawset("chips", chips);
-      ctx.rawset("offset", org.luaj.vm2.LuaValue.valueOf(hud().offset.getValue()));
-      ctx.rawset("bps", org.luaj.vm2.LuaValue.valueOf(this.getAverageBPS()));
-      ctx.rawset("visibility", org.luaj.vm2.LuaValue.valueOf(mc.options.keyPlayerList.isDown() ? 0.0F : 1.0F));
-      if (c.notification != null) {
-         ctx.rawset("type", org.luaj.vm2.LuaValue.valueOf(c.notification.getNotificationType().getName()));
-      } else {
-         ctx.rawset("type", org.luaj.vm2.LuaValue.NIL);
+      f.put("chips", wtf.moonlight.script.Js.arr(chips));
+      f.put("offset", hud().offset.getValue());
+      f.put("bps", this.getAverageBPS());
+      f.put("visibility", mc.options.keyPlayerList.isDown() ? 0.0F : 1.0F);
+      f.put("type", c.notification != null ? c.notification.getNotificationType().getName() : null);
+      for (java.util.Map.Entry<String, Object> e : f.entrySet()) {
+         wtf.moonlight.script.Js.set(ctx, e.getKey(), e.getValue());
       }
    }
 
    public boolean handlesTabList() {
       Interface setting = Client.INSTANCE.getModuleManager().getModule(Interface.class);
       // 脚本样式接管灵动岛时 Tab 交还给原版
-      return hud().isEnabled() && hud().tabList.get() && !wtf.moonlight.script.HudStyles.active("island");
+      return hud().isEnabled() && hud().addons.isEnabled("Tab List") && !wtf.moonlight.script.HudStyles.active("island");
    }
 
    /** Dropdown ClickGUI 打开时岛固定为一颗胶囊（搜索框或空闲态），不被通知/Tab 撑大，面板排在它下面。 */
@@ -503,6 +504,10 @@ public class IslandRenderer implements InstanceAccess {
       while (it.hasNext()) {
          Notification notification = it.next();
          if (!notification.isExpired()) {
+            if (notification.isToggle() && !hud().addons.isEnabled("Module Toggles")) {
+               continue;
+            }
+
             // 最新的是模块开关 → 把所有还没过期的开关合并成一行；否则按普通通知显示
             return notification.isToggle() ? this.toggleContent() : this.notificationContent(notification);
          }
@@ -946,14 +951,14 @@ public class IslandRenderer implements InstanceAccess {
       float maxName = 0.0F;
       float maxScore = 0.0F;
       float maxPing = 0.0F;
-      boolean colors = hud().tabColors.get();
+      boolean colors = hud().addons.isEnabled("Tab Name Colors");
       for (int i = 0; i < shown; i++) {
          PlayerInfo info = players.get(i);
          TabEntry e = new TabEntry();
          e.info = info;
          e.index = i;
          String display = wtf.moonlight.util.render.RenderUtil.legacyText(overlay.getNameForDisplay(info));
-         // 默认去掉队伍/Rank 颜色，名字统一白色；需要分辨队伍时可在 Interface 里打开 Tab Name Colors
+         // 默认去掉队伍/Rank 颜色，名字统一白色；需要分辨队伍时可在 Island 的 Addons 里打开 Tab Name Colors
          e.name = colors ? display : ChatFormatting.stripFormatting(display);
          e.spectator = info.getGameMode() == net.minecraft.world.level.GameType.SPECTATOR;
          e.self = info.getProfile().id() != null && info.getProfile().id().equals(mc.player.getUUID());
@@ -1150,7 +1155,7 @@ public class IslandRenderer implements InstanceAccess {
          float ax = left + e.x;
          float ay = top + e.y + (TAB_ROW_H - TAB_AVATAR) / 2.0F;
          GlStateManager.color(1.0F, 1.0F, 1.0F, a);
-         RenderUtil.bindTexture(e.info.getSkin().body().texturePath());
+         RenderUtil.bindHeadTexture(e.info.getSkin().body().texturePath());
          Gui.drawScaledCustomSizeModalRect(ax, ay, 8.0F, 8.0F, 8, 8, TAB_AVATAR, TAB_AVATAR, 64.0F, 64.0F);
          if (e.hat) {
             Gui.drawScaledCustomSizeModalRect(ax, ay, 40.0F, 8.0F, 8, 8, TAB_AVATAR, TAB_AVATAR, 64.0F, 64.0F);

@@ -42,6 +42,18 @@ public abstract class LivingEntityMixin {
         return (LivingEntity) (Object) this;
     }
 
+    // LivingEntity overrides Entity's picking and pushing methods.
+    @ModifyReturnValue(method = {"isPickable", "isPushable"}, at = @At("RETURN"))
+    private boolean ed$visualInteraction(boolean original) {
+        return original && !this.ed$self().ed().clientVisual;
+    }
+
+    /** Legacy FastLadder suppresses ladder friction for the local player after its dig packets. */
+    @ModifyReturnValue(method = "onClimbable", at = @At("RETURN"))
+    private boolean ed$fastLadder(boolean climbable) {
+        return climbable && !(this.ed$isLocalPlayer() && wtf.moonlight.module.impl.movement.FastLadder.suppressesClimbing());
+    }
+
     /** Animations swing slowdown. */
     @ModifyReturnValue(method = "getCurrentSwingDuration", at = @At("RETURN"))
     private int ed$swingDuration(int duration) {

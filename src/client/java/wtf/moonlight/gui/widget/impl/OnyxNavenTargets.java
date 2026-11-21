@@ -21,6 +21,7 @@ import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
 import wtf.moonlight.util.render.StencilUtil;
+import wtf.moonlight.util.render.m3.M3Color;
 
 /**
  * OpenOnyx（openonyx.features.hud.TargetHUD）与 Naven（moe.ichinomiya.naven.ui.widgets.TargetHUDWidget）的 TargetHUD。
@@ -102,12 +103,13 @@ final class OnyxNavenTargets implements InstanceAccess {
       long last;
    }
 
+   // Product Sans 是随包字体里最接近 Google Sans 的
    private static FontRenderer nameFont() {
-      return Fonts.interMedium.get(22.0F);
+      return Fonts.psBold.get(21.0F);
    }
 
    private static FontRenderer smallFont() {
-      return Fonts.interRegular.get(20.0F);
+      return Fonts.psRegular.get(20.0F);
    }
 
    private static float onyxHeight() {
@@ -237,7 +239,8 @@ final class OnyxNavenTargets implements InstanceAccess {
          return;
       }
 
-      Color primary = new Color(setting.color(0));
+      // 主题色映射到暗色方案 primary（tone 80），而不是直接用原色
+      Color primary = new Color(M3Color.primary(setting.color(0)));
       boolean editing = mc.gui.screen() instanceof ChatScreen;
       Color border = editing ? mix(OUTLINE_VARIANT, primary, 0.6F) : OUTLINE_VARIANT;
       RoundedUtil.drawRoundOutline(0.0F, 0.0F, w, h, RADIUS, 0.5F, alpha(SURFACE_HIGH, a), alpha(border, a));
@@ -253,7 +256,7 @@ final class OnyxNavenTargets implements InstanceAccess {
          GlStateManager.enableBlend();
          GlStateManager.blendFunc(770, 771);
          GlStateManager.color(1.0F, 1.0F - hurt * 0.5F, 1.0F - hurt * 0.5F, a);
-         RenderUtil.bindTexture(acp.getSkin().body().texturePath());
+         RenderUtil.bindHeadTexture(acp.getSkin().body().texturePath());
          Gui.drawScaledCustomSizeModalRect(SIDE, avY, 8.0F, 8.0F, 8, 8, AVATAR, AVATAR, 64.0F, 64.0F);
          if (t.isModelPartShown(PlayerModelPart.HAT)) {
             Gui.drawScaledCustomSizeModalRect(SIDE, avY, 40.0F, 8.0F, 8, 8, AVATAR, AVATAR, 64.0F, 64.0F);
@@ -300,6 +303,10 @@ final class OnyxNavenTargets implements InstanceAccess {
       float start = used > 0.0F ? used + 3.0F : 0.0F;
       if (barW - start > 0.5F) {
          pill(barX + start, barY, barW - start, BAR, alpha(SURFACE_HIGHEST, a));
+         // M3 线性进度条的 stop indicator：轨道末端的圆点
+         if (barW - start > BAR * 2.0F) {
+            pill(barX + barW - BAR, barY, BAR, BAR, alpha(fillColor, a));
+         }
       }
 
       GlStateManager.popMatrix();
@@ -369,7 +376,7 @@ final class OnyxNavenTargets implements InstanceAccess {
       if (t instanceof AbstractClientPlayer acp) {
          GlStateManager.enableBlend();
          GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-         RenderUtil.bindTexture(acp.getSkin().body().texturePath());
+         RenderUtil.bindHeadTexture(acp.getSkin().body().texturePath());
          Gui.drawScaledCustomSizeModalRect(9, 10, 8.0F, 8.0F, 8, 8, 32, 32, 64.0F, 64.0F);
          if (t.isModelPartShown(PlayerModelPart.HAT)) {
             Gui.drawScaledCustomSizeModalRect(9, 10, 40.0F, 8.0F, 8, 8, 32, 32, 64.0F, 64.0F);
@@ -399,7 +406,7 @@ final class OnyxNavenTargets implements InstanceAccess {
 
       small.drawStringWithShadow("Distance: " + Math.round(mc.player.distanceTo(t) * 10.0F) / 10.0F, 46.0F, 27.0F, 0xFFFFFFFF);
       small.drawStringWithShadow(blocking, 46.0F, 35.0F, 0xFFFFFFFF);
-      float health = navenHealth(t, t.getHealth() / Math.max(1.0F, t.getMaxHealth()), true);
+      float health = navenHealth(t, TargetHealth.ratio(t), true);
       if ((width - 16.0F) * health > 0.5F) {
          RenderUtil.drawRoundedRect(8.0F, 47.0F, (width - 16.0F) * health, 4.0F, 4.0F, NAVEN_BAR.getRGB());
       }

@@ -30,6 +30,19 @@ public record ShapeElement(
         @Nullable ScreenRectangle bounds
 ) implements GuiElementRenderState {
 
+    /** Same shape with every visible vertex at full alpha: rasterised, its alpha is the anti-aliased coverage. */
+    ShapeElement withOpaqueColors() {
+        int[] c = this.colors.clone();
+        for (int i = 0; i < c.length; i++) {
+            if ((c[i] >>> 24) != 0) c[i] |= 0xFF000000;
+        }
+        return new ShapeElement(this.pipeline, this.textureSetup, this.pose, this.xs, this.ys, c, this.uvs,
+                this.centerX, this.centerY, this.halfW, this.halfH, this.radius, this.outline,
+                this.softness, this.mode, this.arcStart, this.arcEnd,
+                this.clipX0, this.clipY0, this.clipX1, this.clipY1, this.clipRadius,
+                this.extraY, this.extraZ, this.extraW, this.scissorArea, this.bounds);
+    }
+
     @Override
     public void buildVertices(VertexConsumer consumer) {
         BufferBuilder buffer = (BufferBuilder) consumer;

@@ -148,7 +148,7 @@ final class TargetCards implements InstanceAccess {
       float[] out = new float[4];
       for (int i = 0; i < 4; i++) {
          ItemStack stack = InventoryUtil.armorSlot(p, 3 - i);
-         if (stack == null) {
+         if (stack == null || stack.isEmpty()) {
             out[i] = -1.0F;
          } else if (!stack.isDamageableItem() || stack.getMaxDamage() <= 0) {
             out[i] = 1.0F;
@@ -191,8 +191,8 @@ final class TargetCards implements InstanceAccess {
 
       TargetHUD hud = hud();
       Smooth t = STATES.computeIfAbsent(target, p -> new Smooth());
-      float tPct = clamp01(target.getHealth() / Math.max(1.0F, target.getMaxHealth()));
-      float sPct = clamp01(mc.player.getHealth() / Math.max(1.0F, mc.player.getMaxHealth()));
+      float tPct = clamp01(TargetHealth.ratio(target));
+      float sPct = clamp01(TargetHealth.ratio(mc.player));
       t.update(tPct);
       SELF.update(sPct);
       float avY = y + PAD;
@@ -305,7 +305,7 @@ final class TargetCards implements InstanceAccess {
 
       TargetHUD hud = hud();
       Smooth s = STATES.computeIfAbsent(target, p -> new Smooth());
-      float pct = clamp01(target.getHealth() / Math.max(1.0F, target.getMaxHealth()));
+      float pct = clamp01(TargetHealth.ratio(target));
       s.update(pct);
       float[] armor = armor(target);
       // 人形：头 4u / 躯干+手臂 5.5u / 腿 4u / 靴 1.6u，纵向居中

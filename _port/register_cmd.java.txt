@@ -1,0 +1,33 @@
+   /** script.command({name, aliases: [], usage, run(args, line), complete(args)}) 或 script.command(name, fn)。 */
+   static void command(Script script, Args a) {
+      Object o = a.isObj(1) ? a.arg1() : null;
+      List<String> names = new ArrayList<>();
+      names.add(o != null ? Js.s(o, "name", "") : a.str(1));
+      if (names.get(0).isEmpty()) {
+         throw Js.error("command name expected");
+      }
+
+      if (o != null) {
+         for (Object v : Js.list(Js.get(o, "aliases"))) {
+            names.add(Js.str(v));
+         }
+      }
+
+      Object fn = o != null ? Js.get(o, "run") : a.arg(2);
+      if (!Js.isFn(fn)) {
+         throw Js.error("command '" + names.get(0) + "' needs a run function");
+      }
+
+      for (wtf.moonlight.command.Command c : Client.INSTANCE.getCommandManager().cmd) {
+         for (String alias : c.getAliases()) {
+            if (names.contains(alias.toLowerCase())) {
+               throw Js.error("command ." + alias + " already exists");
+            }
+         }
+      }
+
+      String usage = o != null ? Js.s(o, "usage", names.get(0)) : names.get(0);
+      ScriptCommand c = new ScriptCommand(script, names.toArray(new String[0]), usage, fn, o != null ? Js.get(o, "complete") : null);
+      Client.INSTANCE.getCommandManager().cmd.add(c);
+      script.commands.add(c);
+   }
