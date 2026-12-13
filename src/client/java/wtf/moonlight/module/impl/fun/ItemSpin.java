@@ -19,7 +19,7 @@ import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 
 /**
- * 物品旋转：打开后第一人称手里的任何东西都自己绕 Y 轴转；转起来时再轻微歪一点，
+ * Item Spin（物品旋转）：打开后第一人称手里的任何东西都自己绕 Y 轴转；转起来时再轻微歪一点，
  * 免得平面物品转到侧面变成一条线。
  * <p>
  * “用东西”的时候（吃、喝、拉弓、蓄力弩、举盾、望远镜、刷子、三叉戟、踢皮球……）停下并转回原样，
@@ -29,7 +29,7 @@ import wtf.moonlight.module.values.impl.SliderValue;
  * 只是在 {@code ItemInHandRenderer.renderItem} 的第一人称物品矩阵上多乘一次旋转（见 ItemSpinMixin）；
  * Animations 模块开启时手部走自己的 1.8 提交路径、不经过 renderItem，那边补一次同样的旋转。
  */
-@ModuleInfo(name = "物品旋转", category = Categor.Fun)
+@ModuleInfo(name = "Item Spin", category = Categor.Fun)
 public final class ItemSpin extends Module {
    private final SliderValue speed = new SliderValue("Speed", 150.0F, 20.0F, 720.0F, 10.0F, this);
    private final SliderValue tilt = new SliderValue("Tilt", 12.0F, -45.0F, 45.0F, 1.0F, this);

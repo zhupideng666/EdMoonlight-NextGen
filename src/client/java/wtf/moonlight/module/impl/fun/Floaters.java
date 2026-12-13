@@ -16,7 +16,7 @@ import wtf.moonlight.util.render.engine.PostFx;
  * 每只“蚊子”缓慢漂移，转头时整体滞后游动、然后慢慢归位。
  * 画在最终画面之上、不依赖深度，眨眼也不会把它清掉。
  */
-@ModuleInfo(name = "飞蚊症", category = Categor.Fun)
+@ModuleInfo(name = "Floaters", category = Categor.Fun)
 public final class Floaters extends Module {
    private static final RenderPipeline FILTER = PostFx.pipeline("floaters", "InSampler");
 

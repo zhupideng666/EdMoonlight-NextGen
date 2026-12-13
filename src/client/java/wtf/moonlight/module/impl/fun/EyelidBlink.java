@@ -16,9 +16,9 @@ import wtf.moonlight.util.render.engine.PostFx;
  * 但 {@link Floaters} 完全不读这里的值——眨眼清不掉飞蚊症。
  *
  * 类名叫 EyelidBlink 而不是 Blink：movement 分类下已有一个 {@code Blink}（卡瞬移/回弹），
- * 两者显示名不同（"眨眼" vs "Blink"），类名分开只为避免源码里重名混淆。
+ * 两者显示名不同（"Eyelid Blink" vs "Blink"），类名分开只为避免源码里重名混淆。
  */
-@ModuleInfo(name = "眨眼", category = Categor.Fun)
+@ModuleInfo(name = "Eyelid Blink", category = Categor.Fun)
 public final class EyelidBlink extends Module {
    private static final RenderPipeline FILTER = PostFx.pipeline("blink", "InSampler");
 

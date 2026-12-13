@@ -3,7 +3,6 @@ package wtf.moonlight.config.impl;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.awt.Color;
-import java.util.Collections;
 import java.util.Map;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.impl.display.Interface;
@@ -25,7 +24,13 @@ import wtf.moonlight.util.KeyUtil;
 import static wtf.moonlight.util.JsonUtil.str;
 
 public class ModuleConfig extends Config {
-   private static final Map<String, String> LEGACY_MODULE_NAMES = Collections.singletonMap("KillSay", "KillSults");
+  /** 现值 = 模块现在的名字，映射到旧配置里的 key：Fun 分类的玩具从中文名改成英文名时，旧存档照样能读回来。 */
+   private static final Map<String, String> LEGACY_MODULE_NAMES = Map.of(
+      "KillSay", "KillSults",
+      "Eyelid Blink", "眨眼",
+      "Floaters", "飞蚊症",
+      "Myopia", "近视",
+      "Item Spin", "物品旋转");
   /** 26.2 用 GLFW 键码。没有这个字段的配置是 1.8（LWJGL2 键码），读取时转换。 */
    private static final String KEYBIND_VERSION = "$keybindVersion";
    private static final int GLFW_KEYBIND_VERSION = 2;

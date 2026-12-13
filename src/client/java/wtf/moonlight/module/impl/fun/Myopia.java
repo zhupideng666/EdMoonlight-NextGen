@@ -19,7 +19,7 @@ import wtf.moonlight.util.render.engine.PostFx;
  * 读取世界深度缓冲，所以"近清远糊"是真的逐像素距离驱动，不是简单的远处加雾。
  * 在世界（和雾、积水、氛围）合成之后、第一人称手之前运行，所以手和 HUD 保持清晰。
  */
-@ModuleInfo(name = "近视", category = Categor.Fun)
+@ModuleInfo(name = "Myopia", category = Categor.Fun)
 public final class Myopia extends Module {
    private static final RenderPipeline FILTER = PostFx.pipeline("myopia", "InSampler", "DepthSampler");
 

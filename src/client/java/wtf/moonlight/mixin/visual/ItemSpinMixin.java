@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import wtf.moonlight.module.impl.fun.ItemSpin;
 
 /**
- * Fun &gt; 物品旋转：第一人称物品的矩阵上多乘一次旋转。
+ * Fun &gt; Item Spin（物品旋转）：第一人称物品的矩阵上多乘一次旋转。
  * <p>
  * 选 renderItem 而不是 submitArmWithItem：这个点的 pose 已经平移/旋转到物品挂手的位置，
  * 原版的吃、喝、拉弓手势也都算完了，绕当前原点转就是“东西在手里转”。第三人称和 GUI 里的

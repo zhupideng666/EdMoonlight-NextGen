@@ -124,7 +124,13 @@ public final class ModuleManager {
    private final Map<Class<? extends Module>, Module> registry = new HashMap<>(128);
    private final Map<Categor, Set<Module>> categories = new EnumMap<>(Categor.class);
   /** 合并 / 改名过的模块：旧名字（旧配置、旧脚本、旧命令、gametest 列表）继续指向现在的模块。 */
-   private static final Map<String, String> LEGACY_MODULE_NAMES = Map.of("AntiFall", "NoFall");
+   private static final Map<String, String> LEGACY_MODULE_NAMES = Map.of(
+      "AntiFall", "NoFall",
+      // Fun 玩具改英文名之前的旧名字
+      "眨眼", "Eyelid Blink",
+      "飞蚊症", "Floaters",
+      "近视", "Myopia",
+      "物品旋转", "Item Spin");
 
    public ModuleManager() {
       for (Categor category : Categor.values()) {
