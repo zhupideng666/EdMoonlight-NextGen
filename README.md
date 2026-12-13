@@ -65,4 +65,4 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## License
 
-[CC0 1.0 Universal](LICENSE)
+[MIT](LICENSE)
