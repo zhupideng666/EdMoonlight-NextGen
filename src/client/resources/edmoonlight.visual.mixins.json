@@ -6,6 +6,7 @@
 	"client": [
 		"AvatarRendererMixin",
 		"FunPoseMixin",
+		"ItemSpinMixin",
 		"EntityRenderDispatcherMixin",
 		"WalkAnimationStateAccessor"
 	],

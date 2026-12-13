@@ -212,6 +212,7 @@ public final class ModuleManager {
           wtf.moonlight.module.impl.fun.EyelidBlink.class,
          wtf.moonlight.module.impl.fun.Balloon.class,
          wtf.moonlight.module.impl.fun.Bonk.class,
+         wtf.moonlight.module.impl.fun.ItemSpin.class,
          wtf.moonlight.module.impl.fun.ScaffoldHelper.class,
          InvManager.class,
          NoFall.class,

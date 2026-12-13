@@ -172,6 +172,9 @@ public class Animations extends Module {
       }
   // (both versions end with the same -0.5 centring, so it cancels out)
 
+      // Fun > 物品旋转：这条 1.8 手部路径直接 submit，不经过 ItemInHandRenderer.renderItem，旋转在这里补一次
+      wtf.moonlight.module.impl.fun.ItemSpin.applyToPose(pose, player, net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+
       state.submit(pose, collector, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 0);
       pose.popPose();
       return true;
