@@ -20,7 +20,7 @@ final class ScenePose {
    private static final float WALK_AMOUNT = 0.9F;
    private static final float CAPE_LIFT = 0.45F;
    private static final float CAPE_BOB = 0.09F;
-   /** 渲染期间由 {@link #draw} 置 true：模块的渲染钩子可以据此识别“这是预览”。 */
+  /** 渲染期间由 {@link #draw} 置 true：模块的渲染钩子可以据此识别“这是预览”。 */
    static boolean rendering;
 
    private ScenePose() {
@@ -38,7 +38,7 @@ final class ScenePose {
       GlStateManager.translate(scene.cx, scene.feet, 50.0F);
       GlStateManager.scale(-scene.scale, scene.scale, scene.scale);
       GlStateManager.rotate(180.0F, 0.0F, 0.0F, 1.0F);
-      // 视角绕腰部（0.9 格）
+  // 视角绕腰部（0.9 格）
       GlStateManager.translate(0.0F, 0.9F, 0.0F);
       GlStateManager.rotate(scene.viewPitch, 1.0F, 0.0F, 0.0F);
       GlStateManager.rotate(scene.viewYaw, 0.0F, 1.0F, 0.0F);
@@ -62,7 +62,7 @@ final class ScenePose {
             s.shadowPieces.clear();
             s.shadowRadius = 0.0F;
             if (s instanceof AvatarRenderState a) {
-               // 1.21 AvatarRenderer.extractCapeState with the preview's cloak: lifted CAPE_LIFT * m behind, bob CAPE_BOB * m
+  // 1.21 AvatarRenderer.extractCapeState with the preview's cloak: lifted CAPE_LIFT * m behind, bob CAPE_BOB * m
                double d2 = -CAPE_LIFT * m;
                double d4 = -1.0;
                a.capeFlap = 0.0F;

@@ -31,4 +31,13 @@ public abstract class Value {
    public Supplier<Boolean> getVisible() {
       return this.visible;
    }
+
+  /** 当前值是否等于声明时的默认值（ClickGUI 的"已修改"标记）。不支持还原的类型恒为 true。 */
+   public boolean isDefault() {
+      return true;
+   }
+
+  /** 还原为声明时的默认值（ClickGUI 右键设置项）。不支持还原的类型什么都不做。 */
+   public void reset() {
+   }
 }

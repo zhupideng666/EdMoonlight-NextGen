@@ -52,10 +52,6 @@ final class ScriptUtilLib {
       return n * (x -= 2.625 / d) * x + 0.984375;
    }
 
-   private static File file(Script script, String path) {
-      File f = new File(path);
-      return f.isAbsolute() || script.dir == null ? f : new File(script.dir, path);
-   }
 
    private static String hash(String algo, String s) {
       try {
@@ -76,12 +72,12 @@ final class ScriptUtilLib {
       Map<String, double[]> anims = new HashMap<>();
       Js.def(t, "lerp", a -> a.d(1, 0) + (a.d(2, 0) - a.d(1, 0)) * a.d(3, 0));
       Js.def(t, "clamp", a -> Math.max(a.d(2, 0), Math.min(a.d(3, 1), a.d(1, 0))));
-      // approach(current, target, maxStep)：每次最多走 maxStep
+  // approach(current, target, maxStep)：每次最多走 maxStep
       Js.def(t, "approach", a -> {
          double c = a.d(1, 0), g = a.d(2, 0), s = Math.abs(a.d(3, 1));
          return c < g ? Math.min(g, c + s) : Math.max(g, c - s);
       });
-      // anim(key, target, speed=10, [start])：按真实时间平滑逼近 target，和帧率无关；key 区分不同的动画
+  // anim(key, target, speed=10, [start])：按真实时间平滑逼近 target，和帧率无关；key 区分不同的动画
       Js.def(t, "anim", a -> {
          String key = a.str(1);
          double target = a.d(2, 0), speed = a.d(3, 10);
@@ -110,12 +106,12 @@ final class ScriptUtilLib {
       Js.def(t, "randomInt", a -> ThreadLocalRandom.current().nextInt(a.i(1, 0), a.i(2, 1) + 1));
       Js.def(t, "wrapDegrees", a -> net.minecraft.util.Mth.wrapDegrees(a.d(1, 0)));
       Js.def(t, "stripColor", a -> a.str(1).replaceAll("(?i)§[0-9A-FK-OR]", ""));
-      // formatTime(ms) -> "m:ss"（超过一小时 "h:mm:ss"）
+  // formatTime(ms) -> "m:ss"（超过一小时 "h:mm:ss"）
       Js.def(t, "formatTime", a -> {
          long s = Math.max(0L, (long)(a.d(1, 0) / 1000.0));
          return s >= 3600 ? String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format("%d:%02d", s / 60, s % 60);
       });
-      // split(str, sep)：按普通字符串切（不是模式）
+  // split(str, sep)：按普通字符串切（不是模式）
       Js.def(t, "split", a -> {
          String s = a.str(1), sep = a.s(2, " ");
          List<String> parts = new ArrayList<>();
@@ -137,35 +133,37 @@ final class ScriptUtilLib {
       Js.def(t, "md5", a -> hash("MD5", a.str(1)));
       Js.def(t, "sha256", a -> hash("SHA-256", a.str(1)));
       Js.def(t, "uuid", a -> UUID.randomUUID().toString());
-      // 文件：相对路径相对于脚本所在目录
+  // 文件：相对路径相对于脚本所在目录
       Js.def(t, "readFile", a -> {
-         File f = file(script, a.str(1));
+         File f = ScriptSandbox.forRead(script, a.str(1));
          try {
-            return f.isFile() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : null;
-         } catch (Exception e) {
+            if (!f.isFile()) {
+               return null;
+            }
+
+            ScriptSandbox.checkReadSize(f);
+            return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+         } catch (java.io.IOException e) {
             throw Js.error(e.toString());
          }
       });
       Js.defProc(t, "writeFile", a -> {
-         File f = file(script, a.str(1));
+         byte[] data = a.str(2).getBytes(StandardCharsets.UTF_8);
+         boolean append = a.b(3, false);
+         File f = ScriptSandbox.forWrite(script, a.str(1), data.length, append);
          try {
-            if (f.getParentFile() != null) {
-               f.getParentFile().mkdirs();
-            }
-
-            byte[] data = a.str(2).getBytes(StandardCharsets.UTF_8);
-            if (a.b(3, false)) {
+            if (append) {
                Files.write(f.toPath(), data, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             } else {
                Files.write(f.toPath(), data);
             }
-         } catch (Exception e) {
+         } catch (java.io.IOException e) {
             throw Js.error(e.toString());
          }
       });
-      Js.def(t, "exists", a -> file(script, a.str(1)).exists());
+      Js.def(t, "exists", a -> ScriptSandbox.forRead(script, a.str(1)).exists());
       Js.def(t, "listFiles", a -> {
-         File[] fs = file(script, a.s(1, ".")).listFiles();
+         File[] fs = ScriptSandbox.forRead(script, a.s(1, ".")).listFiles();
          List<String> names = new ArrayList<>();
          if (fs != null) {
             for (File f : fs) {

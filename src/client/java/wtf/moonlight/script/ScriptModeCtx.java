@@ -21,17 +21,17 @@ public final class ScriptModeCtx {
    private ScriptModeCtx() {
    }
 
-   /**
-    * 1.8：ItemRenderer 画完第一人称物品后弹掉 blockAnim 留下的那层矩阵。26.2：脚本的变换直接作用在
-    * 第一人称渲染的 PoseStack 上（外层 Animations.renderFirstPerson 自己 push/pop），这里只清掉引用。
-    */
+  /**
+  * 1.8：ItemRenderer 画完第一人称物品后弹掉 blockAnim 留下的那层矩阵。26.2：脚本的变换直接作用在
+  * 第一人称渲染的 PoseStack 上（外层 Animations.renderFirstPerson 自己 push/pop），这里只清掉引用。
+  */
    public static void afterItem() {
       pose = null;
       renderer = null;
    }
 
    private static void rotate(float angle, float x, float y, float z) {
-      // glRotatef：轴不归一化也可以；零轴什么都不做
+  // glRotatef：轴不归一化也可以；零轴什么都不做
       Vector3f axis = new Vector3f(x, y, z);
       if (pose == null || axis.lengthSquared() < 1.0E-12F) {
          return;
@@ -48,12 +48,12 @@ public final class ScriptModeCtx {
          }
          return null;
       });
-      // rotate(angle, x, y, z)：绕轴旋转（度）
+  // rotate(angle, x, y, z)：绕轴旋转（度）
       Js.def(t, "rotate", a -> {
          rotate(a.f(1, 0), a.f(2, 0), a.f(3, 0), a.f(4, 0));
          return null;
       });
-      // scale(k) 或 scale(x, y, z)
+  // scale(k) 或 scale(x, y, z)
       Js.def(t, "scale", a -> {
          float x = a.f(1, 1);
          if (pose != null) {
@@ -61,17 +61,17 @@ public final class ScriptModeCtx {
          }
          return null;
       });
-      // transform([equip], [swing])：原版的手持物品摆放（会套用 Animations 的 Scale）
+  // transform([equip], [swing])：原版的手持物品摆放（会套用 Animations 的 Scale）
       Js.def(t, "transform", a -> {
          renderer.transformFirstPersonItem(a.f(1, equip), a.f(2, swing));
          return null;
       });
-      // block()：原版的举剑防砍姿势
+  // block()：原版的举剑防砍姿势
       Js.def(t, "block", a -> {
          renderer.doBlockTransformations();
          return null;
       });
-      // vanilla()：transform() + block()，即 1.7 风格防砍
+  // vanilla()：transform() + block()，即 1.7 风格防砍
       Js.def(t, "vanilla", a -> {
          renderer.transformFirstPersonItem(equip, swing);
          renderer.doBlockTransformations();

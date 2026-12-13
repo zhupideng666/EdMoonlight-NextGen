@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 public final class JdkHttpTransport implements HttpTransport {
    public static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
    private final CookieJar jar = new CookieJar();
-   /** 匿名设备 cookie（见 DeviceCookies）；账号 cookie 同名时以账号 / 服务端下发的为准。 */
+  /** 匿名设备 cookie（见 DeviceCookies）；账号 cookie 同名时以账号 / 服务端下发的为准。 */
    private final Map<String, String> device;
    private final HttpClient follow;
    private final HttpClient noFollow;
@@ -70,7 +70,7 @@ public final class JdkHttpTransport implements HttpTransport {
       });
    }
 
-   /** 设备 cookie + CookieJar（后者覆盖前者），按名排序。 */
+  /** 设备 cookie + CookieJar（后者覆盖前者），按名排序。 */
    String cookieHeader() {
       return this.cookieHeader(false);
    }

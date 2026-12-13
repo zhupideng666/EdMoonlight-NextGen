@@ -112,7 +112,7 @@ public class ScaffoldCheck extends Check {
 
       mx /= len;
       mz /= len;
-      // 只能从身后的方块点：前方/左右有可点的方块就不判
+  // 只能从身后的方块点：前方/左右有可点的方块就不判
       for (Direction face : Direction.Plane.HORIZONTAL) {
          BlockPos n = pos.relative(face);
          BlockState state = mc.level.getBlockState(n);
@@ -137,7 +137,7 @@ public class ScaffoldCheck extends Check {
             break;
          }
 
-         // 低头接近 90° 时 yaw 无意义
+  // 低头接近 90° 时 yaw 无意义
          if (r.pitch > 82.0F) {
             return;
          }

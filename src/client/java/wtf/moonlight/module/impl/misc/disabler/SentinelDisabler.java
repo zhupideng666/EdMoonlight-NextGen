@@ -11,13 +11,13 @@ import wtf.moonlight.events.misc.WorldEvent;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.module.impl.misc.Disabler;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.TimerUtil;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
- * Remix (1.21.11) Disabler —— Cubecraft Sentinel：
+ * Modern (1.21.11) Disabler —— CubeCraft Sentinel：
  * KeepAlive / Pong 每个延迟 2 秒再发，拦掉 START_SPRINTING；
  * 收到拉回（S08）后立刻放出全部延迟包，之后 5 秒内暂停（{@link #isWaiting()}，Fly Sentinel 也会停）。
  */
@@ -31,7 +31,7 @@ public class SentinelDisabler extends Mode<Disabler> {
       super(name, parent);
    }
 
-   /** Sentinel 被拉回后的 5 秒冷却期内为 true。 */
+  /** Sentinel 被拉回后的 5 秒冷却期内为 true。 */
    public static boolean isWaiting() {
       SentinelDisabler d = active;
       return d != null && d.lag && !d.waitTimer.hasTimeElapsed(5000L);
@@ -59,8 +59,8 @@ public class SentinelDisabler extends Mode<Disabler> {
 
    @EventTarget
    public void onWorld(WorldEvent event) {
-      // 换服/换世界（CubeCraft 大厅↔游戏走同一条代理连接）时把扣着的 KeepAlive/Pong 放出去：
-      // Remix 原版直接 clear，丢掉的回应服务端永远收不到，会一直当作没跟上同步
+  // 换服/换世界（CubeCraft 大厅↔游戏走同一条代理连接）时把扣着的 KeepAlive/Pong 放出去：
+  // Modern 原版直接 clear，丢掉的回应服务端永远收不到，会一直当作没跟上同步
       this.flush();
       this.lag = false;
    }

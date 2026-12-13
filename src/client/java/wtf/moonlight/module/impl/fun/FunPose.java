@@ -10,19 +10,19 @@ import wtf.moonlight.Client;
  * applied in LivingEntityRenderer.submit right before the model is drawn. Only the local picture changes:
  * hitbox, name tag and server state stay as they are.
  *
- * @param lift      blocks the body floats up
+ * @param lift  blocks the body floats up
  * @param squashXZ  Bonk: horizontal scale about the feet
- * @param squashY   Bonk: vertical scale about the feet
+ * @param squashY  Bonk: vertical scale about the feet
  * @param inflateXZ Balloon: horizontal scale about the body centre
  * @param inflateY  Balloon: vertical scale about the body centre
- * @param roll      degrees the body sways sideways
- * @param tint      ARGB multiplied into the model colour, -1 for none
- * @param hidden    the balloon has popped: skip the model entirely
+ * @param roll  degrees the body sways sideways
+ * @param tint  ARGB multiplied into the model colour, -1 for none
+ * @param hidden  the balloon has popped: skip the model entirely
  */
 public record FunPose(float lift, float squashXZ, float squashY, float inflateXZ, float inflateY, float roll, int tint, boolean hidden) {
    public static final RenderStateDataKey<FunPose> KEY = RenderStateDataKey.create(() -> "edmoonlight:fun_pose");
 
-   /** Combined pose of the enabled Fun modules for {@code entity}, or null when nothing changes. */
+  /** Combined pose of the enabled Fun modules for {@code entity}, or null when nothing changes. */
    public static @Nullable FunPose of(LivingEntity entity, float partialTicks) {
       if (Client.INSTANCE == null || Client.INSTANCE.getModuleManager() == null) {
          return null;

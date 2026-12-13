@@ -8,9 +8,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>Breaks are spaced {@code 20 / rate} ticks apart on a fractional clock, so 12/s is 1.67 ticks: 2, 2, 1, 2, 2, 1...
  * instead of bursts. The rate is {@code min(Crystals/s + drift, what the ping allows)}:
  * <ul>
- *   <li>drift is a slow random walk inside [-1, +1] breaks/s, so any one second stays within ±1 of the target;</li>
- *   <li>the ping limit comes from the measured place-to-spawn delay (EMA): with one base a new crystal can only be
- *       broken once the server's spawn arrived, so a faster schedule would only send hits at nothing.</li>
+ *  <li>drift is a slow random walk inside [-1, +1] breaks/s, so any one second stays within ±1 of the target;</li>
+ *  <li>the ping limit comes from the measured place-to-spawn delay (EMA): with one base a new crystal can only be
+ *  broken once the server's spawn arrived, so a faster schedule would only send hits at nothing.</li>
  * </ul>
  * A break that comes late (no crystal yet) restarts the clock from that tick instead of building up a debt, so the
  * next break after it is a full period later, never a catch-up burst.
@@ -21,9 +21,9 @@ public final class CrystalRate {
    private int head;
    private int size;
    private double offset;
-   /** fractional tick at which the next break may go out */
+  /** fractional tick at which the next break may go out */
    private double next = Double.NEGATIVE_INFINITY;
-   /** place-to-spawn delay in ticks, EMA; 0 = not measured yet */
+  /** place-to-spawn delay in ticks, EMA; 0 = not measured yet */
    private double spawnDelay;
 
    public void reset() {
@@ -31,11 +31,11 @@ public final class CrystalRate {
       this.size = 0;
       this.offset = 0.0;
       this.next = Double.NEGATIVE_INFINITY;
-      // a new world may be a different server with a different ping
+  // a new world may be a different server with a different ping
       this.spawnDelay = 0.0;
    }
 
-   /** Called once per tick: advances the ±1/s drift. */
+  /** Called once per tick: advances the ±1/s drift. */
    public void tick(int now) {
       this.offset += (ThreadLocalRandom.current().nextDouble() - 0.5) * 0.1;
       if (this.offset > 1.0) {
@@ -46,13 +46,13 @@ public final class CrystalRate {
       this.prune(now);
    }
 
-   /** A crystal we placed showed up {@code ticks} after the place packet. */
+  /** A crystal we placed showed up {@code ticks} after the place packet. */
    public void spawned(int ticks) {
       ticks = Math.max(1, Math.min(ticks, 40));
       this.spawnDelay = this.spawnDelay <= 0.0 ? ticks : this.spawnDelay * 0.7 + ticks * 0.3;
    }
 
-   /** Breaks per second the ping allows with one base: one break per place-to-spawn round trip. */
+  /** Breaks per second the ping allows with one base: one break per place-to-spawn round trip. */
    public double pingLimit() {
       return this.spawnDelay <= 0.0 ? Double.MAX_VALUE : WINDOW / Math.max(1.0, this.spawnDelay);
    }
@@ -79,7 +79,7 @@ public final class CrystalRate {
 
    public void record(int now, float target) {
       double period = this.period(target);
-      // on time: keep the fractional clock running; late: restart it here (no catch-up burst)
+  // on time: keep the fractional clock running; late: restart it here (no catch-up burst)
       this.next = this.next + period >= now ? this.next + period : now + period;
       if (this.next < now + period - 1.0) {
          this.next = now + period - 1.0;
@@ -92,7 +92,7 @@ public final class CrystalRate {
       this.size++;
    }
 
-   /** Breaks in the last second (for the module tag / debug). */
+  /** Breaks in the last second (for the module tag / debug). */
    public int lastSecond(int now) {
       this.prune(now);
       return this.size;

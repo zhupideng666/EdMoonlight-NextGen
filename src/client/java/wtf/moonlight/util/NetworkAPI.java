@@ -145,7 +145,7 @@ public class NetworkAPI implements InstanceAccess {
 
          return packet;
       } catch (ScriptException var6) {
-         // 1.8 rethrew it unchecked (decompiled sneaky throw)
+  // 1.8 rethrew it unchecked (decompiled sneaky throw)
          throw new RuntimeException(var6);
       }
    }

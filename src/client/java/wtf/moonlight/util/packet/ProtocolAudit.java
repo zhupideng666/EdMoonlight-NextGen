@@ -68,7 +68,7 @@ public final class ProtocolAudit {
       }
    }
 
-   /** issued / submitted / unsolicited / distinct outstanding IDs, per current connection. */
+  /** issued / submitted / unsolicited / distinct outstanding IDs, per current connection. */
    public static synchronized String snapshot(Object connection) {
       Replies[] replies = state(connection);
       return "ping=" + replies[0].summary() + " teleport=" + replies[1].summary() + " keepalive=" + replies[2].summary();

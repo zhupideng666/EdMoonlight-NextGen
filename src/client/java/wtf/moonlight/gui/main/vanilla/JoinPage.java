@@ -33,7 +33,7 @@ final class JoinPage extends OrbitWidgetPage {
          || screen instanceof GenericMessageScreen || screen instanceof ProgressScreen;
    }
 
-   /** Buttons only (text widgets are replaced by the join view), all at the bottom left like 1.8. */
+  /** Buttons only (text widgets are replaced by the join view), all at the bottom left like 1.8. */
    @Override
    protected void sort(List<AbstractWidget> listWidgets, List<AbstractWidget> direct) {
       this.rows.clear();
@@ -53,7 +53,7 @@ final class JoinPage extends OrbitWidgetPage {
       super.extractRenderState(g, mouseX, mouseY, partialTick);
    }
 
-   /** No page title / orbit rows: the join view is the page. */
+  /** No page title / orbit rows: the join view is the page. */
    @Override
    protected void drawOrbit(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
    }
@@ -66,17 +66,17 @@ final class JoinPage extends OrbitWidgetPage {
    private void status() {
       Screen s = this.screen;
       if (s instanceof ConnectScreen) {
-         // 1.8 GuiConnecting: "Connecting to the server..." / "Logging in..."
+  // 1.8 GuiConnecting: "Connecting to the server..." / "Logging in..."
          var status = ((wtf.moonlight.mixin.gui.ConnectScreenAccessor) s).ed$status();
          JoinView.status(status == null ? I18n.get("connect.connecting") : status.getString(), "", -1);
       } else if (s instanceof LevelLoadingScreen) {
-         // 1.8 LoadingScreenRenderer (singleplayer: preparing the spawn area) then GuiDownloadTerrain
+  // 1.8 LoadingScreenRenderer (singleplayer: preparing the spawn area) then GuiDownloadTerrain
          var tracker = ((wtf.moonlight.mixin.gui.LevelLoadingScreenAccessor) s).ed$tracker();
          int progress = tracker != null && tracker.hasProgress() ? Math.round(tracker.serverProgress() * 100.0F) : -1;
          JoinView.status(I18n.get("multiplayer.downloadingTerrain"), "", progress);
       } else if (s instanceof DisconnectedScreen) {
          if (!this.errorShown) {
-            // 1.8 GuiDisconnected: the reason is the title, the first line the status, the others below
+  // 1.8 GuiDisconnected: the reason is the title, the first line the status, the others below
             this.errorShown = true;
             var details = ((wtf.moonlight.mixin.gui.DisconnectedScreenAccessor) s).ed$details();
             List<String> lines = new ArrayList<>();
@@ -88,7 +88,7 @@ final class JoinPage extends OrbitWidgetPage {
             JoinView.error(s.getTitle().getString(), lines.isEmpty() ? "" : lines.get(0), lines.size() > 1 ? lines.subList(1, lines.size()) : null);
          }
       } else if (s instanceof GenericMessageScreen) {
-         // 1.8 LoadingScreenRenderer.displaySavingString ("Saving world")
+  // 1.8 LoadingScreenRenderer.displaySavingString ("Saving world")
          JoinView.idle();
          JoinView.status(s.getTitle().getString(), "", -1);
       } else if (s instanceof ProgressScreen) {

@@ -12,9 +12,9 @@ import com.cubk.EventTarget;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.events.player.SprintEvent;
 import wtf.moonlight.module.impl.movement.InvMove;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 
-/** RiseGrim 礼包 Grim2Bypass（原 inventorymove.bypass），逻辑未改，仅适配 Moonlight API。 */
+/** PrimeGrim 礼包 Grim2Bypass（原 inventorymove.bypass），逻辑未改，仅适配 Moonlight API。 */
 public final class Grim2Bypass extends Mode<InvMove> {
    private final KeyMapping[] movementKeys = new KeyMapping[]{
       mc.options.keyUp, mc.options.keyDown, mc.options.keyRight, mc.options.keyLeft, mc.options.keyJump

@@ -10,7 +10,7 @@ import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.values.impl.BoolValue;
 
 /**
- * Remix (1.21.11) AntiHunger：移动包一律报不在地面（Cancel Ground），拦掉开始疾跑包（Cancel Sprint），
+ * Modern (1.21.11) AntiHunger：移动包一律报不在地面（Cancel Ground），拦掉开始疾跑包（Cancel Sprint），
  * 让服务端少扣跳跃/疾跑饥饿。注意 Cancel Ground 会让服务端累计下落距离。
  */
 @ModuleInfo(

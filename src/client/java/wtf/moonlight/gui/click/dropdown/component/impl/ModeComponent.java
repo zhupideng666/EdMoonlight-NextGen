@@ -1,6 +1,7 @@
 package wtf.moonlight.gui.click.dropdown.component.impl;
 
 
+import wtf.moonlight.gui.click.dropdown.modules.Widgets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -57,7 +58,7 @@ public class ModeComponent extends Component {
       List<String> modes = this.modes();
       List<float[]> rects = Chips.layout(modes, this.getX(), this.getY(), this.getWidth());
       for (int i = 0; i < modes.size(); i++) {
-         if (Chips.inside(rects.get(i), mouseX, mouseY)) {
+         if (Widgets.inside(rects.get(i), mouseX, mouseY)) {
             this.setting.setValue(modes.get(i));
             return;
          }

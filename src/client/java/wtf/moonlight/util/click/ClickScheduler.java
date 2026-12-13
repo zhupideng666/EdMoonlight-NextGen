@@ -14,19 +14,19 @@ import java.util.Random;
  */
 public final class ClickScheduler {
    public enum Technique {
-      /** Equal gaps, the remainder spread over the second. */
+  /** Equal gaps, the remainder spread over the second. */
       STABILIZED("Stabilized"),
-      /** Never two clicks on neighbouring ticks. */
+  /** Never two clicks on neighbouring ticks. */
       EFFICIENT("Efficient"),
-      /** Uniformly random ticks. */
+  /** Uniformly random ticks. */
       SPAMMING("Spamming"),
-      /** Gaussian gaps around the requested rate. */
+  /** Gaussian gaps around the requested rate. */
       NORMAL("Normal"),
-      /** A mouse with a double click button: every click lands twice in the same tick. */
+  /** A mouse with a double click button: every click lands twice in the same tick. */
       DOUBLE_CLICK("Double Click"),
-      /** Drag clicking: clicks only on the way down the button, the finger then travels back up. */
+  /** Drag clicking: clicks only on the way down the button, the finger then travels back up. */
       DRAG("Drag"),
-      /** Butterfly clicking: one or two clicks on otherwise unused ticks. */
+  /** Butterfly clicking: one or two clicks on otherwise unused ticks. */
       BUTTERFLY("Butterfly");
 
       public final String label;
@@ -36,7 +36,7 @@ public final class ClickScheduler {
       }
    }
 
-   /** Ticks in a second: the length of one buffer half. */
+  /** Ticks in a second: the length of one buffer half. */
    private static final int TICKS = 20;
 
    private final int[] buffer = new int[TICKS * 2];
@@ -45,7 +45,7 @@ public final class ClickScheduler {
    private int head;
    private boolean filled;
 
-   /** Clicks for this tick; the settings are only read when a second of the buffer is filled. */
+  /** Clicks for this tick; the settings are only read when a second of the buffer is filled. */
    public int next(int lowCps, int highCps, Technique technique, boolean humanize) {
       if (!this.filled) {
          this.fill(0, lowCps, highCps, technique, humanize);
@@ -75,7 +75,7 @@ public final class ClickScheduler {
       int high = Math.max(low, Math.max(lowCps, highCps));
       int total = low + (high > low ? this.random.nextInt(high - low + 1) : 0);
       if (humanize && total > 4 && this.random.nextFloat() < 0.15F) {
-         // one second where the hand slows down, instead of the same count every second
+  // one second where the hand slows down, instead of the same count every second
          total = Math.max(2, Math.round(total * (0.6F + this.random.nextFloat() * 0.2F)));
       }
 
@@ -107,7 +107,7 @@ public final class ClickScheduler {
    }
 
    private void efficient(int total) {
-      // below half the tick rate the even spacing would leave wide gaps, so fall back to the steady pattern
+  // below half the tick rate the even spacing would leave wide gaps, so fall back to the steady pattern
       if (total < TICKS / 2) {
          this.stabilized(total);
          return;
@@ -127,7 +127,7 @@ public final class ClickScheduler {
       if (total <= 0) {
          return;
       }
-      // Gaussian gaps around the mean gap, then scaled back to the second so the count survives the rounding
+  // Gaussian gaps around the mean gap, then scaled back to the second so the count survives the rounding
       double mean = (double)TICKS / total;
       double deviation = Math.max(0.4, mean * 0.3);
       double[] gaps = new double[total];
@@ -152,7 +152,7 @@ public final class ClickScheduler {
    }
 
    private void drag(int total) {
-      // the finger holds the button down the whole travel and cannot click on the way back up
+  // the finger holds the button down the whole travel and cannot click on the way back up
       int travel = 17 + this.random.nextInt(2);
       for (int i = 0; i < total; i++) {
          int best = 0;
@@ -182,7 +182,7 @@ public final class ClickScheduler {
          int pick = this.random.nextInt(free);
          for (int tick = 0; tick < TICKS; tick++) {
             if (this.scratch[tick] == 0 && pick-- == 0) {
-               // a butterfly click sometimes counts twice; never past the second's total
+  // a butterfly click sometimes counts twice; never past the second's total
                int clicks = placed + 2 <= total ? 1 + this.random.nextInt(2) : 1;
                this.scratch[tick] += clicks;
                placed += clicks;

@@ -1,4 +1,5 @@
 package wtf.moonlight.module.impl.visual;
+import wtf.moonlight.module.values.ModeNames;
 import wtf.moonlight.util.render.engine.Draw3D;
 import wtf.moonlight.util.player.InventoryUtil;
 
@@ -46,9 +47,10 @@ import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.module.impl.misc.ItemDetector;
-import wtf.moonlight.module.impl.visual.xylitol.XylitolNameTags;
-import wtf.moonlight.module.impl.visual.zen.ZenNameTags;
+import wtf.moonlight.module.impl.visual.classic.ClassicNameTags;
+import wtf.moonlight.module.impl.visual.quiet.QuietNameTags;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
@@ -56,52 +58,71 @@ import wtf.moonlight.util.MathUtil;
 import wtf.moonlight.util.render.GLUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
+import static wtf.moonlight.util.MathUtil.clamp01;
+import static wtf.moonlight.util.render.MoonDraw.capTop;
+import static wtf.moonlight.util.render.MoonDraw.capBottom;
 
 @ModuleInfo(
    name = "NameTags",
    category = Categor.Visual
 )
 public class NameTags extends Module {
-   // Apple：iOS 胶囊样式（新）；Modern：第一次改动前的原版样式，原样保留
-   // Shit / Neon (Xylitol)：Xylitol 的两种标签（XylitolNameTags），没有可调设置
-   public final ListValue mode = new ListValue("Mode", new String[]{"Apple", "Modern", "Shit (Xylitol)", "Neon (Xylitol)", "Zen"}, "Apple", this);
-   public final ListValue zenStyle = new ListValue("Zen Style", new String[]{"Opal", "Simple"}, "Opal", this, this::isZen);
-   public final SliderValue zenRange = new SliderValue("Max Distance", 64.0F, 8.0F, 256.0F, 1.0F, this, this::isZen);
-   public final BoolValue zenInvisibles = new BoolValue("Invisibles", false, this, this::isZen);
-   public final BoolValue zenArtifacts = new BoolValue("Show Artifacts", true, this, this::isZen);
-   public final BoolValue zenHideTeammates = new BoolValue("Hide Teammates", false, this, this::isZen);
-   public final SliderValue scale = new SliderValue("Scale", 1.0F, 0.3F, 2.5F, 0.05F, this, () -> !this.isXylitol());
+  // ---- General ----
+   private final LabelValue groupGeneral = this.group("General");
+  // Apple：iOS 胶囊样式（新）；Modern：第一次改动前的原版样式，原样保留
+  // Shit / Neon (Classic)：Classic 的两种标签（ClassicNameTags），没有可调设置
+   public final ListValue mode = new ListValue("Mode", new String[]{"Apple", "Modern", "Shit (Classic)", "Neon (Classic)", "Quiet"}, "Apple", this);
+   public final SliderValue scale = new SliderValue("Scale", 1.0F, 0.3F, 2.5F, 0.05F, this, () -> !this.isClassic());
+   public final BoolValue preventOverlap = new BoolValue("Prevent Overlap", true, this, () -> this.isApple() || this.isModern());
+
+  // ---- Targeting ----
+   private final LabelValue groupTargeting = this.group("Targeting");
+   public final ListValue quietStyle = new ListValue("Quiet Style", new String[]{"Opal", "Simple"}, "Opal", this, this::isQuiet);
+   public final SliderValue quietRange = new SliderValue("Max Distance", 64.0F, 8.0F, 256.0F, 1.0F, this, this::isQuiet);
+   public final BoolValue quietInvisibles = new BoolValue("Invisibles", false, this, this::isQuiet);
+   public final BoolValue quietArtifacts = new BoolValue("Show Artifacts", true, this, this::isQuiet);
+   public final BoolValue quietHideTeammates = new BoolValue("Hide Teammates", false, this, this::isQuiet);
+
+  // ---- Elements ----
+   private final LabelValue groupElements = this.group("Elements");
    public final BoolValue avatar = new BoolValue("Avatar", true, this, this::isApple);
-   // 头像外圈的 Activity 风格血量环
+  // 头像外圈的 Activity 风格血量环
    public final BoolValue healthRing = new BoolValue("Health Ring", true, this, this::isApple);
    public final BoolValue teamColors = new BoolValue("Team Colors", true, this, this::isApple);
    public final BoolValue distance = new BoolValue("Distance", false, this, this::isApple);
+   public final BoolValue background = new BoolValue("Background", true, this, this::isApple);
+   public final SliderValue backgroundAlpha = new SliderValue(
+      "Background Alpha", 215.0F, 60.0F, 255.0F, 5.0F, this, () -> this.isApple() && this.background.get()
+   );
+  // Modern 默认不铺背景板（与参考图一致），需要时可打开
+   public final BoolValue panel = new BoolValue("Panel", false, this, this::isModern);
+
+  // ---- Info ----
+   private final LabelValue groupInfo = this.group("Info");
    public final BoolValue armor = new BoolValue("Armor", true, this, () -> this.isApple() || this.isModern());
    public final BoolValue heldItem = new BoolValue("Held Item", true, this, () -> this.isApple() && this.armor.get());
    public final BoolValue durability = new BoolValue("Durability", true, this, () -> (this.isApple() || this.isModern()) && this.armor.get());
    public final BoolValue enchantLevels = new BoolValue("Enchant Levels", true, this, () -> (this.isApple() || this.isModern()) && this.armor.get());
    public final BoolValue gapples = new BoolValue("Gapples", true, this, () -> (this.isApple() || this.isModern()) && this.armor.get());
-   // 超出该距离只保留名字胶囊，避免远处一群人的装备胶囊堆成一片；当前 KillAura 目标不受限制
+  // 超出该距离只保留名字胶囊，避免远处一群人的装备胶囊堆成一片；当前 KillAura 目标不受限制
    public final SliderValue detailRange = new SliderValue("Detail Range", 40.0F, 8.0F, 256.0F, 4.0F, this, () -> this.isApple() && this.armor.get());
    public final BoolValue potions = new BoolValue("Potions", true, this, this::isModern);
+
+  // ---- Render ----
+   private final LabelValue groupRender = this.group("Render");
    public final BoolValue healthBar = new BoolValue("Health Bar", true, this, this::isModern);
-   // 血量条跟随 Interface 主题色渐变（默认），关闭后用下面的固定颜色
+   public final BoolValue armorBar = new BoolValue("Armor Bar", false, this, this::isModern);
+  // 血量条跟随 Interface 主题色渐变（默认），关闭后用下面的固定颜色
    public final BoolValue healthBarSync = new BoolValue("Health Bar Sync Color", true, this, () -> this.isModern() && this.healthBar.get());
    public final ColorValue healthColor = new ColorValue("Health Color", new Color(190, 80, 80), this, () -> this.isModern() && this.healthBar.get() && !this.healthBarSync.get());
-   public final BoolValue armorBar = new BoolValue("Armor Bar", false, this, this::isModern);
-   // Modern 默认不铺背景板（与参考图一致），需要时可打开
-   public final BoolValue panel = new BoolValue("Panel", false, this, this::isModern);
    public final ColorValue armorColor = new ColorValue("Armor Color", new Color(80, 180, 220), this, () -> this.isModern() && this.armorBar.get());
-   public final BoolValue background = new BoolValue("Background", true, this, this::isApple);
-   public final SliderValue backgroundAlpha = new SliderValue(
-      "Background Alpha", 215.0F, 60.0F, 255.0F, 5.0F, this, () -> this.isApple() && this.background.get()
-   );
+
    private final Map<Player, float[]> barAnimMap = new HashMap<>();
-   private final ZenNameTags zen = new ZenNameTags(this);
-   // 26.2: item components are bound with the registries (after client init), so the icons are created on first use
+   private final QuietNameTags quiet = new QuietNameTags(this);
+  // 26.2: item components are bound with the registries (after client init), so the icons are created on first use
    private static ItemStack gappleIcon;
    private static ItemStack enchGappleIcon;
-   // iOS 系统色：与灵动岛（IslandRenderer）同一套
+  // iOS 系统色：与灵动岛（IslandRenderer）同一套
    private static final Color IOS_GREEN = new Color(52, 199, 89);
    private static final Color IOS_ORANGE = new Color(255, 159, 10);
    private static final Color IOS_RED = new Color(255, 69, 58);
@@ -114,7 +135,7 @@ public class NameTags extends Module {
    private boolean layoutDirty = true;
    private float screenWidth;
    private float screenHeight;
-   // 一个物理像素对应的 GUI 坐标长度，用于圆环边缘羽化
+  // 一个物理像素对应的 GUI 坐标长度，用于圆环边缘羽化
    private float pixel = 0.5F;
 
    private boolean isApple() {
@@ -125,17 +146,17 @@ public class NameTags extends Module {
       return this.mode.is("Modern");
    }
 
-   private boolean isZen() {
-      return this.mode.is("Zen");
+   private boolean isQuiet() {
+      return this.mode.is("Quiet");
    }
 
-   private boolean isXylitol() {
-      return this.mode.getValue().endsWith("(Xylitol)");
+   private boolean isClassic() {
+      return ModeNames.hasTag(this.mode.getValue(), ModeNames.TAG_CLASSIC);
    }
 
    @Override
    public void onDisable() {
-      this.zen.clear();
+      this.quiet.clear();
       this.entityPosMap.clear();
       this.stateMap.clear();
       this.layout.clear();
@@ -152,7 +173,7 @@ public class NameTags extends Module {
 
    @EventTarget
    public void onWorld(WorldEvent event) {
-      this.zen.clear();
+      this.quiet.clear();
       this.entityPosMap.clear();
       this.stateMap.clear();
       this.layout.clear();
@@ -161,14 +182,14 @@ public class NameTags extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      if (this.isZen()) {
+      if (this.isQuiet()) {
          for (Map.Entry<Player, float[]> entry : this.entityPosMap.entrySet()) {
-            this.zen.render(entry.getKey(), entry.getValue(), false);
+            this.quiet.render(entry.getKey(), entry.getValue(), false);
          }
       } else if (this.isApple()) {
          this.ensureLayout();
 
-         // 列表按优先级排列（KillAura 目标 > 近 > 远），倒序绘制让高优先级的标签压在最上层
+  // 列表按优先级排列（KillAura 目标 > 近 > 远），倒序绘制让高优先级的标签压在最上层
          for (int i = this.layout.size() - 1; i >= 0; i--) {
             this.renderApple(this.layout.get(i));
          }
@@ -178,10 +199,10 @@ public class NameTags extends Module {
          for (Map.Entry<Player, float[]> entry : this.computeLayout().entrySet()) {
             this.renderModern(entry.getKey(), entry.getValue());
          }
-      } else if (this.isXylitol()) {
+      } else if (this.isClassic()) {
          for (Map.Entry<Player, float[]> entry : this.entityPosMap.entrySet()) {
-            if (XylitolNameTags.shouldRender(entry.getKey())) {
-               XylitolNameTags.render(this.mode.getValue(), entry.getKey(), entry.getValue(), false);
+            if (ClassicNameTags.shouldRender(entry.getKey())) {
+               ClassicNameTags.render(this.mode.getValue(), entry.getKey(), entry.getValue(), false);
             }
          }
       }
@@ -189,17 +210,17 @@ public class NameTags extends Module {
 
    @EventTarget
    public void onShader2D(Shader2DEvent event) {
-      if (this.isZen()) {
+      if (this.isQuiet()) {
          for (Map.Entry<Player, float[]> entry : this.entityPosMap.entrySet()) {
-            this.zen.render(entry.getKey(), entry.getValue(), true);
+            this.quiet.render(entry.getKey(), entry.getValue(), true);
          }
          return;
       }
-      if (this.isXylitol()) {
-         // Xylitol EventShader：只画底板形状做模糊 / 阴影
+      if (this.isClassic()) {
+  // Classic EventShader：只画底板形状做模糊 / 阴影
          for (Map.Entry<Player, float[]> entry : this.entityPosMap.entrySet()) {
-            if (XylitolNameTags.shouldRender(entry.getKey())) {
-               XylitolNameTags.render(this.mode.getValue(), entry.getKey(), entry.getValue(), true);
+            if (ClassicNameTags.shouldRender(entry.getKey())) {
+               ClassicNameTags.render(this.mode.getValue(), entry.getKey(), entry.getValue(), true);
             }
          }
 
@@ -216,7 +237,7 @@ public class NameTags extends Module {
 
       if (this.background.get() && this.isApple()) {
          this.ensureLayout();
-         // 模糊/阴影遮罩保持不透明，否则低 alpha 像素会被 alpha test 丢掉
+  // 模糊/阴影遮罩保持不透明，否则低 alpha 像素会被 alpha test 丢掉
          for (NameTags.Tag tag : this.layout) {
             float panelY = tag.drawPanelY();
             RoundedUtil.drawRound(tag.panelX, panelY, tag.panelWidth, tag.panelHeight, tag.panelHeight / 2.0F, Color.BLACK);
@@ -238,10 +259,10 @@ public class NameTags extends Module {
       this.screenHeight = event.scaledResolution().getScaledHeight();
       this.pixel = 1.0F / Math.max(1, event.scaledResolution().getScaleFactor());
       float partialTicks = event.partialTicks();
-      if (this.isZen()) {
+      if (this.isQuiet()) {
          if (mc.player != null && mc.level != null) {
             for (Player player : mc.level.players()) {
-               if (!this.zen.shouldRender(player)) {
+               if (!this.quiet.shouldRender(player)) {
                   continue;
                }
                float[] point = wtf.moonlight.util.render.engine.Projection.project2D(
@@ -257,10 +278,10 @@ public class NameTags extends Module {
                }
             }
          }
-         this.zen.update(this.entityPosMap.keySet());
+         this.quiet.update(this.entityPosMap.keySet());
          return;
       }
-      this.zen.clear();
+      this.quiet.clear();
       GLUtil.beginProjectionBatch();
       try {
          this.projectPlayers(event, partialTicks);
@@ -293,7 +314,7 @@ public class NameTags extends Module {
          boolean anyVisible = false;
 
          for (double[] vec : vectors) {
-            // 1.8 gluProject 用相对相机的坐标（结果已是 GUI 坐标）
+  // 1.8 gluProject 用相对相机的坐标（结果已是 GUI 坐标）
             float[] projection = GLUtil.project2D(
                (float)vec[0], (float)vec[1], (float)vec[2], event.scaledResolution().getScaleFactor()
             );
@@ -316,15 +337,15 @@ public class NameTags extends Module {
 
    private NameTags.TagState previewState;
 
-   /**
-    * ClickGUI 预览：按当前设置在 box（{左, 上, 右, 下}，当前坐标系）上方画 player 的名字标签，与游戏内同一套绘制代码。
-    * 标签超过 maxW 宽或 maxH 高时以底边中点为锚整体缩小。只画前景（游戏内的模糊/阴影底由 Shader2D 另画，这里用普通背景代替）。
-    */
+  /**
+  * ClickGUI 预览：按当前设置在 box（{左, 上, 右, 下}，当前坐标系）上方画 player 的名字标签，与游戏内同一套绘制代码。
+  * 标签超过 maxW 宽或 maxH 高时以底边中点为锚整体缩小。只画前景（游戏内的模糊/阴影底由 Shader2D 另画，这里用普通背景代替）。
+  */
    public void drawPreview(Player player, float[] box, float maxW, float maxH) {
-      if (this.isZen()) {
-         float[] size = this.zen.size(player);
+      if (this.isQuiet()) {
+         float[] size = this.quiet.size(player);
          float k = Math.min(1.0F, Math.min(maxW / Math.max(1.0F, size[0]), maxH / Math.max(1.0F, size[1] + 2.0F)));
-         this.scaled(k, (box[0] + box[2]) / 2.0F, box[1], () -> this.zen.render(player, box, false));
+         this.scaled(k, (box[0] + box[2]) / 2.0F, box[1], () -> this.quiet.render(player, box, false));
       } else if (this.isApple()) {
          if (this.previewState == null) {
             this.previewState = new NameTags.TagState(player);
@@ -335,8 +356,8 @@ public class NameTags extends Module {
          this.previewState.offset = 0.0F;
          float k = Math.min(1.0F, Math.min(maxW / Math.max(1.0F, tag.blockWidth), maxH / Math.max(1.0F, tag.blockHeight)));
          this.scaled(k, (box[0] + box[2]) / 2.0F, box[1], () -> this.renderApple(tag));
-      } else if (this.isXylitol()) {
-         XylitolNameTags.render(this.mode.getValue(), player, box, false);
+      } else if (this.isClassic()) {
+         ClassicNameTags.render(this.mode.getValue(), player, box, false);
       } else if (this.isModern()) {
          float middle = (box[0] + box[2]) / 2.0F;
          float[] bounds = this.getPanelBounds(player, middle, box[1]);
@@ -357,10 +378,10 @@ public class NameTags extends Module {
       }
    }
 
-   /**
-    * 每帧只排版一次（Shader2D 的 BLUR/SHADOW 两遍和 Render2D 共用同一份结果），
-    * 否则平滑动画会被一帧推进多次，三遍之间的位置也可能对不上。
-    */
+  /**
+  * 每帧只排版一次（Shader2D 的 BLUR/SHADOW 两遍和 Render2D 共用同一份结果），
+  * 否则平滑动画会被一帧推进多次，三遍之间的位置也可能对不上。
+  */
    private void ensureLayout() {
       if (!this.layoutDirty) {
          return;
@@ -381,8 +402,8 @@ public class NameTags extends Module {
          }
       }
 
-      // 优先级：KillAura 目标 > 近处玩家 > 远处玩家 > 自己（第三人称）。
-      // 距离按 2 格分桶再按实体 id 排，避免两个距离相近的人每帧互换顺序导致标签来回跳。
+  // 优先级：KillAura 目标 > 近处玩家 > 远处玩家 > 自己（第三人称）。
+  // 距离按 2 格分桶再按实体 id 排，避免两个距离相近的人每帧互换顺序导致标签来回跳。
       tags.sort((a, b) -> {
          if (a.target != b.target) {
             return a.target ? -1 : 1;
@@ -399,33 +420,38 @@ public class NameTags extends Module {
       float spacing = 1.5F * this.scale.getValue();
 
       for (NameTags.Tag tag : tags) {
-         // 重叠时只往上推（远离玩家身体），不再往下压住模型；推开后的位置做平滑过渡
-         float top = tag.naturalTop;
-         boolean moved = true;
-         int guard = 0;
+         NameTags.TagState state = tag.state;
+         if (this.preventOverlap.get()) {
+  // 重叠时只往上推（远离玩家身体），不再往下压住模型；推开后的位置做平滑过渡
+            float top = tag.naturalTop;
+            boolean moved = true;
+            int guard = 0;
 
-         while (moved && guard++ < 64) {
-            moved = false;
+            while (moved && guard++ < 64) {
+               moved = false;
 
-            for (float[] other : placed) {
-               if (tag.blockX < other[0] + other[2] && tag.blockX + tag.blockWidth > other[0] && top < other[1] + other[3] && top + tag.blockHeight > other[1]) {
-                  top = other[1] - tag.blockHeight - spacing;
-                  moved = true;
+               for (float[] other : placed) {
+                  if (tag.blockX < other[0] + other[2] && tag.blockX + tag.blockWidth > other[0] && top < other[1] + other[3] && top + tag.blockHeight > other[1]) {
+                     top = other[1] - tag.blockHeight - spacing;
+                     moved = true;
+                  }
                }
             }
-         }
 
-         placed.add(new float[]{tag.blockX, top, tag.blockWidth, tag.blockHeight});
-         NameTags.TagState state = tag.state;
-         float targetOffset = top - tag.naturalTop;
-         if (!state.placed) {
-            state.offset = targetOffset;
-            state.placed = true;
-         } else {
-            state.offset = RenderUtil.animate(state.offset, targetOffset, 14.0F);
-            if (Math.abs(state.offset - targetOffset) < 0.25F) {
+            placed.add(new float[]{tag.blockX, top, tag.blockWidth, tag.blockHeight});
+            float targetOffset = top - tag.naturalTop;
+            if (!state.placed) {
                state.offset = targetOffset;
+               state.placed = true;
+            } else {
+               state.offset = RenderUtil.animate(state.offset, targetOffset, 14.0F);
+               if (Math.abs(state.offset - targetOffset) < 0.25F) {
+                  state.offset = targetOffset;
+               }
             }
+         } else {
+            state.offset = 0.0F;
+            state.placed = false;
          }
 
          float drawTop = tag.naturalTop + state.offset;
@@ -434,7 +460,6 @@ public class NameTags extends Module {
          }
       }
    }
-
 
    private NameTags.Tag buildTag(Player player, float[] box, NameTags.TagState state, boolean isTarget) {
       float s = this.scale.getValue();
@@ -452,7 +477,7 @@ public class NameTags extends Module {
          tag.name = ircPrefix + tag.name;
       }
       tag.nameWidth = tag.nameFont.getStringWidth(tag.name);
-      // 环的缓动在这里推进，保证每帧只推进一次
+  // 环的缓动在这里推进，保证每帧只推进一次
       float maxHealth = Math.max(1.0F, player.getMaxHealth());
       state.health = RenderUtil.animate(state.health, player.getHealth(), 8.0F);
       tag.healthPct = clamp01(state.health / maxHealth);
@@ -479,10 +504,10 @@ public class NameTags extends Module {
       return tag;
    }
 
-   /**
-    * 名字胶囊（全圆角，高 20）：[头像 + 血量环] 名字 …… 血量 [+吸收 距离]。
-    * 左侧头像与胶囊同心留 2px，右侧留白取半个高度，与灵动岛胶囊的边距比例一致。
-    */
+  /**
+  * 名字胶囊（全圆角，高 20）：[头像 + 血量环] 名字 …… 血量 [+吸收 距离]。
+  * 左侧头像与胶囊同心留 2px，右侧留白取半个高度，与灵动岛胶囊的边距比例一致。
+  */
    private void layoutPanel(NameTags.Tag tag, float s) {
       tag.panelHeight = 20.0F * s;
       tag.inset = 2.0F * s;
@@ -494,17 +519,17 @@ public class NameTags extends Module {
       tag.nameX = left;
       tag.panelWidth = Math.max(left + tag.nameWidth + 8.0F * s + rightWidth + rightPad, 56.0F * s);
       tag.rightPad = rightPad;
-      // 大写字母在胶囊内垂直居中（按实测 Inter 字形度量换算 drawString 的 y）
+  // 大写字母在胶囊内垂直居中（按实测 Inter 字形度量换算 drawString 的 y）
       float capH = capBottom(tag.nameFont) - capTop(tag.nameFont);
       tag.textOffsetY = (tag.panelHeight - capH) / 2.0F - capTop(tag.nameFont);
    }
 
-   /**
-    * 装备胶囊（悬浮在名字胶囊上方）：手持物品 → 头盔 → 胸甲 → 护腿 → 靴子 → 金苹果。
-    * 空槽位不占位、金苹果为 0 时不显示。
-    */
+  /**
+  * 装备胶囊（悬浮在名字胶囊上方）：手持物品 → 头盔 → 胸甲 → 护腿 → 靴子 → 金苹果。
+  * 空槽位不占位、金苹果为 0 时不显示。
+  */
    private void layoutItemRow(NameTags.Tag tag, Player player, NameTags.TagState state, float s) {
-      // 带 2 格滞回，站在边界上时装备胶囊不会一帧有一帧没有
+  // 带 2 格滞回，站在边界上时装备胶囊不会一帧有一帧没有
       boolean detail = tag.target || tag.self || tag.distance <= this.detailRange.getValue() + (state.detail ? 2.0F : 0.0F);
       state.detail = detail;
       if (!this.armor.get() || !detail) {
@@ -547,7 +572,7 @@ public class NameTags extends Module {
          RoundedUtil.drawRound(panelX, panelY, tag.panelWidth, tag.panelHeight, tag.panelHeight / 2.0F, bg);
       }
 
-      // ---- 头像 + 血量环 ----
+  // ---- 头像 + 血量环 ----
       if (tag.avatarSize > 0.0F) {
          float ax = panelX + tag.inset;
          float ay = panelY + tag.inset;
@@ -570,7 +595,7 @@ public class NameTags extends Module {
          }
       }
 
-      // ---- 名字 / 血量：血量是粗体白字，低于 30% 变 iOS 红；吸收与距离为灰色小字 ----
+  // ---- 名字 / 血量：血量是粗体白字，低于 30% 变 iOS 红；吸收与距离为灰色小字 ----
       float textY = panelY + tag.textOffsetY;
       float right = panelX + tag.panelWidth - tag.rightPad;
       tag.nameFont.drawStringWithShadow(tag.name, panelX + tag.nameX, textY, TEXT_PRIMARY);
@@ -613,7 +638,7 @@ public class NameTags extends Module {
             }
          }
 
-         // 只在有损耗时出现一道细线：满耐久时什么都不画，保持干净
+  // 只在有损耗时出现一道细线：满耐久时什么都不画，保持干净
          if (this.durability.get() && stack.isDamageableItem() && stack.getMaxDamage() > 0 && stack.getDamageValue() > 0) {
             float pct = clamp01((float)(stack.getMaxDamage() - stack.getDamageValue()) / stack.getMaxDamage());
             float barW = tag.icon - 3.0F * s;
@@ -643,10 +668,10 @@ public class NameTags extends Module {
       }
    }
 
-   /** 图标右下角的白色粗体小数字，0.5px 深色描边保证压在任何贴图上都清晰。 */
+  /** 图标右下角的白色粗体小数字，0.5px 深色描边保证压在任何贴图上都清晰。 */
    private void drawBadge(FontRenderer font, String text, float iconRight, float iconBottom, float s) {
       float x = iconRight - font.getStringWidth(text) + 1.0F * s;
-      // 数字底边压在图标内 0.5px，给下方的耐久细线留出空隙
+  // 数字底边压在图标内 0.5px，给下方的耐久细线留出空隙
       float y = iconBottom - 0.5F * s - capBottom(font);
       int outline = new Color(0, 0, 0, 210).getRGB();
       font.drawString(text, x - 0.5F, y, outline);
@@ -656,15 +681,15 @@ public class NameTags extends Module {
       font.drawString(text, x, y, TEXT_PRIMARY);
    }
 
-   /**
-    * Activity 风格圆环：从 12 点方向顺时针扫过 progress，两端圆头。
-    * 用三圈三角带（内羽化 / 实心 / 外羽化）画，边缘约 0.75 物理像素的渐隐做抗锯齿，不依赖 MSAA。
-    */
+  /**
+  * Activity 风格圆环：从 12 点方向顺时针扫过 progress，两端圆头。
+  * 用三圈三角带（内羽化 / 实心 / 外羽化）画，边缘约 0.75 物理像素的渐隐做抗锯齿，不依赖 MSAA。
+  */
    private void drawArc(float cx, float cy, float r, float stroke, float progress, Color color) {
       float sweep = 360.0F * clamp01(progress);
       float half = stroke / 2.0F;
-      // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges) instead of 3 feathered triangle-strip bands:
-      // with many players the strips were hundreds of legacy-GL triangles per ring every frame
+  // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges) instead of 3 feathered triangle-strip bands:
+  // with many players the strips were hundreds of legacy-GL triangles per ring every frame
       if (sweep > 0.0F && color.getAlpha() > 0) {
          wtf.moonlight.util.render.engine.Draw2D.arc(cx, cy, r + half, stroke, 0.0F, sweep, color.getRGB());
       }
@@ -677,11 +702,11 @@ public class NameTags extends Module {
       }
    }
 
-   /**
-    * 圆形头像（脸 + 帽子层），受伤时短暂偏红。
-    * 直接用带 UV 的三角扇画出圆形几何，外缘一圈顶点 alpha 渐隐到 0 做抗锯齿；
-    * 不走模板缓冲（模板裁剪在这条渲染路径上没生效，头像是方的，而且边缘有锯齿）。
-    */
+  /**
+  * 圆形头像（脸 + 帽子层），受伤时短暂偏红。
+  * 直接用带 UV 的三角扇画出圆形几何，外缘一圈顶点 alpha 渐隐到 0 做抗锯齿；
+  * 不走模板缓冲（模板裁剪在这条渲染路径上没生效，头像是方的，而且边缘有锯齿）。
+  */
    private void drawFace(Player player, float x, float y, float size, float hurt) {
       if (!(player instanceof AbstractClientPlayer)) {
          return;
@@ -707,7 +732,7 @@ public class NameTags extends Module {
       GlStateManager.resetColor();
    }
 
-   /** 把皮肤贴图上 (u, 8) 起的 8x8 区域映射到圆内；u=8 为脸，u=40 为帽子层。 */
+  /** 把皮肤贴图上 (u, 8) 起的 8x8 区域映射到圆内；u=8 为脸，u=40 为帽子层。 */
    private void drawFaceLayer(float x, float y, float size, float u, float tint) {
       int segments = 40;
       float r = size / 2.0F;
@@ -715,7 +740,7 @@ public class NameTags extends Module {
       float cy = y + r;
       float feather = Math.min(this.pixel, r * 0.25F);
       float inner = r - feather;
-      // 皮肤贴图 64x64：脸区域 [u, u+8] x [8, 16]
+  // 皮肤贴图 64x64：脸区域 [u, u+8] x [8, 16]
       float u0 = u / 64.0F;
       float v0 = 8.0F / 64.0F;
       float span = 8.0F / 64.0F;
@@ -752,7 +777,7 @@ public class NameTags extends Module {
       GL11.glEnd();
    }
 
-   /** 与 iOS 电池/活动环一致的三段色：不做渐变，避免中间出现发灰的黄绿色。 */
+  /** 与 iOS 电池/活动环一致的三段色：不做渐变，避免中间出现发灰的黄绿色。 */
    private static Color ringColor(float pct) {
       return pct > 0.5F ? IOS_GREEN : (pct > 0.25F ? IOS_ORANGE : IOS_RED);
    }
@@ -761,29 +786,18 @@ public class NameTags extends Module {
       return pct > 0.5F ? new Color(255, 255, 255, 220) : (pct > 0.25F ? IOS_ORANGE : IOS_RED);
    }
 
-   /**
-    * 按目标像素尺寸直接取字体，而不是 13px 字体再 glScale：字形纹理是 GL_NEAREST 采样，
-    * 非 1.0 缩放下会锯齿/发虚。尺寸取整到 1px，限制缓存的字体纹理数量。
-    */
+  /**
+  * 按目标像素尺寸直接取字体，而不是 13px 字体再 glScale：字形纹理是 GL_NEAREST 采样，
+  * 非 1.0 缩放下会锯齿/发虚。尺寸取整到 1px，限制缓存的字体纹理数量。
+  */
    private static FontRenderer font(Fonts family, float baseSize, float scale) {
       return family.get(Math.max(6.0F, Math.round(baseSize * scale)));
    }
 
-   // 以下两式由 Inter（Medium/SemiBold/Bold 同度量）在本项目 FontRenderer 的绘制偏移下实测拟合：
-   // 返回值是相对 drawString(y) 的大写字母顶部 / 基线位置（屏幕像素），10~26px 误差 < 0.1px
-   private static float capTop(FontRenderer font) {
-      return -3.01F + 0.131F * font.getSize();
-   }
+  // 以下两式由 Inter（Medium/SemiBold/Bold 同度量）在本项目 FontRenderer 的绘制偏移下实测拟合：
+  // 返回值是相对 drawString(y) 的大写字母顶部 / 基线位置（屏幕像素），10~26px 误差 < 0.1px
 
-   private static float capBottom(FontRenderer font) {
-      return -3.02F + 0.507F * font.getSize();
-   }
-
-   private static float clamp01(float value) {
-      return Math.min(1.0F, Math.max(0.0F, value));
-   }
-
-   /** 护甲看保护、剑/斧看锋利、弓看力量：只显示对战斗判断最有用的那一项。 */
+  /** 护甲看保护、剑/斧看锋利、弓看力量：只显示对战斗判断最有用的那一项。 */
    private static int getEnchantBadgeLevel(ItemStack stack) {
       if (InventoryUtil.isArmor(stack)) {
          return InventoryUtil.enchantLevel(InventoryUtil.legacyEnchantment(0), stack);
@@ -795,7 +809,7 @@ public class NameTags extends Module {
    }
 
    private static int getGappleCount(Player player) {
-      // 其他玩家的背包不会同步到客户端，只能通过持物检测获取金苹果数量（与 PlayerList 实现一致）
+  // 其他玩家的背包不会同步到客户端，只能通过持物检测获取金苹果数量（与 PlayerList 实现一致）
       if (player instanceof RemotePlayer) {
          return ItemDetector.getGappleFromPlayer((RemotePlayer)player);
       }
@@ -811,8 +825,7 @@ public class NameTags extends Module {
       return count;
    }
 
-
-   // ================================================================ Modern（原版样式，保持第一次改动前的实现）
+  // ================================================================ Modern（原版样式，保持第一次改动前的实现）
 
    private Map<Player, float[]> computeLayout() {
       Map<Player, float[]> layout = new LinkedHashMap<>();
@@ -841,21 +854,24 @@ public class NameTags extends Module {
             continue;
          }
 
-         boolean moved = true;
-         int guard = 0;
+         if (this.preventOverlap.get()) {
+            boolean moved = true;
+            int guard = 0;
 
-         while (moved && guard++ < 100) {
-            moved = false;
+            while (moved && guard++ < 100) {
+               moved = false;
 
-            for (float[] other : placed) {
-               if (intersects(bounds, other)) {
-                  bounds[1] = other[1] + other[3] + 1.0F;
-                  moved = true;
+               for (float[] other : placed) {
+                  if (intersects(bounds, other)) {
+                     bounds[1] = other[1] + other[3] + 1.0F;
+                     moved = true;
+                  }
                }
             }
+
+            placed.add(bounds);
          }
 
-         placed.add(bounds);
          layout.put(player, bounds);
       }
 
@@ -871,10 +887,10 @@ public class NameTags extends Module {
       return new float[]{middle - l.width / 2.0F, top - l.height - 3.0F * this.scale.getValue(), l.width, l.height};
    }
 
-   /**
-    * Modern 布局（自上而下，全部水平居中）：药水图标 → 护甲图标 + 耐久线 → "名字 HP: 7.0" → 渐变血量条。
-    * 默认不铺背景板，靠文字阴影保证可读。字体按目标像素尺寸直接取（不再 glScale），避免锯齿。
-    */
+  /**
+  * Modern 布局（自上而下，全部水平居中）：药水图标 → 护甲图标 + 耐久线 → "名字 HP: 7.0" → 渐变血量条。
+  * 默认不铺背景板，靠文字阴影保证可读。字体按目标像素尺寸直接取（不再 glScale），避免锯齿。
+  */
    private NameTags.ModernLayout modernLayout(Player player) {
       float s = this.scale.getValue();
       NameTags.ModernLayout l = new NameTags.ModernLayout();
@@ -887,7 +903,7 @@ public class NameTags extends Module {
       l.gap = 4.0F * s;
       if (this.potions.get()) {
          for (MobEffectInstance effect : player.getActiveEffects()) {
-            // 1.8 Potion.hasStatusIcon → 1.21 效果实例的 showIcon
+  // 1.8 Potion.hasStatusIcon → 1.21 效果实例的 showIcon
             MobEffectInstance potion = effect;
             if (potion != null && potion.showIcon() && l.potions.size() < 6) {
                l.potions.add(potion);
@@ -924,7 +940,7 @@ public class NameTags extends Module {
          cursor += l.icon + (this.durability.get() ? 3.0F * s : 0.0F) + 2.5F * s;
       }
 
-      // 文字按大写字母顶部对齐到 cursor（实测 Inter 字形度量），下方给下伸字母留余量
+  // 文字按大写字母顶部对齐到 cursor（实测 Inter 字形度量），下方给下伸字母留余量
       l.textY = cursor - capTop(l.font);
       cursor += capBottom(l.font) - capTop(l.font) + 0.11F * l.font.getSize();
       if (this.healthBar.get()) {
@@ -955,7 +971,7 @@ public class NameTags extends Module {
       for (int index = 0; index < 4; index++) {
          ItemStack stack = InventoryUtil.armor(player)[index];
          if (stack != null && InventoryUtil.isArmor(stack)) {
-            // 1.8 ItemArmor.damageReduceAmount → 1.21 物品自带的 armor 属性修饰值
+  // 1.8 ItemArmor.damageReduceAmount → 1.21 物品自带的 armor 属性修饰值
             for (ItemAttributeModifiers.Entry entry : stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers()) {
                if (entry.attribute().value() == Attributes.ARMOR.value()) {
                   value += (int)entry.modifier().amount();
@@ -977,7 +993,7 @@ public class NameTags extends Module {
          RoundedUtil.drawRound(x, y, bounds[2], bounds[3], 4.0F * s, new Color(13, 16, 23, 130));
       }
 
-      // ---- 药水图标（原版背包贴图里的状态图标） ----
+  // ---- 药水图标（原版背包贴图里的状态图标） ----
       if (!l.potions.isEmpty()) {
          float px = middle - l.potionRowWidth / 2.0F;
          GlStateManager.enableTexture2D();
@@ -986,7 +1002,7 @@ public class NameTags extends Module {
          GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 
          for (MobEffectInstance potion : l.potions) {
-            // 1.8 从 inventoryBackground 贴图按 getStatusIconIndex 取 18x18 图标；1.21 每个效果是单独的 GUI sprite
+  // 1.8 从 inventoryBackground 贴图按 getStatusIconIndex 取 18x18 图标；1.21 每个效果是单独的 GUI sprite
             GlStateManager.pushMatrix();
             GlStateManager.translate(px, y + l.potionY, 0.0F);
             GlStateManager.scale(l.icon / 18.0F, l.icon / 18.0F, 1.0F);
@@ -996,7 +1012,7 @@ public class NameTags extends Module {
          }
       }
 
-      // ---- 护甲图标 + 白色耐久线 ----
+  // ---- 护甲图标 + 白色耐久线 ----
       FontRenderer badgeFont = font(Fonts.interBold, 10.0F, s);
       float ix = middle - l.itemRowWidth / 2.0F;
       float iy = y + l.itemY;
@@ -1034,9 +1050,9 @@ public class NameTags extends Module {
          this.drawCornerBadge(badgeFont, String.valueOf(l.gapples), ix + l.icon, iy + l.icon, s, 0xFFFFFFFF);
       }
 
-      // ---- 名字 HP ----
+  // ---- 名字 HP ----
       l.font.drawStringWithShadow(l.text, middle - l.textWidth / 2.0F, y + l.textY, -1);
-      // ---- 血量条（默认跟随 Interface 主题色渐变） / 护甲条 ----
+  // ---- 血量条（默认跟随 Interface 主题色渐变） / 护甲条 ----
       int armorValue = getArmorValue(player);
       float[] barAnim = this.barAnimMap.computeIfAbsent(player, p -> new float[]{p.getHealth(), (float)getArmorValue(p)});
       barAnim[0] = RenderUtil.animate(barAnim[0], player.getHealth(), 8.0F);
@@ -1068,7 +1084,7 @@ public class NameTags extends Module {
       }
    }
 
-   /** 图标右下角的小数字（保护等级 / 金苹果数量），0.5px 深色描边，按像素尺寸取字不缩放。 */
+  /** 图标右下角的小数字（保护等级 / 金苹果数量），0.5px 深色描边，按像素尺寸取字不缩放。 */
    private void drawCornerBadge(FontRenderer font, String text, float iconRight, float iconBottom, float s, int fillColor) {
       float x = iconRight - font.getStringWidth(text) - 0.5F * s;
       float y = iconBottom - 0.5F * s - capBottom(font);
@@ -1116,7 +1132,7 @@ public class NameTags extends Module {
       float height;
    }
 
-   /** 跨帧保留的每玩家状态：缓动中的血量、堆叠偏移、装备胶囊滞回。 */
+  /** 跨帧保留的每玩家状态：缓动中的血量、堆叠偏移、装备胶囊滞回。 */
    private static class TagState {
       float health;
       float offset;
@@ -1128,7 +1144,7 @@ public class NameTags extends Module {
       }
    }
 
-   /** 单帧排版结果，Shader2D 与 Render2D 共用。坐标均为屏幕像素，面板内的偏移相对胶囊左上角。 */
+  /** 单帧排版结果，Shader2D 与 Render2D 共用。坐标均为屏幕像素，面板内的偏移相对胶囊左上角。 */
    private static class Tag {
       final Player player;
       final NameTags.TagState state;
@@ -1174,7 +1190,7 @@ public class NameTags extends Module {
          this.state = state;
       }
 
-      /** 名字胶囊在整块（装备胶囊 + 名字胶囊）的底部。 */
+  /** 名字胶囊在整块（装备胶囊 + 名字胶囊）的底部。 */
       float drawPanelY() {
          return this.naturalTop + this.state.offset + this.blockHeight - this.panelHeight;
       }

@@ -22,7 +22,7 @@ public final class OpenGlHelper {
         lastBrightnessY = y;
     }
 
-    /** Framebuffers exist, but 1.8 framebuffer code paths are not emulated: callers fall back to their non-FBO branch. */
+  /** Framebuffers exist, but 1.8 framebuffer code paths are not emulated: callers fall back to their non-FBO branch. */
     public static boolean isFramebufferEnabled() {
         return true;
     }

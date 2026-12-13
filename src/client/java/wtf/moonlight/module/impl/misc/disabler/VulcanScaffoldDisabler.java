@@ -6,13 +6,13 @@ import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.misc.Disabler;
 import wtf.moonlight.module.impl.movement.Scaffold;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.ProtocolUtil;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.MovementUtil;
 
 /**
- * LiquidBounce DisablerVulcan286Scaffold（Vulcan 2.8.6 Scaffold 检查）：
+ *  DisablerVulcan286Scaffold（Vulcan 2.8.6 Scaffold 检查）：
  * 每 tick 发一对 START/STOP_SPRINTING；地面平搭每 9 tick、Telly 每 9 tick（70%）、地面 Tower（20%）补一个 STOP_SNEAKING。
  * STOP_SNEAKING 只有 1.21.5 及以下的服务端有（经 ViaFabricPlus 发），更新的服务端只发疾跑那一对。
  */

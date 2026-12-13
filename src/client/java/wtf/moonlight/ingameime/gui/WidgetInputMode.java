@@ -1,5 +1,6 @@
 package wtf.moonlight.ingameime.gui;
 
+import wtf.moonlight.util.render.animations.Ease;
 import ingameime.InputMode;
 import net.minecraft.client.Minecraft;
 import wtf.moonlight.gui.font.FontRenderer;
@@ -61,7 +62,7 @@ public class WidgetInputMode extends Widget {
    public void draw() {
       if (this.isActive()) {
          long age = System.currentTimeMillis() - this.LastActive;
-         float a = ImeStyle.easeOutCubic(age / 110.0F) * Math.min(1.0F, (3000L - age) / 300.0F);
+         float a = Ease.easeOutCubic(age / 110.0F) * Math.min(1.0F, (3000L - age) / 300.0F);
          if (a <= 0.01F) {
             return;
          }

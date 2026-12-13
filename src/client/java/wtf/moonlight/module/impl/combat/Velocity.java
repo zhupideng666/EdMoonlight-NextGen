@@ -61,12 +61,15 @@ import wtf.moonlight.module.impl.combat.velocity.Grim2Velocity;
 import wtf.moonlight.module.impl.combat.velocity.GrimReduceVelocity;
 import wtf.moonlight.module.impl.combat.velocity.GrimTestVelocity;
 import wtf.moonlight.module.impl.combat.velocity.GrimVelocity;
-import wtf.moonlight.module.rise.ModeHost;
+import wtf.moonlight.module.impl.combat.velocity.HeypixelVelocity;
+import wtf.moonlight.module.submode.ModeHost;
+import wtf.moonlight.module.impl.misc.Debug;
 import wtf.moonlight.module.impl.movement.LongJump;
 import wtf.moonlight.module.impl.movement.Scaffold;
 import wtf.moonlight.module.impl.player.Clutch;
 import wtf.moonlight.module.impl.player.InvManager;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.DebugUtil;
@@ -82,6 +85,8 @@ import wtf.moonlight.util.player.RotationUtil;
    category = Categor.Combat
 )
 public class Velocity extends Module {
+  // ---- General ----
+   private final LabelValue groupGeneral = this.group("General");
    public final ListValue mode = new ListValue(
       "Mode",
       new String[]{
@@ -97,30 +102,46 @@ public class Velocity extends Module {
          "Jump Reset",
          "Matrix Semi",
          "Matrix Reverse",
-         "Polar Under-Block",
-         "Grim Rise",
+         "Polar Under Block",
+         "Grim Prime",
          "Grim 2",
          "Grim Reduce",
          "Grim Test",
+         "NoXZ (Alt)",
+         "Jump Reset (Alt)",
          "Reversal",
          "Eps Reduce",
          "Eps Delay",
-         "BlocksMC (Cryptix)"
+         "BlocksMC (Retro)",
+         "Heypixel",
+         "AAC (Modern)",
+         "Flag (Modern)"
       },
       "Skip Tick",
       this
    );
-   private final ListValue grimMode = new ListValue("Grim Mode", new String[]{"Reduce", "SendC07"}, "Reduce", this, () -> this.mode.is("Grim"));
-   // Grim Reduce：利用 Grim 自身的 attack-slow 预测（PacketPlayerAttack + PredictionEngine.addAttackSlowToPossibilities），
-   // 在受击 tick 及之后若干 tick 按目标协议的挥手/攻击顺序发包（C03 之前），客户端同步执行 motion*0.6。
-   // Old：修改前的原始实现（逐字恢复，用户实测互砍时黏地）。
-   // Legit：减速次数与 Grim 计数完全一致（无 KB 附魔每 tick 仅 ×0.6）。
-   // Stack：同 tick 叠加多次攻击（×0.6^n），超出 Grim 预测 → 是否回弹取决于服务器 Grim 版本/配置（Knockback setback 阈值）。
+   private final ListValue grimMode = new ListValue("Grim Mode", new String[]{"Reduce", "Send C07"}, "Reduce", this, () -> this.mode.is("Grim"));
+   private final SliderValue stuckTick = new SliderValue("Stuck Tick", 4.0F, 3.0F, 8.0F, this, () -> this.mode.is("Grim") && this.grimMode.is("Send C07"));
+   private final SliderValue maxHoldTicks = new SliderValue("Max Hold Ticks", 6.0F, 2.0F, 20.0F, 1.0F, this, () -> this.mode.is("Grim") && this.grimMode.is("Send C07"));
+
+  // ---- Combat ----
+   private final LabelValue groupCombat = this.group("Combat");
+  // Grim Reduce：利用 Grim 自身的 attack-slow 预测（PacketPlayerAttack + PredictionEngine.addAttackSlowToPossibilities），
+  // 在受击 tick 及之后若干 tick 按目标协议的挥手/攻击顺序发包（C03 之前），客户端同步执行 motion*0.6。
+  // Old：修改前的原始实现（逐字恢复，用户实测互砍时黏地）。
+  // Legit：减速次数与 Grim 计数完全一致（无 KB 附魔每 tick 仅 ×0.6）。
+  // Stack：同 tick 叠加多次攻击（×0.6^n），超出 Grim 预测 → 是否回弹取决于服务器 Grim 版本/配置（Knockback setback 阈值）。
    private final ListValue grimStrength = new ListValue("Reduce Strength", new String[]{"Old", "Stack", "Legit"}, "Old", this, () -> this.isGrimReduce());
+   private final BoolValue safeReach = new BoolValue("Safe Reach", true, this, () -> this.isGrimReduceNew());
+   private final BoolValue grimJumpReset = new BoolValue("Jump Reset", true, this, () -> this.isGrimReduceNew());
+   private final BoolValue invalidEntity = new BoolValue("Attack Invalid Entity", true, this, () -> this.isGrimReduce());
+   private final BoolValue forceEntity = new BoolValue("Force Entity", false, this, () -> this.isGrimReduce());
+   private final BoolValue withRotation = new BoolValue(
+      "Force With Rotation", false, this, () -> this.isGrimReduce() && this.forceEntity.get()
+   );
    private final SliderValue attackDistance = new SliderValue(
       "Attack Distance", 3.5F, 2.5F, 6.0F, 0.1F, this, () -> this.isGrimReduce()
    );
-   private final BoolValue safeReach = new BoolValue("Safe Reach", true, this, () -> this.isGrimReduceNew());
    private final SliderValue grimStackAttacks = new SliderValue(
       "Stack Attacks", 5.0F, 2.0F, 5.0F, 1.0F, this, () -> this.isGrimReduceNew() && this.grimStrength.is("Stack")
    );
@@ -128,25 +149,13 @@ public class Velocity extends Module {
    private final SliderValue grimAttacksPerTick = new SliderValue(
       "KB Attacks Per Tick", 4.0F, 1.0F, 4.0F, 1.0F, this, () -> this.isGrimReduceNew() && this.grimStrength.is("Legit")
    );
-   private final BoolValue grimRaycast = new BoolValue("Require Raycast", true, this, () -> this.isGrimReduceNew());
-   private final BoolValue grimJumpReset = new BoolValue("Jump Reset", true, this, () -> this.isGrimReduceNew());
-   private final BoolValue invalidEntity = new BoolValue("Attack Invalid Entity", true, this, () -> this.isGrimReduce());
-   private final BoolValue forceEntity = new BoolValue("Force Entity", false, this, () -> this.isGrimReduce());
-   private final BoolValue withRotation = new BoolValue(
-      "Force With Rotation", false, this, () -> this.isGrimReduce() && this.forceEntity.get()
-   );
-   private final SliderValue stuckTick = new SliderValue("Stuck Tick", 4.0F, 3.0F, 8.0F, this, () -> this.mode.is("Grim") && this.grimMode.is("SendC07"));
-   private final SliderValue maxHoldTicks = new SliderValue("Max Hold Ticks", 6.0F, 2.0F, 20.0F, 1.0F, this, () -> this.mode.is("Grim") && this.grimMode.is("SendC07"));
-   private final BoolValue grimDebug = new BoolValue("Grim Debug", false, this, () -> this.mode.is("Grim"));
-   private final SliderValue vertical = new SliderValue("Vertical", 0.0F, -1.0F, 1.0F, 0.1F, this, () -> this.mode.is("Cancel"));
-   private final SliderValue horizontal = new SliderValue("Horizontal", 0.0F, -1.0F, 1.0F, 0.1F, this, () -> this.mode.is("Cancel"));
-   private final SliderValue reverseTick = new SliderValue("Boost Tick", 1.0F, 1.0F, 5.0F, 1.0F, this, () -> this.mode.is("Boost"));
-   private final SliderValue reverseStrength = new SliderValue("Boost Strength", 1.0F, 0.1F, 1.0F, 0.01F, this, () -> this.mode.is("Boost"));
-   private final SliderValue skipTicks = new SliderValue("Skip Ticks", 1.0F, 1.0F, 20.0F, 1.0F, this, () -> this.mode.is("Skip Tick"));
-   private final SliderValue skipChance = new SliderValue("Skip Chance", 100.0F, 0.0F, 100.0F, 1.0F, this, () -> this.mode.is("Skip Tick"));
+
+  // ---- Timing ----
+   private final LabelValue groupTiming = this.group("Timing");
    private final ListValue jumpResetMode = new ListValue(
       "Jump Reset Mode", new String[]{"Legit", "Packet", "Advanced", "Hurt Time"}, "Packet", this, () -> this.mode.is("Jump Reset")
    );
+   private final BoolValue onGround = new BoolValue("On Ground", true, this, () -> this.mode.is("Jump Reset"));
    private final SliderValue jumpResetHurtTime = new SliderValue(
       "Jump Reset Hurt Time",
       9.0F,
@@ -171,24 +180,44 @@ public class Velocity extends Module {
    private final SliderValue ticksUntilJump = new SliderValue(
       "Ticks Until Jump", 2.0F, 1.0F, 20.0F, 1.0F, this, () -> this.mode.is("Jump Reset") && this.jumpResetMode.is("Advanced")
    );
-   private final BoolValue onGround = new BoolValue("On Ground", true, this, () -> this.mode.is("Jump Reset"));
    private final SliderValue reduceHurtTime = new SliderValue("Reduce Hurt Time", 9.0F, 1.0F, 10.0F, 1.0F, this, () -> this.mode.is("Reduce"));
    private final SliderValue reduceFactor = new SliderValue("Reduce Factor", 0.6F, 0.0F, 1.0F, 0.05F, this, () -> this.mode.is("Reduce"));
-   // RiseGrim 子模式（须声明在所有自有设置之后）；onSwing 对应 Rise Velocity 的同名父设置，仅 Rise 子模式可见
+
+  // ---- Movement ----
+   private final LabelValue groupMovement = this.group("Movement");
+   private final SliderValue vertical = new SliderValue("Vertical", 0.0F, -1.0F, 1.0F, 0.1F, this, () -> this.mode.is("Cancel"));
+   private final SliderValue horizontal = new SliderValue("Horizontal", 0.0F, -1.0F, 1.0F, 0.1F, this, () -> this.mode.is("Cancel"));
+   private final SliderValue reverseTick = new SliderValue("Boost Tick", 1.0F, 1.0F, 5.0F, 1.0F, this, () -> this.mode.is("Boost"));
+   private final SliderValue reverseStrength = new SliderValue("Boost Strength", 1.0F, 0.1F, 1.0F, 0.01F, this, () -> this.mode.is("Boost"));
+   private final SliderValue skipTicks = new SliderValue("Skip Ticks", 1.0F, 1.0F, 20.0F, 1.0F, this, () -> this.mode.is("Skip Tick"));
+   private final SliderValue skipChance = new SliderValue("Skip Chance", 100.0F, 0.0F, 100.0F, 1.0F, this, () -> this.mode.is("Skip Tick"));
+
+  // ---- Advanced ----
+   private final LabelValue groupAdvanced = this.group("Advanced");
+   private final BoolValue grimRaycast = new BoolValue("Require Raycast", true, this, () -> this.isGrimReduceNew());
+  // Grim 系的聊天调试统一在 Misc > Debug 的 Velocity Grim（这里不再自带设置）
+   public final BoolValue onSwing = new BoolValue("On Swing", false, this, () -> this.riseModes.isAnySelected() && !this.mode.is("Heypixel"));
+
+  // PrimeGrim 子模式（须声明在所有自有设置之后）；onSwing 对应 Prime Velocity 的同名父设置，仅 Prime 子模式可见
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
-   public final BoolValue onSwing = new BoolValue("On Swing", false, this, () -> this.riseModes.isAnySelected());
    {
-      this.riseModes.add(new GrimVelocity("Grim Rise", this));
+      this.riseModes.add(new GrimVelocity("Grim Prime", this));
       this.riseModes.add(new Grim2Velocity("Grim 2", this));
       this.riseModes.add(new GrimReduceVelocity("Grim Reduce", this));
       this.riseModes.add(new GrimTestVelocity("Grim Test", this));
-      // LiquidBounce (CCBlueX) VelocityReversal（Vulcan）
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.AltNoXZVelocity("NoXZ (Alt)", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.AltJumpResetVelocity("Jump Reset (Alt)", this));
+  //  (CCBlueX) VelocityReversal（Vulcan）
       this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.ReversalVelocity("Reversal", this));
-      // eps-plus（Epsilon）Velocity Reduce / Delay
+  // （Epsilon）Velocity Reduce / Delay
       this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.EpsReduceVelocity("Eps Reduce", this));
       this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.EpsDelayVelocity("Eps Delay", this));
-      // Cryptix 2.7 Velocity BlocksMC
-      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.CryptixVelocity("BlocksMC (Cryptix)", this));
+  // Retro 2.7 Velocity BlocksMC
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.RetroVelocity("BlocksMC (Retro)", this));
+      this.riseModes.add(new HeypixelVelocity("Heypixel", this));
+  // Modern 1.8 Velocity AAC / FLAG
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.ModernAacVelocity("AAC (Modern)", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.combat.velocity.ModernFlagVelocity("Flag (Modern)", this));
    }
    private Entity target;
    private long lastAttackTime;
@@ -211,21 +240,21 @@ public class Velocity extends Module {
    private boolean canCancel;
    private final Random random = new Random();
    public static List<Packet<PacketListener>> storedPackets = new CopyOnWriteArrayList<>();
-   // ---- Grim Reduce 状态（全部在主线程读写）----
+  // ---- Grim Reduce 状态（全部在主线程读写）----
    private boolean grimPending;
    private String grimSource = "";
    private int grimTicksLeft;
    private boolean grimFirstTick;
    private boolean grimJumpPending;
    private long grimLastReduceTime;
-   // ---- Grim SendC07 状态 ----
+  // ---- Grim SendC07 状态 ----
    private int sendC07HoldTicks;
 
    private boolean isGrimReduce() {
       return this.mode.is("Grim") && this.grimMode.is("Reduce");
    }
 
-   /** Grim Reduce 且不是 Old：走新实现（TickEvent 攻击）。 */
+  /** Grim Reduce 且不是 Old：走新实现（TickEvent 攻击）。 */
    private boolean isGrimReduceNew() {
       return this.isGrimReduce() && !this.grimStrength.is("Old");
    }
@@ -235,7 +264,7 @@ public class Velocity extends Module {
    }
 
    private boolean isGrimSendC07() {
-      return this.mode.is("Grim") && this.grimMode.is("SendC07");
+      return this.mode.is("Grim") && this.grimMode.is("Send C07");
    }
 
    private void resetGrim() {
@@ -251,7 +280,7 @@ public class Velocity extends Module {
    }
 
    private void grimDebug(String message) {
-      if (this.grimDebug.get() && mc.player != null) {
+      if (Debug.on(Debug.Channel.VELOCITY) && mc.player != null) {
          DebugUtil.sendMessage("[Velocity/Grim] " + message);
       }
    }
@@ -284,7 +313,7 @@ public class Velocity extends Module {
 
    @EventTarget
    public void onWorld(WorldEvent event) {
-      // 只清 Grim 自有状态，其他模式不受影响（原先 SendC07 的 cancelTick/canCancel 跨世界残留）
+  // 只清 Grim 自有状态，其他模式不受影响（原先 SendC07 的 cancelTick/canCancel 跨世界残留）
       this.resetGrim();
 
       if (this.mode.is("Jump Reset") && this.jumpResetMode.is("Legit")) {
@@ -370,7 +399,7 @@ public class Velocity extends Module {
    @EventTarget
    public void onPacket(PacketEvent event) {
       Packet<?> packet = event.getPacket();
-      // incoming packets arrive on Netty; mc.player is null while joining / switching worlds
+  // incoming packets arrive on Netty; mc.player is null while joining / switching worlds
       if (mc.player == null) {
          return;
       }
@@ -401,7 +430,7 @@ public class Velocity extends Module {
                      this.veloPacket = true;
                   }
                   break;
-               case "Polar Under-Block":
+               case "Polar Under Block":
                   AABB axisAlignedBB = mc.player.getBoundingBox().move(0.0, 1.0, 0.0);
                   if (mc.level.getBlockCollisions(mc.player, axisAlignedBB).iterator().hasNext()) {
                      event.setCancelled(true);
@@ -466,17 +495,17 @@ public class Velocity extends Module {
                   }
                   break;
                case "Grim":
-                  // Reduce：网络线程不再做任何决策/发包（原实现在这里置 shouldVelocity，没目标时标志会残留到下一次无关的 S12），
-                  // 改由主线程 onVelocity → onTick 处理，保证攻击包排在本 tick 的 C03 之前、交易回包之后。
+  // Reduce：网络线程不再做任何决策/发包（原实现在这里置 shouldVelocity，没目标时标志会残留到下一次无关的 S12），
+  // 改由主线程 onVelocity → onTick 处理，保证攻击包排在本 tick 的 C03 之前、交易回包之后。
                   if (this.grimMode.is("Reduce") && this.grimStrength.is("Old")) {
-                     // Old：原始实现，网络线程置标志
+  // Old：原始实现，网络线程置标志
                      if (!mc.player.onClimbable() && !mc.player.isInWeb()) {
                         this.shouldVelocity = true;
                         if (this.withRotation.get()) {
                            this.shouldRotation = true;
                         }
                      }
-                  } else if (this.grimMode.is("SendC07")) {
+                  } else if (this.grimMode.is("Send C07")) {
                      if (this.cancelTick == -2) {
                         this.canCancel = false;
                      } else {
@@ -499,8 +528,8 @@ public class Velocity extends Module {
             }
          }
 
-         // 调试：减击退后 1.5s 内收到 S08 回弹，大概率是预测不一致（模拟/Knockback 检测）导致的 setback
-         if (this.isGrimReduce() && this.grimDebug.get() && event.getPacket() instanceof ClientboundPlayerPositionPacket
+  // 调试：减击退后 1.5s 内收到 S08 回弹，大概率是预测不一致（模拟/Knockback 检测）导致的 setback
+         if (this.isGrimReduce() && Debug.on(Debug.Channel.VELOCITY) && event.getPacket() instanceof ClientboundPlayerPositionPacket
             && System.currentTimeMillis() - this.grimLastReduceTime < 1500L) {
             long since = System.currentTimeMillis() - this.grimLastReduceTime;
             mc.execute(() -> this.grimDebug("§c收到 S08 回弹（距上次减击退 " + since + "ms），请检查 Grim 告警"));
@@ -523,7 +552,7 @@ public class Velocity extends Module {
       }
 
       if (!this.isGrimSendC07()) {
-         // 状态机只属于 SendC07；切到其他模式时清掉，避免残留的 canCancel 继续吞 C0F / cooldownTick 继续冻结移动
+  // 状态机只属于 SendC07；切到其他模式时清掉，避免残留的 canCancel 继续吞 C0F / cooldownTick 继续冻结移动
          this.cancelTick = -2;
          this.canCancel = false;
          this.cooldownTick = 0;
@@ -535,7 +564,7 @@ public class Velocity extends Module {
          this.cancelTick--;
       }
 
-      // 原逻辑只在落地时释放，若一直不落地（击飞出边缘/水中）会无限吞 C0F → Grim 交易超时踢出。超时后放弃本次。
+  // 原逻辑只在落地时释放，若一直不落地（击飞出边缘/水中）会无限吞 C0F → Grim 交易超时踢出。超时后放弃本次。
       if (this.canCancel && ++this.sendC07HoldTicks > this.maxHoldTicks.getValue().intValue()) {
          this.grimDebug("SendC07 等待落地超时（" + this.sendC07HoldTicks + " tick），停止吞交易包");
          this.canCancel = false;
@@ -608,11 +637,11 @@ public class Velocity extends Module {
       }
    }
 
-   /**
-    * Old：只发攻击/挥手包，不在客户端执行攻击。之前换成了 gameMode.attack（原版客户端攻击）：每次都会本地 ×0.6、
-    * 停疾跑、重置攻击冷却，5 次连击后客户端运动和疾跑状态都和 Grim 的预测对不上（约三成减击退后被 S08 拉回），
-    * KillAura 的 Attack Cooldown 也被清零、要等满一轮才能再打。
-    */
+  /**
+  * Old：只发攻击/挥手包，不在客户端执行攻击。之前换成了 gameMode.attack（原版客户端攻击）：每次都会本地 ×0.6、
+  * 停疾跑、重置攻击冷却，5 次连击后客户端运动和疾跑状态都和 Grim 的预测对不上（约三成减击退后被 S08 拉回），
+  * KillAura 的 Attack Cooldown 也被清零、要等满一轮才能再打。
+  */
    private boolean rawAttack(Entity target) {
       if (!this.canGrimAttack(target)) return false;
       AutoGapple gapple = this.getModule(AutoGapple.class);
@@ -620,8 +649,8 @@ public class Velocity extends Module {
       if (BlinkComponent.blinking || eating && !gapple.alwaysAttack.get()) return false;
       if (eating && target instanceof LivingEntity && !gapple.prepareDirectAttack(target)) return false;
       mc.gameMode.ensureHasSentCarriedItem();
-      // Velocity owns these immediate attacks. Tagging them as Aura re-applied Aura's range/click/weapon/target
-      // policy whenever Aura was enabled, disabling Old's reduction and rejecting non-living fallback targets.
+  // Velocity owns these immediate attacks. Tagging them as Aura re-applied Aura's range/click/weapon/target
+  // policy whenever Aura was enabled, disabling Old's reduction and rejecting non-living fallback targets.
       var attack = new ServerboundAttackPacket(target.getId());
       var swing = new ServerboundSwingPacket(InteractionHand.MAIN_HAND);
       boolean swingFirst = ProtocolUtil.isOlderThanOrEqual1_8();
@@ -641,7 +670,7 @@ public class Velocity extends Module {
          || entity instanceof RemotePlayer player && Client.INSTANCE.getFriendManager().isFriend(player)
          || wtf.moonlight.module.impl.misc.IRC.blocksAttack(entity)
          || mc.player.distanceTo(entity) > this.attackDistance.getValue()) return false;
-      // Vanilla servers reject attacks on arrows, dropped items and experience orbs.
+  // Vanilla servers reject attacks on arrows, dropped items and experience orbs.
       if (!(entity instanceof LivingEntity || entity instanceof Snowball || entity instanceof ThrownEgg
          || entity instanceof PrimedTnt || entity instanceof FishingHook)) return false;
       if (!wtf.moonlight.util.LegacyCombat.isLegacyServer() && mc.player.isUsingItem()) return false;
@@ -656,14 +685,14 @@ public class Velocity extends Module {
             event.setReduceAmount(this.horizontal.getValue().floatValue());
          }
 
-         // 主线程、S12 即将 setVelocity 之前。这里只登记，真正的攻击放到下一个 TickEvent（runTick 开头，
-         // 晚于本批计划任务里的交易回包、早于 clickMouse/onUpdate/C03），与 vanilla 点击攻击处在同一时序位置。
+  // 主线程、S12 即将 setVelocity 之前。这里只登记，真正的攻击放到下一个 TickEvent（runTick 开头，
+  // 晚于本批计划任务里的交易回包、早于 clickMouse/onUpdate/C03），与 vanilla 点击攻击处在同一时序位置。
          if (this.isGrimReduceNew() && !this.isEnabled(LongJump.class)) {
             this.grimPending = true;
             this.grimSource = "S12";
          }
 
-          // ---- Old：保留五次攻击减速；条件由 Velocity 自己检查，提交成功后才计数。 ----
+  // ---- Old：保留五次攻击减速；条件由 Velocity 自己检查，提交成功后才计数。 ----
          if (this.shouldVelocity && this.isGrimReduceOld()) {
             this.shouldVelocity = false;
             KillAura aura = this.getModule(KillAura.class);
@@ -677,7 +706,7 @@ public class Velocity extends Module {
                return;
             }
 
-            // ArmorBreaker 先按 KillAura 强制击换好武器（这 5 个 C02 拿着手里那把结算）
+  // ArmorBreaker 先按 KillAura 强制击换好武器（这 5 个 C02 拿着手里那把结算）
             if (this.isEnabled(NewArmorBreaker.class)) {
                this.getModule(NewArmorBreaker.class).beforeExternalHits(this.target);
             }
@@ -754,24 +783,24 @@ public class Velocity extends Module {
       }
    }
 
-   /*
-    * Grim Reduce 机制依据（GrimAC master，2026-10）：
-    * - PacketPlayerAttack.onAttack：目标为玩家/非生物实体/画时，若 player.lastSprinting（上一个 C03 结算后的冲刺状态）
-    *   或手持击退附魔，则 min/maxAttackSlow++；无击退附魔时钳为 1（同 tick 只能被减速一次）。对 1.8 客户端攻击普通生物不计入。
-    * - PredictionEngine.addAttackSlowToPossibilities：min>0 时对本 tick 起始速度（含刚到的击退）强制乘 0.6（最多 5 次）。
-    *   因此客户端必须恰好乘 0.6^n，多乘（原实现固定 0.6^5）或少乘都会产生 offset → Knockback/Simulation 告警 + 回弹。
-    * - PacketOrderB：1.8 每个 C02 前必须紧跟一个 C0A；PacketOrderF / BadPacketsX：同 tick 冲刺包后攻击 / 两个冲刺包 → 取消或回弹，
-    *   所以不能临时补发 START/STOP_SPRINTING（原实现的主要失效原因）。
-    * - Post：C03 之后、下一个交易回包之前发的攻击包会被标记，所以攻击必须在 C03 之前发。
-    * - Reach/Hitboxes：生存 3.0 格（+0.1 1.8 碰撞边），1.8 用下一个 C03 的视角做射线；非生物实体不查 Reach。
-    * - vanilla 服务端攻击 AbstractArrow/ItemEntity/ExperienceOrb 直接踢出（NetHandlerPlayServer.processUseEntity）。
-    */
+  /*
+  * Grim Reduce 机制依据（GrimAC master，2026-10）：
+  * - PacketPlayerAttack.onAttack：目标为玩家/非生物实体/画时，若 player.lastSprinting（上一个 C03 结算后的冲刺状态）
+  *  或手持击退附魔，则 min/maxAttackSlow++；无击退附魔时钳为 1（同 tick 只能被减速一次）。对 1.8 客户端攻击普通生物不计入。
+  * - PredictionEngine.addAttackSlowToPossibilities：min>0 时对本 tick 起始速度（含刚到的击退）强制乘 0.6（最多 5 次）。
+  *  因此客户端必须恰好乘 0.6^n，多乘（原实现固定 0.6^5）或少乘都会产生 offset → Knockback/Simulation 告警 + 回弹。
+  * - PacketOrderB：1.8 每个 C02 前必须紧跟一个 C0A；PacketOrderF / BadPacketsX：同 tick 冲刺包后攻击 / 两个冲刺包 → 取消或回弹，
+  *  所以不能临时补发 START/STOP_SPRINTING（原实现的主要失效原因）。
+  * - Post：C03 之后、下一个交易回包之前发的攻击包会被标记，所以攻击必须在 C03 之前发。
+  * - Reach/Hitboxes：生存 3.0 格（+0.1 1.8 碰撞边），1.8 用下一个 C03 的视角做射线；非生物实体不查 Reach。
+  * - vanilla 服务端攻击 AbstractArrow/ItemEntity/ExperienceOrb 直接踢出（NetHandlerPlayServer.processUseEntity）。
+  */
    private void grimReduceTick() {
       if (this.grimPending) {
          this.grimPending = false;
          double horizontal = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z);
          if (horizontal < 0.1) {
-            // 摔落/火焰等无水平分量的 S12 不处理
+  // 摔落/火焰等无水平分量的 S12 不处理
             this.grimTicksLeft = 0;
             return;
          }
@@ -803,7 +832,7 @@ public class Velocity extends Module {
          return;
       }
 
-      // 与 Grim 相同的判定输入：1.8 击退等级取手持物品附魔（EnchantmentHelper 同源），冲刺取服务器已知状态
+  // 与 Grim 相同的判定输入：1.8 击退等级取手持物品附魔（EnchantmentHelper 同源），冲刺取服务器已知状态
       int kbLevel = wtf.moonlight.util.player.InventoryUtil.enchantLevel(mc.player.getMainHandItem(), net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK);
       boolean serverSprinting = mc.player.wasSprinting;
       boolean stack = this.grimStrength.is("Stack");
@@ -826,17 +855,17 @@ public class Velocity extends Module {
 
       if (!this.canGrimAttack(target)) return;
 
-      // 有击退附魔：每次攻击都减速（Grim 上限 5，给 KillAura 同 tick 的攻击留 1 次）；否则同 tick 只有第一次生效，只打 1 次
-      // Stack：受击首 tick 一次打满 n 下（×0.6^n，n=5 时剩 7.8%），后续 tick 每 tick 1 下把残余速度继续压低
+  // 有击退附魔：每次攻击都减速（Grim 上限 5，给 KillAura 同 tick 的攻击留 1 次）；否则同 tick 只有第一次生效，只打 1 次
+  // Stack：受击首 tick 一次打满 n 下（×0.6^n，n=5 时剩 7.8%），后续 tick 每 tick 1 下把残余速度继续压低
       int attacks = stack
          ? (first ? this.grimStackAttacks.getValue().intValue() : 1)
          : (kbLevel > 0 ? this.grimAttacksPerTick.getValue().intValue() : 1);
       double beforeX = mc.player.getDeltaMovement().x;
       double beforeZ = mc.player.getDeltaMovement().z;
       int slows = 0;
-      // 通知 InvManager 本 tick 发生了攻击（暂停整理），避免同 tick 的点击/切槽触发 PacketOrderE/G。
-      // 不广播 AttackEvent：TargetESP 等监听者会把目标强转为 LivingEntity，非生物目标会崩溃。
-      // ArmorBreaker 先按 KillAura 强制击换好武器（换手 C0E 要在 InvManager 暂停整理之前、C02 之前）
+  // 通知 InvManager 本 tick 发生了攻击（暂停整理），避免同 tick 的点击/切槽触发 PacketOrderE/G。
+  // 不广播 AttackEvent：TargetESP 等监听者会把目标强转为 LivingEntity，非生物目标会崩溃。
+  // ArmorBreaker 先按 KillAura 强制击换好武器（换手 C0E 要在 InvManager 暂停整理之前、C02 之前）
       if (this.isEnabled(NewArmorBreaker.class)) {
          this.getModule(NewArmorBreaker.class).beforeExternalHits(target);
       }
@@ -849,7 +878,7 @@ public class Velocity extends Module {
 
       for (int i = 0; i < attacks; i++) {
          if (!this.rawAttack(target)) break;
-         // 与 Grim 的 min/maxAttackSlow 一一对应：KB>0 每次都减；否则仅当（上一 C03 的）冲刺状态为真时第一次减
+  // 与 Grim 的 min/maxAttackSlow 一一对应：KB>0 每次都减；否则仅当（上一 C03 的）冲刺状态为真时第一次减
          if (stack || kbLevel > 0 || i == 0) {
             Vec3 motion = mc.player.getDeltaMovement();
             mc.player.setDeltaMovement(motion.x * 0.6, motion.y, motion.z * 0.6);
@@ -857,7 +886,7 @@ public class Velocity extends Module {
          }
       }
 
-      // vanilla 攻击后客户端 setSprinting(false)；若冲刺键仍按着，本 tick onLivingUpdate 会恢复冲刺，不产生额外冲刺包
+  // vanilla 攻击后客户端 setSprinting(false)；若冲刺键仍按着，本 tick onLivingUpdate 会恢复冲刺，不产生额外冲刺包
       if (slows > 0) mc.player.setSprinting(false);
       this.grimLastReduceTime = System.currentTimeMillis();
       this.grimDebug(
@@ -874,12 +903,12 @@ public class Velocity extends Module {
       );
    }
 
-   /** 与其他模块冲突或 vanilla 不可能攻击的状态；返回 null 表示可以攻击。 */
+  /** 与其他模块冲突或 vanilla 不可能攻击的状态；返回 null 表示可以攻击。 */
    private String grimBlockReason() {
       if (mc.gui.screen() instanceof AbstractContainerScreen) {
          return "打开了容器界面";
       } else if (mc.player.isUsingItem() && !mc.player.isBlocking()) {
-         // 剑格挡（含 KillAura AutoBlock）不跳过；只跳过吃喝/拉弓等
+  // 剑格挡（含 KillAura AutoBlock）不跳过；只跳过吃喝/拉弓等
          return "正在使用物品";
       } else if (this.isEnabled(AutoGapple.class) && this.getModule(AutoGapple.class).eating) {
          return "AutoGapple 进食中";
@@ -904,8 +933,8 @@ public class Velocity extends Module {
       KillAura aura = this.getModule(KillAura.class);
       LivingEntity auraTarget = aura != null && aura.isEnabled() ? aura.target : null;
       if (auraTarget != null) {
-         // KillAura 本 tick 很可能也攻击它；打别的实体会触发 MultiInteractA（同 tick 交互不同实体）。
-         // 1.8 攻击普通生物 Grim 不计 attack-slow（vanilla 客户端 attackEntityFrom 返回 false），此时直接放弃。
+  // KillAura 本 tick 很可能也攻击它；打别的实体会触发 MultiInteractA（同 tick 交互不同实体）。
+  // 1.8 攻击普通生物 Grim 不计 attack-slow（vanilla 客户端 attackEntityFrom 返回 false），此时直接放弃。
          return auraTarget instanceof RemotePlayer && this.isValidGrimTarget(auraTarget, first) ? auraTarget : null;
       }
 
@@ -920,7 +949,7 @@ public class Velocity extends Module {
          boolean candidate = this.forceEntity.get()
                && entity instanceof RemotePlayer player
                && !Client.INSTANCE.getFriendManager().isFriend(player)
-            // 不含箭：vanilla 服务端攻击箭/物品/经验球会直接踢出
+  // 不含箭：vanilla 服务端攻击箭/物品/经验球会直接踢出
             || this.invalidEntity.get() && (entity instanceof Snowball || entity instanceof ThrownEgg || entity instanceof PrimedTnt || entity instanceof FishingHook);
          if (candidate && this.isValidGrimTarget(entity, first)) {
             double dist = mc.player.distanceToSqr(entity);
@@ -945,7 +974,7 @@ public class Velocity extends Module {
       float border = entity.getPickRadius();
       AABB box = entity.getBoundingBox().inflate(border, border, border);
       if (!(entity instanceof LivingEntity)) {
-         // 非生物实体 Grim 不查 Reach/Hitboxes；按 vanilla 服务端（距离² < 36，看不见时 < 9）保守处理
+  // 非生物实体 Grim 不查 Reach/Hitboxes；按 vanilla 服务端（距离² < 36，看不见时 < 9）保守处理
          return mc.player.hasLineOfSight(entity) && mc.player.distanceTo(entity) <= maxReach;
       }
 
@@ -967,7 +996,7 @@ public class Velocity extends Module {
          return true;
       }
 
-      // 仅在 KillAura 没有接管旋转、且是受击首 tick 时强制转头；下一个 C03 带上该视角，Grim 1.8 的延迟射线检测用的正是它
+  // 仅在 KillAura 没有接管旋转、且是受击首 tick 时强制转头；下一个 C03 带上该视角，Grim 1.8 的延迟射线检测用的正是它
       if (first && this.withRotation.get() && this.forceEntity.get() && RotationUtil.currentRotation == null) {
          float[] aim = RotationUtil.getRotations(RotationUtil.getBestHitVec(entity));
          if (this.rayHits(eyes, aim, box, maxReach)) {
@@ -991,7 +1020,7 @@ public class Velocity extends Module {
          return false;
       }
 
-      // vanilla 鼠标射线会先命中方块；方块在实体前面时人类打不到，跳过
+  // vanilla 鼠标射线会先命中方块；方块在实体前面时人类打不到，跳过
       HitResult block = mc.level.clip(new net.minecraft.world.level.ClipContext(
          eyes, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.ANY, mc.player
       ));
@@ -1054,8 +1083,8 @@ public class Velocity extends Module {
          event.setJumping(false);
       }
 
-      // Grim Jump Reset：受击 tick 的 onLivingUpdate 里起跳（vanilla 合法输入，Grim 把跳跃作为击退之后的候选向量预测，无专门检测）。
-      // 仅在冲刺前进时有意义：疾跑跳会朝视角方向 +0.2，抵消部分水平击退。
+  // Grim Jump Reset：受击 tick 的 onLivingUpdate 里起跳（vanilla 合法输入，Grim 把跳跃作为击退之后的候选向量预测，无专门检测）。
+  // 仅在冲刺前进时有意义：疾跑跳会朝视角方向 +0.2，抵消部分水平击退。
       if (this.grimJumpPending) {
          this.grimJumpPending = false;
          if (this.isGrimReduceNew()

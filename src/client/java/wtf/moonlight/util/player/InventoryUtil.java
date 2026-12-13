@@ -69,7 +69,7 @@ public class InventoryUtil implements InstanceAccess {
       }
    }
 
-   /** 1.8 ItemAppleGold (golden and enchanted golden apple). */
+  /** 1.8 ItemAppleGold (golden and enchanted golden apple). */
    public static boolean isGoldenApple(ItemStack stack) {
       return stack != null && (stack.is(net.minecraft.world.item.Items.GOLDEN_APPLE) || stack.is(net.minecraft.world.item.Items.ENCHANTED_GOLDEN_APPLE));
    }
@@ -115,7 +115,7 @@ public class InventoryUtil implements InstanceAccess {
          .map(holder -> stack.getEnchantments().getLevel(holder)).orElse(0);
    }
 
-   /** Argument order of 1.8 EnchantmentHelper.getEnchantmentLevel(id, stack). */
+  /** Argument order of 1.8 EnchantmentHelper.getEnchantmentLevel(id, stack). */
    public static int enchantLevel(ResourceKey<Enchantment> enchantment, ItemStack stack) {
       return enchantLevel(stack, enchantment);
    }
@@ -144,7 +144,7 @@ public class InventoryUtil implements InstanceAccess {
             return var0.getItem() instanceof EnderpearlItem || isGoodItem(var0);
          }
       } else {
-         return Client.INSTANCE.getModuleManager().getModule(InvManager.class).keepMultiSword.get() || isBestSword(var0);
+         return isBestSword(var0);
       }
    }
 
@@ -185,12 +185,11 @@ public class InventoryUtil implements InstanceAccess {
    }
 
    public static boolean isGoodFood(ItemStack var0) {
-      InvManager var2 = INSTANCE.getModuleManager().getModule(InvManager.class);
       if (var0.is(Items.GOLDEN_APPLE) || var0.is(Items.ENCHANTED_GOLDEN_APPLE)) {
          return true;
       }
       var food = var0.get(DataComponents.FOOD);
-      return food != null && (var2.isEnabled() && var2.keepOtherFood.get() || food.nutrition() >= 4 && food.saturation() >= 0.3F);
+      return food != null && food.nutrition() >= 4 && food.saturation() >= 0.3F;
    }
 
    public static boolean isGoodBlockStack(ItemStack var0) {
@@ -265,20 +264,20 @@ public class InventoryUtil implements InstanceAccess {
    public static boolean isGoodItem(ItemStack var0) {
       Item var1 = var0.getItem();
       InvManager var2 = INSTANCE.getModuleManager().getModule(InvManager.class);
-      if (var1 instanceof BucketItem) return var2.isEnabled() && var2.keepBucket.get();
+      if (var1 instanceof BucketItem) return var2.isEnabled() && var2.bucketKeepLimit(var1) > 0;
       if (var1 instanceof ExperienceBottleItem) return false;
-      // 以前只在不保留时返回 false，保留时落到最后的兜底规则，又被判成垃圾（ChestStealer 因此从不拿雪球/鸡蛋）
-      if (var1 instanceof EggItem || var1 instanceof SnowballItem) return var2 != null && var2.isEnabled() && var2.keepProjectiles.get();
-      if (var1 instanceof FishingRodItem) return var2 != null && var2.isEnabled() && var2.keepFishingRod.get();
-      if (var1 instanceof net.minecraft.world.item.WindChargeItem) return var2 != null && var2.isEnabled() && var2.keepProjectiles.get();
-      // 箭数量由 Keep Arrows 控制；以前落到下面的兜底规则直接判为垃圾，所以箭永远被丢
+  // 以前只在不保留时返回 false，保留时落到最后的兜底规则，又被判成垃圾（ChestStealer 因此从不拿雪球/鸡蛋）
+      if (var1 instanceof EggItem || var1 instanceof SnowballItem) return var2 != null && var2.isEnabled();
+      if (var1 instanceof FishingRodItem) return var2 != null && var2.isEnabled();
+      if (var1 instanceof net.minecraft.world.item.WindChargeItem) return var2 != null && var2.isEnabled();
+  // 箭数量由 Keep Arrows 控制；以前落到下面的兜底规则直接判为垃圾，所以箭永远被丢
       if (var0.is(ItemTags.ARROWS)) return true;
-      // 1.9+ 物品：不死图腾/盾牌/弩/三叉戟/重锤（老版本服务器上不会出现）
+  // 1.9+ 物品：不死图腾/盾牌/弩/三叉戟/重锤（老版本服务器上不会出现）
       if (var2 != null && var2.isEnabled() && var2.keepsModernItem(var0)) return true;
       if (var1 instanceof BlockItem blockItem && blockItem.getBlock() instanceof SkullBlock) return false;
-      // 兜底规则：不在前面明确规则（剑、斧、药水、食物、方块、弓、工具、珍珠、上述物品）中的，
-      // 只认游戏内可直接使用的工具类（钓鱼竿、剪刀、打火石被前面拦过）或消耗品（瓶子、刷怪蛋），
-      // 其他一律算垃圾（时钟、指南针、空地图、绊线钩、拴绳、马铠等）。
+  // 兜底规则：不在前面明确规则（剑、斧、药水、食物、方块、弓、工具、珍珠、上述物品）中的，
+  // 只认游戏内可直接使用的工具类（钓鱼竿、剪刀、打火石被前面拦过）或消耗品（瓶子、刷怪蛋），
+  // 其他一律算垃圾（时钟、指南针、空地图、绊线钩、拴绳、马铠等）。
       return var1 instanceof ShearsItem || var1 instanceof FlintAndSteelItem || var1 instanceof SpawnEggItem;
    }
 
@@ -305,7 +304,7 @@ public class InventoryUtil implements InstanceAccess {
             var2.set(new InventoryUtil.Tool(slot, score, stack));
          }
       });
-      // 与背包里最好的同类工具比同一个分数（都算耐久损耗）；以前比的是不扣耐久的 efficiency，最好那把有磨损时同材质的都算"更好"。
+  // 与背包里最好的同类工具比同一个分数（都算耐久损耗）；以前比的是不扣耐久的 efficiency，最好那把有磨损时同材质的都算"更好"。
       return var2.get().stack() == var0 || var2.get().efficiency() < getToolScore(var0);
    }
 
@@ -353,8 +352,8 @@ public class InventoryUtil implements InstanceAccess {
       ItemAttributeModifiers modifiers = var0.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
       EquipmentSlot slot = var0.get(DataComponents.EQUIPPABLE).slot();
       double armor = modifiers.compute(Attributes.ARMOR, 0.0, slot);
-      // <=1.8 has no generic.armor attribute. Via removes it from translated stacks,
-      // so all undamaged armor otherwise scores zero and an equipped piece is never upgraded.
+  // <=1.8 has no generic.armor attribute. Via removes it from translated stacks,
+  // so all undamaged armor otherwise scores zero and an equipped piece is never upgraded.
       if (armor == 0.0 && ProtocolUtil.isOlderThanOrEqual1_8()) {
          armor = var0.getItem().components().getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
             .compute(Attributes.ARMOR, 0.0, slot);
@@ -387,17 +386,17 @@ public class InventoryUtil implements InstanceAccess {
       }
    }
 
-   /**
-    * 容器点击（C0E）的统一出口。Grim MultiActionsC（"Clicked in inventory while moving"）会直接取消服务器认为在
-    * 疾跑 / 潜行时发出的点击：服务器不执行、也不回 S32，客户端却按预测把物品挪走了（箱子里的东西"拿了但没拿到"、背包整理白点）。
-    * 做法同 Disabler 的 Grim Inventory Move：点击前发停止，点击后恢复。走发包事件，Disabler 的 BadPackets F/G
-    * 与 Grim Inventory Move 能跟踪到这两次状态切换，不会重复发。
-    */
+  /**
+  * 容器点击（C0E）的统一出口。Grim MultiActionsC（"Clicked in inventory while moving"）会直接取消服务器认为在
+  * 疾跑 / 潜行时发出的点击：服务器不执行、也不回 S32，客户端却按预测把物品挪走了（箱子里的东西"拿了但没拿到"、背包整理白点）。
+  * 做法同 Disabler 的 Grim Inventory Move：点击前发停止，点击后恢复。走发包事件，Disabler 的 BadPackets F/G
+  * 与 Grim Inventory Move 能跟踪到这两次状态切换，不会重复发。
+  */
    public static void windowClickNoSprint(int windowId, int slotId, int button, int mode) {
       runNoSprint(() -> click(windowId, slotId, button, ContainerInput.values()[mode]));
    }
 
-   /** 同 windowClickNoSprint，但一组连续点击只切换一次疾跑/潜行状态。 */
+  /** 同 windowClickNoSprint，但一组连续点击只切换一次疾跑/潜行状态。 */
    public static void runNoSprint(Runnable clicks) {
       boolean sprint = mc.player.isSprinting();
       boolean sneak = mc.player.isShiftKeyDown();
@@ -417,11 +416,11 @@ public class InventoryUtil implements InstanceAccess {
       }
    }
 
-   /**
-    * 让服务器重发整个窗口：点在 GUI 空白处（slot -1，双方都不做任何事），却声称拿到了一根木棍，
-    * 服务器比对不一致 -> S32(false) + S30。返回这次点击的 actionNumber。
-    */
-   /** Asks the server to resend the whole window (version-specific click claiming a stick, see ChestStealer.sendResyncClick). */
+  /**
+  * 让服务器重发整个窗口：点在 GUI 空白处（slot -1，双方都不做任何事），却声称拿到了一根木棍，
+  * 服务器比对不一致 -> S32(false) + S30。返回这次点击的 actionNumber。
+  */
+  /** Asks the server to resend the whole window (version-specific click claiming a stick, see ChestStealer.sendResyncClick). */
    public static short requestWindowResync(AbstractContainerMenu container) {
       short[] id = new short[1];
       runNoSprint(() -> id[0] = wtf.moonlight.module.impl.player.ChestStealer.sendResyncClick(container));
@@ -441,12 +440,12 @@ public class InventoryUtil implements InstanceAccess {
       net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.HEAD
    };
 
-   /** 1.8 getCurrentArmor(i) / armorInventory[i]: 0 = boots … 3 = helmet. */
+  /** 1.8 getCurrentArmor(i) / armorInventory[i]: 0 = boots … 3 = helmet. */
    public static ItemStack armorSlot(net.minecraft.world.entity.LivingEntity entity, int index) {
       return entity.getItemBySlot(ARMOR_SLOTS[index]);
    }
 
-   /** 1.8 inventory.armorInventory as a snapshot array (0 = boots). */
+  /** 1.8 inventory.armorInventory as a snapshot array (0 = boots). */
    public static ItemStack[] armor(net.minecraft.world.entity.LivingEntity entity) {
       ItemStack[] out = new ItemStack[4];
       for (int i = 0; i < 4; i++) {
@@ -455,12 +454,12 @@ public class InventoryUtil implements InstanceAccess {
       return out;
    }
 
-   /** 1.8 getEquipmentInSlot(i): 0 = held item, 1 = boots … 4 = helmet. */
+  /** 1.8 getEquipmentInSlot(i): 0 = held item, 1 = boots … 4 = helmet. */
    public static ItemStack equipment(net.minecraft.world.entity.LivingEntity entity, int index) {
       return index == 0 ? entity.getMainHandItem() : armorSlot(entity, index - 1);
    }
 
-   /** 1.8 enchantment effect ids → 1.21 keys. */
+  /** 1.8 enchantment effect ids → 1.21 keys. */
    public static ResourceKey<Enchantment> legacyEnchantment(int id) {
       return switch (id) {
          case 0 -> net.minecraft.world.item.enchantment.Enchantments.PROTECTION;

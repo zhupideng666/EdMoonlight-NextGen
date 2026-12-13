@@ -1,6 +1,7 @@
 package wtf.moonlight.gui.click.dropdown.component.impl;
 
 
+import wtf.moonlight.gui.click.dropdown.modules.Widgets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -21,8 +22,8 @@ public class MultiBooleanComponent extends Component {
       this.setting = setting;
    }
 
-   /** 只显示可见的子选项（子 BoolValue 的 visible 条件，例如 Scaffold 的 Movement Fix 只在 Unfair Smart Center 下出现）。
-    * 配置的保存/读取仍用全部选项，隐藏的选项值不会丢。 */
+  /** 只显示可见的子选项（子 BoolValue 的 visible 条件，例如 Scaffold 的 Movement Fix 只在 Unfair Smart Center 下出现）。
+  * 配置的保存/读取仍用全部选项，隐藏的选项值不会丢。 */
    private List<BoolValue> visibleValues() {
       List<BoolValue> visible = new ArrayList<>();
       for (BoolValue value : this.setting.getValues()) {
@@ -76,7 +77,7 @@ public class MultiBooleanComponent extends Component {
       List<BoolValue> values = this.visibleValues();
       List<float[]> rects = Chips.layout(this.names(), this.getX(), this.getY(), this.getWidth());
       for (int i = 0; i < values.size(); i++) {
-         if (Chips.inside(rects.get(i), mouseX, mouseY)) {
+         if (Widgets.inside(rects.get(i), mouseX, mouseY)) {
             values.get(i).set(!values.get(i).get());
             return;
          }

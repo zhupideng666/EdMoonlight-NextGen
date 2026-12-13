@@ -29,6 +29,8 @@ import wtf.moonlight.module.impl.misc.ItemDetector;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
+import static wtf.moonlight.util.MathUtil.clamp01;
+import static wtf.moonlight.util.render.MoonDraw.textOffset;
 
 /**
  * 附近玩家 "Radar" 卡片：一整块圆角卡片，标题左侧是一个跟着视角转的迷你雷达（每个点是一个玩家），
@@ -42,13 +44,13 @@ public class PlayerListWidget extends Widget {
    private static final float BOTTOM_PAD = 3.0F;
    private static final float RADIUS = 6.0F;
    private static final float MIN_W = 110.0F;
-   /** 头像列：环半径 / 环粗 / 脸直径，列宽 16（与标题里的雷达同宽，左边缘对齐） */
+  /** 头像列：环半径 / 环粗 / 脸直径，列宽 16（与标题里的雷达同宽，左边缘对齐） */
    private static final float RING_R = 5.6F;
    private static final float RING_STROKE = 1.2F;
    private static final float FACE = 8.4F;
    private static final float LEAD_W = 16.0F;
    private static final float DIAL_R = 6.0F;
-   /** 雷达半径代表的距离（格），更远的点贴在边缘 */
+  /** 雷达半径代表的距离（格），更远的点贴在边缘 */
    private static final float DIAL_RANGE = 48.0F;
    private static final float ARROW = 3.0F;
    private static final float ARROW_COL = 12.0F;
@@ -58,9 +60,9 @@ public class PlayerListWidget extends Widget {
    private static final Color IOS_ORANGE = new Color(255, 159, 10);
    private static final Color IOS_RED = new Color(255, 69, 58);
    private static final int SECONDARY = 150;
-   // 动画收敛速度（1/s），约 130ms 走完 90%
+  // 动画收敛速度（1/s），约 130ms 走完 90%
    private static final float SPEED = 18.0F;
-   // Inter 字形度量（相对 drawString 的 y）：capTop = -3.01 + 0.131*size，baseline = -3.02 + 0.507*size
+  // Inter 字形度量（相对 drawString 的 y）：capTop = -3.01 + 0.131*size，baseline = -3.02 + 0.507*size
    private static final float CAP_OFFSET_15 = textOffset(15.0F);
    private static final float CAP_OFFSET_13 = textOffset(13.0F);
 
@@ -98,18 +100,11 @@ public class PlayerListWidget extends Widget {
    @Override
    protected void updateSize() {
       if (mc.player != null && mc.level != null && !wtf.moonlight.script.HudStyles.active("playerlist")) {
-         // layout() owns the animated panel size.  Run it before the actual
-         // draw so a row appearing/disappearing is positioned in the same
-         // frame instead of using the previous frame's bounds.
+  // layout() owns the animated panel size.  Run it before the actual
+  // draw so a row appearing/disappearing is positioned in the same
+  // frame instead of using the previous frame's bounds.
          this.layout();
       }
-   }
-
-   /** 让一行 cap 高度在给定中线上垂直居中时 drawString 需要的 y 偏移（y = centerY + 返回值）。 */
-   private static float textOffset(float size) {
-      float capTop = -3.01F + 0.131F * size;
-      float baseline = -3.02F + 0.507F * size;
-      return -(baseline - capTop) / 2.0F - capTop;
    }
 
    @Override
@@ -153,7 +148,7 @@ public class PlayerListWidget extends Widget {
       return enabled;
    }
 
-   /** 聊天栏打开时，鼠标悬停在列表上滚轮按行滚动；返回 true 表示已消费，聊天记录不再滚。 */
+  /** 聊天栏打开时，鼠标悬停在列表上滚轮按行滚动；返回 true 表示已消费，聊天记录不再滚。 */
    public boolean handleScroll(int mouseX, int mouseY, int wheel) {
       if (!this.shouldRender() || this.maxScroll <= 0 || wheel == 0) {
          return false;
@@ -172,17 +167,13 @@ public class PlayerListWidget extends Widget {
       long now = System.nanoTime();
       float dt = this.lastFrame == 0L ? 0.0F : Math.min(0.1F, (now - this.lastFrame) / 1.0E9F);
       this.lastFrame = now;
-      // 关闭动画时直接到位
+  // 关闭动画时直接到位
       return this.hud().animations.get() ? 1.0F - (float)Math.exp(-SPEED * dt) : 1.0F;
    }
 
    private static float approach(float current, float target, float k) {
       float next = current + (target - current) * k;
       return Math.abs(target - next) < 0.01F ? target : next;
-   }
-
-   private static float clamp01(float v) {
-      return Math.max(0.0F, Math.min(1.0F, v));
    }
 
    private void layout() {
@@ -208,21 +199,21 @@ public class PlayerListWidget extends Widget {
             this.rows.put(name, row);
          }
 
-         // 重生/换维度后实体对象会换，每帧按名字刷新引用
+  // 重生/换维度后实体对象会换，每帧按名字刷新引用
          row.player = player;
          row.distance = mc.player.distanceTo(player);
-         // 距离排序带 1 格迟滞，两人距离相近时不会每帧来回换位
+  // 距离排序带 1 格迟滞，两人距离相近时不会每帧来回换位
          if (row.fresh || Math.abs(row.distance - row.sortKey) > 1.0F) {
             row.sortKey = row.distance;
          }
 
-         // 相对视角的方位：0 = 正前方，正值在右侧；位置按 partialTicks 插值，箭头不会按 tick 一跳一跳
+  // 相对视角的方位：0 = 正前方，正值在右侧；位置按 partialTicks 插值，箭头不会按 tick 一跳一跳
          double dx = player.xOld + (player.getX() - player.xOld) * pt - selfX;
          double dz = player.zOld + (player.getZ() - player.zOld) * pt - selfZ;
          float yawTo = (float)Math.toDegrees(Math.atan2(dz, dx)) - 90.0F;
          row.bearing = Mth.wrapDegrees(yawTo - mc.player.yRot);
          float hp = clamp01(TargetHealth.ratio(player));
-         // New rings sweep clockwise from 0 instead of snapping to the live health.
+  // New rings sweep clockwise from 0 instead of snapping to the live health.
          row.health = approach(row.health, hp, k);
          if (closest == null || row.distance < closest.distance) {
             closest = row;
@@ -240,7 +231,7 @@ public class PlayerListWidget extends Widget {
       this.ordered.sort(byName ? Comparator.comparing((Row r) -> r.name, String.CASE_INSENSITIVE_ORDER)
          : Comparator.comparingDouble((Row r) -> r.sortKey).thenComparing(r -> r.name, String.CASE_INSENSITIVE_ORDER));
 
-      // 每行的目标位置 = 前面所有行权重之和：淡出的行让出空间时，后面的行平滑补位；排序变化时平滑换位
+  // 每行的目标位置 = 前面所有行权重之和：淡出的行让出空间时，后面的行平滑补位；排序变化时平滑换位
       float acc = 0.0F;
       for (Row row : this.ordered) {
          if (row.fresh) {
@@ -253,7 +244,7 @@ public class PlayerListWidget extends Widget {
          acc += row.weight;
       }
 
-      // 最近玩家的高亮胶囊：换人时从旧位置滑到新位置，没人时淡出
+  // 最近玩家的高亮胶囊：换人时从旧位置滑到新位置，没人时淡出
       boolean hadFocus = this.nearest != null && this.focusAlpha > 0.01F;
       this.nearest = closest;
       if (closest != null) {
@@ -262,14 +253,14 @@ public class PlayerListWidget extends Widget {
 
       this.focusAlpha = approach(this.focusAlpha, closest != null ? 1.0F : 0.0F, k);
       this.rowsContent = acc;
-      // 可显示行数：用户上限，同时不超出屏幕底部（按控件原始位置算，避免列表变长把保存的位置顶上去）
+  // 可显示行数：用户上限，同时不超出屏幕底部（按控件原始位置算，避免列表变长把保存的位置顶上去）
       float scale = this.getScale();
       float anchorY = this.sr != null ? this.y * this.sr.getScaledHeight() : this.renderY;
       float screenH = this.sr != null ? this.sr.getScaledHeight() : 1000.0F;
       int fit = (int)((screenH / scale - anchorY / scale - HEADER_H - BOTTOM_PAD - 4.0F) / ROW_H);
       this.visibleRows = Math.max(1, Math.min(this.hud().rows.getValue().intValue(), fit));
       this.maxScroll = Math.max(0, (int)Math.ceil(acc - 0.001F) - this.visibleRows);
-      // 聊天栏关闭后回到最上面（最近的玩家）
+  // 聊天栏关闭后回到最上面（最近的玩家）
       if (!(mc.gui.screen() instanceof ChatScreen)) {
          this.scrollTarget = 0;
       }
@@ -279,7 +270,7 @@ public class PlayerListWidget extends Widget {
       float shown = Math.min(acc, this.visibleRows);
       this.panelH = approach(this.panelH, shown > 0.0F ? shown * ROW_H + BOTTOM_PAD : 0.0F, k);
 
-      // 宽度：标题行（雷达 + 标题 + 人数）与最宽的一行取大；数字列宽按 0 量，人数/距离变化不抖动
+  // 宽度：标题行（雷达 + 标题 + 人数）与最宽的一行取大；数字列宽按 0 量，人数/距离变化不抖动
       this.showGapples = ItemDetector.getGappleState();
       FontRenderer nameFont = Fonts.interMedium.get(15.0F);
       FontRenderer smallFont = Fonts.interMedium.get(13.0F);
@@ -309,11 +300,11 @@ public class PlayerListWidget extends Widget {
    private void draw(boolean shadow) {
       float x = this.renderX;
       float y = this.renderY;
-      // 一整块卡片；Interface 背景色去掉透明度保持不透明观感（None 模式仍然透明）
+  // 一整块卡片；Interface 背景色去掉透明度保持不透明观感（None 模式仍然透明）
       int bg = this.setting.bgColor();
       Color base = shadow ? Color.BLACK : new Color(bg >>> 24 == 0 ? bg : bg | 0xFF000000, true);
       RoundedUtil.drawRound(x, y, this.panelW, HEADER_H + this.panelH, RADIUS, base);
-      // 遮罩只要底板形状
+  // 遮罩只要底板形状
       if (shadow) {
          return;
       }
@@ -322,7 +313,7 @@ public class PlayerListWidget extends Widget {
       float midY = y + HEADER_H / 2.0F + 1.0F;
       this.drawDial(x + PAD + LEAD_W / 2.0F - 2.0F, midY, accent);
       Fonts.interSemiBold.get(15.0F).drawString("Nearby", x + PAD + LEAD_W, midY + CAP_OFFSET_15, -1);
-      // 人数胶囊：主题色淡底 + 偏亮的主题色数字
+  // 人数胶囊：主题色淡底 + 偏亮的主题色数字
       FontRenderer countFont = Fonts.interBold.get(13.0F);
       String count = String.valueOf(this.aliveCount);
       float pillW = this.countPillWidth();
@@ -333,7 +324,7 @@ public class PlayerListWidget extends Widget {
          return;
       }
 
-      // 行内容裁剪到卡片内：滚动、展开/收起、宽度变化时都不会画到卡片外
+  // 行内容裁剪到卡片内：滚动、展开/收起、宽度变化时都不会画到卡片外
       float top = y + HEADER_H;
       float bottom = top + Math.max(0.0F, this.panelH - BOTTOM_PAD);
       float scale = this.getScale();
@@ -355,7 +346,7 @@ public class PlayerListWidget extends Widget {
 
          for (Row row : this.ordered) {
             float rowY = top + (row.slot - this.scroll) * ROW_H;
-            // 字体渲染器把 alpha=0 当不透明，权重很低时整行跳过，避免淡出最后一帧闪一下
+  // 字体渲染器把 alpha=0 当不透明，权重很低时整行跳过，避免淡出最后一帧闪一下
             if (row.weight < 0.05F || rowY + ROW_H < top || rowY > bottom) {
                continue;
             }
@@ -363,7 +354,7 @@ public class PlayerListWidget extends Widget {
             this.drawRow(row, x, rowY, row == this.nearest, accent);
          }
 
-         // 只有放不下时才显示的细滚动条
+  // 只有放不下时才显示的细滚动条
          if (this.maxScroll > 0 && this.rowsContent > this.visibleRows) {
             float trackH = bottom - top;
             float thumbH = Math.max(6.0F, trackH * this.visibleRows / this.rowsContent);
@@ -393,13 +384,13 @@ public class PlayerListWidget extends Widget {
 
       boolean axe = row.player instanceof RemotePlayer && ItemDetector.isSuperAxePlayer((RemotePlayer)row.player);
       Fonts.interMedium.get(15.0F).drawString(row.name, textX, cy + CAP_OFFSET_15, ColorUtil.swapAlpha(axe ? SOFT_RED.getRGB() : -1, 255.0F * a));
-      // 距离右对齐；贴身距离标红，其余次级灰
+  // 距离右对齐；贴身距离标红，其余次级灰
       FontRenderer smallFont = Fonts.interMedium.get(13.0F);
       float right = x + this.panelW - PAD;
       String dist = Math.min(999, (int)row.distance) + "m";
       int distColor = row.distance <= DANGER_DIST ? ColorUtil.swapAlpha(SOFT_RED.getRGB(), 255.0F * a) : ColorUtil.swapAlpha(-1, SECONDARY * a);
       smallFont.drawString(dist, right - smallFont.getStringWidth(dist), cy + CAP_OFFSET_13, distColor);
-      // 方向箭头：指向该玩家相对视角的方位，最近的玩家用主题色
+  // 方向箭头：指向该玩家相对视角的方位，最近的玩家用主题色
       float arrowX = right - this.distColW - ARROW_COL / 2.0F;
       int arrowColor = focused ? ColorUtil.swapAlpha(accent, 255.0F * a) : ColorUtil.swapAlpha(-1, 190.0F * a);
       drawArrow(arrowX, cy, row.bearing, ARROW, arrowColor, this.pixel);
@@ -408,7 +399,7 @@ public class PlayerListWidget extends Widget {
       }
    }
 
-   /** 迷你雷达：上方为视线方向，点按方位/距离摆放（超出量程的贴边），最近的玩家用主题色大点。 */
+  /** 迷你雷达：上方为视线方向，点按方位/距离摆放（超出量程的贴边），最近的玩家用主题色大点。 */
    private void drawDial(float cx, float cy, int accent) {
       drawArc(cx, cy, DIAL_R, 1.0F, 1.0F, new Color(255, 255, 255, 45), this.pixel);
       drawArc(cx, cy, DIAL_R / 2.0F, 1.0F, 1.0F, new Color(255, 255, 255, 22), this.pixel);
@@ -421,7 +412,7 @@ public class PlayerListWidget extends Widget {
          this.dialDot(row, cx, cy, 0.9F, new Color(255, 255, 255, (int)(200 * row.weight)));
       }
 
-      // 最近的点最后画，不会被其他点盖住
+  // 最近的点最后画，不会被其他点盖住
       if (this.nearest != null && this.nearest.weight >= 0.05F) {
          this.dialDot(this.nearest, cx, cy, 1.3F, new Color(ColorUtil.swapAlpha(accent, 255.0F * this.nearest.weight), true));
       }
@@ -439,7 +430,7 @@ public class PlayerListWidget extends Widget {
       RoundedUtil.drawRound(cx - r, cy - r, r * 2.0F, r * 2.0F, r, color);
    }
 
-   /** 金苹果 / 附魔金苹果：图标 + 数量；数量为 0 时降为次级灰度，列位置固定不随数字跳动。 */
+  /** 金苹果 / 附魔金苹果：图标 + 数量；数量为 0 时降为次级灰度，列位置固定不随数字跳动。 */
    private void drawGapples(RemotePlayer player, float left, float rowY, float a, FontRenderer font) {
       if (this.gapple == null) {
          this.gapple = new ItemStack(Items.GOLDEN_APPLE, 1);
@@ -451,7 +442,7 @@ public class PlayerListWidget extends Widget {
       float cell = 8.0F + 2.0F + font.getStringWidth("00");
       for (int i = 0; i < 2; i++) {
          float cx = left + i * (cell + 6.0F);
-         // 物品渲染没法跟着淡入淡出，只在基本不透明时画，避免出现/消失时突兀
+  // 物品渲染没法跟着淡入淡出，只在基本不透明时画，避免出现/消失时突兀
          if (a > 0.6F) {
             RenderUtil.renderItemStack(stacks[i], cx, rowY + 2.5F, 0.5F);
          }
@@ -459,12 +450,12 @@ public class PlayerListWidget extends Widget {
          font.drawString(String.valueOf(counts[i]), cx + 10.0F, rowY + ROW_H / 2.0F - 1.5F + CAP_OFFSET_13, ColorUtil.swapAlpha(-1, (counts[i] > 0 ? 255 : SECONDARY) * a));
       }
    }
-   /** 与 NameTags 血量环同一套三段色：不做渐变，避免中间出现发灰的黄绿色。 */
+  /** 与 NameTags 血量环同一套三段色：不做渐变，避免中间出现发灰的黄绿色。 */
    private static Color ringColor(float pct) {
       return pct > 0.5F ? IOS_GREEN : (pct > 0.25F ? IOS_ORANGE : IOS_RED);
    }
 
-   /** 飞镖形箭头，绕中心按 deg 顺时针旋转（0 = 朝上）；实心三角 + 一圈平滑线做边缘抗锯齿。 */
+  /** 飞镖形箭头，绕中心按 deg 顺时针旋转（0 = 朝上）；实心三角 + 一圈平滑线做边缘抗锯齿。 */
    private static void drawArrow(float cx, float cy, float deg, float s, int color, float pixel) {
       float[][] pts = {{0.0F, -s}, {0.8F * s, 0.75F * s}, {0.0F, 0.35F * s}, {-0.8F * s, 0.75F * s}};
       double rad = Math.toRadians(deg);
@@ -506,15 +497,15 @@ public class PlayerListWidget extends Widget {
       GlStateManager.resetColor();
    }
 
-   /**
-    * Activity 风格圆环（同 NameTags）：从 12 点方向顺时针扫过 progress，两端圆头。
-    * 三圈三角带（内羽化 / 实心 / 外羽化），边缘约 0.75 物理像素渐隐做抗锯齿。
-    */
+  /**
+  * Activity 风格圆环（同 NameTags）：从 12 点方向顺时针扫过 progress，两端圆头。
+  * 三圈三角带（内羽化 / 实心 / 外羽化），边缘约 0.75 物理像素渐隐做抗锯齿。
+  */
    private static void drawArc(float cx, float cy, float r, float stroke, float progress, Color color, float pixel) {
       float sweep = 360.0F * clamp01(progress);
       float half = stroke / 2.0F;
-      // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges) instead of 3 feathered triangle-strip bands:
-      // with many players the strips were hundreds of legacy-GL triangles per ring every frame
+  // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges) instead of 3 feathered triangle-strip bands:
+  // with many players the strips were hundreds of legacy-GL triangles per ring every frame
       if (sweep > 0.0F && color.getAlpha() > 0) {
          wtf.moonlight.util.render.engine.Draw2D.arc(cx, cy, r + half, stroke, 0.0F, sweep, color.getRGB());
       }
@@ -527,10 +518,10 @@ public class PlayerListWidget extends Widget {
       }
    }
 
-   /**
-    * 圆形头像（脸 + 帽子层），受伤时短暂偏红。带 UV 的三角扇画圆，外缘 alpha 渐隐做抗锯齿；
-    * 不走模板缓冲（这条渲染路径上模板裁剪不生效，头像会是方的）。
-    */
+  /**
+  * 圆形头像（脸 + 帽子层），受伤时短暂偏红。带 UV 的三角扇画圆，外缘 alpha 渐隐做抗锯齿；
+  * 不走模板缓冲（这条渲染路径上模板裁剪不生效，头像会是方的）。
+  */
    private static void drawFace(Player player, float x, float y, float size, float hurt, float alpha, float pixel) {
       if (!(player instanceof AbstractClientPlayer)) {
          return;
@@ -556,7 +547,7 @@ public class PlayerListWidget extends Widget {
       GlStateManager.resetColor();
    }
 
-   /** 把皮肤贴图上 (u, 8) 起的 8x8 区域映射到圆内；u=8 为脸，u=40 为帽子层。 */
+  /** 把皮肤贴图上 (u, 8) 起的 8x8 区域映射到圆内；u=8 为脸，u=40 为帽子层。 */
    private static void drawFaceLayer(float x, float y, float size, float u, float tint, float alpha, float pixel) {
       int segments = 32;
       float r = size / 2.0F;

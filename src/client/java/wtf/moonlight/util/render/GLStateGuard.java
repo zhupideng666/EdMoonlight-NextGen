@@ -26,9 +26,9 @@ public final class GLStateGuard {
       return new State();
    }
 
-   /**
-    * @return 是否发现并修复了脏状态（事件总线据此临时切换成逐 handler 检查来定位肇事者）
-    */
+  /**
+  * @return 是否发现并修复了脏状态（事件总线据此临时切换成逐 handler 检查来定位肇事者）
+  */
    public static boolean verify(String handlerName, State before) {
       return false;
    }

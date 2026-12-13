@@ -42,15 +42,15 @@ import wtf.moonlight.util.render.animations.advanced.impl.DecelerateAnimation;
    category = Categor.Visual
 )
 public class TargetESP extends Module {
-   private final ListValue mode = new ListValue("Mark Mode", new String[]{"Points", "Ghost", "Image", "Exhi", "Circle", "Box (Remix)", "Circle (Remix)", "Fire Fly (Remix)", "Nurik Zapen (Remix)"}, "Points", this);
-   // Remix (NTE) TargetMarker settings
-   private final ListValue remixColor = new ListValue("Remix Color Mode", new String[]{"Sync", "Rainbow", "White"}, "Sync", this, () -> this.mode.is("Nurik Zapen (Remix)"));
-   private final SliderValue remixLength = new SliderValue("Remix Length", 14.0F, 1.0F, 40.0F, 1.0F, this, () -> this.mode.is("Fire Fly (Remix)"));
-   private final SliderValue remixFactor = new SliderValue("Remix Factor", 8.0F, 1.0F, 20.0F, 1.0F, this, () -> this.mode.is("Fire Fly (Remix)"));
-   private final SliderValue remixShaking = new SliderValue("Remix Shaking", 1.8F, 1.5F, 10.0F, 0.1F, this, () -> this.mode.is("Fire Fly (Remix)"));
-   private final SliderValue remixAmplitude = new SliderValue("Remix Amplitude", 3.0F, 0.1F, 8.0F, 0.1F, this, () -> this.mode.is("Fire Fly (Remix)"));
+   private final ListValue mode = new ListValue("Mark Mode", new String[]{"Points", "Ghost", "Image", "Exhibition", "Circle", "Box (Modern)", "Circle (Modern)", "Fire Fly (Modern)", "Nurik Zapen (Modern)"}, "Points", this);
+  // Modern (NTE) TargetMarker settings
+   private final ListValue modernColor = new ListValue("Modern Color Mode", new String[]{"Sync", "Rainbow", "White"}, "Sync", this, () -> this.mode.is("Nurik Zapen (Modern)"));
+   private final SliderValue modernLength = new SliderValue("Modern Length", 14.0F, 1.0F, 40.0F, 1.0F, this, () -> this.mode.is("Fire Fly (Modern)"));
+   private final SliderValue modernFactor = new SliderValue("Modern Factor", 8.0F, 1.0F, 20.0F, 1.0F, this, () -> this.mode.is("Fire Fly (Modern)"));
+   private final SliderValue modernShaking = new SliderValue("Modern Shaking", 1.8F, 1.5F, 10.0F, 0.1F, this, () -> this.mode.is("Fire Fly (Modern)"));
+   private final SliderValue modernAmplitude = new SliderValue("Modern Amplitude", 3.0F, 0.1F, 8.0F, 0.1F, this, () -> this.mode.is("Fire Fly (Modern)"));
    private final ListValue imageMode = new ListValue(
-      "Image Mode", new String[]{"Rectangle", "QuadStapple", "TriangleStapple", "TriangleStipple"}, "Rectangle", this, () -> this.mode.is("Image")
+      "Image Mode", new String[]{"Rectangle", "Quad Stapple", "Triangle Stapple", "Triangle Stipple"}, "Rectangle", this, () -> this.mode.is("Image")
    );
    private final SliderValue circleSpeed = new SliderValue("Circle Speed", 2.0F, 1.0F, 5.0F, 0.1F, this, () -> this.mode.is("Circle"));
    private final BoolValue onlyPlayer = new BoolValue("Only Player", true, this);
@@ -87,13 +87,13 @@ public class TargetESP extends Module {
 
    @EventTarget
    public void onRender3D(Render3DEvent event) {
-      RemixTargetMarker.tick3D(this.mode.getValue());
+      ModernTargetMarker.tick3D(this.mode.getValue());
       if (this.target != null) {
          if (this.mode.is("Points")) {
             this.points();
          }
 
-         if (this.mode.is("Exhi")) {
+         if (this.mode.is("Exhibition")) {
             int color = this.target.hurtTime > 3
                ? new Color(200, 255, 100, 75).getRGB()
                : (this.target.hurtTime < 3 ? new Color(235, 40, 40, 75).getRGB() : new Color(255, 255, 255, 75).getRGB());
@@ -102,7 +102,7 @@ public class TargetESP extends Module {
             try {
                GL11.glShadeModel(7425);
                GL11.glHint(3154, 4354);
-               // 1.8 setupCameraTransform(pt, 2) 不需要：Render3DEvent 已是世界空间
+  // 1.8 setupCameraTransform(pt, 2) 不需要：Render3DEvent 已是世界空间
                double x = this.target.xo + (this.target.getX() - this.target.xo) * event.partialTicks() - Draw3D.cameraPos().x;
                double y = this.target.yo + (this.target.getY() - this.target.yo) * event.partialTicks() - Draw3D.cameraPos().y;
                double z = this.target.zo + (this.target.getZ() - this.target.zo) * event.partialTicks() - Draw3D.cameraPos().z;
@@ -112,7 +112,7 @@ public class TargetESP extends Module {
                double motionX = 0.0;
                double motionY = 0.0;
                double motionZ = 0.0;
-               // Draw3D 使用绝对世界坐标：1.8 的 translate 偏移直接加到盒子上
+  // Draw3D 使用绝对世界坐标：1.8 的 translate 偏移直接加到盒子上
                double offX = Draw3D.cameraPos().x + x + (xMoved + motionX + (mc.player.getDeltaMovement().x + 0.005));
                double offY = Draw3D.cameraPos().y + y + (yMoved + motionY + (mc.player.getDeltaMovement().y - 0.002));
                double offZ = Draw3D.cameraPos().z + z + (zMoved + motionZ + (mc.player.getDeltaMovement().z + 0.005));
@@ -245,8 +245,8 @@ public class TargetESP extends Module {
                GL11.glDisable(2929);
                GL11.glDisable(3008);
                GL11.glShadeModel(7425);
-               // 1.8 用 GL_QUAD_STRIP 在上下两圈顶点间做 alpha 渐变（0.6 -> 0.01）；
-               // 仿真层的世界四边形只取单色，这里把带子竖向切成若干段来保留渐变
+  // 1.8 用 GL_QUAD_STRIP 在上下两圈顶点间做 alpha 渐变（0.6 -> 0.01）；
+  // 仿真层的世界四边形只取单色，这里把带子竖向切成若干段来保留渐变
                int bands = 8;
                Color bandColor = this.getModule(Interface.class).getMainColor();
                GL11.glBegin(7);
@@ -301,12 +301,12 @@ public class TargetESP extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      if (RemixTargetMarker.is(this.mode.getValue())) {
-         // Remix 跟 KillAura 当前目标；没开 KillAura 时用最近攻击的目标
+      if (ModernTargetMarker.is(this.mode.getValue())) {
+  // Modern 跟 KillAura 当前目标；没开 KillAura 时用最近攻击的目标
          KillAura aura = this.getModule(KillAura.class);
          LivingEntity t = aura != null && aura.isEnabled() && aura.target != null ? aura.target : this.target;
-         RemixTargetMarker.render2D(this.mode.getValue(), t, event.partialTicks(), this.remixColor.getValue(),
-            this.remixLength.getValue().intValue(), this.remixFactor.getValue().intValue(), this.remixShaking.getValue(), this.remixAmplitude.getValue());
+         ModernTargetMarker.render2D(this.mode.getValue(), t, event.partialTicks(), this.modernColor.getValue(),
+            this.modernLength.getValue().intValue(), this.modernFactor.getValue().intValue(), this.modernShaking.getValue(), this.modernAmplitude.getValue());
          return;
       }
 
@@ -349,10 +349,10 @@ public class TargetESP extends Module {
          float alpha = 0.5F;
          float pl = 0.0F;
          boolean fa = false;
-         // 每帧 3×45 张贴图：颜色和混合开关在循环外取一次（原来每张都 new Color、查模块、同步 glIsEnabled）
+  // 每帧 3×45 张贴图：颜色和混合开关在循环外取一次（原来每张都 new Color、查模块、同步 glIsEnabled）
          int firstColor = ColorUtil.applyOpacity(new Color(this.getModule(Interface.class).color(0)), (float)this.alphaAnim.getOutput()).getRGB();
          int secondColor = ColorUtil.applyOpacity(new Color(this.getModule(Interface.class).color(90)), (float)this.alphaAnim.getOutput()).getRGB();
-         // EdMoonlight-TODO: 世界空间不支持贴图和逐顶点渐变，左右两色取中间色
+  // EdMoonlight-TODO: 世界空间不支持贴图和逐顶点渐变，左右两色取中间色
          int pointColor = ColorUtil.interpolateColor(firstColor, secondColor, 0.5F);
          boolean blend = GL11.glIsEnabled(3042);
          RenderUtil.bindTexture(this.glowCircle);
@@ -372,7 +372,7 @@ public class TargetESP extends Module {
                GlStateManager.depthMask(false);
                float q = (!fa ? 0.25F : 0.15F) * (Math.max(fa ? 0.25F : 0.15F, fa ? dc : (1.0F + (0.4F - dc)) / 2.0F) + 0.45F);
                float size = q * (2.0F + (0.5F - alpha) * 2.0F);
-               // 1.8 RenderUtil.drawImageBlended(x, y, z, size, size, firstColor, secondColor, secondColor, firstColor)
+  // 1.8 RenderUtil.drawImageBlended(x, y, z, size, size, firstColor, secondColor, secondColor, firstColor)
                float px = (float)(Math.cos(radians) * rf - size / 2.0F);
                float py = (float)(plY - 0.7);
                this.drawGlowSprite(px, py, px + size, py + size, (float)(Math.sin(radians) * rf - size / 2.0F), pointColor);
@@ -397,7 +397,7 @@ public class TargetESP extends Module {
       double angle = Mth.clamp((Math.sin(millis / 150.0) + 1.0) / 2.0 * 30.0, 0.0, 30.0);
       double scaled = Mth.clamp((Math.sin(millis / 500.0) + 1.0) / 2.0, 0.8, 1.0);
       double rotate = Mth.clamp((Math.sin(millis / 1000.0) + 1.0) / 2.0 * 360.0, 0.0, 360.0);
-      rotate = (this.imageMode.is("QuadStapple") ? 45 : 0) - (angle - 15.0) + rotate;
+      rotate = (this.imageMode.is("Quad Stapple") ? 45 : 0) - (angle - 15.0) + rotate;
       int color = ColorUtil.applyOpacity(new Color(this.getModule(Interface.class).color(0)), (float)this.alphaAnim.getOutput()).getRGB();
       int color2 = ColorUtil.applyOpacity(new Color(this.getModule(Interface.class).color(90)), (float)this.alphaAnim.getOutput()).getRGB();
       int color3 = ColorUtil.applyOpacity(new Color(this.getModule(Interface.class).color(180)), (float)this.alphaAnim.getOutput()).getRGB();
@@ -420,13 +420,13 @@ public class TargetESP extends Module {
          case "Rectangle":
             RenderUtil.drawImage(this.rectangle, var22, var23, x2, y2, color, color2, color3, color4);
             break;
-         case "QuadStapple":
+         case "Quad Stapple":
             RenderUtil.drawImage(this.quadstapple, var22, var23, x2, y2, color, color2, color3, color4);
             break;
-         case "TriangleStapple":
+         case "Triangle Stapple":
             RenderUtil.drawImage(this.trianglestapple, var22, var23, x2, y2, color, color2, color3, color4);
             break;
-         case "TriangleStipple":
+         case "Triangle Stipple":
             RenderUtil.drawImage(this.trianglestipple, var22, var23, x2, y2, color, color2, color3, color4);
       }
 
@@ -458,7 +458,7 @@ public class TargetESP extends Module {
       float[] position = new float[]{Float.MAX_VALUE, Float.MAX_VALUE, -1.0F, -1.0F};
 
       for (double[] vec : vectors) {
-         // Projection 使用绝对世界坐标（1.8 gluProject 用的是相对 renderPos 的坐标），只在 Render2D 帧内有效
+  // Projection 使用绝对世界坐标（1.8 gluProject 用的是相对 renderPos 的坐标），只在 Render2D 帧内有效
          float[] projection = Projection.project2D(vec[0], vec[1], vec[2]);
          if (projection != null && projection[2] >= 0.0F && projection[2] < 1.0F) {
             position[0] = Math.min(projection[0], position[0]);
@@ -471,12 +471,12 @@ public class TargetESP extends Module {
       return new float[]{position[0], position[1]};
    }
 
-   /** 1.8 RenderUtil.setupOrientationMatrix：平移到 (x, y, z) - renderPos（仿真层的世界矩阵是相机相对坐标）。 */
+  /** 1.8 RenderUtil.setupOrientationMatrix：平移到 (x, y, z) - renderPos（仿真层的世界矩阵是相机相对坐标）。 */
    private static void setupOrientationMatrix(double x, double y, double z) {
       GlStateManager.translate(x - Draw3D.cameraPos().x, y - Draw3D.cameraPos().y, z - Draw3D.cameraPos().z);
    }
 
-   /** 1.8 Entity.getSmoothDistanceToEntity（客户端自定义方法）：两实体按 partialTicks 插值后的距离。 */
+  /** 1.8 Entity.getSmoothDistanceToEntity（客户端自定义方法）：两实体按 partialTicks 插值后的距离。 */
    private static float getSmoothDistanceToEntity(Entity self, Entity entityIn) {
       float pTicks = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
       double xposme = self.xOld + (self.getX() - self.xOld) * pTicks;
@@ -497,10 +497,10 @@ public class TargetESP extends Module {
       return entityIn != null ? Mth.sqrt(f * f + f1 * f1 + f2 * f2) : 0.0F;
    }
 
-   /**
-    * 世界空间里的 glow_circle 贴图（当前矩阵 z 平面上的矩形 x0,y0 - x1,y1）。
-    * EdMoonlight-TODO: 仿真层/Draw3D 的世界绘制不支持贴图，用叠加的同心多边形近似柔和光点。
-    */
+  /**
+  * 世界空间里的 glow_circle 贴图（当前矩阵 z 平面上的矩形 x0,y0 - x1,y1）。
+  * EdMoonlight-TODO: 仿真层/Draw3D 的世界绘制不支持贴图，用叠加的同心多边形近似柔和光点。
+  */
    private void drawGlowSprite(float x0, float y0, float x1, float y1, float z, int color) {
       float cx = (x0 + x1) / 2.0F;
       float cy = (y0 + y1) / 2.0F;

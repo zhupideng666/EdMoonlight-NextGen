@@ -9,11 +9,11 @@ import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Speed;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.player.MovementUtil;
 
 /**
- * LiquidBounce SpeedVulcan288（Vulcan 2.8.8）：自动跳，起跳后 5 tick 按固定表 strafe（有速度 II+ 时用另一张表），
+ *  SpeedVulcan288（Vulcan 2.8.8）：自动跳，起跳后 5 tick 按固定表 strafe（有速度 II+ 时用另一张表），
  * 第 2 tick 把 Y 速度压到 -0.37（速度 II+ 为 -0.5）；下落时移动包报“在地面”。
  * 速度 II+ 下落中水平速度每 tick ×1.055。
  */

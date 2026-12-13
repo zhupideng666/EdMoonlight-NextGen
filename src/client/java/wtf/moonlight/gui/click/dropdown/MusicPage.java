@@ -1,5 +1,6 @@
 package wtf.moonlight.gui.click.dropdown;
 
+import wtf.moonlight.util.render.animations.Ease;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -28,6 +29,7 @@ import wtf.moonlight.gui.click.dropdown.modules.Widgets;
 import wtf.moonlight.music.render.TextureBridge;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
+import static wtf.moonlight.gui.click.dropdown.modules.Widgets.inside;
 
 /**
  * ClickGUI 的 Music 页，与 Modules 页同一套三栏几何（{@link ModulesPage#columns}）、同一套开场 / 切页动画（按列错开升起），
@@ -36,7 +38,7 @@ import wtf.moonlight.util.render.RoundedUtil;
  * 网络请求都是异步的：页面只记 loading/error 状态，回调里替换列表，不阻塞渲染。
  */
 final class MusicPage {
-   // 与 NavColumn / ModuleList 相同的度量
+  // 与 NavColumn / ModuleList 相同的度量
    private static final float BRAND_H = 40.0F;
    private static final float NAV_H = 22.0F;
    private static final float NAV_GAP = 2.0F;
@@ -72,25 +74,25 @@ final class MusicPage {
 
    private static final Section[] NAV = {Section.SEARCH, Section.DAILY, Section.LIKED, Section.TOPLIST, Section.MY_PLAYLISTS};
 
-   // ---- 布局（每帧 layout 时更新）：{x, y, w, h}
+  // ---- 布局（每帧 layout 时更新）：{x, y, w, h}
    private final float[] navRect = new float[4];
    private final float[] listRect = new float[4];
    private final float[] paneRect = new float[4];
-   /** 列表切换：从被点的导航项 / 歌单行展开（与模块列表同款）。 */
+  /** 列表切换：从被点的导航项 / 歌单行展开（与模块列表同款）。 */
    private final Unfold unfold = new Unfold();
-   /** 切歌：右栏从封面（或被点的上一首 / 下一首按钮）展开，与中栏切换分类同款。 */
+  /** 切歌：右栏从封面（或被点的上一首 / 下一首按钮）展开，与中栏切换分类同款。 */
    private final Unfold paneUnfold = new Unfold();
    private long paneSerial = -1L;
    private float paneAnchor = Float.NaN;
    private long paneAnchorAt;
    private boolean paneBlockOpen;
-   /** 播放 / 暂停图标的切换进度：0 = 播放图标，1 = 暂停图标。 */
+  /** 播放 / 暂停图标的切换进度：0 = 播放图标，1 = 暂停图标。 */
    private float playMorph = -1.0F;
    private float navHighlightY = Float.NaN;
    private float listTop;
    private float listViewH;
 
-   // ---- 状态
+  // ---- 状态
    private Section section = Section.SEARCH;
    private Section backTo;
    private String playlistTitle = "";
@@ -98,7 +100,7 @@ final class MusicPage {
    private List<Playlist> playlists = Collections.emptyList();
    private boolean loading;
    private String error;
-   /** 每次发请求 +1，回调对不上就丢弃（切页后旧请求晚到）。 */
+  /** 每次发请求 +1，回调对不上就丢弃（切页后旧请求晚到）。 */
    private int request;
    private String query = "";
    private boolean typing;
@@ -112,7 +114,7 @@ final class MusicPage {
    private float dragProgress;
    private LoginManager.State lastLogin;
 
-   // ---- 命中区（每帧绘制时记录）
+  // ---- 命中区（每帧绘制时记录）
    private final List<float[]> navRects = new ArrayList<>();
    private final List<float[]> rowRects = new ArrayList<>();
    private float[] accountRect;
@@ -146,7 +148,7 @@ final class MusicPage {
       this.draggingVolume = false;
    }
 
-   /** Esc：先退出输入 / 收起二维码 / 从歌单返回，返回是否消费。 */
+  /** Esc：先退出输入 / 收起二维码 / 从歌单返回，返回是否消费。 */
    boolean escape() {
       if (this.typing) {
          this.typing = false;
@@ -166,7 +168,7 @@ final class MusicPage {
       return false;
    }
 
-   // ================================================================ 绘制
+  // ================================================================ 绘制
 
    void draw(DropdownGUI gui, int mx, int my, boolean interactive, long now) {
       MusicCore core = MusicCore.get();
@@ -188,9 +190,10 @@ final class MusicPage {
          }
 
          DropdownStyle.setAlpha(a);
+         gui.setDrawOffsetX(tab.length > 2 ? tab[2] : 0.0F);
          gui.setDrawOffsetY(motion[1] + tab[1]);
          GlStateManager.pushMatrix();
-         GlStateManager.translate(0.0F, gui.getDrawOffsetY(), 0.0F);
+         GlStateManager.translate(gui.getDrawOffsetX(), gui.getDrawOffsetY(), 0.0F);
          DropdownStyle.round(r[0], r[1], r[2], r[3], DropdownStyle.RADIUS + 2.0F, DropdownStyle.panel());
          boolean hover = interactive && inside(r, mx, my);
          if (hover) {
@@ -213,10 +216,11 @@ final class MusicPage {
          GlStateManager.popMatrix();
       }
 
+      gui.setDrawOffsetX(0.0F);
       gui.setDrawOffsetY(0.0F);
    }
 
-   /** 登录状态变化：登录成功收起二维码并刷新需要登录的页面；退出登录时清掉这些页面的内容。 */
+  /** 登录状态变化：登录成功收起二维码并刷新需要登录的页面；退出登录时清掉这些页面的内容。 */
    private void watchLogin(MusicCore core) {
       LoginManager.State state = core.login().state();
       if (state == this.lastLogin) {
@@ -236,7 +240,7 @@ final class MusicPage {
       }
    }
 
-   // ---------------------------------------------------------------- 左栏：账号 + 导航
+  // ---------------------------------------------------------------- 左栏：账号 + 导航
 
    private void drawNav(MusicCore core, float[] r, int mx, int my, boolean hover) {
       float itemsTop = this.drawAccount(core, r, mx, my, hover);
@@ -249,7 +253,7 @@ final class MusicPage {
          }
       }
 
-      // 选中块：主题色浅底 + 左侧短亮条，在项之间滑动（与分类栏同款）
+  // 选中块：主题色浅底 + 左侧短亮条，在项之间滑动（与分类栏同款）
       if (index >= 0) {
          float targetY = itemsTop + index * (NAV_H + NAV_GAP);
          this.navHighlightY = Float.isNaN(this.navHighlightY) ? targetY : Widgets.approach(this.navHighlightY, targetY, 18.0F, 0.05F);
@@ -274,10 +278,10 @@ final class MusicPage {
       }
    }
 
-   /**
-    * 顶部账号区（占分类栏的品牌区位置）：已登录 = 头像 + 昵称 + 会员；未登录 = 「扫码登录」；扫码中 = 二维码。
-    * 返回导航项的起始 y。
-    */
+  /**
+  * 顶部账号区（占分类栏的品牌区位置）：已登录 = 头像 + 昵称 + 会员；未登录 = 「扫码登录」；扫码中 = 二维码。
+  * 返回导航项的起始 y。
+  */
    private float drawAccount(MusicCore core, float[] r, int mx, int my, boolean hover) {
       LoginManager login = core.login();
       DropdownFont header = DropdownStyle.header();
@@ -298,7 +302,7 @@ final class MusicPage {
          header.drawString(DropdownStyle.trim(header, login.account().nickname(), tw), tx, DropdownStyle.textY(header, cy - 5.0F), DropdownStyle.TEXT.getRGB());
          String tag = login.account().vipType() > 0 ? "黑胶会员" : "普通账号";
          small.drawString(tag, tx, DropdownStyle.textY(small, cy + 6.5F), DropdownStyle.TEXT_FAINT.getRGB());
-         // 右下角「退出」：悬停才显示，不抢视线
+  // 右下角「退出」：悬停才显示，不抢视线
          float right = r[0] + r[2] - 9.0F;
          float cw = DropdownStyle.chipWidth("退出");
          float[] rect = {right - cw, cy + 6.5F - DropdownStyle.CHIP_H / 2.0F, cw, DropdownStyle.CHIP_H};
@@ -319,7 +323,7 @@ final class MusicPage {
       float cw = DropdownStyle.chipWidth("登录");
       float[] rect = {right - cw, cy - 5.0F - DropdownStyle.CHIP_H / 2.0F, cw, DropdownStyle.CHIP_H};
       boolean over = hover && inside(rect, mx, my);
-      // 主题色胶囊：和 Config 页的 Load 按钮同一种主操作样式
+  // 主题色胶囊：和 Config 页的 Load 按钮同一种主操作样式
       Color accent = DropdownStyle.accent();
       DropdownStyle.round(rect[0], rect[1], cw, DropdownStyle.CHIP_H, DropdownStyle.CHIP_H / 2.0F, over ? DropdownStyle.lerp(accent, Color.WHITE, 0.12F) : accent);
       small.drawString("登录", rect[0] + (cw - small.getStringWidth("登录")) / 2.0F, DropdownStyle.textY(small, cy - 5.0F), DropdownStyle.onAccent().getRGB());
@@ -327,7 +331,7 @@ final class MusicPage {
       return r[1] + BRAND_H;
    }
 
-   /** 二维码占据账号区并把导航往下推；返回导航项的起始 y。 */
+  /** 二维码占据账号区并把导航往下推；返回导航项的起始 y。 */
    private float drawQr(LoginManager login, float[] r) {
       DropdownFont small = DropdownStyle.small();
       float side = Math.min(QR_SIDE, r[2] - 22.0F);
@@ -362,12 +366,12 @@ final class MusicPage {
       Color c = login.state() == LoginManager.State.QR_SCANNED ? GREEN : login.error() != null ? new Color(255, 120, 110) : DropdownStyle.TEXT_DIM;
       String shown = DropdownStyle.trim(small, status, r[2] - 16.0F);
       small.drawString(shown, r[0] + (r[2] - small.getStringWidth(shown)) / 2.0F, DropdownStyle.textY(small, ty), c.getRGB());
-      // 二维码区域整块可点：失败后点击重新获取
+  // 二维码区域整块可点：失败后点击重新获取
       this.accountRect = new float[]{qx, qy, side, side};
       return ty + 11.0F;
    }
 
-   // ---------------------------------------------------------------- 中栏：列表
+  // ---------------------------------------------------------------- 中栏：列表
 
    private void drawList(MusicCore core, DropdownGUI gui, float[] r, int mx, int my, boolean hoverColumn) {
       DropdownFont header = DropdownStyle.header();
@@ -380,7 +384,7 @@ final class MusicPage {
       this.searchRect = null;
       float top;
       if (this.section == Section.SEARCH) {
-         // 搜索框占标题行
+  // 搜索框占标题行
          float sy = r[1] + (HEADER_H - SEARCH_H) / 2.0F + 1.0F;
          this.drawSearchBox(x + 2.0F, sy, w - 4.0F, mx, my, hoverColumn);
          top = r[1] + HEADER_H;
@@ -389,7 +393,7 @@ final class MusicPage {
          if (this.section == Section.PLAYLIST) {
             float bx = r[0] + 9.0F;
             boolean over = hoverColumn && DropdownStyle.hovered(bx - 3.0F, cy - 7.0F, 14.0F, 14.0F, mx, my);
-            // 返回箭头：› 绕中心转 180° 成 ‹
+  // 返回箭头：› 绕中心转 180° 成 ‹
             GlStateManager.pushMatrix();
             GlStateManager.translate(bx + 3.0F, cy, 0.0F);
             GlStateManager.rotate(180.0F, 0.0F, 0.0F, 1.0F);
@@ -408,7 +412,7 @@ final class MusicPage {
             info = n == 0 ? null : n + (this.showingPlaylists() ? " 个" : " 首");
          }
 
-         // 「播放全部」：标题行右侧小胶囊（歌曲列表才有）
+  // 「播放全部」：标题行右侧小胶囊（歌曲列表才有）
          if (!this.showingPlaylists() && !this.songs.isEmpty() && !this.loading) {
             String label = "播放全部";
             float cw = DropdownStyle.chipWidth(label);
@@ -504,7 +508,7 @@ final class MusicPage {
       return this.section == Section.TOPLIST || this.section == Section.MY_PLAYLISTS;
    }
 
-   /** 列表为空时显示的提示（加载中 / 错误 / 需要登录 / 无结果）；有内容时返回 null。 */
+  /** 列表为空时显示的提示（加载中 / 错误 / 需要登录 / 无结果）；有内容时返回 null。 */
    private String message(MusicCore core) {
       if (this.section.needsLogin() && !core.login().isLoggedIn()) {
          return "登录后才能查看" + this.section.title + "，点左上角「扫码登录」";
@@ -617,7 +621,7 @@ final class MusicPage {
       font.drawString(DropdownStyle.trim(font, p.name(), right - tx - 2.0F), tx, DropdownStyle.textY(font, cy), text.getRGB());
    }
 
-   // ---------------------------------------------------------------- 右栏：正在播放
+  // ---------------------------------------------------------------- 右栏：正在播放
 
    private void drawPane(MusicCore core, DropdownGUI gui, float[] r, int mx, int my, boolean hover) {
       PlaybackState s = core.player().snapshot();
@@ -633,12 +637,12 @@ final class MusicPage {
 
       float innerX = r[0] + PAD;
       float innerW = r[2] - PAD * 2.0F;
-      // 控制区固定贴底，封面占据剩下的高度（正方形，不超过栏宽）
+  // 控制区固定贴底，封面占据剩下的高度（正方形，不超过栏宽）
       float controlsH = 104.0F;
       float coverTop = r[1] + HEADER_H;
       float coverSide = Math.max(0.0F, Math.min(innerW, r[1] + r[3] - PAD - controlsH - coverTop));
       float coverX = r[0] + (r[2] - coverSide) / 2.0F;
-      // 换歌：从被点的按钮（或封面中心）展开；第一次画只记下当前歌，不播动画
+  // 换歌：从被点的按钮（或封面中心）展开；第一次画只记下当前歌，不播动画
       if (s.trackSerial() != this.paneSerial) {
          if (this.paneSerial >= 0L) {
             boolean clicked = !Float.isNaN(this.paneAnchor) && System.currentTimeMillis() - this.paneAnchorAt < 3000L;
@@ -675,7 +679,7 @@ final class MusicPage {
          small.drawString("在中间选一首歌", innerX, DropdownStyle.textY(small, y + 12.0F), DropdownStyle.TEXT_FAINT.getRGB());
       }
 
-      // 进度
+  // 进度
       float progY = y + 28.0F;
       this.paneBlock(gui, progY + 4.0F, baseAlpha, baseOffset);
       this.progressRect = new float[]{innerX, progY - 5.0F, innerW, 10.0F};
@@ -701,7 +705,7 @@ final class MusicPage {
       small.drawString(pos, innerX, DropdownStyle.textY(small, progY + 9.0F), DropdownStyle.TEXT_FAINT.getRGB());
       small.drawString(remain, innerX + innerW - small.getStringWidth(remain), DropdownStyle.textY(small, progY + 9.0F), DropdownStyle.TEXT_FAINT.getRGB());
 
-      // 控制：上一首 / 播放 / 下一首
+  // 控制：上一首 / 播放 / 下一首
       float ctrlY = progY + 27.0F;
       this.paneBlock(gui, ctrlY, baseAlpha, baseOffset);
       float centerX = r[0] + r[2] / 2.0F;
@@ -728,7 +732,7 @@ final class MusicPage {
       MediaIcon.draw(MediaIcon.Kind.PREV, this.prevRect[0] + side / 2.0F, ctrlY, 6.5F, prevHover ? DropdownStyle.TEXT : DropdownStyle.TEXT_DIM);
       MediaIcon.draw(MediaIcon.Kind.NEXT, this.nextRect[0] + side / 2.0F, ctrlY, 6.5F, nextHover ? DropdownStyle.TEXT : DropdownStyle.TEXT_DIM);
 
-      // 底行：模式 / 音质胶囊 + 音量
+  // 底行：模式 / 音质胶囊 + 音量
       float rowY = ctrlY + 24.0F;
       this.paneBlock(gui, rowY, baseAlpha, baseOffset);
       float left = innerX;
@@ -771,10 +775,10 @@ final class MusicPage {
       gui.setDrawOffsetY(baseOffset);
    }
 
-   /**
-    * 右栏的一块（封面 / 歌名 / 进度 / 控制 / 底行）开始绘制：结束上一块的位移，按切歌展开动画设好这一块的位移与透明度。
-    * 最后一块由 drawPane 结尾弹出。
-    */
+  /**
+  * 右栏的一块（封面 / 歌名 / 进度 / 控制 / 底行）开始绘制：结束上一块的位移，按切歌展开动画设好这一块的位移与透明度。
+  * 最后一块由 drawPane 结尾弹出。
+  */
    private void paneBlock(DropdownGUI gui, float centerY, float baseAlpha, float baseOffset) {
       if (this.paneBlockOpen) {
          GlStateManager.popMatrix();
@@ -788,7 +792,7 @@ final class MusicPage {
       this.paneBlockOpen = true;
    }
 
-   /** 播放 ↔ 暂停：旧图标缩小、转开并淡出，新图标从小放大、转回原位淡入。 */
+  /** 播放 ↔ 暂停：旧图标缩小、转开并淡出，新图标从小放大、转回原位淡入。 */
    private void drawPlayIcon(boolean playing, float cx, float cy) {
       float target = playing ? 1.0F : 0.0F;
       this.playMorph = this.playMorph < 0.0F ? target : Widgets.approach(this.playMorph, target, 16.0F, 0.002F);
@@ -800,13 +804,13 @@ final class MusicPage {
       DropdownStyle.setAlpha(base);
    }
 
-   /** v：这个图标的可见度 0..1；dir：转开的方向。 */
+  /** v：这个图标的可见度 0..1；dir：转开的方向。 */
    private static void drawMorphIcon(MediaIcon.Kind kind, float cx, float cy, float v, float dir, Color color, float base) {
       if (v <= 0.01F) {
          return;
       }
 
-      float e = Widgets.smooth(v);
+      float e = Ease.smoothstep(v);
       DropdownStyle.setAlpha(base * e);
       GlStateManager.pushMatrix();
       GlStateManager.translate(cx, cy, 0.0F);
@@ -816,7 +820,7 @@ final class MusicPage {
       GlStateManager.popMatrix();
    }
 
-   /** 音质胶囊：正在播放时显示实际音质（被降级会看到差异），外链加标记；没在播放显示首选音质。 */
+  /** 音质胶囊：正在播放时显示实际音质（被降级会看到差异），外链加标记；没在播放显示首选音质。 */
    private static String qualityLabel(PlaybackState s, Quality wanted) {
       if (s.hasTrack() && s.quality() != null) {
          String q = qualityName(s.quality());
@@ -826,7 +830,7 @@ final class MusicPage {
       return "首选 " + qualityName(wanted);
    }
 
-   // ================================================================ 交互
+  // ================================================================ 交互
 
    void mouseClicked(int mx, int my, int button) {
       MusicCore core = MusicCore.get();
@@ -976,14 +980,14 @@ final class MusicPage {
       this.draggingVolume = false;
    }
 
-   /** 只有中栏滚动。 */
+  /** 只有中栏滚动。 */
    void scroll(int mx, int my, int direction) {
       if (inside(this.listRect, mx, my)) {
          this.scrollTarget -= direction * (ROW_H + ROW_GAP) * 3.0F;
       }
    }
 
-   /** 返回是否消费了按键。 */
+  /** 返回是否消费了按键。 */
    boolean keyTyped(char c, int keyCode) {
       MusicCore core = MusicCore.get();
       if (this.typing) {
@@ -1006,7 +1010,7 @@ final class MusicPage {
       }
 
       if (this.section == Section.SEARCH && net.minecraft.util.StringUtil.isAllowedChatCharacter(c) && c != ' ') {
-         // 搜索页直接打字就开始输入
+  // 搜索页直接打字就开始输入
          this.typing = true;
          this.query = this.query + c;
          return true;
@@ -1015,7 +1019,7 @@ final class MusicPage {
       return false;
    }
 
-   // ================================================================ 数据
+  // ================================================================ 数据
 
    private void open(Section s) {
       this.section = s;
@@ -1074,7 +1078,7 @@ final class MusicPage {
       }));
    }
 
-   /** 「我喜欢的音乐」就是用户歌单里的第一个（由本人创建、名字以"喜欢的音乐"结尾）。 */
+  /** 「我喜欢的音乐」就是用户歌单里的第一个（由本人创建、名字以"喜欢的音乐"结尾）。 */
    private void loadLiked(MusicCore core) {
       if (!core.login().isLoggedIn()) {
          this.songs = Collections.emptyList();
@@ -1162,7 +1166,7 @@ final class MusicPage {
       }));
    }
 
-   /** 从外部（.music login）打开时直接显示二维码。 */
+  /** 从外部（.music login）打开时直接显示二维码。 */
    void startLogin() {
       MusicCore core = MusicCore.get();
       if (core == null || core.login().isLoggedIn()) {
@@ -1184,7 +1188,7 @@ final class MusicPage {
       }
    }
 
-   // ================================================================ 小工具
+  // ================================================================ 小工具
 
    private boolean chipHover(float rightX, float cy, String text, int mx, int my) {
       float cw = DropdownStyle.chipWidth(text);
@@ -1225,10 +1229,6 @@ final class MusicPage {
       }
 
       return lines;
-   }
-
-   private static boolean inside(float[] r, int mx, int my) {
-      return r != null && mx >= r[0] && mx <= r[0] + r[2] && my >= r[1] && my <= r[1] + r[3];
    }
 
    private static String clock(long ms) {

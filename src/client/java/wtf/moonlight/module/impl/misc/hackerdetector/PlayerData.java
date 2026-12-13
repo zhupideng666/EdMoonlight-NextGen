@@ -21,7 +21,7 @@ public class PlayerData {
    private final Sample[] samples = new Sample[HISTORY];
    private int count;
 
-   // 由数据包（主线程 scheduled task）写入的最新服务端状态
+  // 由数据包（主线程 scheduled task）写入的最新服务端状态
    public float serverYaw;
    public float serverPitch;
    public boolean serverGround;
@@ -45,7 +45,7 @@ public class PlayerData {
    public final ArrayDeque<Long> swingTimes = new ArrayDeque<>();
    public final ArrayDeque<Integer> sneakEdges = new ArrayDeque<>();
 
-   // 各检测自己的缓冲/状态，key = 检测名
+  // 各检测自己的缓冲/状态，key = 检测名
    private final Map<String, Double> buffers = new HashMap<>();
    private final Map<String, Object> state = new HashMap<>();
    private final Map<String, Long> lastFlag = new HashMap<>();
@@ -65,7 +65,7 @@ public class PlayerData {
       this.count++;
    }
 
-   /** ago = 0 为最新一帧；超出历史返回 null。 */
+  /** ago = 0 为最新一帧；超出历史返回 null。 */
    public Sample get(int ago) {
       if (ago < 0 || ago >= Math.min(this.count, HISTORY)) {
          return null;
@@ -82,7 +82,7 @@ public class PlayerData {
       return this.get(0);
    }
 
-   /** 按 tick 号查找（取不晚于该 tick 的最近一帧）。 */
+  /** 按 tick 号查找（取不晚于该 tick 的最近一帧）。 */
    public Sample at(int tick) {
       for (int i = 0; i < this.size(); i++) {
          Sample s = this.get(i);
@@ -94,7 +94,7 @@ public class PlayerData {
       return null;
    }
 
-   /** 最近 n 帧都满足 ground 条件。 */
+  /** 最近 n 帧都满足 ground 条件。 */
    public boolean allGround(int n, boolean ground) {
       if (this.size() < n) {
          return false;
@@ -109,7 +109,7 @@ public class PlayerData {
       return true;
    }
 
-   /** 最近 n 帧的平均水平速度（格/tick）。 */
+  /** 最近 n 帧的平均水平速度（格/tick）。 */
    public double speedXZ(int n) {
       Sample a = this.get(0);
       Sample b = this.get(n);
@@ -120,7 +120,7 @@ public class PlayerData {
       return Math.hypot(a.x - b.x, a.z - b.z) / (a.tick - b.tick);
    }
 
-   /** 最近 ticks 内受到过外力/传送/骑乘/滑翔，速度类检测应跳过。 */
+  /** 最近 ticks 内受到过外力/传送/骑乘/滑翔，速度类检测应跳过。 */
    public boolean disturbed(int now, int ticks) {
       return now - this.lastHurtTick <= ticks
          || now - this.lastVelocityTick <= ticks
@@ -133,7 +133,7 @@ public class PlayerData {
       return PlayerUtil.ping(this.player);
    }
 
-   /** 延迟换算成 tick，限制在 1..12，未知时按 150ms 算。 */
+  /** 延迟换算成 tick，限制在 1..12，未知时按 150ms 算。 */
    public int pingTicks() {
       return Mth.clamp((this.ping() + 49) / 50, 1, 12);
    }

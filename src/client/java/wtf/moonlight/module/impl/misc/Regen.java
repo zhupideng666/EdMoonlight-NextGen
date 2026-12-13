@@ -10,7 +10,7 @@ import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
- * Remix (1.21.11) Regen：血量（含伤害吸收）≤ Health 时每 tick 多发 Packets/Tick 个原地完整移动包，
+ * Modern (1.21.11) Regen：血量（含伤害吸收）≤ Health 时每 tick 多发 Packets/Tick 个原地完整移动包，
  * 依靠服务端按移动包计时回血（只对按包计时的旧服务端有效）。
  */
 @ModuleInfo(

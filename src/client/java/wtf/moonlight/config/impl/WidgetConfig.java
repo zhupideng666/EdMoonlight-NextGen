@@ -7,7 +7,7 @@ import wtf.moonlight.gui.hud.HudManager;
 import wtf.moonlight.gui.widget.Widget;
 
 public class WidgetConfig extends Config {
-   /** HUD 编辑器的自定义实例与内置元素变换放在同一个文件里，键名不会和 Widget 名冲突。 */
+  /** HUD 编辑器的自定义实例与内置元素变换放在同一个文件里，键名不会和 Widget 名冲突。 */
    private static final String HUDS = "$huds";
 
    public WidgetConfig(String name) {

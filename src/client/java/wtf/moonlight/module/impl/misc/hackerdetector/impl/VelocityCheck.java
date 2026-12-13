@@ -86,7 +86,7 @@ public class VelocityCheck extends Check {
 
          HackerDetector detector = detector();
          if (rise <= -0.5) {
-            // 被打下了台阶/掉下去了，结果不可信
+  // 被打下了台阶/掉下去了，结果不可信
             continue;
          }
 

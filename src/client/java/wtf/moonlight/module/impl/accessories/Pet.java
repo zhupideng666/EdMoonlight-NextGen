@@ -43,7 +43,7 @@ public class Pet extends Module {
       return this.failed ? "Failed to load" : this.definition == null ? "Loading…" : null;
    }
 
-   /** 选中宠物的定义（后台加载完才非 null）。只在渲染线程调用。 */
+  /** 选中宠物的定义（后台加载完才非 null）。只在渲染线程调用。 */
    public PetDefinition definition() {
       Catalog.Entry e = this.item.selected();
       String id = e == null ? null : e.id;
@@ -83,7 +83,7 @@ public class Pet extends Module {
       this.preview = null;
    }
 
-   /** 世界里 / ClickGUI 预览里各用一个实例，状态机互不干扰。 */
+  /** 世界里 / ClickGUI 预览里各用一个实例，状态机互不干扰。 */
    public PetInstance instance(boolean gui) {
       PetDefinition d = this.isEnabled() ? this.definition() : null;
       if (d == null) {

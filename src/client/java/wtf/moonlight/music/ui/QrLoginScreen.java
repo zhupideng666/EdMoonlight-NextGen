@@ -74,7 +74,7 @@ public final class QrLoginScreen extends LegacyScreen {
       }
 
       if (qr != null && this.qrTexture >= 0) {
-         // 按整数倍放大，模块边缘才清晰可扫
+  // 按整数倍放大，模块边缘才清晰可扫
          int scale = Math.max(1, (int)((QR_BOX - 8.0F) / qr.size()));
          float side = qr.size() * scale;
          GlStateManager.enableTexture2D();

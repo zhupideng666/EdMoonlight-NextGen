@@ -5,9 +5,9 @@ package wtf.moonlight.music.core.api.model;
 
 public record StreamUrl(long songId, String url, Quality quality, Source source) {
    public enum Source {
-      /** song/enhance/player/url 返回的地址。 */
+  /** song/enhance/player/url 返回的地址。 */
       OFFICIAL,
-      /** song/media/outer/url 外链兜底（免 cookie，仅免费歌）。 */
+  /** song/media/outer/url 外链兜底（免 cookie，仅免费歌）。 */
       OUTER
    }
 }

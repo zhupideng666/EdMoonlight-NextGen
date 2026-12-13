@@ -25,7 +25,7 @@ import wtf.moonlight.util.render.RoundedUtil;
 public final class IslandMusicContent {
    public static final float MINI_H = 18.0F;
    public static final float CARD_H = 62.0F;
-   /** 切歌后卡片停留的时长。 */
+  /** 切歌后卡片停留的时长。 */
    public static final long CARD_MS = 4000L;
    private static final float MINI_W = 118.0F;
    private static final float CARD_W = 214.0F;
@@ -45,7 +45,7 @@ public final class IslandMusicContent {
    private IslandMusicContent() {
    }
 
-   /** 当前是否应显示音乐态（未播放、关闭显示或核心没初始化时返回 null，Island 回到原默认内容）。 */
+  /** 当前是否应显示音乐态（未播放、关闭显示或核心没初始化时返回 null，Island 回到原默认内容）。 */
    public static PlaybackState visibleState() {
       MusicCore core = MusicCore.get();
       if (core == null || core.config().islandMode == MusicConfig.IslandMode.OFF) {
@@ -56,7 +56,7 @@ public final class IslandMusicContent {
       return s.hasTrack() ? s : null;
    }
 
-   /** 切歌后是否该显示大卡片（AUTO_CARD 模式下，换歌后的前 CARD_MS 毫秒）。 */
+  /** 切歌后是否该显示大卡片（AUTO_CARD 模式下，换歌后的前 CARD_MS 毫秒）。 */
    public static boolean wantsCard(long trackChangedAt) {
       MusicCore core = MusicCore.get();
       return core != null && core.config().islandMode == MusicConfig.IslandMode.AUTO_CARD && System.currentTimeMillis() - trackChangedAt < CARD_MS;
@@ -82,10 +82,10 @@ public final class IslandMusicContent {
       return Fonts.interSemiBold.get(12.0F);
    }
 
-   /**
-    * @param serial   这份内容对应的 trackSerial；与实时快照不一致时（正在淡出的旧歌）用冻结的进度、不跳动
-    * @param progress 冻结进度（0–1）
-    */
+  /**
+  * @param serial  这份内容对应的 trackSerial；与实时快照不一致时（正在淡出的旧歌）用冻结的进度、不跳动
+  * @param progress 冻结进度（0–1）
+  */
    public static void draw(boolean card, String title, String artist, String coverUrl, long serial, float progress,
                            float left, float top, float w, float alpha, int accent) {
       PlaybackState live = visibleState();
@@ -103,7 +103,7 @@ public final class IslandMusicContent {
       drawCover(coverUrl, coverX, coverY, CARD_COVER, 6.0F, alpha);
       float right = left + w - CARD_PAD;
       drawBars(right, coverY + CARD_COVER / 2.0F, 11.0F, current, live, bars, alpha);
-      // 字体渲染器把 alpha≈0 当成不透明：低透明度时跳过文字
+  // 字体渲染器把 alpha≈0 当成不透明：低透明度时跳过文字
       float textX = coverX + CARD_COVER + 9.0F;
       float textW = right - 26.0F - textX;
       if (alpha > 0.1F) {
@@ -111,7 +111,7 @@ public final class IslandMusicContent {
          artistFont().drawString(fit(artistFont(), artist, textW), textX, coverY + 17.0F, ColorUtil.applyOpacity(SUBTLE, alpha).getRGB());
       }
 
-      // 进度行：已播  ━━━━━──  -剩余
+  // 进度行：已播  ━━━━━──  -剩余
       float p = current ? live.progress() : progress;
       long pos = current ? live.positionMs() : 0L;
       long remain = current ? Math.max(0L, live.durationMs() - live.positionMs()) : 0L;
@@ -135,11 +135,11 @@ public final class IslandMusicContent {
       }
    }
 
-   /**
-    * 跳动的音频条，右对齐到 rightX、竖直居中于 cy。每根对应一个频段（左低右高），高度取正在出声那一刻的频谱电平；
-    * 暂停、静音段落、音量为 0 时电平就是 0，条收成圆点。maxH：最高条的高度。
-    * current=false（正在淡出的旧歌）直接画成圆点，不推进共享的电平。
-    */
+  /**
+  * 跳动的音频条，右对齐到 rightX、竖直居中于 cy。每根对应一个频段（左低右高），高度取正在出声那一刻的频谱电平；
+  * 暂停、静音段落、音量为 0 时电平就是 0，条收成圆点。maxH：最高条的高度。
+  * current=false（正在淡出的旧歌）直接画成圆点，不推进共享的电平。
+  */
    private static void drawBars(float rightX, float cy, float maxH, boolean current, PlaybackState live, Color color, float alpha) {
       float bw = Math.max(1.0F, maxH * 0.12F);
       float gap = bw * 1.25F;
@@ -157,7 +157,7 @@ public final class IslandMusicContent {
       }
    }
 
-   /** 按真实时间平滑到当前频谱：上升快、回落慢；同一帧迷你态、卡片各画一次也不会推进两次。 */
+  /** 按真实时间平滑到当前频谱：上升快、回落慢；同一帧迷你态、卡片各画一次也不会推进两次。 */
    private static void updateLevels(PlaybackState live) {
       long now = System.nanoTime();
       float dt = levelsTime == 0L ? 0.1F : Math.min(0.1F, (now - levelsTime) / 1.0E9F);

@@ -20,14 +20,14 @@ import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.util.player.BlockUtil;
 
-// Ported from Southside FastLadder (dev.diona.southside.module.modules.movement.FastLadder)
+// 等价实现
 @ModuleInfo(
    name = "FastLadder",
    category = Categor.Movement
 )
 public class FastLadder extends Module {
    private final List<BlockPos> blockLadder = new ArrayList<>();
-   // read by LivingEntity.onClimbable()
+  // read by LivingEntity.onClimbable()
    public static boolean cancel = false;
    private boolean normalClimb = false;
 

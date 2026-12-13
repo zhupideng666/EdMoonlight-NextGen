@@ -17,6 +17,7 @@ import wtf.moonlight.module.values.impl.ButtonValue;
 /**
  * Chat between EdMoonlight users (relay: server/irc). Messages: {@code .irc chat <text>}, online list: {@code .irc list},
  * {@code .irc login} signs in with the edmoonlight.store account (its username becomes the IRC name), {@code .irc logout}.
+ * Connection lifecycle: {@code .irc status}, {@code join}, {@code leave}, {@code reconnect}; {@code .irc exit} closes the game locally.
  * IRC Friend: players whose Minecraft name belongs to another online IRC user count as friends for every module
  * (KillAura, AimAssist, ...) and any attack on them is dropped before it is sent, manual hits included.
  */
@@ -27,17 +28,17 @@ import wtf.moonlight.module.values.impl.ButtonValue;
 public class IRC extends Module {
    public final BoolValue ircFriend = new BoolValue("IRC Friend", false, this);
    public final BoolValue joinLeave = new BoolValue("Join/Leave Messages", true, this);
-   /** [EdMoonlight user] / [account] before IRC users' names in nametags and the tab list */
+  /** [EdMoonlight user] / [account] before IRC users' names in nametags and the tab list */
    public final BoolValue showPrefix = new BoolValue("Show Prefix", true, this);
-   /** the same prefix in front of IRC users' names in server chat (any chat plugin format, see IrcChatTags) */
+  /** the same prefix in front of IRC users' names in server chat (any chat plugin format, see IrcChatTags) */
    public final BoolValue chatPrefix = new BoolValue("Chat Prefix", true, this);
 
-   /** attacks dropped by IRC Friend since launch (gametest "irc" reads it) */
+  /** attacks dropped by IRC Friend since launch (gametest "irc" reads it) */
    public static final java.util.concurrent.atomic.AtomicInteger BLOCKED = new java.util.concurrent.atomic.AtomicInteger();
    private static IRC instance;
    private final IrcAuth auth = new IrcAuth();
    private final IrcClient client = new IrcClient(IRC::print, this.auth);
-   // ClickGUI buttons: one of the two is shown, depending on whether a token is saved
+  // ClickGUI buttons: one of the two is shown, depending on whether a token is saved
    private final ButtonValue loginButton = new ButtonValue("Login", this, () -> this.auth.getToken() == null,
       () -> this.auth.isLoggingIn() ? "Waiting for the browser..." : "Not signed in", this::login);
    private final ButtonValue logoutButton = new ButtonValue("Logout", this, () -> this.auth.getToken() != null,
@@ -46,13 +47,22 @@ public class IRC extends Module {
    public IRC() {
       instance = this;
       this.client.setRichOutput(IRC::print);
+  // 登录 / 登出 / 跳过登录后即时生效：已开着的 IRC 用新身份重连（受限模式下 connect 会拒绝）
+      wtf.moonlight.auth.AuthService.get().addListener(state -> {
+         if (this.isEnabled() && state != wtf.moonlight.auth.AuthState.UNKNOWN) {
+            this.client.reconnect();
+         }
+      });
    }
 
    @Override
    public void onEnable() {
+      if (!wtf.moonlight.auth.OnlineGuard.check("IRC")) {
+         print("§c✖ IRC：需要登录后使用（主菜单 → 登录）。");
+      }
       this.client.showJoinLeave = this.joinLeave.get();
       this.client.start();
-      print("§7Connecting to " + IrcClient.URL + " ...");
+      print("§7Connecting to §f" + IrcClient.URL + "§7…");
    }
 
    @Override
@@ -60,11 +70,43 @@ public class IRC extends Module {
       this.client.stop();
    }
 
+   public void join() {
+      if (!this.isEnabled()) {
+         this.setEnabled(true);
+      } else {
+         this.client.start();
+      }
+   }
+
+   public void leave() {
+      if (this.isEnabled()) {
+         this.setEnabled(false);
+      }
+   }
+
+   public void reconnect() {
+      if (this.isEnabled()) {
+         this.client.reconnect();
+      } else {
+         this.join();
+      }
+   }
+
+  /** Local command only: use Minecraft's normal shutdown path, never the relay. */
+   public void exitGame() {
+      Minecraft mc = Minecraft.getInstance();
+      mc.execute(mc::stop);
+   }
+
+  /** Called by Client.onStop before configurations are saved. */
+   public void shutdown() {
+      this.client.shutdown();
+   }
+
    public void login() {
       this.auth.login(IRC::print, IRC::printLink, () -> {
-         if (this.isEnabled()) {
-            this.client.reconnect();
-         } else {
+  // 重连由 AuthService 监听器完成
+         if (!this.isEnabled()) {
             print("§7Turn on Misc > IRC to join.");
          }
       });
@@ -74,10 +116,7 @@ public class IRC extends Module {
       boolean had = this.auth.getToken() != null;
       this.auth.cancelLogin();
       this.auth.logout();
-      print(had ? "§7Signed out. You will chat as a guest." : "§7You were not signed in.");
-      if (had && this.isEnabled()) {
-         this.client.reconnect();
-      }
+      print(had ? "§7Signed out §8· §7you chat as a guest now." : "§7You were not signed in.");
    }
 
    public IrcClient getClient() {
@@ -88,10 +127,15 @@ public class IRC extends Module {
       return instance;
    }
 
-   /**
-    * Legacy prefix for § string renderers: the worn title in its colour, else "[account]" (gold) for website accounts,
-    * else "[EdMoonlight user]" (dark aqua) for guests; null for non-IRC players.
-    */
+  /** 网站账号登录状态（在线配置市场也用这一个登录）。 */
+   public IrcAuth getAuth() {
+      return this.auth;
+   }
+
+  /**
+  * Legacy prefix for § string renderers: the worn title in its colour, else "[account]" (gold) for website accounts,
+  * else "[EdMoonlight user]" (dark aqua) for guests; null for non-IRC players.
+  */
    public static String prefix(String mcName) {
       IRC irc = instance;
       if (irc == null || !irc.isEnabled() || !irc.showPrefix.get()) {
@@ -106,7 +150,7 @@ public class IRC extends Module {
       return user.tagLegacy();
    }
 
-   /** Server chat line with the IRC prefix before the sender's name; the same object when nothing applies. */
+  /** Server chat line with the IRC prefix before the sender's name; the same object when nothing applies. */
    public static Component decorateChat(Component message) {
       IRC irc = instance;
       if (irc == null || !irc.isEnabled() || !irc.showPrefix.get() || !irc.chatPrefix.get() || message == null) {
@@ -120,10 +164,10 @@ public class IRC extends Module {
       }
    }
 
-   /**
-    * Nicknames that chat plugins show instead of the Minecraft name: the last word of the tab list display name of
-    * an online IRC user, when it differs from the profile name (Essentials /nick, CMI, TAB usually set both).
-    */
+  /**
+  * Nicknames that chat plugins show instead of the Minecraft name: the last word of the tab list display name of
+  * an online IRC user, when it differs from the profile name (Essentials /nick, CMI, TAB usually set both).
+  */
    private static java.util.Map<String, IrcClient.User> nickAliases(IRC irc) {
       Minecraft mc = Minecraft.getInstance();
       java.util.Map<String, IrcClient.User> users = irc.client.usersByMcName();
@@ -146,7 +190,7 @@ public class IRC extends Module {
       return out;
    }
 
-   /** {@code name} with the IRC prefix in front, or {@code name} itself for non-IRC players. */
+  /** {@code name} with the IRC prefix in front, or {@code name} itself for non-IRC players. */
    public static Component withPrefix(String mcName, Component name) {
       IRC irc = instance;
       if (irc == null || !irc.isEnabled() || !irc.showPrefix.get() || name == null) {
@@ -158,13 +202,13 @@ public class IRC extends Module {
          return name;
       }
 
-      // tab list and nametags have no hover; the title (or account / guest tag) is enough
+  // tab list and nametags have no hover; the title (or account / guest tag) is enough
       Component tag = user.tag(false);
-      // siblings of an empty root: the name keeps its own (team) colour instead of inheriting the tag's
+  // siblings of an empty root: the name keeps its own (team) colour instead of inheriting the tag's
       return Component.empty().append(tag).append(name);
    }
 
-   /** IRC Friend is on and another online EdMoonlight user plays as this name. Cheap: a hash set lookup. */
+  /** IRC Friend is on and another online EdMoonlight user plays as this name. Cheap: a hash set lookup. */
    public static boolean isIrcFriend(String name) {
       IRC irc = instance;
       if (irc == null || !irc.isEnabled() || !irc.ircFriend.get() || name == null) {
@@ -183,7 +227,7 @@ public class IRC extends Module {
       return entity instanceof Player player && isIrcFriend(player.getGameProfile().name());
    }
 
-   /** Attack on this entity must not happen (IRC Friend); counts what it blocks. */
+  /** Attack on this entity must not happen (IRC Friend); counts what it blocks. */
    public static boolean blocksAttack(Entity entity) {
       if (!isIrcFriend(entity)) {
          return false;
@@ -193,7 +237,7 @@ public class IRC extends Module {
       return true;
    }
 
-   /** Attack packet on this entity id must not leave the client (IRC Friend). */
+  /** Attack packet on this entity id must not leave the client (IRC Friend). */
    public static boolean blocksAttack(int entityId) {
       IRC irc = instance;
       if (irc == null || !irc.isEnabled() || !irc.ircFriend.get()) {
@@ -202,14 +246,14 @@ public class IRC extends Module {
 
       Minecraft mc = Minecraft.getInstance();
       try {
-         // can run off the render thread (netty flush); a racy lookup only risks missing one packet
+  // can run off the render thread (netty flush); a racy lookup only risks missing one packet
          return mc.level != null && blocksAttack(mc.level.getEntity(entityId));
       } catch (RuntimeException e) {
          return false;
       }
    }
 
-   /** Clickable link line, for when the browser did not open by itself. */
+  /** Clickable link line, for when the browser did not open by itself. */
    public static void printLink(String url) {
       Minecraft mc = Minecraft.getInstance();
       if (!mc.isSameThread()) {
@@ -220,11 +264,26 @@ public class IRC extends Module {
       if (mc.gui != null) {
          Component link = Component.literal(url).withStyle(style -> style.withColor(ChatFormatting.AQUA).withUnderlined(true)
             .withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(java.net.URI.create(url))));
-         mc.gui.hud.getChat().addClientSystemMessage(Component.literal("§b[IRC] §7Browser didn't open? Click: ").append(link));
+         mc.gui.hud.getChat().addClientSystemMessage(tag("§b").append(Component.literal("§7Browser didn't open? Click: ").append(link)));
       }
    }
 
-   /** Rich IRC line (sender names with a hover on the title). */
+  /**
+  * 聊天栏里的 IRC 标签：默认青色 [IRC]，悬浮显示常用命令。
+  * 错误行（§c）用红标签、提醒（§e）用黄标签，其余保持青色，扫一眼就知道是不是要处理的事情。
+  */
+   private static net.minecraft.network.chat.MutableComponent tag(String color) {
+      return Component.literal(color + "[IRC] §r").withStyle(style -> style.withHoverEvent(
+         new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(
+            "EdMoonlight IRC\n§7.irc chat <message> §8send\n§7.irc list §8who is online\n§7.irc status §8connection status\n"
+               + "§7.irc join §8/ §7.irc leave §8/ §7.irc reconnect\n§7.irc login §8/ §7.irc logout\n§7.irc title §8titles\n§7.irc exit §8close the game"))));
+   }
+
+   private static Component tag(String color, Component body) {
+      return Component.empty().append(tag(color)).append(body);
+   }
+
+  /** Rich IRC line (sender names with a hover on the title). */
    public static void print(Component line) {
       Minecraft mc = Minecraft.getInstance();
       if (!mc.isSameThread()) {
@@ -238,7 +297,7 @@ public class IRC extends Module {
 
       Client.LOGGER.info("[IRC] {}", line.getString());
       if (mc.gui != null) {
-         mc.gui.hud.getChat().addClientSystemMessage(Component.literal("§b[IRC] §r").append(line));
+         mc.gui.hud.getChat().addClientSystemMessage(tag("§b", line));
       }
    }
 
@@ -255,7 +314,8 @@ public class IRC extends Module {
 
       Client.LOGGER.info("[IRC] {}", ChatFormatting.stripFormatting(message));
       if (mc.gui != null) {
-         mc.gui.hud.getChat().addClientSystemMessage(Component.literal("§b[IRC] §r" + message));
+         String color = message.startsWith("§c") ? "§c" : message.startsWith("§e") ? "§e" : "§b";
+         mc.gui.hud.getChat().addClientSystemMessage(tag(color, Component.literal(message)));
       }
    }
 }

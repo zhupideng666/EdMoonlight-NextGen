@@ -33,7 +33,7 @@ public final class NeteaseCrypto {
    private NeteaseCrypto() {
    }
 
-   /** weapi 表单：params / encSecKey。 */
+  /** weapi 表单：params / encSecKey。 */
    public static Map<String, String> weapi(String json) {
       return weapi(json, randomKey());
    }

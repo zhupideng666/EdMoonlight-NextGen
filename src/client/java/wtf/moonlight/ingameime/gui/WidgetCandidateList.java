@@ -1,5 +1,6 @@
 package wtf.moonlight.ingameime.gui;
 
+import wtf.moonlight.util.render.animations.Ease;
 import java.awt.Color;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -14,7 +15,7 @@ import wtf.moonlight.util.render.ScaledResolution;
 public class WidgetCandidateList extends Widget {
    private static final int MAX = 10;
    private static final String[] LABELS = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
-   /** 胶囊与卡片边缘的间距（参考图里选中框和外框之间留有一段） */
+  /** 胶囊与卡片边缘的间距（参考图里选中框和外框之间留有一段） */
    private static final float PAD = 3.0F;
    private static final float CARD_RADIUS = 5.0F;
    private static final float PILL_RADIUS = 3.0F;
@@ -37,7 +38,7 @@ public class WidgetCandidateList extends Widget {
    private float anchorH;
    private float drawX;
    private float drawY;
-   // 胶囊滑动
+  // 胶囊滑动
    private float pillFrom;
    private float pillFromW;
    private long pillStart;
@@ -61,7 +62,7 @@ public class WidgetCandidateList extends Widget {
       return this.Candidates != null && !this.Candidates.isEmpty();
    }
 
-   /** 由组合串布局时调用：候选条放在组合串下方，下面放不下就放上方 */
+  /** 由组合串布局时调用：候选条放在组合串下方，下面放不下就放上方 */
    void anchor(float x, float y, float h) {
       if (x != this.anchorX || y != this.anchorY || h != this.anchorH) {
          this.anchorX = x;
@@ -144,12 +145,12 @@ public class WidgetCandidateList extends Widget {
 
    private final float[] pillTmp = new float[2];
 
-   /** 胶囊当前的 x / 宽（120ms EaseOutCubic 从上一项滑到当前项） */
+  /** 胶囊当前的 x / 宽（120ms EaseOutCubic 从上一项滑到当前项） */
    private float[] pillNow() {
       int sel = this.lastSelected;
       float tx = this.itemX[sel];
       float tw = this.itemW[sel];
-      float k = this.pillStart == 0L ? 1.0F : ImeStyle.easeOutCubic((System.currentTimeMillis() - this.pillStart) / 120.0F);
+      float k = this.pillStart == 0L ? 1.0F : Ease.easeOutCubic((System.currentTimeMillis() - this.pillStart) / 120.0F);
       this.pillTmp[0] = this.pillFrom + (tx - this.pillFrom) * k;
       this.pillTmp[1] = this.pillFromW + (tw - this.pillFromW) * k;
       return this.pillTmp;
@@ -167,7 +168,7 @@ public class WidgetCandidateList extends Widget {
          return;
       }
 
-      float a = ImeStyle.easeOutCubic((System.currentTimeMillis() - this.appearStart) / 110.0F);
+      float a = Ease.easeOutCubic((System.currentTimeMillis() - this.appearStart) / 110.0F);
       float x = this.drawX;
       float y = this.drawY + (1.0F - a) * 2.0F;
       ImeStyle.card(x, y, this.cardW, this.cardH, CARD_RADIUS, a);
@@ -188,7 +189,7 @@ public class WidgetCandidateList extends Widget {
       FontRenderer f = ImeStyle.font();
       float ty = ImeStyle.textY(rowY + PILL_H / 2.0F);
       for (int i = 0; i < this.count; i++) {
-         // 胶囊盖住多少，文字就多接近白色（滑动时颜色跟着过渡）
+  // 胶囊盖住多少，文字就多接近白色（滑动时颜色跟着过渡）
          float cover = pillX < 0.0F ? 0.0F : Math.max(0.0F, Math.min(1.0F, 1.0F - Math.abs(pillX - this.itemX[i]) / Math.max(1.0F, this.itemW[i])));
          int textC = lerp(ImeStyle.TEXT, ImeStyle.SELECTED_TEXT, cover);
          int labelC = lerp(ImeStyle.INDEX, ImeStyle.SELECTED_TEXT, cover);

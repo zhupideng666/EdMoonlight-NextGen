@@ -30,13 +30,14 @@ import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.animations.advanced.Direction;
 import wtf.moonlight.util.render.animations.advanced.impl.SmoothStepAnimation;
+import static wtf.moonlight.util.render.RenderUtil.playerViewX;
 
 @ModuleInfo(
    name = "FireFlies",
    category = Categor.Visual
 )
 public class FireFlies extends Module {
-   /** 1.8 client Entity.getSmoothDistanceToCoord: distance from the entity's partial-tick position. */
+  /** 1.8 client Entity.getSmoothDistanceToCoord: distance from the entity's partial-tick position. */
    private static float getSmoothDistanceToCoord(net.minecraft.world.entity.Entity entity, float x, float y, float z) {
       float pTicks = wtf.moonlight.util.MathUtil.partialTicks();
       double xposme = entity.xOld + (entity.getX() - entity.xOld) * pTicks;
@@ -48,13 +49,7 @@ public class FireFlies extends Module {
       return net.minecraft.util.Mth.sqrt(f * f + f1 * f1 + f2 * f2);
    }
 
-   /** 1.8 RenderManager.playerViewX: the pitch, not mirrored in front view (the 1.21 camera negates it there). */
-   private static float playerViewX() {
-      float pitch = mc.gameRenderer.mainCamera().xRot();
-      return mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_FRONT ? -pitch : pitch;
-   }
-
-   /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
+  /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
    private static Tessellator.WorldRenderer argb(Tessellator.WorldRenderer buffer, int color) {
       return buffer.color(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, color >>> 24 & 0xFF);
    }
@@ -113,7 +108,7 @@ public class FireFlies extends Module {
          try {
             partsRender.run();
          } catch (Throwable ignored) {
-            // 1.8 buffer.reset(): the legacy buffer is cleared by the next begin()
+  // 1.8 buffer.reset(): the legacy buffer is cleared by the next begin()
          }
 
          GlStateManager.translate(glX, glY, glZ);
@@ -143,13 +138,13 @@ public class FireFlies extends Module {
       this.tessellator.draw();
    }
 
-   /** The sprite of one firefly (its sparks and trail are drawn before all sprites, see onRender3D). */
+  /** The sprite of one firefly (its sparks and trail are drawn before all sprites, see onRender3D). */
    private void drawPart(FireFlies.FirePart part, float pTicks) {
       Vec3 pos = part.getRenderPosVec(pTicks);
       GlStateManager.pushMatrix();
       GlStateManager.translate(pos.x, pos.y, pos.z);
       GL11.glNormal3d(1.0, 1.0, 1.0);
-      // EdMoonlight-TODO: the legacy GL world path draws quads untextured (Draw3D has no textured pipeline), so the firepart glow texture is lost
+  // EdMoonlight-TODO: the legacy GL world path draws quads untextured (Draw3D has no textured pipeline), so the firepart glow texture is lost
       GlStateManager.rotate(-mc.gameRenderer.mainCamera().yRot(), 0.0F, 1.0F, 0.0F);
       GlStateManager.rotate(playerViewX(), mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT ? -1.0F : 1.0F, 0.0F, 0.0F);
       GlStateManager.scale(-0.1, -0.1, 0.1);
@@ -188,13 +183,13 @@ public class FireFlies extends Module {
       }
    }
 
-   /** Particle with its trail and sparks inside the view frustum (parts spawn all around the player). */
+  /** Particle with its trail and sparks inside the view frustum (parts spawn all around the player). */
    private final List<FireFlies.FirePart> visible = new ArrayList<>();
 
    private boolean inView(FireFlies.FirePart part) {
       Vec3 p = part.getPosVec();
       double x0 = p.x, y0 = p.y, z0 = p.z, x1 = p.x, y1 = p.y, z1 = p.z;
-      // oldest and middle trail point: the trail is a short, nearly straight path (scanning all points cost more than the test)
+  // oldest and middle trail point: the trail is a short, nearly straight path (scanning all points cost more than the test)
       int n = part.TRAIL_PARTS.size();
       for (int i = 0; i < 2 && n > 0; i++) {
          FireFlies.TrailPart t = part.TRAIL_PARTS.get(i == 0 ? 0 : n / 2);
@@ -205,7 +200,7 @@ public class FireFlies extends Module {
          y1 = Math.max(y1, t.y);
          z1 = Math.max(z1, t.z);
       }
-      // sprite half size (the lighting sprite is 3x) and spark spread
+  // sprite half size (the lighting sprite is 3x) and spark spread
       double r = 1.5;
       return wtf.moonlight.util.render.RenderUtil.isBBInFrustum(new net.minecraft.world.phys.AABB(x0 - r, y0 - r, z0 - r, x1 + r, y1 + r, z1 + r));
    }
@@ -215,8 +210,8 @@ public class FireFlies extends Module {
       if (!this.FIRE_PARTS_LIST.isEmpty()) {
          this.setupGLDrawsFireParts(() -> {
             this.bindResource(this.FIRE_PART_TEX);
-            // all trails / sparks first, then all sprites: Draw3D flushes a batch whenever blend or texture changes, and
-            // drawing part by part switched twice per firefly (one Vulkan render pass each)
+  // all trails / sparks first, then all sprites: Draw3D flushes a batch whenever blend or texture changes, and
+  // drawing part by part switched twice per firefly (one Vulkan render pass each)
             this.visible.clear();
             for (FireFlies.FirePart part : this.FIRE_PARTS_LIST) {
                if (this.inView(part)) this.visible.add(part);
@@ -246,7 +241,7 @@ public class FireFlies extends Module {
          GL11.glPointSize(
             1.5F
                + 6.0F
-                  * Mth.clamp(
+  * Mth.clamp(
                      1.0F
                         - (
                               getSmoothDistanceToCoord(
@@ -283,7 +278,7 @@ public class FireFlies extends Module {
          GL11.glLineWidth(
             1.0E-5F
                + 8.0F
-                  * Mth.clamp(
+  * Mth.clamp(
                      1.0F
                         - (
                               getSmoothDistanceToCoord(

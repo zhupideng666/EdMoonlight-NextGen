@@ -17,6 +17,7 @@ import wtf.moonlight.command.impl.HelpCommand;
 import wtf.moonlight.command.impl.HideCommand;
 import wtf.moonlight.command.impl.KillSayCommand;
 import wtf.moonlight.command.impl.ModuleCommand;
+import wtf.moonlight.command.impl.MoonCommand;
 import wtf.moonlight.command.impl.ReleaseCommand;
 import wtf.moonlight.command.impl.ToggleCommand;
 import wtf.moonlight.events.misc.SendMessageEvent;
@@ -26,7 +27,7 @@ public final class CommandManager {
    public List<Command> cmd = new ArrayList<>();
 
    public CommandManager() {
-      this.addCommands(new HelpCommand(), new ToggleCommand(), new BindCommand(), new HideCommand(), new FriendCommand(), new ConfigCommand(), new KillSayCommand(), new ReleaseCommand(), new wtf.moonlight.command.impl.VictoryCommand(), new wtf.moonlight.music.command.MusicCommand(), new wtf.moonlight.command.impl.IrcCommand());
+      this.addCommands(new HelpCommand(), new ToggleCommand(), new BindCommand(), new HideCommand(), new FriendCommand(), new ConfigCommand(), new KillSayCommand(), new ReleaseCommand(), new MoonCommand(), new wtf.moonlight.command.impl.VictoryCommand(), new wtf.moonlight.music.command.MusicCommand(), new wtf.moonlight.command.impl.IrcCommand());
       Client.INSTANCE.getModuleManager().getModules().forEach(module -> {
          if (!module.getValues().isEmpty()) {
             this.cmd.add(new ModuleCommand(module, module.getValues()));
@@ -45,8 +46,8 @@ public final class CommandManager {
          if (!removedPrefix.isEmpty() && arguments.length > 0) {
             Command command = this.findExact(arguments[0]);
             if (command == null) {
-               // Named commands take precedence over module commands for prefix abbreviations,
-               // so short prefixes like ".c" stay usable despite the large module count.
+  // Named commands take precedence over module commands for prefix abbreviations,
+  // so short prefixes like ".c" stay usable despite the large module count.
                List<Command> matches = this.findByPrefix(arguments[0], false);
                if (matches.isEmpty()) {
                   matches = this.findByPrefix(arguments[0], true);
@@ -86,10 +87,10 @@ public final class CommandManager {
       }
    }
 
-   /**
-    * Candidates for the token currently being typed. {@code raw} is the chat input without the leading '.'.
-    * The top level only offers named commands; module commands stay reachable by full name.
-    */
+  /**
+  * Candidates for the token currently being typed. {@code raw} is the chat input without the leading '.'.
+  * The top level only offers named commands; module commands stay reachable by full name.
+  */
    public List<String> getCompletions(String raw) {
       List<String> result = new ArrayList<>();
       String[] tokens = raw.split(" ", -1);
@@ -197,10 +198,10 @@ public final class CommandManager {
       DebugUtil.sendMessage("§c“" + token + "”匹配多个选项：§f" + String.join(", ", options) + "§c。请输入更完整的内容。");
    }
 
-   /**
-    * Expands unique prefix/contains abbreviations of arguments (sub commands, module names, ...) using the
-    * command's completion candidates. Returns null and reports an error when an argument is ambiguous.
-    */
+  /**
+  * Expands unique prefix/contains abbreviations of arguments (sub commands, module names, ...) using the
+  * command's completion candidates. Returns null and reports an error when an argument is ambiguous.
+  */
    private String[] expandArguments(Command command, String[] arguments) {
       String[] resolved = arguments.clone();
 
@@ -248,10 +249,10 @@ public final class CommandManager {
       return resolved;
    }
 
-   /**
-    * Silently expands every token except the last one so completions for deeper argument levels
-    * resolve against the correct context.
-    */
+  /**
+  * Silently expands every token except the last one so completions for deeper argument levels
+  * resolve against the correct context.
+  */
    private void expandSilently(Command command, String[] args) {
       for (int i = 0; i < args.length - 1; i++) {
          String token = args[i];

@@ -15,10 +15,10 @@ import wtf.moonlight.events.misc.WorldEvent;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.packet.PacketUtils;
 
-/** RiseGrim 礼包 Grim2Flight（原 com.alan.clients.module.impl.movement.flight），逻辑未改，仅适配 Moonlight API。 */
+/** PrimeGrim 礼包 Grim2Flight（原 ），逻辑未改，仅适配 Moonlight API。 */
 public class Grim2Flight extends Mode<Fly> {
    private boolean pendingFallFlying = false;
    private boolean blinking = false;
@@ -122,7 +122,7 @@ public class Grim2Flight extends Mode<Fly> {
 
    private void sendFallFlyingPacket() {
       if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_9)) {
-         // EdMoonlight: 1.8 客户端经 ViaRewind 直接发 1.9+ 的包；NextGen 客户端本身就是 1.21，直接发原生包
+  // EdMoonlight: 1.8 客户端经 ViaRewind 直接发 1.9+ 的包；NextGen 客户端本身就是 1.21，直接发原生包
          PacketUtils.sendPacketNoEvent(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
       }
    }

@@ -20,7 +20,7 @@ public final class AltLoginThread extends Thread {
    }
 
    private User createSession(String username, String password) {
-      // EdMoonlight: 1.8 used OpenAuth's credentials login; MinecraftAuth has the same Microsoft credentials flow
+  // EdMoonlight: 1.8 used OpenAuth's credentials login; MinecraftAuth has the same Microsoft credentials flow
       try {
          net.raphimc.minecraftauth.java.JavaAuthManager auth = net.raphimc.minecraftauth.java.JavaAuthManager.create(net.raphimc.minecraftauth.MinecraftAuth.createHttpClient())
             .login(net.raphimc.minecraftauth.msa.service.impl.CredentialsMsaAuthService::new, new net.raphimc.minecraftauth.msa.model.MsaCredentials(username, password));

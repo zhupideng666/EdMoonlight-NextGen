@@ -20,10 +20,10 @@ public final class PetGeometry {
    public static final class Bone {
       public final String name;
       public final int parent;
-      /** G 系枢轴与静止旋转（度，已按 GeckoLib 规则把 x / y 取反）。 */
+  /** G 系枢轴与静止旋转（度，已按 GeckoLib 规则把 x / y 取反）。 */
       public final float[] pivot;
       public final float[] rotation;
-      /** 该骨骼方块的顶点：每顶点 x y z u v nx ny nz（G 系像素，UV 已归一化）。 */
+  /** 该骨骼方块的顶点：每顶点 x y z u v nx ny nz（G 系像素，UV 已归一化）。 */
       float[] verts = new float[0];
       int count;
 
@@ -46,7 +46,7 @@ public final class PetGeometry {
 
    public final int textureWidth;
    public final int textureHeight;
-   /** 父骨骼总在子骨骼前面。 */
+  /** 父骨骼总在子骨骼前面。 */
    public final List<Bone> bones;
    public final Map<String, Integer> index;
    public final int vertexCount;
@@ -75,7 +75,7 @@ public final class PetGeometry {
       int tw = desc.has("texture_width") ? desc.get("texture_width").getAsInt() : 64;
       int th = desc.has("texture_height") ? desc.get("texture_height").getAsInt() : 64;
       JsonArray bonesJson = geo.has("bones") ? geo.getAsJsonArray("bones") : new JsonArray();
-      // 先按名字收集，再按父子关系排序
+  // 先按名字收集，再按父子关系排序
       Map<String, JsonObject> byName = new HashMap<>();
       List<String> order = new ArrayList<>();
       for (JsonElement e : bonesJson) {
@@ -156,7 +156,7 @@ public final class PetGeometry {
       float[] s = vec(c, "size", 0.0F);
       float inf = c.has("inflate") ? c.get("inflate").getAsFloat() : boneInflate;
       boolean mirror = c.has("mirror") ? c.get("mirror").getAsBoolean() : boneMirror;
-      // G 系：x 取反
+  // G 系：x 取反
       float x0 = -(o[0] + s[0]) - inf, x1 = -o[0] + inf;
       float y0 = o[1] - inf, y1 = o[1] + s[1] + inf;
       float z0 = o[2] - inf, z1 = o[2] + s[2] + inf;
@@ -171,7 +171,7 @@ public final class PetGeometry {
          }
       }
 
-      // 每个面的 {u, v, du, dv}（像素，du/dv 可为负 = 翻转）
+  // 每个面的 {u, v, du, dv}（像素，du/dv 可为负 = 翻转）
       Map<String, float[]> uvs = new HashMap<>();
       JsonElement uvEl = c.get("uv");
       if (uvEl != null && uvEl.isJsonArray()) {
@@ -181,7 +181,7 @@ public final class PetGeometry {
          float[] east = {u, v + d, d, h};
          float[] west = {u + d + w, v + d, d, h};
          if (mirror) {
-            // 镜像：东西两面互换贴图，所有面横向翻转
+  // 镜像：东西两面互换贴图，所有面横向翻转
             float[] t = east;
             east = west;
             west = t;
@@ -217,7 +217,7 @@ public final class PetGeometry {
             continue;
          }
 
-         // 角：左上、左下、右下、右上（从面外看逆时针）
+  // 角：左上、左下、右下、右上（从面外看逆时针）
          float[][] p = corners(f, x0, y0, z0, x1, y1, z1);
          float[] quad = new float[32];
          float[][] tex = {{uv[0], uv[1]}, {uv[0], uv[1] + uv[3]}, {uv[0] + uv[2], uv[1] + uv[3]}, {uv[0] + uv[2], uv[1]}};
@@ -253,18 +253,18 @@ public final class PetGeometry {
       };
    }
 
-   /** G 系下每个面的四角（左上、左下、右下、右上），“左/右/上/下”按从面外看的视角。 */
+  /** G 系下每个面的四角（左上、左下、右下、右上），“左/右/上/下”按从面外看的视角。 */
    private static float[][] corners(String f, float x0, float y0, float z0, float x1, float y1, float z1) {
       return switch (f) {
-         // 北面（-Z）：从前方看，右手方向为 -X
+  // 北面（-Z）：从前方看，右手方向为 -X
          case "north" -> new float[][]{{x1, y1, z0}, {x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}};
          case "south" -> new float[][]{{x0, y1, z1}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}};
-         // 东面（+X）：右手方向为 -Z
+  // 东面（+X）：右手方向为 -Z
          case "east" -> new float[][]{{x1, y1, z1}, {x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}};
          case "west" -> new float[][]{{x0, y1, z0}, {x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}};
-         // 上面：起点 (x1, z0)，u → -X，v → +Z
+  // 上面：起点 (x1, z0)，u → -X，v → +Z
          case "up" -> new float[][]{{x1, y1, z0}, {x1, y1, z1}, {x0, y1, z1}, {x0, y1, z0}};
-         // 下面：起点 (x1, z1)，u → -X，v → -Z（配合负的 uv_size）
+  // 下面：起点 (x1, z1)，u → -X，v → -Z（配合负的 uv_size）
          default -> new float[][]{{x1, y0, z1}, {x1, y0, z0}, {x0, y0, z0}, {x0, y0, z1}};
       };
    }

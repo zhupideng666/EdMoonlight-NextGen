@@ -44,7 +44,7 @@ import wtf.moonlight.Client;
  * the way 26.2's PictureInPictureRenderer does it (output texture override + own SubmitNodeStorage).
  */
 public final class Offscreen {
-    /** A colour + depth target (1.8 {@code Framebuffer}), window-sized or explicitly sized. */
+  /** A colour + depth target (1.8 {@code Framebuffer}), window-sized or explicitly sized. */
     public static final class Target {
         private TextureTarget target;
         private float clearR, clearG, clearB, clearA;
@@ -81,7 +81,7 @@ public final class Offscreen {
         }
 
         public void clear() {
-            // 26.2 depth is reversed: 0 = far plane (1.8 cleared to 1.0)
+  // 26.2 depth is reversed: 0 = far plane (1.8 cleared to 1.0)
             RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(this.target.getColorTexture(),
                     new Vector4f(this.clearR, this.clearG, this.clearB, this.clearA), this.target.getDepthTexture(), 0.0);
         }
@@ -107,13 +107,13 @@ public final class Offscreen {
     private Offscreen() {
     }
 
-    /** Creates or resizes {@code target} to the window size (1.8 RenderUtil.createFrameBuffer). */
+  /** Creates or resizes {@code target} to the window size (1.8 RenderUtil.createFrameBuffer). */
     public static Target ensure(@Nullable Target target) {
         Minecraft mc = Minecraft.getInstance();
         return ensure(target, mc.getWindow().getWidth(), mc.getWindow().getHeight());
     }
 
-    /** Creates or resizes a target with explicit physical-pixel dimensions. */
+  /** Creates or resizes a target with explicit physical-pixel dimensions. */
     public static Target ensure(@Nullable Target target, int width, int height) {
         Target t = target == null ? new Target() : target;
         int w = Math.max(1, width);
@@ -130,7 +130,7 @@ public final class Offscreen {
         return current;
     }
 
-    /** Like {@link #begin(Target)} but with a perspective projection (first-person hand previews). */
+  /** Like {@link #begin(Target)} but with a perspective projection (first-person hand previews). */
     public static void beginPerspective(Target target, Matrix4f projection) {
         begin(target);
         if (perspectiveBuffer == null) {
@@ -139,14 +139,14 @@ public final class Offscreen {
         RenderSystem.setProjectionMatrix(perspectiveBuffer.getBuffer(projection), ProjectionType.PERSPECTIVE);
     }
 
-    /** 1.8 bindFramebuffer: following legacy draws go into {@code target}. */
+  /** 1.8 bindFramebuffer: following legacy draws go into {@code target}. */
     public static void begin(Target target) {
         Minecraft mc = Minecraft.getInstance();
         begin(target, (float) mc.getWindow().getWidth() / mc.getWindow().getGuiScale(),
                 (float) mc.getWindow().getHeight() / mc.getWindow().getGuiScale());
     }
 
-    /** Binds a target whose orthographic projection uses the supplied logical dimensions. */
+  /** Binds a target whose orthographic projection uses the supplied logical dimensions. */
     public static void begin(Target target, float width, float height) {
         if (current == null) {
             savedProjection = RenderSystem.getProjectionMatrixBuffer();
@@ -158,13 +158,13 @@ public final class Offscreen {
         if (orthoBuffer == null) {
             orthoBuffer = new ProjectionMatrixBuffer("EdMoonlight offscreen");
         }
-        // 1.8 GUI projection: ortho(0, w, h, 0, 1000, 3000)
+  // 1.8 GUI projection: ortho(0, w, h, 0, 1000, 3000)
         ORTHO.setupOrtho(1000.0F, 3000.0F, width, height, true);
         RenderSystem.setProjectionMatrix(orthoBuffer.getBuffer(ORTHO), ProjectionType.ORTHOGRAPHIC);
         wtf.moonlight.util.render.legacy.LegacyGL.beginOffscreen();
     }
 
-    /** 1.8 unbindFramebuffer / binding the main framebuffer again. */
+  /** 1.8 unbindFramebuffer / binding the main framebuffer again. */
     public static void end() {
         if (current == null) {
             return;
@@ -179,9 +179,9 @@ public final class Offscreen {
         wtf.moonlight.util.render.legacy.LegacyGL.endOffscreen();
     }
 
-    // ------------------------------------------------------------------ geometry
+  // ------------------------------------------------------------------ geometry
 
-    /** One legacy primitive, already converted to quads (4 vertices each: x, y, z, u, v, colour), model view {@code matrix}. */
+  /** One legacy primitive, already converted to quads (4 vertices each: x, y, z, u, v, colour), model view {@code matrix}. */
     public static void drawQuads(float[][] quads, int count, Matrix4f matrix, @Nullable TextureSetup texture,
                                  boolean depthTest, boolean depthWrite, int blendSrc, int blendDst, int blendSrcA, int blendDstA, boolean blend, boolean cull) {
         Target target = current;
@@ -206,7 +206,7 @@ public final class Offscreen {
                 target.target.getDepthTextureView(), transforms, texture, null);
     }
 
-    /** glColorMask variants (JumpCircles / glow quads keep the target's alpha). */
+  /** glColorMask variants (JumpCircles / glow quads keep the target's alpha). */
     private static final Map<Integer, Map<Long, RenderPipeline>> MASKED = new HashMap<>();
 
     private static RenderPipeline pipeline(boolean textured, boolean depthTest, boolean depthWrite, boolean blend, int src, int dst, int srcA, int dstA, boolean cull,
@@ -226,7 +226,7 @@ public final class Offscreen {
                     .withPrimitiveTopology(PrimitiveTopology.QUADS)
                     .withCull(cull);
             if (depthTest || depthWrite) {
-                // 1.8 GL_LEQUAL; 26.2 depth is reversed
+  // 1.8 GL_LEQUAL; 26.2 depth is reversed
                 b.withDepthStencilState(new DepthStencilState(depthTest ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, depthWrite));
             }
             if (textured) {
@@ -239,7 +239,7 @@ public final class Offscreen {
         });
     }
 
-    /** GL blend factor constant (1.8 glBlendFunc argument) to the 26.2 enum. */
+  /** GL blend factor constant (1.8 glBlendFunc argument) to the 26.2 enum. */
     public static BlendFactor factor(int gl, boolean source) {
         return switch (gl) {
             case 0 -> BlendFactor.ZERO;
@@ -261,14 +261,14 @@ public final class Offscreen {
         };
     }
 
-    // ------------------------------------------------------------------ entities and models
+  // ------------------------------------------------------------------ entities and models
 
-    /** Renders an extracted entity state into the bound target with {@code pose} (vanilla GUI-entity path). */
+  /** Renders an extracted entity state into the bound target with {@code pose} (vanilla GUI-entity path). */
     public static void renderEntity(net.minecraft.client.renderer.entity.state.EntityRenderState state, PoseStack pose) {
         renderEntity(state, pose, null);
     }
 
-    /** Same, with every render type replaced by {@code remap} (e.g. a chams type). */
+  /** Same, with every render type replaced by {@code remap} (e.g. a chams type). */
     public static void renderEntity(net.minecraft.client.renderer.entity.state.EntityRenderState state, PoseStack pose,
                                     java.util.function.@Nullable UnaryOperator<net.minecraft.client.renderer.rendertype.RenderType> remap) {
         if (current == null) {
@@ -284,7 +284,7 @@ public final class Offscreen {
         features.renderAllFeatures(SUBMITS);
     }
 
-    /** Submits arbitrary geometry (items, block models …) through the feature dispatcher into the bound target. */
+  /** Submits arbitrary geometry (items, block models …) through the feature dispatcher into the bound target. */
     public static void renderFeatures(java.util.function.Consumer<net.minecraft.client.renderer.SubmitNodeCollector> submit) {
         if (current == null) {
             return;
@@ -294,7 +294,7 @@ public final class Offscreen {
         mc.gameRenderer.featureRenderDispatcher().renderAllFeatures(SUBMITS);
     }
 
-    /** Extracted render state of {@code entity} for this frame (to edit pose fields before {@link #renderEntity}). */
+  /** Extracted render state of {@code entity} for this frame (to edit pose fields before {@link #renderEntity}). */
     public static net.minecraft.client.renderer.entity.state.EntityRenderState extract(Entity entity, float partialTicks) {
         return Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(entity, partialTicks);
     }

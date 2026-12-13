@@ -18,7 +18,7 @@ import wtf.moonlight.util.render.RenderUtil;
  * 实现：场景渲染两次——一次完整的（Invisible 剪影），一次在玩家之后用深度测试把墙“擦”掉挡住的部分（Visible 剪影，边界与几何完全一致）。
  */
 final class ChamsPreview extends PlayerPreview {
-   /** 矮墙：玩家前方 0.55 格、宽 1.8、高 1.05、厚 0.16。 */
+  /** 矮墙：玩家前方 0.55 格、宽 1.8、高 1.05、厚 0.16。 */
    private static final float WALL_Z0 = 0.47F;
    private static final float WALL_Z1 = 0.63F;
    private static final float WALL_HW = 0.9F;
@@ -28,7 +28,7 @@ final class ChamsPreview extends PlayerPreview {
    ChamsPreview(Chams m) {
       super(m, 14.0F);
       this.chams = m;
-      // 投影单独画（剪影只取玩家的 alpha）
+  // 投影单独画（剪影只取玩家的 alpha）
       this.scene.floor = false;
    }
 
@@ -55,26 +55,26 @@ final class ChamsPreview extends PlayerPreview {
 
       this.scene.update(s, motionSetting().get(), this.blockSize, this.feetMargin);
       boolean shaded = this.chams.getModeValue().is("CSGO");
-      // 1) 墙（世界里的方块先画）+ 脚下投影
+  // 1) 墙（世界里的方块先画）+ 脚下投影
       this.scene.overlay(s, () -> {
          Fx3D.depth(false);
          Fx3D.disc(0.0F, 0.002F, 0.0F, 0.62F, 0x70000000, 0x00000000);
          Fx3D.box(-WALL_HW, 0.0F, WALL_Z0, WALL_HW, WALL_H, WALL_Z1, 0x7A1A1E28, 0x00000000, 0.0F);
-         // 墙顶一条柔和的高光，交代体积
+  // 墙顶一条柔和的高光，交代体积
          Fx3D.strip(new float[][]{{-WALL_HW, WALL_H, WALL_Z1}, {WALL_HW, WALL_H, WALL_Z1}}, new int[]{0x40FFFFFF}, 0.8F);
       });
-      // 2) 完整剪影：Invisible 色（关深度那一遍，盖在墙上面透出来）
+  // 2) 完整剪影：Invisible 色（关深度那一遍，盖在墙上面透出来）
       Framebuffer full = this.render(shaded, false);
       this.paste(s, full, this.color(false), shaded);
-      // 3) 墙外的部分：Visible 色（开深度那一遍）
+  // 3) 墙外的部分：Visible 色（开深度那一遍）
       Framebuffer front = this.render(shaded, true);
       this.paste(s, front, this.color(true), shaded);
    }
 
-   /**
-    * 渲染场景；erase = 在玩家之后画墙（深度测试，混合 ZERO / 1−srcA）把被墙挡住的像素清掉。
-    * shaded：1.8 用纹理组合器把 RGB 换成光照后的顶点色；1.21 换成 Chams 的带光照纯色渲染类型（白色，只剩明暗）。
-    */
+  /**
+  * 渲染场景；erase = 在玩家之后画墙（深度测试，混合 ZERO / 1−srcA）把被墙挡住的像素清掉。
+  * shaded：1.8 用纹理组合器把 RGB 换成光照后的顶点色；1.21 换成 Chams 的带光照纯色渲染类型（白色，只剩明暗）。
+  */
    private Framebuffer render(boolean shaded, boolean erase) {
       return this.scene.render(erase ? () -> {
          Fx3D.depth(true);
@@ -84,9 +84,9 @@ final class ChamsPreview extends PlayerPreview {
       } : null, shaded ? t -> wtf.moonlight.util.render.entity.EntityFx.CHAMS_LIT : null);
    }
 
-   /**
-    * 贴回：Color 模式 = 单色剪影；CSGO 模式 = 帧缓冲（预乘的灰度明暗）× Chams 颜色。
-    */
+  /**
+  * 贴回：Color 模式 = 单色剪影；CSGO 模式 = 帧缓冲（预乘的灰度明暗）× Chams 颜色。
+  */
    private void paste(Stage s, Framebuffer fb, int argb, boolean shaded) {
       Color c = new Color(argb, true);
       if (!shaded) {
@@ -106,7 +106,7 @@ final class ChamsPreview extends PlayerPreview {
       float a = c.getAlpha() / 255.0F * s.alpha;
       s.scissor(s.x, s.y, s.w, s.h);
       try {
-         // 预乘：颜色和 alpha 都乘同一个透明度
+  // 预乘：颜色和 alpha 都乘同一个透明度
          int color = new Color(c.getRed() / 255.0F * a, c.getGreen() / 255.0F * a, c.getBlue() / 255.0F * a, a).getRGB();
          wtf.moonlight.util.render.engine.Draw2D.texture(wtf.moonlight.util.render.engine.MoonPipelines.SHAPE_TEX_PREMUL, fb.target().texture(),
             s.x, s.y, s.w, s.h, u0, v0, u1, v1, color);

@@ -36,9 +36,9 @@ public class Client {
    public static final Logger LOGGER = LogManager.getLogger(Client.class);
    public static final Client INSTANCE = new Client();
    public final String clientName = "EdMoonlight";
-   /** 资源命名空间：jar 内字体/贴图都在 assets/moonlight/ 下（1.8 时在 assets/minecraft/moonlight/）。 */
+  /** 资源命名空间：jar 内字体/贴图都在 assets/moonlight/ 下（1.8 时在 assets/minecraft/moonlight/）。 */
    public static final String RESOURCE_ID = "moonlight";
-   /** 游戏目录下的数据目录名（配置、KillSay 等）。NextGen 与 1.8 版分开存放。 */
+  /** 游戏目录下的数据目录名（配置、KillSay 等）。NextGen 与 1.8 版分开存放。 */
    public static final String DATA_DIR = "EdMoonlight-NextGen";
    public final String version = "NextGen";
    private File mainDir;
@@ -57,10 +57,10 @@ public class Client {
    private DiscordInfo discordRP;
    private boolean loaded;
    private Path dataFolder;
-   /** Window title set by {@link #init} (1.8 Display.setTitle); null until then. */
+  /** Window title set by {@link #init} (1.8 Display.setTitle); null until then. */
    private volatile String windowTitle;
 
-   /** Identifier in the client's resource namespace, e.g. {@code id("texture/logo.png")}. */
+  /** Identifier in the client's resource namespace, e.g. {@code id("texture/logo.png")}. */
    public static Identifier id(String path) {
       return Identifier.fromNamespaceAndPath(RESOURCE_ID, path);
    }
@@ -69,11 +69,11 @@ public class Client {
       return INSTANCE.getModuleManager().getModule(Interface.class).clientName.getValue();
    }
 
-   /** Called from the Minecraft constructor before resources load: registers render pipelines and the event bus. */
+  /** Called from the Minecraft constructor before resources load: registers render pipelines and the event bus. */
    public void bootstrap() {
       MoonPipelines.bootstrap();
       wtf.moonlight.util.render.entity.EntityFx.bootstrap();
-      // touch the classes so their pipelines are registered before the first shader reload
+  // touch the classes so their pipelines are registered before the first shader reload
       Draw3D.depthTest(false);
       BlurEngine.setStrength(3);
       this.eventManager = new EventManager();
@@ -88,7 +88,7 @@ public class Client {
       LOGGER.info("Client starting up...");
       long start = System.currentTimeMillis();
       this.setupMainDirectory();
-      // 不打包的资源（思源黑体、FFmpeg 本地库）：后台开始下载，主菜单之前由 AssetDownloadScreen 显示进度
+  // 不打包的资源（思源黑体、FFmpeg 本地库）：后台开始下载，主菜单之前由 AssetDownloadScreen 显示进度
       wtf.moonlight.util.net.AssetDownloads.start();
       LOGGER.info("Initializing managers...");
       this.moduleManager = new ModuleManager();
@@ -98,19 +98,19 @@ public class Client {
       this.friendManager = new FriendManager();
       this.islandManager = new IslandManager();
       this.dropdownGUI = new DropdownGUI();
-      // JavaScript 脚本（EdMoonlight-NextGen/scripts）；脚本出错只影响脚本本身
+  // JavaScript 脚本（EdMoonlight-NextGen/scripts）；脚本出错只影响脚本本身
       try {
          wtf.moonlight.script.ScriptManager.get().init();
       } catch (Throwable t) {
          LOGGER.error("JavaScript script system failed to start", t);
       }
-      // 网易云音乐核心：EdMoonlight-NextGen/music；失败只禁用音乐功能，不影响启动
+  // 网易云音乐核心：EdMoonlight-NextGen/music；失败只禁用音乐功能，不影响启动
       wtf.moonlight.music.core.MusicCore.init(new File(this.mainDir, "music").toPath().toAbsolutePath());
       this.registerEventHandlers();
       this.setupDiscordRPC();
-      // 1.8 handleFastRender turned OptiFine's Fast Render off; 26.2 has no OptiFine (Sodium/Iris are separate mods)
-      // 原来在这里解出 background.mp4 并在后台一直解码播放（旧主菜单的背景视频）；
-      // 现在世界外的界面都是 MenuSky 的着色器夜空，视频没人用了，不再启动
+  // 1.8 handleFastRender turned OptiFine's Fast Render off; 26.2 has no OptiFine (Sodium/Iris are separate mods)
+  // 原来在这里解出 background.mp4 并在后台一直解码播放（旧主菜单的背景视频）；
+  // 现在世界外的界面都是 MenuSky 的着色器夜空，视频没人用了，不再启动
       this.loaded = true;
       this.dataFolder = this.mainDir.toPath().toAbsolutePath();
       this.windowTitle = getCustomClientName();
@@ -121,6 +121,7 @@ public class Client {
    private void registerEventHandlers() {
       LOGGER.info("Registering...");
       this.eventManager.register(new BackgroundProcess());
+      this.eventManager.register(new wtf.moonlight.gui.main.MenuChristmas.Greeter());
       this.eventManager.register(new RotationUtil());
       this.eventManager.register(new FallDistanceComponent());
       this.eventManager.register(new BadPacketsComponent());
@@ -132,7 +133,7 @@ public class Client {
       this.eventManager.register(new wtf.moonlight.component.BlockRateComponent());
       this.eventManager.register(new wtf.moonlight.component.TargetBlockRate());
       this.eventManager.register(new wtf.moonlight.component.EntityTickComponent());
-      this.eventManager.register(new wtf.moonlight.component.RiseModeComponent());
+      this.eventManager.register(new wtf.moonlight.component.SubModeComponent());
       this.eventManager.register(new wtf.moonlight.component.GrimPlaceComponent());
       this.eventManager.register(new wtf.moonlight.component.LowEndOptimizerComponent());
       this.eventManager.register(new wtf.moonlight.music.hotkey.MusicHotkeys());
@@ -157,7 +158,7 @@ public class Client {
          LOGGER.info("Main directory already exists at {}", this.mainDir.getAbsolutePath());
       }
 
-      // 首次启动：导入 1.8 EdMoonlight 的配置、HUD 布局、账号、KillSay 等（只做一次）
+  // 首次启动：导入 1.8 EdMoonlight 的配置、HUD 布局、账号、KillSay 等（只做一次）
       wtf.moonlight.config.LegacyImport.run(gameDir, this.mainDir);
       this.dataFolder = this.mainDir.toPath().toAbsolutePath();
       this.setupSubDirectories();
@@ -178,7 +179,7 @@ public class Client {
       }
    }
 
-   /** Configs saved in the data folder root (older versions) move into configs/; an existing one is backed up as *.bak. */
+  /** Configs saved in the data folder root (older versions) move into configs/; an existing one is backed up as *.bak. */
    private void migrateLegacyConfigs() {
       File[] legacyConfigs = this.mainDir.listFiles(file -> file.isFile() && file.getName().toLowerCase().endsWith(".json"));
       if (legacyConfigs == null) {
@@ -213,7 +214,7 @@ public class Client {
 
    private void setupDiscordRPC() {
       if (wtf.moonlight.util.LunarCompat.isLunar()) {
-         // Lunar 自己连着 Discord RPC，两个客户端会互相覆盖状态
+  // Lunar 自己连着 Discord RPC，两个客户端会互相覆盖状态
          LOGGER.info("Lunar Client detected: Discord Rich Presence left to Lunar.");
          return;
       }
@@ -228,6 +229,11 @@ public class Client {
    }
 
    public void onStop() {
+      wtf.moonlight.module.impl.misc.IRC irc = wtf.moonlight.module.impl.misc.IRC.get();
+      if (irc != null) {
+         irc.shutdown();
+      }
+
       if (this.discordRP != null) {
          this.discordRP.stop();
          LOGGER.info("Discord Rich Presence stopped.");
@@ -239,7 +245,7 @@ public class Client {
          LOGGER.warn("JavaScript script shutdown failed", t);
       }
 
-      // Null when startup failed before the config manager was created (crash report path)
+  // Null when startup failed before the config manager was created (crash report path)
       if (this.configManager != null) {
          if (this.configManager.saveConfigs()) {
             LOGGER.info("All configurations saved.");

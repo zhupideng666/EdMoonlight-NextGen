@@ -9,6 +9,8 @@ import wtf.moonlight.util.MathUtil;
 public class RangeValue extends Value {
    private float low;
    private float high;
+   private final float defaultLow;
+   private final float defaultHigh;
    private final float min;
    private final float max;
    private final float increment;
@@ -19,6 +21,8 @@ public class RangeValue extends Value {
       this.max = max;
       this.increment = increment;
       this.setRange(low, high);
+      this.defaultLow = this.low;
+      this.defaultHigh = this.high;
    }
 
    public RangeValue(String name, float low, float high, float min, float max, Module module, Supplier<Boolean> visible) {
@@ -33,7 +37,7 @@ public class RangeValue extends Value {
       this(name, low, high, min, max, 1.0F, module, () -> true);
    }
 
-   /** 每次调用返回 [low, high] 内的随机值；low>=high 时返回 low。 */
+  /** 每次调用返回 [low, high] 内的随机值；low>=high 时返回 low。 */
    public Float getValue() {
       float lo = this.getLow();
       float hi = this.getHigh();
@@ -73,5 +77,15 @@ public class RangeValue extends Value {
 
    public float getIncrement() {
       return this.increment;
+   }
+
+   @Override
+   public boolean isDefault() {
+      return Math.abs(this.getLow() - this.defaultLow) < 1.0E-4F && Math.abs(this.getHigh() - this.defaultHigh) < 1.0E-4F;
+   }
+
+   @Override
+   public void reset() {
+      this.setRange(this.defaultLow, this.defaultHigh);
    }
 }

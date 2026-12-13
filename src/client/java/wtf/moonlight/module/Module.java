@@ -13,7 +13,9 @@ import wtf.moonlight.gui.notification.NotificationManager;
 import wtf.moonlight.gui.notification.NotificationType;
 import wtf.moonlight.module.impl.display.ArrayListMod;
 import wtf.moonlight.module.impl.display.Interface;
+import wtf.moonlight.module.values.ModeNames;
 import wtf.moonlight.module.values.Value;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.render.SoundUtil;
@@ -32,19 +34,19 @@ public abstract class Module implements InstanceAccess {
    private boolean expanded;
    private final DecelerateAnimation animation = new DecelerateAnimation(200, 1.0);
    private final Translate translate = new Translate(0.0, 0.0);
-   /** Rise 子模式宿主（见 wtf.moonlight.module.rise.ModeHost），随本模块开关同步注册。 */
-   private final List<wtf.moonlight.module.rise.ModeHost> modeHosts = new ArrayList<>();
+  /** Prime 子模式宿主（见 wtf.moonlight.module.submode.ModeHost），随本模块开关同步注册。 */
+   private final List<wtf.moonlight.module.submode.ModeHost> modeHosts = new ArrayList<>();
 
    protected Module() {
       this.moduleInfo = this.getClass().getAnnotation(ModuleInfo.class);
       Objects.requireNonNull(this.moduleInfo, "ModuleInfo annotation is missing on " + this.getClass().getName());
       this.name = this.moduleInfo.name();
       this.category = this.moduleInfo.category();
-      // @ModuleInfo keys are 1.8 LWJGL2 codes
+  // @ModuleInfo keys are 1.8 LWJGL2 codes
       this.keyBind = wtf.moonlight.config.impl.ModuleConfig.lwjgl2ToGlfw(this.moduleInfo.key());
    }
 
-   /** JS 脚本模块用：没有 @ModuleInfo，名字和分类在运行时给出。keyBind 已是 GLFW 键码。 */
+  /** JS 脚本模块用：没有 @ModuleInfo，名字和分类在运行时给出。keyBind 已是 GLFW 键码。 */
    protected Module(String name, Categor category, int keyBind) {
       this.moduleInfo = null;
       this.name = name;
@@ -107,7 +109,10 @@ public abstract class Module implements InstanceAccess {
    public void setEnabled(boolean enabled) {
       if (this.state != enabled) {
          this.state = enabled;
-         logToggleSource(this.getName(), enabled);
+  // quietToggle：脚本重载 / Scaffold Helper 这类高频驱动开关时不写 [Toggle] 诊断日志
+         if (!quietToggle) {
+            logToggleSource(this.getName(), enabled);
+         }
          if (enabled) {
             this.enable();
          } else {
@@ -119,7 +124,7 @@ public abstract class Module implements InstanceAccess {
       }
    }
 
-   // 诊断用：记录每次开关和调用来源，排查“开一次触发多次”
+  // 诊断用：记录每次开关和调用来源，排查“开一次触发多次”
    private static void logToggleSource(String name, boolean enabled) {
       StackTraceElement[] trace = Thread.currentThread().getStackTrace();
       StringBuilder source = new StringBuilder();
@@ -140,7 +145,7 @@ public abstract class Module implements InstanceAccess {
       wtf.moonlight.Client.LOGGER.info("[Toggle] {} -> {} via {}", name, enabled ? "ON" : "OFF", source);
    }
 
-   /** 为 true 时开关模块不弹通知、不播声音（脚本重载时批量恢复/关闭模块用）。 */
+  /** 为 true 时开关模块不弹通知、不播声音（脚本重载时批量恢复/关闭模块用）。 */
    public static boolean quietToggle;
 
    private void enable() {
@@ -159,7 +164,7 @@ public abstract class Module implements InstanceAccess {
          this.handleException(var2);
       }
 
-      this.modeHosts.forEach(wtf.moonlight.module.rise.ModeHost::sync);
+      this.modeHosts.forEach(wtf.moonlight.module.submode.ModeHost::sync);
    }
 
    private void disable() {
@@ -178,7 +183,7 @@ public abstract class Module implements InstanceAccess {
          this.handleException(var2);
       }
 
-      this.modeHosts.forEach(wtf.moonlight.module.rise.ModeHost::deactivate);
+      this.modeHosts.forEach(wtf.moonlight.module.submode.ModeHost::deactivate);
    }
 
    private void playClickSound(float volume) {
@@ -195,11 +200,11 @@ public abstract class Module implements InstanceAccess {
                   SoundUtil.playSound(Client.id("sound/jello/deactivate.wav"), 1.0F);
                }
                break;
-            case "Augustus":
+            case "Nova":
                if (this.state) {
-                  SoundUtil.playSound(Client.id("sound/augustus/enable.wav"), 1.0F);
+                  SoundUtil.playSound(Client.id("sound/nova/enable.wav"), 1.0F);
                } else {
-                  SoundUtil.playSound(Client.id("sound/augustus/disable.wav"), 1.0F);
+                  SoundUtil.playSound(Client.id("sound/nova/disable.wav"), 1.0F);
                }
          }
       }
@@ -223,7 +228,14 @@ public abstract class Module implements InstanceAccess {
       this.addValues(value);
    }
 
-   public void addModeHost(wtf.moonlight.module.rise.ModeHost host) {
+  /** 声明一个设置分组标题：生成 ClickGUI 的可折叠卡片，并把标题按声明顺序插进设置列表。 */
+   protected LabelValue group(String title) {
+      LabelValue label = new LabelValue(title, true);
+      this.addValue(label);
+      return label;
+   }
+
+   public void addModeHost(wtf.moonlight.module.submode.ModeHost host) {
       this.modeHosts.add(host);
    }
 
@@ -236,7 +248,21 @@ public abstract class Module implements InstanceAccess {
    }
 
    public Value getValue(String valueName) {
-      return this.values.stream().filter(value -> value.getName().equalsIgnoreCase(valueName)).findFirst().orElse(null);
+      Value direct = this.values.stream().filter(value -> value.getName().equalsIgnoreCase(valueName)).findFirst().orElse(null);
+      if (direct != null) {
+         return direct;
+      }
+
+  // 选择器改过名：命令和脚本继续用旧标签也能找到对应设置
+      for (Value value : this.values) {
+         for (String legacy : ModeNames.legacySelectorKeys(value.getName())) {
+            if (legacy.equalsIgnoreCase(valueName)) {
+               return value;
+            }
+         }
+      }
+
+      return null;
    }
 
    public String getName() {

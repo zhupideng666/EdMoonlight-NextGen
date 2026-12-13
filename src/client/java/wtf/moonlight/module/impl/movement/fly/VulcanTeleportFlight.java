@@ -11,11 +11,11 @@ import wtf.moonlight.events.player.MoveEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
- * LiquidBounce FlyVulcan286Teleport（Vulcan 2.8.6，1.8 服务端）：
+ *  FlyVulcan286Teleport（Vulcan 2.8.6，1.8 服务端）：
  * 原地跳 3 次且移动包一直报“不在地面”，攒够 3 格摔落距离吃一次摔伤；
  * 受伤后 Vulcan 对移动/传送放宽，发一个 Y-0.1 的包故意被拉回关掉更多检测，
  * 然后朝视线方向连续传送 3 次、每次 9 格（第 4 次会被标记），完成后自动关闭。头顶要有空间。

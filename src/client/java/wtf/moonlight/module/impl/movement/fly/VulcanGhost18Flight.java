@@ -8,14 +8,14 @@ import wtf.moonlight.events.misc.BlockAABBEvent;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.misc.GameTimer;
 
 /**
- * LiquidBounce FlyVulcan286MC18（Vulcan 2.8.6，1.8 服务端）：扣下所有拉回包，客户端与服务端失步；
+ *  FlyVulcan286MC18（Vulcan 2.8.6，1.8 服务端）：扣下所有拉回包，客户端与服务端失步；
  * 1.8 服务端失步期间允许加速（Timer），踩空检测的拉回会把服务端位置换到失步时的位置。
  * 脚下那格当实心方块（潜行除外），其余方块碰撞全部去掉。
  * Auto Disable：第二次之后的拉回位置变了就放行这个包并关闭。

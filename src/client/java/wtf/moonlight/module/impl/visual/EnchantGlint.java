@@ -25,7 +25,7 @@ import wtf.moonlight.module.values.impl.ColorValue;
    category = Categor.Visual
 )
 public class EnchantGlint extends Module {
-   /** 1.8 default glint colour -8372020 */
+  /** 1.8 default glint colour -8372020 */
    private static final int VANILLA = 0x8040CC;
    private static final Identifier[] GLINTS = {ItemFeatureRenderer.ENCHANTED_GLINT_ITEM, ItemFeatureRenderer.ENCHANTED_GLINT_ARMOR};
    public final BoolValue syncColor = new BoolValue("Sync Color", false, this);

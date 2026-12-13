@@ -42,7 +42,7 @@ public final class AutoTest {
             return;
         }
         this.steps.add(new Step("menu", 6000L, this::shot));
-        // out-of-world sub-screens (1.8 orbit pages)
+  // out-of-world sub-screens (1.8 orbit pages)
         this.steps.add(new Step("options", 500L, () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(new MainMenu(), mc.options, false))));
         this.steps.add(new Step("options-shot", 2500L, this::shot));
         this.steps.add(new Step("video", 500L, () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.VideoSettingsScreen(mc.gui.screen(), mc, mc.options))));
@@ -58,7 +58,7 @@ public final class AutoTest {
         this.steps.add(new Step("singleplayer", 500L, () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(new MainMenu()))));
         this.steps.add(new Step("singleplayer-shot", 2500L, this::shot));
         this.steps.add(new Step("join", 500L, () -> {
-            // same field of view as the 1.8 reference install (options.txt fov 94)
+  // same field of view as the 1.8 reference install (options.txt fov 94)
             mc.options.fov().set(94);
             if (mc.getLevelSource().levelExists(WORLD)) {
                 mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new MainMenu()));
@@ -85,7 +85,7 @@ public final class AutoTest {
             command("give @s diamond_sword");
         }));
         this.steps.add(new Step("bots", 500L, () -> {
-            // client-side fake players: PlayerList / NameTags / GlowESP / Chams / TargetHUD need players
+  // client-side fake players: PlayerList / NameTags / GlowESP / Chams / TargetHUD need players
             int id = -4200;
             for (double[] p : new double[][]{{2.5, 200, 5.5}, {-2.5, 200, 7.5}}) {
                 net.minecraft.client.player.RemotePlayer bot = new net.minecraft.client.player.RemotePlayer(mc.level,
@@ -134,7 +134,7 @@ public final class AutoTest {
             this.steps.add(new Step("fx-" + name + "-off", 300L, () -> disable(name)));
         }
         this.steps.add(new Step("aura-off", 500L, () -> disable("KillAura")));
-        // Scaffold (user's config): run off the platform edge with W + sprint, third person to see the head
+  // Scaffold (user's config): run off the platform edge with W + sprint, third person to see the head
         this.steps.add(new Step("scaffold-setup", 500L, () -> {
             command("give @s stone 128");
             command("tp @s 0.5 200 -4.5 180 30");
@@ -184,7 +184,7 @@ public final class AutoTest {
         }));
     }
 
-    // Vanilla reference for the 1.8 client's ModernHeld (_tmp/crossver/agent "held"): same items, poses and camera
+  // Vanilla reference for the 1.8 client's ModernHeld (_tmp/crossver/agent "held"): same items, poses and camera
     private void held(Minecraft mc) {
         this.steps.add(new Step("join", 6000L, () -> {
             mc.options.fov().set(70);
@@ -282,7 +282,7 @@ public final class AutoTest {
         });
     }
 
-    /** Called once per frame. */
+  /** Called once per frame. */
     private boolean trace;
     private int lastTraceTick = -1;
 
@@ -324,7 +324,7 @@ public final class AutoTest {
             return;
         }
         Step step = this.steps.get(this.index);
-        // the world steps wait for a loaded level
+  // the world steps wait for a loaded level
         if (this.index > this.joinIndex() && (mc.level == null || mc.player == null) && !step.name.equals("quit")) {
             this.stepStart = now;
             return;
@@ -333,7 +333,7 @@ public final class AutoTest {
             return;
         }
         Client.LOGGER.info("[AutoTest] step {} {}", this.index, step.name);
-        // advance first: actions like opening a world render frames themselves (re-entrant frame() calls)
+  // advance first: actions like opening a world render frames themselves (re-entrant frame() calls)
         int current = this.index;
         this.index++;
         this.stepStart = now;
@@ -345,7 +345,7 @@ public final class AutoTest {
         }
     }
 
-    /** 26.2 removed WorldPresets.createFlatWorldDimensions: the flat preset's dimensions. */
+  /** 26.2 removed WorldPresets.createFlatWorldDimensions: the flat preset's dimensions. */
     private static net.minecraft.world.level.levelgen.WorldDimensions flatWorld(net.minecraft.core.HolderLookup.Provider registries) {
         return registries.lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
     }

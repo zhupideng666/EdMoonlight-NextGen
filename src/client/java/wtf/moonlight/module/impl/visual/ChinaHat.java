@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Player;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import wtf.moonlight.module.values.ModeNames;
 import wtf.moonlight.util.render.engine.Draw3D;
 
 import com.cubk.EventTarget;
@@ -37,13 +38,13 @@ public class ChinaHat extends Module {
          "Sexy",
          "Fade",
          "Dynamic",
-         "Astolfo (Xylitol)",
-         "Rainbow (Xylitol)",
-         "Cherry (Xylitol)",
-         "Custom (Xylitol)",
-         "Purple (Xylitol)",
-         "Blend (Xylitol)",
-         "Matrix (Xylitol)"
+         "Astolfo (Classic)",
+         "Rainbow (Classic)",
+         "Cherry (Classic)",
+         "Custom (Classic)",
+         "Purple (Classic)",
+         "Blend (Classic)",
+         "Matrix (Classic)"
       },
       "Sexy",
       this
@@ -55,11 +56,11 @@ public class ChinaHat extends Module {
       "Color",
       new Color(255, 255, 255),
       this,
-      () -> this.mode.is("Fade") || this.mode.is("Dynamic") || this.mode.is("Custom (Xylitol)") || this.mode.is("Blend (Xylitol)")
+      () -> this.mode.is("Fade") || this.mode.is("Dynamic") || this.mode.is("Custom (Classic)") || this.mode.is("Blend (Classic)")
    );
-   public final ColorValue secondColorValue = new ColorValue("Second Color", new Color(0, 0, 0), this, () -> this.mode.is("Fade") || this.mode.is("Blend (Xylitol)"));
-   // Xylitol Blend 的第三个颜色
-   public final ColorValue thirdColorValue = new ColorValue("Third Color", new Color(0, 0, 0), this, () -> this.mode.is("Blend (Xylitol)"));
+   public final ColorValue secondColorValue = new ColorValue("Second Color", new Color(0, 0, 0), this, () -> this.mode.is("Fade") || this.mode.is("Blend (Classic)"));
+  // Classic Blend 的第三个颜色
+   public final ColorValue thirdColorValue = new ColorValue("Third Color", new Color(0, 0, 0), this, () -> this.mode.is("Blend (Classic)"));
    public final BoolValue target = new BoolValue("Target", true, this);
    private final double[][] positions = new double[(int)this.points.getMax() + 1][2];
    private final double[][] transformedPositions = new double[(int)this.points.getMax() + 1][3];
@@ -68,12 +69,12 @@ public class ChinaHat extends Module {
    private final double[] transformedCenter = new double[3];
    private int lastPoints;
    private double lastSize;
-   // Xylitol：自己的帽子按 EventMotion 发出去的 yaw/pitch 转（prev = 上一次的值）
+  // Classic：自己的帽子按 EventMotion 发出去的 yaw/pitch 转（prev = 上一次的值）
    private float xyYaw;
    private float xyPrevYaw;
    private float xyPitch;
    private float xyPrevPitch;
-   // Xylitol Matrix：构造时随机 12 个颜色
+  // Classic Matrix：构造时随机 12 个颜色
    private final Color[] xyMatrix = new Color[12];
 
    {
@@ -83,8 +84,8 @@ public class ChinaHat extends Module {
       }
    }
 
-   private boolean isXylitol() {
-      return this.mode.getValue().endsWith("(Xylitol)");
+   private boolean isClassic() {
+      return ModeNames.hasTag(this.mode.getValue(), ModeNames.TAG_CLASSIC);
    }
 
    @EventTarget
@@ -114,14 +115,14 @@ public class ChinaHat extends Module {
       }
 
       int points = this.points.getValue().intValue();
-      boolean xylitol = this.isXylitol();
+      boolean classic = this.isClassic();
       Color[] colors = this.frameColors(points);
-      this.drawHat(event, mc.player, colors, xylitol);
+      this.drawHat(event, mc.player, colors, classic);
       if (!Client.INSTANCE.getFriendManager().getFriends().isEmpty()) {
          for (Friend friend : Client.INSTANCE.getFriendManager().getFriends()) {
             for (Player player : mc.level.players()) {
                if (player.getGameProfile().name().equals(friend.getUsername())) {
-                  this.drawHat(event, player, colors, xylitol);
+                  this.drawHat(event, player, colors, classic);
                }
             }
          }
@@ -130,14 +131,14 @@ public class ChinaHat extends Module {
       if (this.target.get() && !this.getModule(KillAura.class).targets.isEmpty()) {
          for (LivingEntity target : this.getModule(KillAura.class).targets) {
             if (target instanceof Player) {
-               this.drawHat(event, (Player)target, colors, xylitol);
+               this.drawHat(event, (Player)target, colors, classic);
             }
          }
       }
    }
 
    public void drawHat(Render3DEvent event, Player player) {
-      this.drawHat(event, player, this.frameColors(this.points.getValue().intValue()), this.isXylitol());
+      this.drawHat(event, player, this.frameColors(this.points.getValue().intValue()), this.isClassic());
    }
 
    private Color[] frameColors(int points) {
@@ -145,7 +146,7 @@ public class ChinaHat extends Module {
       Color[] colorMode = this.palette();
       double speed = this.offSetValue.getValue().floatValue();
       double step = speed / points;
-      boolean rainbow = this.mode.is("Rainbow (Xylitol)");
+      boolean rainbow = this.mode.is("Rainbow (Classic)");
       if (rainbow) {
          speed = 6000.0;
          step = speed / points;
@@ -157,7 +158,7 @@ public class ChinaHat extends Module {
       return colors;
    }
 
-   private void drawHat(Render3DEvent event, Player player, Color[] colors, boolean xylitol) {
+   private void drawHat(Render3DEvent event, Player player, Color[] colors, boolean classic) {
       if (player == null || player.isRemoved()) {
          return;
       }
@@ -176,7 +177,7 @@ public class ChinaHat extends Module {
             hatY -= 0.2;
          }
 
-         boolean motionRot = xylitol && player == mc.player;
+         boolean motionRot = classic && player == mc.player;
          float yaw = motionRot
             ? MathUtil.interpolate(this.xyPrevYaw, this.xyYaw, partialTicks)
             : MathUtil.interpolate(player.yHeadRotO, player.yHeadRot, partialTicks);
@@ -211,9 +212,9 @@ public class ChinaHat extends Module {
                withAlpha(colors[i].getRGB(), 255), withAlpha(colors[next].getRGB(), 255));
          }
 
-         // Submit the cone directly to the shared Vulkan world batch instead of converting legacy immediate-mode vertices.
+  // Submit the cone directly to the shared Vulkan world batch instead of converting legacy immediate-mode vertices.
          int centerColor = withAlpha(colors[points - 1].getRGB(), 255);
-         int alpha = xylitol ? 85 : 128;
+         int alpha = classic ? 85 : 128;
          for (int i = 0; i < points; i++) {
             int next = (i + 1) % points;
             double[] from = this.transformedPositions[i];
@@ -233,7 +234,7 @@ public class ChinaHat extends Module {
       return color & 0x00FFFFFF | alpha << 24;
    }
 
-   /** 当前模式的颜色表（帽子沿圆周按 Off Set 在表里渐变循环）；ClickGUI 预览也用它。 */
+  /** 当前模式的颜色表（帽子沿圆周按 Off Set 在表里渐变循环）；ClickGUI 预览也用它。 */
    public Color[] palette() {
       return switch (this.mode.getValue()) {
             case "Astolfo" -> new Color[]{
@@ -267,7 +268,7 @@ public class ChinaHat extends Module {
             case "Dynamic" -> new Color[]{
                this.colorValue.getValue(), new Color(ColorUtil.darker(this.colorValue.getValue().getRGB(), 0.25F)), this.colorValue.getValue()
             };
-            case "Astolfo (Xylitol)" -> new Color[]{
+            case "Astolfo (Classic)" -> new Color[]{
                new Color(252, 106, 140),
                new Color(252, 106, 213),
                new Color(218, 106, 252),
@@ -281,7 +282,7 @@ public class ChinaHat extends Module {
                new Color(252, 106, 213),
                new Color(252, 106, 140)
             };
-            case "Rainbow (Xylitol)" -> new Color[]{
+            case "Rainbow (Classic)" -> new Color[]{
                new Color(30, 250, 215),
                new Color(0, 200, 255),
                new Color(50, 100, 255),
@@ -293,7 +294,7 @@ public class ChinaHat extends Module {
                new Color(0, 255, 0),
                new Color(80, 240, 155)
             };
-            case "Cherry (Xylitol)" -> new Color[]{
+            case "Cherry (Classic)" -> new Color[]{
                new Color(35, 255, 145),
                new Color(35, 255, 145),
                new Color(35, 255, 145),
@@ -307,11 +308,11 @@ public class ChinaHat extends Module {
                new Color(255, 50, 130),
                new Color(200, 200, 200)
             };
-            case "Custom (Xylitol)" -> {
+            case "Custom (Classic)" -> {
                Color c = this.colorValue.getValue();
                yield new Color[]{c, c, c.darker(), c.darker().darker(), c, c.darker(), c.darker().darker(), c, c.darker(), c.darker().darker(), c, c};
             }
-            case "Purple (Xylitol)" -> new Color[]{
+            case "Purple (Classic)" -> new Color[]{
                new Color(255, 150, 255),
                new Color(255, 132, 199),
                new Color(211, 101, 187),
@@ -324,7 +325,7 @@ public class ChinaHat extends Module {
                new Color(255, 110, 189),
                new Color(255, 150, 255)
             };
-            case "Blend (Xylitol)" -> {
+            case "Blend (Classic)" -> {
                Color c1 = this.colorValue.getValue();
                Color c2 = this.secondColorValue.getValue();
                Color c3 = this.thirdColorValue.getValue();
@@ -334,7 +335,7 @@ public class ChinaHat extends Module {
                   c3.darker().darker(), c3, c3, c3, c3.darker().darker()
                };
             }
-            case "Matrix (Xylitol)" -> this.xyMatrix;
+            case "Matrix (Classic)" -> this.xyMatrix;
             default -> new Color[]{Color.WHITE, Color.WHITE};
          };
    }

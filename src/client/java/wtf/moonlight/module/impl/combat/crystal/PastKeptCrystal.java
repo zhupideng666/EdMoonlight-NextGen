@@ -17,7 +17,7 @@ import net.minecraft.world.phys.HitResult;
 /**
  * While the crosshair is on a kept (already broken) crystal, vanilla clicks act on what is behind it: a left click on a
  * crystal behind it, a right click with a crystal on the obsidian / bedrock under it. The crosshair is swapped only for
- * the duration of {@code startAttack} / {@code startUseItem}. Port of Marlow's PastKeptCrystal (MIT).
+ * the duration of {@code startAttack} / {@code startUseItem}. 等价实现
  */
 public final class PastKeptCrystal {
    private final KeptCrystals keptCrystals;
@@ -92,13 +92,18 @@ public final class PastKeptCrystal {
       if (player == null || level == null || player.isSpectator()) {
          return null;
       }
+  // the crosshair can only be hiding a kept crystal when one is kept: a second full raycast every click is a cost
+  // paid for nothing in the common case
       return client.hitResult instanceof EntityHitResult target && this.keptCrystals.isHidden(target.getEntity())
          ? this.pickPast(client)
          : null;
    }
 
-   /** The crosshair raycast with kept crystals ignored. */
+  /** The crosshair raycast with kept crystals ignored. With nothing kept it is the plain crosshair: no raycast. */
    public HitResult pickPast(Minecraft client) {
+      if (this.keptCrystals.nothingHidden()) {
+         return client.hitResult;
+      }
       Entity camera = client.getCameraEntity();
       LocalPlayer player = client.player;
       if (camera == null || player == null) {

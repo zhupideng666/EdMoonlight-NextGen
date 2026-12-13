@@ -19,9 +19,9 @@ public class Notification implements InstanceAccess {
    private final TimerUtil timerUtil;
    private final Animation animation;
    private final Translate translate;
-   // 超出同屏上限时被提前收起
+  // 超出同屏上限时被提前收起
    private boolean forcedOut;
-   // 模块开关通知：Island 据此把短时间内的多个开关合并成一行滑动开关
+  // 模块开关通知：Island 据此把短时间内的多个开关合并成一行滑动开关
    private String toggleModule;
    private boolean toggleState;
 
@@ -35,8 +35,8 @@ public class Notification implements InstanceAccess {
       this.time = (float)((long)(time * 1000.0F));
       this.timerUtil = new TimerUtil();
       this.notificationType = type;
-      // Xylitol 通知用 DecelerateAnimation(300)
-      this.animation = INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.NotificationHud.class).mode.is(XylitolNotification.MODE)
+  // Classic 通知用 DecelerateAnimation(300)
+      this.animation = INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.NotificationHud.class).mode.is(ClassicNotification.MODE)
          ? new wtf.moonlight.util.render.animations.advanced.impl.DecelerateAnimation(300, 1.0)
          : new EaseOutSine(250, 1.0);
       ScaledResolution sr = new ScaledResolution(Minecraft.getInstance());
@@ -52,11 +52,11 @@ public class Notification implements InstanceAccess {
                Fonts.interSemiBold.get(15.0F).getStringWidth(this.getTitle()), Fonts.interSemiBold.get(15.0F).getStringWidth(this.getDescription())
             )
             + 5;
-         case "Test2" -> Math.max(
+         case "Test 2" -> Math.max(
                Fonts.interSemiBold.get(17.0F).getStringWidth(this.getTitle()), Fonts.interRegular.get(17.0F).getStringWidth(this.getDescription())
             )
             + 10;
-         case "Exhi" -> Math.max(
+         case "Exhibition" -> Math.max(
             100.0F,
             Math.max(Fonts.interRegular.get(18.0F).getStringWidth(this.getTitle()) + 2, Fonts.interRegular.get(14.0F).getStringWidth(this.getDescription()))
                + 24.0F
@@ -72,16 +72,17 @@ public class Notification implements InstanceAccess {
                Fonts.interRegular.get(22.0F).getStringWidth(this.getTitle()), Fonts.interRegular.get(20.0F).getStringWidth(this.getDescription())
             )
             + 50;
-         case "Augustus" -> Math.max(Fonts.esp.get(15.0F).getStringWidth(this.getTitle()), Fonts.esp.get(15.0F).getStringWidth(this.getDescription())) + 23;
+         case "Nova" -> Math.max(Fonts.esp.get(15.0F).getStringWidth(this.getTitle()), Fonts.esp.get(15.0F).getStringWidth(this.getDescription())) + 23;
          case "Type 4" -> Math.max(
             140,
             Math.max(Fonts.interRegular.get(10.0F).getStringWidth(this.getTitle()), Fonts.interRegular.get(6.0F).getStringWidth(this.getDescription())) + 40
          );
-         case XylitolNotification.MODE -> XylitolNotification.width(this);
-         case NavenNotification.MODE -> NavenNotification.width(this);
-         case SouthsideNotification.MODE -> SouthsideNotification.width(this);
-         case FluxNotification.MODE -> FluxNotification.width(this);
-         case "Augustus 2" -> Math.max(mc.font.width(this.getTitle()), mc.font.width(this.getDescription())) + 10;
+         case ClassicNotification.MODE -> ClassicNotification.width(this);
+         case LumenNotification.MODE -> LumenNotification.width(this);
+         case EdgeNotification.MODE -> EdgeNotification.width(this);
+         case SurgeNotification.MODE -> SurgeNotification.width(this);
+         case MoonlightNotification.MODE -> MoonlightNotification.width(this);
+         case "Nova 2" -> Math.max(mc.font.width(this.getTitle()), mc.font.width(this.getDescription())) + 10;
          default -> 0.0;
       };
    }
@@ -92,17 +93,18 @@ public class Notification implements InstanceAccess {
       return switch (var1) {
          case "Default" -> 16.0;
          case "Test" -> Fonts.interRegular.get(15.0F).getHeight() * 2 + 2;
-         case "Test2", "Augustus 2" -> 33.0;
-         case "Exhi" -> 26.0;
+         case "Test 2", "Nova 2" -> 33.0;
+         case "Exhibition" -> 26.0;
          case "Type 2" -> 30.0;
          case "Type 3" -> 35.0;
-         case "Augustus" -> 29.0;
+         case "Nova" -> 29.0;
          case "Type 4" -> 27.0;
          case "Type 5" -> 24.0;
-         case XylitolNotification.MODE -> XylitolNotification.HEIGHT;
-         case NavenNotification.MODE -> NavenNotification.HEIGHT;
-         case SouthsideNotification.MODE -> SouthsideNotification.height(this);
-         case FluxNotification.MODE -> FluxNotification.HEIGHT;
+         case ClassicNotification.MODE -> ClassicNotification.HEIGHT;
+         case LumenNotification.MODE -> LumenNotification.HEIGHT;
+         case EdgeNotification.MODE -> EdgeNotification.height(this);
+         case SurgeNotification.MODE -> SurgeNotification.HEIGHT;
+         case MoonlightNotification.MODE -> MoonlightNotification.HEIGHT;
          default -> 0.0;
       };
    }

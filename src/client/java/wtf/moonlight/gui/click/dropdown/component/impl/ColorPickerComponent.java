@@ -11,6 +11,7 @@ import wtf.moonlight.gui.click.dropdown.DropdownStyle;
 import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.util.render.MouseUtil;
 import wtf.moonlight.util.render.RenderUtil;
+import static wtf.moonlight.util.MathUtil.clamp01;
 
 /**
  * 颜色设置：名称 + 十六进制 + 色块；点击这一行展开 饱和度/亮度 面板、色相条、透明度条。
@@ -30,6 +31,7 @@ public class ColorPickerComponent extends Component {
    private final ColorValue setting;
    private final DropdownSpring open = new DropdownSpring(19.0F, 0.9F, false);
    private boolean opened;
+   private float hexHover;
    private boolean pickingHue;
    private boolean pickingOthers;
    private boolean pickingAlpha;
@@ -48,7 +50,7 @@ public class ColorPickerComponent extends Component {
       return ROW_H + EXPANDED * this.openAmount();
    }
 
-   /** 展开 / 收起动画结束后的高度（外层容器按它定尺寸，不跟着动画逐帧变化）。 */
+  /** 展开 / 收起动画结束后的高度（外层容器按它定尺寸，不跟着动画逐帧变化）。 */
    public float getTargetHeight() {
       return ROW_H + (this.opened ? EXPANDED : 0.0F);
    }
@@ -81,17 +83,13 @@ public class ColorPickerComponent extends Component {
       return this.getY() + (ROW_H - SWATCH_H) / 2.0F;
    }
 
-   /** 条上手柄能走的范围：两端各留半个手柄，手柄不会伸出圆角。 */
+  /** 条上手柄能走的范围：两端各留半个手柄，手柄不会伸出圆角。 */
    private float trackX() {
       return this.innerX() + HANDLE / 2.0F;
    }
 
    private float trackW() {
       return this.innerW() - HANDLE;
-   }
-
-   private static float clamp01(float v) {
-      return Math.max(0.0F, Math.min(1.0F, v));
    }
 
    private String hex() {
@@ -132,8 +130,9 @@ public class ColorPickerComponent extends Component {
          DropdownStyle.textY(font, this.getY() + ROW_H / 2.0F),
          (hover || this.opened ? DropdownStyle.TEXT : DropdownStyle.TEXT_DIM).getRGB()
       );
-      // 十六进制只在展开或悬停时显示，平时不占视觉
-      float hexA = Math.max(t, hover ? 1.0F : 0.0F);
+  // 十六进制只在展开或悬停时显示，平时不占视觉
+      this.hexHover = wtf.moonlight.gui.click.dropdown.modules.Widgets.approach(this.hexHover, hover ? 1.0F : 0.0F, 20.0F, 0.01F);
+      float hexA = Math.max(t, this.hexHover);
       if (hexA > 0.05F) {
          Color hc = DropdownStyle.TEXT_FAINT;
          small.drawString(hex, hexX, DropdownStyle.textY(small, this.getY() + ROW_H / 2.0F), new Color(hc.getRed(), hc.getGreen(), hc.getBlue(), Math.round(255 * hexA)).getRGB());
@@ -150,21 +149,21 @@ public class ColorPickerComponent extends Component {
          return;
       }
 
-      // 展开内容按当前高度裁剪，自上而下揭开
+  // 展开内容按当前高度裁剪，自上而下揭开
       wtf.moonlight.Client.INSTANCE.getDropdownGUI().scissor(this.getX(), this.getY() + ROW_H, this.getWidth(), EXPANDED * t);
       try {
          float hue = this.setting.getHue();
-         // 饱和度 / 亮度
+  // 饱和度 / 亮度
          float svY = this.svY();
          DropdownStyle.gradientRound(x, svY, w, SV_H, 5.0F, Color.BLACK, Color.WHITE, Color.BLACK, Color.getHSBColor(hue, 1.0F, 1.0F));
          float px = x + HANDLE / 2.0F + (w - HANDLE) * this.setting.getSaturation();
          float py = svY + HANDLE / 2.0F + (SV_H - HANDLE) * (1.0F - this.setting.getBrightness());
          this.drawHandle(px, py, opaque, this.pickingOthers);
-         // 色相：两端圆角，中间分段渐变
+  // 色相：两端圆角，中间分段渐变
          float hy = this.hueY();
          this.drawHueBar(x, hy, w);
          this.drawHandle(this.trackX() + this.trackW() * hue, hy + BAR_H / 2.0F, Color.getHSBColor(hue, 1.0F, 1.0F), this.pickingHue);
-         // 透明度：棋盘底 + 透明到不透明
+  // 透明度：棋盘底 + 透明到不透明
          float ay = this.alphaY();
          this.drawChecker(x, ay, w, BAR_H, BAR_H / 2.0F);
          DropdownStyle.gradientRound(
@@ -177,10 +176,10 @@ public class ColorPickerComponent extends Component {
       }
    }
 
-   /**
-    * 色相条：色相 0 和 1 都是红色，所以先画一条红色的圆角底（两端的圆角就是它），
-    * 再把 6 段直角渐变裁剪在去掉两端半圆的矩形里画上去，没有分段接缝。
-    */
+  /**
+  * 色相条：色相 0 和 1 都是红色，所以先画一条红色的圆角底（两端的圆角就是它），
+  * 再把 6 段直角渐变裁剪在去掉两端半圆的矩形里画上去，没有分段接缝。
+  */
    private void drawHueBar(float x, float y, float w) {
       float r = BAR_H / 2.0F;
       DropdownStyle.round(x, y, w, BAR_H, r, Color.RED);
@@ -198,7 +197,7 @@ public class ColorPickerComponent extends Component {
       GlStateManager.resetColor();
    }
 
-   /** 白色圆环 + 当前颜色，外面一圈淡淡的暗边保证在浅色背景上也看得清；拖动时稍微放大。 */
+  /** 白色圆环 + 当前颜色，外面一圈淡淡的暗边保证在浅色背景上也看得清；拖动时稍微放大。 */
    private void drawHandle(float cx, float cy, Color fill, boolean active) {
       float s = active ? HANDLE + 1.5F : HANDLE;
       float ring = s + 1.5F;
@@ -208,12 +207,12 @@ public class ColorPickerComponent extends Component {
       DropdownStyle.round(cx - inner / 2.0F, cy - inner / 2.0F, inner, inner, inner / 2.0F, new Color(fill.getRed(), fill.getGreen(), fill.getBlue()));
    }
 
-   /** 透明度底纹：浅灰圆角底 + 方格，方格只画在圆角内侧。 */
+  /** 透明度底纹：浅灰圆角底 + 方格，方格只画在圆角内侧。 */
    private void drawChecker(float x, float y, float w, float h, float radius) {
       DropdownStyle.round(x, y, w, h, radius, new Color(205, 205, 210));
       float cell = h / 2.0F;
       int dark = new Color(150, 150, 158).getRGB();
-      // 用裁剪把方格限制在去掉两端圆角的矩形里，圆角处只留浅灰底
+  // 用裁剪把方格限制在去掉两端圆角的矩形里，圆角处只留浅灰底
       wtf.moonlight.Client.INSTANCE.getDropdownGUI().scissor(x + radius, y, w - radius * 2.0F, h);
       int cols = (int)Math.ceil(w / cell);
       for (int i = 0; i < cols; i++) {
@@ -234,7 +233,7 @@ public class ColorPickerComponent extends Component {
          return;
       }
 
-      // 整行都能展开 / 收起
+  // 整行都能展开 / 收起
       if (MouseUtil.isHovered2(this.getX(), this.getY(), this.getWidth(), ROW_H, mouseX, mouseY)) {
          this.opened = !this.opened;
          return;

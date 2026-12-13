@@ -9,7 +9,7 @@ final class Affine {
       return new float[]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
    }
 
-   /** 3×3 旋转 Rz·Ry·Rx（先绕 X 再 Y 再 Z，GeckoLib 的骨骼顺序），角度为度。 */
+  /** 3×3 旋转 Rz·Ry·Rx（先绕 X 再 Y 再 Z，GeckoLib 的骨骼顺序），角度为度。 */
    static float[] rotation(float rx, float ry, float rz) {
       double a = Math.toRadians(rx), b = Math.toRadians(ry), c = Math.toRadians(rz);
       float ca = (float)Math.cos(a), sa = (float)Math.sin(a);
@@ -31,7 +31,7 @@ final class Affine {
       };
    }
 
-   /** 四边形法线 (v2 - v0) × (v3 - v1)，已归一化。q 每顶点 8 个 float。 */
+  /** 四边形法线 (v2 - v0) × (v3 - v1)，已归一化。q 每顶点 8 个 float。 */
    static float[] quadNormal(float[] q) {
       float ax = q[16] - q[0], ay = q[17] - q[1], az = q[18] - q[2];
       float bx = q[24] - q[8], by = q[25] - q[9], bz = q[26] - q[10];
@@ -40,23 +40,23 @@ final class Affine {
       return len < 1.0E-8F ? new float[]{0, 1, 0} : new float[]{nx / len, ny / len, nz / len};
    }
 
-   /**
-    * 骨骼局部变换：T(位置) · T(枢轴) · R(旋转) · S(缩放) · T(-枢轴)，写入 out。
-    * rot 为度（G 系），pos 为像素。
-    */
+  /**
+  * 骨骼局部变换：T(位置) · T(枢轴) · R(旋转) · S(缩放) · T(-枢轴)，写入 out。
+  * rot 为度（G 系），pos 为像素。
+  */
    static void local(float[] out, float[] pivot, float rx, float ry, float rz, float px, float py, float pz, float sx, float sy, float sz) {
       float[] r = rotation(rx, ry, rz);
       for (int row = 0; row < 3; row++) {
          out[row * 4] = r[row * 3] * sx;
          out[row * 4 + 1] = r[row * 3 + 1] * sy;
          out[row * 4 + 2] = r[row * 3 + 2] * sz;
-         // 平移 = pos + pivot - (R·S)·pivot
+  // 平移 = pos + pivot - (R·S)·pivot
          out[row * 4 + 3] = (row == 0 ? px : row == 1 ? py : pz) + pivot[row]
             - (out[row * 4] * pivot[0] + out[row * 4 + 1] * pivot[1] + out[row * 4 + 2] * pivot[2]);
       }
    }
 
-   /** out = a · b。 */
+  /** out = a · b。 */
    static void mul(float[] out, float[] a, float[] b) {
       float[] o = new float[12];
       for (int row = 0; row < 3; row++) {

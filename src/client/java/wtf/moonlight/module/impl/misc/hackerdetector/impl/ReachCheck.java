@@ -33,7 +33,7 @@ public class ReachCheck extends Check {
             break;
          }
 
-         // 1.14+ 潜行眼高 1.27，取两种眼高里更近的
+  // 1.14+ 潜行眼高 1.27，取两种眼高里更近的
          double eye = a.y + (a.sneaking ? (PlayerUtil.v114() ? 1.27 : 1.54) : 1.62);
          for (int j = 0; j < victim.size(); j++) {
             PlayerData.Sample v = victim.get(j);
@@ -45,7 +45,7 @@ public class ReachCheck extends Check {
                break;
             }
 
-            // 1.8 碰撞箱 0.6x1.8，客户端判定再扩 0.1
+  // 1.8 碰撞箱 0.6x1.8，客户端判定再扩 0.1
             best = Math.min(best, PlayerUtil.distToBox(a.x, eye, a.z, v.box(0.8, 2.0)));
          }
       }

@@ -17,7 +17,9 @@ import wtf.moonlight.module.impl.display.KeyBindHud;
 import wtf.moonlight.util.input.Keyboard;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
+import wtf.moonlight.util.render.HudIcon;
 import wtf.moonlight.util.render.RoundedUtil;
+import static wtf.moonlight.util.render.MoonDraw.textOffset;
 
 /**
  * Key Bind HUD。Modern = 与 PlayerList 雷达卡片同一视觉：标题行（键帽图标 + 标题 + 数量胶囊）+ 每行状态点、模块名、键帽。
@@ -30,7 +32,7 @@ public class KeyBindWidget extends Widget {
    private static final float RADIUS = HudCard.RADIUS;
    private static final float MIN_W = 104.0F;
    private static final float SPEED = HudCard.SPEED;
-   // Inter 字形度量（相对 drawString 的 y）：capTop = -3.01 + 0.131*size，baseline = -3.02 + 0.507*size
+  // Inter 字形度量（相对 drawString 的 y）：capTop = -3.01 + 0.131*size，baseline = -3.02 + 0.507*size
    private static final float OFF_14 = textOffset(14.0F);
 
    private final Map<Module, Row> rows = new IdentityHashMap<>();
@@ -76,18 +78,12 @@ public class KeyBindWidget extends Widget {
       return this.hud().mode.is("Classic");
    }
 
-   private static float textOffset(float size) {
-      float capTop = -3.01F + 0.131F * size;
-      float baseline = -3.02F + 0.507F * size;
-      return -(baseline - capTop) / 2.0F - capTop;
-   }
-
    private static float approach(float current, float target, float k) {
       float next = current + (target - current) * k;
       return Math.abs(target - next) < 0.01F ? target : next;
    }
 
-   /** LWJGL 风格键名（RSHIFT / LCONTROL / GRAVE）转成键帽上好看的短名。 */
+  /** LWJGL 风格键名（RSHIFT / LCONTROL / GRAVE）转成键帽上好看的短名。 */
    static String prettyKey(int code) {
       String raw = Keyboard.getKeyName(code);
       if (raw == null || raw.isEmpty()) {
@@ -202,7 +198,7 @@ public class KeyBindWidget extends Widget {
          }
       }
 
-      // 顺序固定（按名字），开着的可选排前面；同一模块切换开关时靠槽位缓动挪过去
+  // 顺序固定（按名字），开着的可选排前面；同一模块切换开关时靠槽位缓动挪过去
       boolean enabledFirst = showDisabled && hud.enabledFirst.get();
       wanted.sort((a, b) -> {
          if (enabledFirst && a.module.isEnabled() != b.module.isEnabled()) {
@@ -214,7 +210,7 @@ public class KeyBindWidget extends Widget {
          wanted.get(i).target = i;
       }
 
-      // 消失的行留在原槽位淡出，不占新行的位置
+  // 消失的行留在原槽位淡出，不占新行的位置
       float maxRight = 0.0F;
       float extent = 0.0F;
       this.ordered.clear();
@@ -271,7 +267,7 @@ public class KeyBindWidget extends Widget {
 
    @Override
    public void render() {
-      // JS 脚本样式（hud.style("keybind", ...)）
+  // JS 脚本样式（hud.style("keybind", ...)）
       if (wtf.moonlight.script.HudStyles.drawWidget("keybind", this, wtf.moonlight.script.HudStyleData::keybind)) {
          return;
       }
@@ -290,7 +286,7 @@ public class KeyBindWidget extends Widget {
 
       int accent = ColorUtil.swapAlpha(this.setting.color(), 255.0F);
       int accentLight = HudCard.light(accent);
-      // 标题带 0..HEADER_H 自成一段，图标/文字/胶囊居中在它的正中
+  // 标题带 0..HEADER_H 自成一段，图标/文字/胶囊居中在它的正中
       this.drawKeyIcon(HudCard.iconCenterX(x) - 5.0F, y + HEADER_H / 2.0F, accent);
       HudCard.header(x, y, this.panelW, this.panelH, "Keybinds", this.countText(), accent);
       if (this.panelH <= 0.5F) {
@@ -311,7 +307,7 @@ public class KeyBindWidget extends Widget {
             }
 
             float on = row.on;
-            // 行内容居中在行中线上；状态点与标题图标同一列，名字与标题文字同一起点
+  // 行内容居中在行中线上；状态点与标题图标同一列，名字与标题文字同一起点
             float cy = HudCard.rowCenter(y, row.slot);
             float slide = (1.0F - a) * 6.0F;
             float dotX = HudCard.iconCenterX(x) + slide;
@@ -332,19 +328,12 @@ public class KeyBindWidget extends Widget {
       }
    }
 
-   /** 标题图标：描边键帽 + 底部空格条。 */
+  /** 标题图标：圆角键盘。 */
    private void drawKeyIcon(float x, float cy, int accent) {
-      float w = 10.0F;
-      float h = 8.0F;
-      float top = cy - h / 2.0F;
-      RoundedUtil.drawRoundOutline(x + 0.6F, top + 0.6F, w - 1.2F, h - 1.2F, 1.8F, 1.0F, new Color(0, 0, 0, 0), new Color(accent));
-      RoundedUtil.drawRound(x + 2.4F, top + 2.0F, 1.2F, 1.2F, 0.3F, new Color(accent));
-      RoundedUtil.drawRound(x + 4.4F, top + 2.0F, 1.2F, 1.2F, 0.3F, new Color(accent));
-      RoundedUtil.drawRound(x + 6.4F, top + 2.0F, 1.2F, 1.2F, 0.3F, new Color(accent));
-      RoundedUtil.drawRound(x + 3.0F, top + 4.6F, 4.0F, 1.0F, 0.5F, new Color(accent));
+      HudIcon.draw(HudIcon.Kind.KEYBOARD, x + 5.0F, cy, 11.0F, accent | 0xFF000000);
    }
 
-   // ---------------- Classic（旧 Type 1） ----------------
+  // ---------------- Classic（旧 Type 1） ----------------
 
    private void classicLayout() {
       this.classicRows.clear();
@@ -376,7 +365,7 @@ public class KeyBindWidget extends Widget {
       RoundedUtil.drawRound(posX, posY, this.width, this.height, 4.0F, new Color(this.setting.bgColor(), true));
       Fonts.interMedium.get(fontSize).drawString("HotKeys", posX + padding, posY + padding + 0.5F + 2.0F, -1);
       float imagePosX = posX + this.width - iconSizeX - padding;
-      Fonts.nursultan.get(fontSize).drawString("C", imagePosX + 2.0F, posY + 7.0F + 2.0F, this.setting.color());
+      HudIcon.draw(HudIcon.Kind.KEYBOARD, imagePosX + iconSizeX / 2.0F, posY + (Fonts.interMedium.get(fontSize).getHeight() + padding * 2.0F) / 2.0F, iconSizeX, this.setting.color() | 0xFF000000);
       posY += Fonts.interMedium.get(fontSize).getHeight() + padding * 2.0F;
       RoundedUtil.drawRound(posX + 0.5F, posY, this.width - 1.0F, 1.25F, 3.0F, new Color(ColorUtil.darker(this.setting.color(), 0.4F)));
       posY += 3.0F;

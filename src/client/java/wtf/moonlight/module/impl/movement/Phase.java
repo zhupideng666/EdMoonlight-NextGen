@@ -22,7 +22,7 @@ import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.movement.phase.GrimPhase;
-import wtf.moonlight.module.rise.ModeHost;
+import wtf.moonlight.module.submode.ModeHost;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.util.MovementCorrection;
@@ -38,7 +38,7 @@ public class Phase extends Module {
    public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Watchdog Auto", "Watchdog", "Intave", "Blink Break", "Grim"}, "Watchdog Auto", this);
    public final BoolValue Rotation = new BoolValue("Break With Rotation", false, this, () -> this.mode.is("Blink Break"));
    public final BoolValue moveFix = new BoolValue("Movement Fix", false, this, () -> this.mode.is("Blink Break") && this.Rotation.get());
-   // RiseGrim 子模式（须声明在所有自有设置之后）
+  // PrimeGrim 子模式（须声明在所有自有设置之后）
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new GrimPhase("Grim", this));
@@ -112,7 +112,7 @@ public class Phase extends Module {
 
       if (this.mode.is("Blink Break") && (mc.player.onGround() || this.startBreak)) {
          PingSpoofComponent.blink();
-         // 1.17+ sends no C03 while standing still, so nothing may be buffered yet (1.8 always had an idle C03)
+  // 1.17+ sends no C03 while standing still, so nothing may be buffered yet (1.8 always had an idle C03)
          if (!this.breaked && !PingSpoofComponent.positions.isEmpty()) {
             this.startBreak = true;
             Double[] position = PingSpoofComponent.positions.get(0);

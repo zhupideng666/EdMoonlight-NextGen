@@ -9,9 +9,9 @@ import com.cubk.EventTarget;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 
-/** RiseGrim 礼包 Grim3Flight，逻辑未改，仅适配 Moonlight API。 */
+/** PrimeGrim 礼包 Grim3Flight，逻辑未改，仅适配 Moonlight API。 */
 public class Grim3Flight extends Mode<Fly> {
    private int airTicks;
 
@@ -53,7 +53,7 @@ public class Grim3Flight extends Mode<Fly> {
 
    private void sendStartFallFlying() {
       if (ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_9)) {
-         // EdMoonlight: 1.8 客户端经 ViaRewind 直接发 1.9+ 的包；NextGen 客户端本身就是 1.21，直接发原生包
+  // EdMoonlight: 1.8 客户端经 ViaRewind 直接发 1.9+ 的包；NextGen 客户端本身就是 1.21，直接发原生包
          PacketUtils.sendPacketNoEvent(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc.player, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
       }
    }

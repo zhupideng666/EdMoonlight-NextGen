@@ -19,7 +19,7 @@ public final class TextureCache {
       this.capacity = capacity;
    }
 
-   /** 已就绪返回纹理；还在加载或失败返回 null。只在渲染线程调用。 */
+  /** 已就绪返回纹理；还在加载或失败返回 null。只在渲染线程调用。 */
    public StripTexture get(String path) {
       CompletableFuture<StripTexture> f = this.entries.get(path);
       if (f == null) {

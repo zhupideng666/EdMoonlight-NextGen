@@ -30,8 +30,8 @@ public class GuiSessionLogin extends LegacyScreen {
    private LegacyButton cancelButton = null;
    private final Screen previousScreen;
    private LegacyTextField sessionField = null;
-   /** 世界外：输入框排在月亮右侧的轨道上 */
-   private final wtf.moonlight.gui.main.OrbitList orbit = new wtf.moonlight.gui.main.OrbitList("altForm");
+  /** 世界外：输入框排在月亮右侧的轨道上 */
+   private final wtf.moonlight.gui.main.OrbitList orbit = new wtf.moonlight.gui.main.OrbitList("altForm").plain();
 
    public GuiSessionLogin(Screen previousScreen) {
       this.previousScreen = previousScreen;
@@ -41,7 +41,7 @@ public class GuiSessionLogin extends LegacyScreen {
    public void initGui() {
       Keyboard.enableRepeatEvents(true);
       if (wtf.moonlight.gui.main.MenuSky.active()) {
-         // 位置每帧由轨道给出（MenuStyle.orbitField），这里先放在屏幕外
+  // 位置每帧由轨道给出（MenuStyle.orbitField），这里先放在屏幕外
          this.sessionField = new LegacyTextField(1, this.font, -10000, 0, 260, 18);
          this.orbit.reset();
          this.sessionField.setMaxStringLength(32767);
@@ -50,7 +50,7 @@ public class GuiSessionLogin extends LegacyScreen {
          wtf.moonlight.gui.main.MenuStyle.OrbitAction login = new wtf.moonlight.gui.main.MenuStyle.OrbitAction(1, "Login");
          wtf.moonlight.gui.main.MenuStyle.OrbitAction cancel = new wtf.moonlight.gui.main.MenuStyle.OrbitAction(0, "Cancel");
          login.primary = true;
-         // Login 必须是第一个：回车键取的是 buttonList 的第一个
+  // Login 必须是第一个：回车键取的是 buttonList 的第一个
          this.buttonList.add(login);
          this.buttonList.add(this.cancelButton = cancel);
          wtf.moonlight.gui.main.MenuStyle.layoutActions(cancel, new wtf.moonlight.gui.main.MenuStyle.OrbitAction[]{login}, this.width, this.height);

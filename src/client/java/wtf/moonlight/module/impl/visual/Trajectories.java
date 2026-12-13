@@ -54,7 +54,7 @@ import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ListValue;
-import wtf.moonlight.module.impl.visual.xylitol.XylitolProjectile;
+import wtf.moonlight.module.impl.visual.classic.ClassicProjectile;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.util.render.GLUtil;
 import wtf.moonlight.util.render.RoundedUtil;
@@ -70,18 +70,18 @@ import wtf.moonlight.util.render.RoundedUtil;
    category = Categor.Visual
 )
 public class Trajectories extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Default", "Xylitol"}, "Default", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Default", "Classic"}, "Default", this);
    private final BoolValue trail = new BoolValue("Trail", false, this, () -> this.mode.is("Default"));
    private final BoolValue predictTrajectory = new BoolValue("Predict Trajectory", true, this, () -> this.mode.is("Default"));
    private final BoolValue showThrower = new BoolValue("Show Thrower", true, this, () -> this.mode.is("Default"));
    private final BoolValue throughWalls = new BoolValue("Through Walls", true, this, () -> this.mode.is("Default"));
-   // Xylitol Projectile：只画自己手里的弹道
-   private final XylitolProjectile xylitol = new XylitolProjectile();
+  // Classic Projectile：只画自己手里的弹道
+   private final ClassicProjectile classic = new ClassicProjectile();
 
    @EventTarget
    public void onMotion(MotionEvent event) {
       if (event.isPre()) {
-         this.xylitol.onPreMotion(event.getYaw(), event.getPitch());
+         this.classic.onPreMotion(event.getYaw(), event.getPitch());
       }
    }
 
@@ -90,22 +90,22 @@ public class Trajectories extends Module {
    private static final Color OTHER = new Color(150, 210, 255);
    private static final Color HIT = new Color(255, 90, 90);
    private static final int MAX_TRAIL = 120;
-   /** 拖尾每个点的寿命：越旧越淡，到时间就消失；弹射物落地 / 消失后剩下的部分照样按时间淡完 */
+  /** 拖尾每个点的寿命：越旧越淡，到时间就消失；弹射物落地 / 消失后剩下的部分照样按时间淡完 */
    private static final long TRAIL_LIFE = 650L;
-   /** 未判定出发射者的标记（不再重复判定） */
+  /** 未判定出发射者的标记（不再重复判定） */
    private static final Player UNKNOWN = null;
 
-   /** 弹射物 id → 发射者；值为 null 表示判定过但没找到 */
+  /** 弹射物 id → 发射者；值为 null 表示判定过但没找到 */
    private final Map<Integer, Player> owners = new HashMap<>();
    private final Map<Integer, Trail> trails = new HashMap<>();
-   /**
-    * 已经撞上东西的投掷物 → 撞击点。雪球 / 鸡蛋 / 珍珠在服务器上撞到就消失，但客户端那份要等销毁包才删，
-    * 这期间还按惯性往前飞一两 tick、钻进地里：撞上之后就不再预测、不再加拖尾，标签也停在撞击点。
-    */
+  /**
+  * 已经撞上东西的投掷物 → 撞击点。雪球 / 鸡蛋 / 珍珠在服务器上撞到就消失，但客户端那份要等销毁包才删，
+  * 这期间还按惯性往前飞一两 tick、钻进地里：撞上之后就不再预测、不再加拖尾，标签也停在撞击点。
+  */
    private final Map<Integer, Vec3> landed = new HashMap<>();
 
    private static final class Trail {
-      /** x, y, z, 加入时间（ms） */
+  /** x, y, z, 加入时间（ms） */
       final ArrayDeque<double[]> points = new ArrayDeque<>();
       Color color;
    }
@@ -121,7 +121,7 @@ public class Trajectories extends Module {
       Color color;
    }
 
-   /** 一次模拟的结果：相机相对坐标的折线 + 命中 */
+  /** 一次模拟的结果：相机相对坐标的折线 + 命中 */
    private static final class Path {
       final List<double[]> points = new ArrayList<>();
       HitResult hit;
@@ -149,9 +149,9 @@ public class Trajectories extends Module {
          return;
       }
 
-      if (this.mode.is("Xylitol")) {
+      if (this.mode.is("Classic")) {
          this.tags.clear();
-         this.xylitol.onRender3D();
+         this.classic.onRender3D();
          return;
       }
 
@@ -163,10 +163,10 @@ public class Trajectories extends Module {
       this.cleanup();
    }
 
-   // ---- 自己的瞄准弹道 ----
+  // ---- 自己的瞄准弹道 ----
 
    private void renderOwnAim(float pt) {
-      // 静默切槽（AutoProjectile Silent 等）期间手里看到的还是原物品，按原物品判断，不画被 spoof 出来的投掷物弹道
+  // 静默切槽（AutoProjectile Silent 等）期间手里看到的还是原物品，按原物品判断，不画被 spoof 出来的投掷物弹道
       ItemStack held = SpoofSlotComponent.isSpoofing()
          ? mc.player.getInventory().getItem(SpoofSlotComponent.getSpoofedSlot())
          : mc.player.getMainHandItem();
@@ -186,7 +186,7 @@ public class Trajectories extends Module {
       float pitchOffset = 0.0F;
       double gravity;
       if (bow) {
-         // 拉弓时按蓄力算，没拉时按满弓显示
+  // 拉弓时按蓄力算，没拉时按满弓显示
          float power = 1.0F;
          if (mc.player.isUsingItem()) {
             float t = (held.getUseDuration(mc.player) - mc.player.getUseItemRemainingTicks()) / 20.0F;
@@ -218,7 +218,7 @@ public class Trajectories extends Module {
       double ez = mc.player.zOld + (mc.player.getZ() - mc.player.zOld) * pt;
       float yr = yaw / 180.0F * (float)Math.PI;
       float pr = pitch / 180.0F * (float)Math.PI;
-      // 原版生成位置：眼睛往右手方向偏 0.16、往下 0.1
+  // 原版生成位置：眼睛往右手方向偏 0.16、往下 0.1
       double x = ex - Mth.cos(yr) * 0.16F;
       double y = ey - 0.1;
       double z = ez - Mth.sin(yr) * 0.16F;
@@ -231,12 +231,12 @@ public class Trajectories extends Module {
       mz = mz / len * velocity;
       Path path = this.simulate(x, y, z, mx, my, mz, gravity, 300, mc.player, null);
       Color color = new Color(this.getModule(Interface.class).color(0));
-      // 第一人称时弹道起点贴着镜头，前一小段画出来是一大片：从手边淡入
+  // 第一人称时弹道起点贴着镜头，前一小段画出来是一大片：从手边淡入
       this.drawPath(path, color, mc.options.getCameraType() == CameraType.FIRST_PERSON ? 2.5 : 0.0);
       this.drawImpact(path, color);
    }
 
-   // ---- 空中的弹射物 ----
+  // ---- 空中的弹射物 ----
 
    private void renderFlying(float pt, int scaleFactor) {
       boolean predict = this.predictTrajectory.get();
@@ -253,7 +253,7 @@ public class Trajectories extends Module {
       for (Entity e : mc.level.getEntities(mc.player, projectileRange,
             candidate -> candidate instanceof ThrowableItemProjectile || candidate instanceof AbstractArrow)) {
 
-         // 插在地上 / 停住的箭不算
+  // 插在地上 / 停住的箭不算
          double speedSq = e.getDeltaMovement().x * e.getDeltaMovement().x + e.getDeltaMovement().y * e.getDeltaMovement().y + e.getDeltaMovement().z * e.getDeltaMovement().z;
          boolean flying = speedSq > 0.01 && !(e instanceof AbstractArrow && e.xo == e.getX() && e.yo == e.getY() && e.zo == e.getZ());
          Color color = e instanceof ThrownEnderpearl ? PEARL : e instanceof AbstractArrow ? ARROW : OTHER;
@@ -263,7 +263,7 @@ public class Trajectories extends Module {
          if (e instanceof ThrowableItemProjectile) {
             Vec3 impact = this.landed.get(e.getId());
             if (impact == null) {
-               // 本帧插值位置之前（上一 tick 位置 → 现在）有没有穿过方块
+  // 本帧插值位置之前（上一 tick 位置 → 现在）有没有穿过方块
                impact = this.blockBetween(e.xOld, e.yOld, e.zOld, px, py, pz);
                if (impact != null) {
                   this.landed.put(e.getId(), impact);
@@ -275,13 +275,13 @@ public class Trajectories extends Module {
             }
 
             if (impact != null) {
-               // 已撞上：只剩拖尾按时间淡掉
+  // 已撞上：只剩拖尾按时间淡掉
                continue;
             }
          }
 
          if (trailOn && flying) {
-            // 只在飞行中加点；停下后不再加，已有的点按寿命自然淡掉
+  // 只在飞行中加点；停下后不再加，已有的点按寿命自然淡掉
             Trail t = this.trails.computeIfAbsent(e.getId(), k -> new Trail());
             t.color = color;
             double[] last = t.points.peekLast();
@@ -322,7 +322,7 @@ public class Trajectories extends Module {
       }
 
       if (trailOn) {
-         // 拖尾与实体解耦：落地、消失之后剩下的那段也画，按寿命淡完再删
+  // 拖尾与实体解耦：落地、消失之后剩下的那段也画，按寿命淡完再删
          long now = System.currentTimeMillis();
          Iterator<Trail> it = this.trails.values().iterator();
          while (it.hasNext()) {
@@ -342,10 +342,10 @@ public class Trajectories extends Module {
       }
    }
 
-   /**
-    * 发射者。箭的 shootingEntity 由生成包带着；投掷物（珍珠等）客户端不知道是谁扔的，
-    * 第一次看到时按"谁的眼睛离它最近、而且它正好在那人视线前方"推断，结果缓存。
-    */
+  /**
+  * 发射者。箭的 shootingEntity 由生成包带着；投掷物（珍珠等）客户端不知道是谁扔的，
+  * 第一次看到时按"谁的眼睛离它最近、而且它正好在那人视线前方"推断，结果缓存。
+  */
    private Player ownerOf(Entity e) {
       if (e instanceof AbstractArrow arrow && arrow.getOwner() instanceof Player p) {
          return p;
@@ -363,7 +363,7 @@ public class Trajectories extends Module {
             continue;
          }
 
-         // 自己手里没有能扔的东西就不可能是自己扔的（别人贴脸扔珍珠时不误判成自己）
+  // 自己手里没有能扔的东西就不可能是自己扔的（别人贴脸扔珍珠时不误判成自己）
          if (p == mc.player && !holdingThrowable()) {
             continue;
          }
@@ -375,7 +375,7 @@ public class Trajectories extends Module {
          double dy = e.getY() - ey;
          double dz = e.getZ() - ez;
          double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-         // 刚生成时离眼睛约 0.2 格，再加上一两 tick 的飞行
+  // 刚生成时离眼睛约 0.2 格，再加上一两 tick 的飞行
          if (dist > 4.5) {
             continue;
          }
@@ -390,7 +390,7 @@ public class Trajectories extends Module {
             continue;
          }
 
-         // 偏离视线的距离为主（药水向上抬 20°，横向偏差仍然小），离得近的优先
+  // 偏离视线的距离为主（药水向上抬 20°，横向偏差仍然小），离得近的优先
          double perp = Math.sqrt(Math.max(0.0, dist * dist - along * along));
          double score = perp + dist * 0.25;
          if (score < bestScore) {
@@ -423,9 +423,9 @@ public class Trajectories extends Module {
       }
    }
 
-   // ---- 模拟 ----
+  // ---- 模拟 ----
 
-   /** 世界坐标起点，返回相机相对坐标的折线（不含起点）。ignore 为发射者 / 弹射物本身，不参与实体碰撞。 */
+  /** 世界坐标起点，返回相机相对坐标的折线（不含起点）。ignore 为发射者 / 弹射物本身，不参与实体碰撞。 */
    private Path simulate(double x, double y, double z, double mx, double my, double mz, double gravity, int maxSteps, Entity ignore, Entity owner) {
       Path path = new Path();
       double vx = Draw3D.cameraPos().x;
@@ -460,7 +460,7 @@ public class Trajectories extends Module {
          x += mx;
          y += my;
          z += mz;
-         // 原版：先乘阻力（水中 0.8），再减重力
+  // 原版：先乘阻力（水中 0.8），再减重力
          float drag = mc.level.containsAnyLiquid(new AABB(x - 0.125, y - 0.125, z - 0.125, x + 0.125, y + 0.125, z + 0.125)) ? 0.8F : 0.99F;
          mx *= drag;
          my *= drag;
@@ -473,7 +473,7 @@ public class Trajectories extends Module {
    }
 
    private HitResult entityHit(Vec3 from, Vec3 to, Entity ignore, Entity owner) {
-      // 客户端的投掷物不知道 thrower，用推断出的发射者代替（刚扔出时不会判成打中他自己）
+  // 客户端的投掷物不知道 thrower，用推断出的发射者代替（刚扔出时不会判成打中他自己）
       Entity shooter = owner != null ? owner : ignore instanceof ThrowableItemProjectile t ? t.getOwner() : ignore instanceof AbstractArrow a ? a.getOwner() : null;
       HitResult best = null;
       double bestDist = Double.MAX_VALUE;
@@ -487,7 +487,7 @@ public class Trajectories extends Module {
             continue;
          }
 
-         // 自己扔的东西不会打到自己（预测别人的弹射物时自己算目标）
+  // 自己扔的东西不会打到自己（预测别人的弹射物时自己算目标）
          if (ignore == mc.player && e == mc.player) {
             continue;
          }
@@ -506,7 +506,7 @@ public class Trajectories extends Module {
       return best;
    }
 
-   // ---- 绘制 ----
+  // ---- 绘制 ----
 
    private static void begin3D() {
       GlStateManager.pushMatrix();
@@ -536,17 +536,17 @@ public class Trajectories extends Module {
       GlStateManager.popMatrix();
    }
 
-   /**
-    * 弹道线：被挡住的部分淡淡地透出来（Through Walls），可见部分一层宽柔光 + 一条细实线。
-    * fadeIn 为起点处淡入的长度（格），尾端也略微收淡。
-    */
+  /**
+  * 弹道线：被挡住的部分淡淡地透出来（Through Walls），可见部分一层宽柔光 + 一条细实线。
+  * fadeIn 为起点处淡入的长度（格），尾端也略微收淡。
+  */
    private void drawPath(Path path, Color c, double fadeIn) {
       List<double[]> pts = path.points;
       if (pts.size() < 2) {
          return;
       }
 
-      // 累计弧长，用来算淡入淡出
+  // 累计弧长，用来算淡入淡出
       double[] arc = new double[pts.size()];
       for (int i = 1; i < pts.size(); i++) {
          double[] a = pts.get(i - 1);
@@ -585,7 +585,7 @@ public class Trajectories extends Module {
             k = k * k;
          }
 
-         // 末端 0.6 格内微微收淡，落点由标记接上
+  // 末端 0.6 格内微微收淡，落点由标记接上
          float tail = (float)Math.min(1.0, (total - arc[i]) / 0.6 + 0.55);
          GL11.glColor4f(r, g, b, alpha * k * tail);
          GL11.glVertex3d(p[0], p[1], p[2]);
@@ -610,7 +610,7 @@ public class Trajectories extends Module {
          GL11.glLineWidth(pass == 0 ? 4.0F : 1.5F);
          GL11.glBegin(GL11.GL_LINE_STRIP);
          for (double[] p : t.points) {
-            // 按点的年龄淡出（新 → 旧 = 亮 → 透明），平方让尾巴收得更柔
+  // 按点的年龄淡出（新 → 旧 = 亮 → 透明），平方让尾巴收得更柔
             float k = 1.0F - Math.min(1.0F, (now - (long)p[3]) / (float)TRAIL_LIFE);
             GL11.glColor4f(r, g, b, (pass == 0 ? 0.18F : 0.8F) * k * k);
             GL11.glVertex3d(p[0] - vx, p[1] - vy, p[2] - vz);
@@ -622,7 +622,7 @@ public class Trajectories extends Module {
       end3D();
    }
 
-   /** 落点：贴在命中面上的圆（中心实、边缘淡）+ 一圈向外扩散的环；打到实体时再框出实体。 */
+  /** 落点：贴在命中面上的圆（中心实、边缘淡）+ 一圈向外扩散的环；打到实体时再框出实体。 */
    private void drawImpact(Path path, Color c) {
       HitResult hit = path.hit;
       if (hit == null || hit.getLocation() == null) {
@@ -642,7 +642,7 @@ public class Trajectories extends Module {
       boolean entity = hitEntity != null;
       if (entity) {
          c = HIT;
-         // 实体：圆画在它脚下
+  // 实体：圆画在它脚下
          AABB bb = hitEntity.getBoundingBox();
          hx = (bb.minX + bb.maxX) / 2.0 - vx;
          hy = bb.minY - vy;
@@ -653,7 +653,7 @@ public class Trajectories extends Module {
          nz = blockHit.getDirection().getStepZ();
       }
 
-      // 面内的两个正交方向
+  // 面内的两个正交方向
       double ux;
       double uy;
       double uz;
@@ -692,7 +692,7 @@ public class Trajectories extends Module {
 
          disc(ox, oy, oz, ux, uy, uz, wx, wy, wz, radius, c, 0.32F * a, 0.0F);
          ring(ox, oy, oz, ux, uy, uz, wx, wy, wz, radius, c, 0.9F * a, 1.8F);
-         // 扩散环：从中心长到 1.35 倍，越大越淡
+  // 扩散环：从中心长到 1.35 倍，越大越淡
          ring(ox, oy, oz, ux, uy, uz, wx, wy, wz, radius * (0.35 + pulse), c, 0.6F * a * (1.0F - pulse), 1.4F);
          if (entity) {
             AABB bb = hitEntity.getBoundingBox().inflate(0.05, 0.05, 0.05);
@@ -739,9 +739,9 @@ public class Trajectories extends Module {
       GL11.glEnd();
    }
 
-   // ---- 发射者标签 ----
+  // ---- 发射者标签 ----
 
-   /** 弹射物上方的小胶囊：头像 + 名字 + 距离，左侧一个弹射物颜色的小点。 */
+  /** 弹射物上方的小胶囊：头像 + 名字 + 距离，左侧一个弹射物颜色的小点。 */
    @EventTarget
    public void onRender2D(Render2DEvent event) {
       if (this.tags.isEmpty()) {
@@ -756,7 +756,7 @@ public class Trajectories extends Module {
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
    }
 
-   /** ClickGUI 预览用：在 HUD 坐标 (x, y) 处画一个珍珠的发射者标签（与游戏内同一套绘制）。 */
+  /** ClickGUI 预览用：在 HUD 坐标 (x, y) 处画一个珍珠的发射者标签（与游戏内同一套绘制）。 */
    public void drawPreviewTag(Player owner, float x, float y, float distance) {
       Tag tag = new Tag();
       tag.owner = owner;
@@ -770,7 +770,7 @@ public class Trajectories extends Module {
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
    }
 
-   /** 珍珠的弹道 / 标签颜色（预览用）。 */
+  /** 珍珠的弹道 / 标签颜色（预览用）。 */
    public static Color pearlColor() {
       return PEARL;
    }
@@ -778,7 +778,7 @@ public class Trajectories extends Module {
    private void drawTag(Tag tag) {
       FontRenderer name = Fonts.interSemiBold.get(14.0F);
       FontRenderer info = Fonts.interMedium.get(12.0F);
-      // 远处缩小一点，最小 0.7
+  // 远处缩小一点，最小 0.7
       float s = Math.max(0.7F, Math.min(1.0F, 1.15F - tag.distance / 80.0F));
       String dist = Math.round(tag.distance) + "m";
       float head = 11.0F;
@@ -791,7 +791,7 @@ public class Trajectories extends Module {
       float x = -w / 2.0F;
       float y = -h - 4.0F;
       RoundedUtil.drawRound(x, y, w, h, h / 2.0F, new Color(12, 14, 20, 175));
-      // 颜色点：区分珍珠 / 箭 / 其他
+  // 颜色点：区分珍珠 / 箭 / 其他
       RoundedUtil.drawRound(x + w - pad - 3.0F, y + h / 2.0F - 1.5F, 3.0F, 3.0F, 1.5F, tag.color);
       this.drawHead(tag.owner, x + pad, y + pad, head);
       float tx = x + pad + head + 4.0F;
@@ -820,7 +820,7 @@ public class Trajectories extends Module {
       GlStateManager.enableAlpha();
    }
 
-   // ---- 工具 ----
+  // ---- 工具 ----
 
    private static boolean holdingThrowable() {
       ItemStack held = mc.player.getMainHandItem();

@@ -19,8 +19,8 @@ public final class ClientHookHandler implements HookHandler {
     @Override
     public void onGameLoaded() {
         Client.INSTANCE.init();
-        // 1.8: Minecraft.startGame played the splash right after the client initialised.
-        // Lunar 下主菜单用 Lunar 自己的：开场动画是接到 EdMoonlight 主菜单的，一起跳过
+  // 1.8: Minecraft.startGame played the splash right after the client initialised.
+  // Lunar 下主菜单用 Lunar 自己的：开场动画是接到 EdMoonlight 主菜单的，一起跳过
         if (!wtf.moonlight.util.LunarCompat.isLunar()) {
             wtf.moonlight.gui.SplashScreen.drawScreen();
         }
@@ -34,19 +34,38 @@ public final class ClientHookHandler implements HookHandler {
 
     @Override
     public void wirePacket(net.minecraft.network.protocol.Packet<?> packet) {
-        // 1.8 NetworkManager.dispatchPacket: block-rate estimate, ArmorBreaker server model, Scaffold's Grim place checks
+  // 1.8 NetworkManager.dispatchPacket: block-rate estimate, ArmorBreaker server model, Scaffold's Grim place checks
         wtf.moonlight.component.BlockRateComponent.onWire(packet);
         wtf.moonlight.module.impl.combat.ArmorBreakerServerModel.onWire(packet);
         wtf.moonlight.component.GrimPlaceComponent.onWire(packet);
+        if (packet instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket held && wtf.moonlight.core.test.GameTest.acaWire != null)
+            wtf.moonlight.core.test.GameTest.acaWire.append(held.getSlot()).append(' ');
     }
 
     @Override
     public float[] motionRotation(float yaw, float pitch) {
-        // 1.8 EntityPlayerSP.onUpdateWalkingPlayer
+  // 1.8 EntityPlayerSP.onUpdateWalkingPlayer
+        Float moved = wtf.moonlight.util.player.RotationUtil.consumeMovementYaw();
         float[] current = wtf.moonlight.util.player.RotationUtil.currentRotation;
         if (current != null) {
             wtf.moonlight.util.player.RotationUtil.previousRotation = current;
             return new float[]{current[0], current[1]};
+        }
+  // The rotation was released after the move fix used it: the packet must still carry that yaw.
+        if (moved != null) yaw = moved;
+  // Handing the rotation back to the camera: a spoofed yaw can sit a whole revolution away from the
+  // camera yaw (e.g. 175 vs -183). Sending the camera yaw raw is a ~360 degree snap (Grim AimModulo360),
+  // so move the camera onto the revolution of the last sent yaw; the view does not change.
+        float[] last = wtf.moonlight.util.player.RotationUtil.previousRotation;
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null && last != null && last.length >= 2 && Float.isFinite(last[0]) && Float.isFinite(yaw)) {
+            float aligned = last[0] + net.minecraft.util.Mth.wrapDegrees(yaw - last[0]);
+            float shift = aligned - yaw;
+            if (Math.abs(shift) >= 180.0F) {
+                player.setYRot(player.getYRot() + shift);
+                player.yRotO += shift;
+                yaw = aligned;
+            }
         }
         float[] own = new float[]{yaw, pitch};
         wtf.moonlight.util.player.RotationUtil.previousRotation = own;
@@ -84,7 +103,7 @@ public final class ClientHookHandler implements HookHandler {
 
     @Override
     public net.minecraft.client.renderer.SubmitNodeCollector entityCollector(net.minecraft.client.renderer.entity.state.LivingEntityRenderState state, net.minecraft.client.renderer.SubmitNodeCollector collector) {
-        return wtf.moonlight.module.impl.visual.xylitol.XylitolChams.collector(state, collector);
+        return wtf.moonlight.module.impl.visual.classic.ClassicChams.collector(state, collector);
     }
 
     @Override
@@ -95,13 +114,13 @@ public final class ClientHookHandler implements HookHandler {
             return false;
         }
         return chams.submitModel(model, state, poseStack, collector, light, overlay, renderType)
-            || wtf.moonlight.module.impl.visual.xylitol.XylitolChams.submitModel(model, state, poseStack, collector, light, overlay, renderType);
+            || wtf.moonlight.module.impl.visual.classic.ClassicChams.submitModel(model, state, poseStack, collector, light, overlay, renderType);
     }
 
     @Override
     public int framerateLimit(int vanilla, int userLimit, boolean menu) {
         if (menu) {
-            // 菜单是全屏着色器夜空：不超过用户帧率上限，低端机压到 60
+  // 菜单是全屏着色器夜空：不超过用户帧率上限，低端机压到 60
             int menuCap = wtf.moonlight.util.misc.Platform.isLowEnd() ? 60 : 144;
             return Math.min(userLimit, menuCap);
         }
@@ -127,7 +146,7 @@ public final class ClientHookHandler implements HookHandler {
             return vanilla;
         }
         wtf.moonlight.module.impl.visual.Animations animations = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.visual.Animations.class);
-        // 1.8 EntityLivingBase.getArmSwingAnimationEnd: always scaled by the slider and the game timer speed
+  // 1.8 EntityLivingBase.getArmSwingAnimationEnd: always scaled by the slider and the game timer speed
         int end = (int)(vanilla * (-animations.swingSpeed.getValue() / 100.0F + 1.0F));
         return (int)(end * wtf.moonlight.util.misc.GameTimer.getSpeed());
     }
@@ -169,8 +188,8 @@ public final class ClientHookHandler implements HookHandler {
             return false;
         }
         wtf.moonlight.module.impl.combat.KillAura aura = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
-        // 1.8 ModelBiped / LayerHeldItem: KillAura's blocking display on the local player
-        return aura.isHoldingSword() && aura.renderBlocking;
+  // 1.8 ModelBiped / LayerHeldItem: KillAura's blocking display on the local player
+        return aura.autoBlock.is("Fake") ? aura.isFakeBlocking() : aura.isHoldingSword() && aura.renderBlocking;
     }
 
     @Override
@@ -229,8 +248,8 @@ public final class ClientHookHandler implements HookHandler {
                 return true;
             }
             if (module.freeLook.get()) {
-                // 原版 grabMouse 会 setScreen(null)：Normal 模式下箱子界面一锁鼠标就没了，窗口还开着，
-                // InvManager 5 tick 后当残留窗口关掉，结果每个箱子只拿到一个东西。
+  // 原版 grabMouse 会 setScreen(null)：Normal 模式下箱子界面一锁鼠标就没了，窗口还开着，
+  // InvManager 5 tick 后当残留窗口关掉，结果每个箱子只拿到一个东西。
                 wtf.moonlight.util.player.MouseGrab.grabKeepingScreen();
             }
         }
@@ -259,7 +278,7 @@ public final class ClientHookHandler implements HookHandler {
     private long lastShot;
     private int shotIndex;
 
-    /** EDMOONLIGHT_AUTOSHOT: a screenshot every 8 s into screenshots/auto-N.png (testing without a visible window). */
+  /** EDMOONLIGHT_AUTOSHOT: a screenshot every 8 s into screenshots/auto-N.png (testing without a visible window). */
     @Override
     public void afterFrame() {
         if (AUTO_TEST != null) {
@@ -282,12 +301,17 @@ public final class ClientHookHandler implements HookHandler {
     public net.minecraft.client.gui.screens.Screen replaceScreen(net.minecraft.client.gui.screens.Screen screen) {
         if (screen instanceof net.minecraft.client.gui.screens.TitleScreen && !wtf.moonlight.util.LunarCompat.isLunar()) {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-            // 1.8 displayGuiScreen(MainMenu): debug overlay off, chat cleared
+  // 1.8 displayGuiScreen(MainMenu): debug overlay off, chat cleared
             mc.debugEntries.setOverlayVisible(false);
             mc.gui.hud.getChat().clearMessages(false);
-            // 首次启动还缺资源（字体 / FFmpeg）：先显示下载进度，下完再进主菜单
+  // 首次启动还缺资源（字体 / FFmpeg）：先显示下载进度，下完再进主菜单
             if (wtf.moonlight.util.net.AssetDownloads.needsScreen()) {
                return new wtf.moonlight.gui.main.AssetDownloadScreen();
+            }
+  // 启动登录：未登录 / 凭据失效 / 还在验证时，第一个界面是登录界面（同一片夜空），主菜单不会先出现
+            wtf.moonlight.auth.AuthState auth = wtf.moonlight.auth.AuthService.get().state();
+            if (auth == wtf.moonlight.auth.AuthState.UNKNOWN || auth == wtf.moonlight.auth.AuthState.SIGNED_OUT) {
+               return new wtf.moonlight.auth.ui.LoginScreen(null, true);
             }
             return new wtf.moonlight.gui.main.MainMenu();
         }
@@ -298,7 +322,7 @@ public final class ClientHookHandler implements HookHandler {
     public void screenChanged() {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level != null && mc.gui.screen() == null && wtf.moonlight.gui.main.MenuSky.joining()) {
-            // 1.8 GuiDownloadTerrain.onGuiClosed: in the world, the next return to the menu moves the camera again
+  // 1.8 GuiDownloadTerrain.onGuiClosed: in the world, the next return to the menu moves the camera again
             wtf.moonlight.gui.main.MenuSky.endJoin();
         }
         wtf.moonlight.ingameime.Hooks.postDisplayScreen();
@@ -313,7 +337,7 @@ public final class ClientHookHandler implements HookHandler {
         }
     }
 
-    // ---------------------------------------------------------------- camera, brightness, atmosphere
+  // ---------------------------------------------------------------- camera, brightness, atmosphere
 
     private static <T extends wtf.moonlight.module.Module> T module(Class<T> type) {
         return Client.INSTANCE.getModuleManager() == null ? null : Client.INSTANCE.getModuleManager().getModule(type);
@@ -377,7 +401,7 @@ public final class ClientHookHandler implements HookHandler {
 
     @Override
     public boolean turnCamera(double dx, double dy) {
-        // 1.8 EntityRenderer.updateCameraAndRender: free look moves the camera, not the player
+  // 1.8 EntityRenderer.updateCameraAndRender: free look moves the camera, not the player
         if (Client.INSTANCE.getModuleManager() != null && wtf.moonlight.component.CameraAnimationComponent.INSTANCE.isFreeLookMouse()) {
             wtf.moonlight.component.FreeLookComponent.overrideMouse((float) dx, (float) dy);
             return true;
@@ -459,7 +483,7 @@ public final class ClientHookHandler implements HookHandler {
         }
     }
 
-    // ---------------------------------------------------------------- out-of-world screens (1.8 menu style)
+  // ---------------------------------------------------------------- out-of-world screens (1.8 menu style)
 
     @Override
     public boolean screenRender(net.minecraft.client.gui.screens.Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -468,7 +492,7 @@ public final class ClientHookHandler implements HookHandler {
 
     @Override
     public void menuJoin(boolean singleplayer, String title, String subtitle) {
-        // 1.8 Minecraft.launchIntegratedServer / GuiConnecting: the title before the first loading frame
+  // 1.8 Minecraft.launchIntegratedServer / GuiConnecting: the title before the first loading frame
         wtf.moonlight.gui.main.JoinView.begin(title, subtitle);
         this.menuJoin(singleplayer);
     }
@@ -535,32 +559,174 @@ public final class ClientHookHandler implements HookHandler {
         return wtf.moonlight.gui.main.vanilla.MenuScreens.mouseScrolled(screen, x, y, h, v);
     }
 
-    // ---------------------------------------------------------------- SilentView body
+  // ---------------------------------------------------------------- SilentView model
 
-    private static wtf.moonlight.module.impl.misc.SilentView silentView(net.minecraft.world.entity.LivingEntity entity) {
-        if (entity != net.minecraft.client.Minecraft.getInstance().player || !wtf.moonlight.util.player.RotationUtil.shouldRotate() || Client.INSTANCE.getModuleManager() == null) {
+    private static wtf.moonlight.module.impl.misc.SilentView silentView() {
+        if (Client.INSTANCE.getModuleManager() == null) {
             return null;
         }
         wtf.moonlight.module.impl.misc.SilentView view = Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.misc.SilentView.class);
         return view != null && view.isEnabled() ? view : null;
     }
 
-    @Override
-    public float bodyTurnYaw(net.minecraft.world.entity.LivingEntity entity, float yaw) {
-        wtf.moonlight.module.impl.misc.SilentView view = silentView(entity);
-        return view != null && view.body.get() ? wtf.moonlight.util.player.RotationUtil.currentRotation[0] : yaw;
+   /** Model pose SilentView is easing right now; the previous values are what the last frame rendered. */
+    private static boolean modelPosed;
+    private static int modelTick = Integer.MIN_VALUE;
+    private static float modelHeadYaw;
+    private static float modelHeadYawPrevious;
+    private static float modelHeadPitch;
+    private static float modelHeadPitchPrevious;
+    private static float modelBodyYaw;
+    private static float modelBodyYawPrevious;
+
+    private static float approachYaw(float current, float target, float step) {
+        float delta = net.minecraft.util.Mth.wrapDegrees(target - current);
+        return Math.abs(delta) <= step ? current + delta : current + Math.signum(delta) * step;
     }
 
-    @Override
-    public float swingBodyYaw(net.minecraft.world.entity.LivingEntity entity, float yaw) {
-        wtf.moonlight.module.impl.misc.SilentView view = silentView(entity);
-        return view != null && view.realistic.get() ? wtf.moonlight.util.player.RotationUtil.currentRotation[0] : yaw;
+    private static float approach(float current, float target, float step) {
+        float delta = target - current;
+        return Math.abs(delta) <= step ? target : current + Math.signum(delta) * step;
     }
 
+  /**
+  * The local model shows the rotation that was sent, the way a real head/body follows an aim - it is eased here and
+  * in {@link #localModelTick}, so the sent yaw is only the target. Nothing is written while SilentView is easing the
+  * model; vanilla's own head write must not overwrite the in-between angle.
+  */
     @Override
-    public boolean bodyLocked(net.minecraft.world.entity.LivingEntity entity) {
-        wtf.moonlight.module.impl.misc.SilentView view = silentView(entity);
-        return view != null && view.body.get() && !view.realistic.get();
+    public void localModelLook(net.minecraft.client.player.LocalPlayer player, float yaw, float pitch) {
+        if (modelPosed) {
+            return;
+        }
+   // SilentView off (or not loaded): the rotation stays silent, the model keeps looking where the camera looks.
+        boolean silent = wtf.moonlight.util.player.RotationUtil.currentRotation != null;
+        player.yHeadRot = silent ? player.getYRot() : yaw;
+        player.ed().rotationPitchHead = silent ? player.getXRot() : pitch;
+    }
+
+  /**
+  * SilentView model turn, run after the player's own tick (so it replaces vanilla's head turn for this frame).
+  *
+  * <p>Head and pitch ease toward the silent rotation at {@code Turn Speed} degrees per tick and ease back to the
+  * camera the same way once it ends - a head that is slapped to the aim and slapped back reads as a twitch. The
+  * torso follows the head like a neck turn (30% of the gap per tick, never more than 50 degrees behind), and the
+  * return is one eased motion of the whole model instead of vanilla's 7-tick unwind, which also used to leave the
+  * torso - and with it both arms - stuck 50 degrees off the camera when nothing moved afterwards.
+  */
+    @Override
+    public void localModelTick(net.minecraft.client.player.LocalPlayer player) {
+        if (modelTick == player.tickCount) {
+            return;
+        }
+        modelTick = player.tickCount;
+        handTrace(player);
+
+        wtf.moonlight.module.impl.misc.SilentView view = silentView();
+        float[] rotation = wtf.moonlight.util.player.RotationUtil.currentRotation;
+        boolean following = view != null && rotation != null && rotation.length >= 2;
+        if (!following && !modelPosed) {
+            return; // nothing to show: vanilla keeps the model on the camera
+        }
+
+        float cameraYaw = player.getYRot();
+        float cameraPitch = player.getXRot();
+        if (!modelPosed) {
+   // Start from the real pose, so the first frame of a turn is a step of Turn Speed and not a jump.
+            modelHeadYaw = modelHeadYawPrevious = cameraYaw;
+            modelHeadPitch = modelHeadPitchPrevious = cameraPitch;
+            modelBodyYaw = modelBodyYawPrevious = player.yBodyRot;
+            modelPosed = true;
+        }
+
+        boolean realistic = view != null && view.realistic.get();
+        float step = realistic ? view.turnSpeed.getValue() : 1000.0F;
+
+        modelHeadYawPrevious = modelHeadYaw;
+        modelHeadPitchPrevious = modelHeadPitch;
+        modelBodyYawPrevious = modelBodyYaw;
+        if (following) {
+            modelHeadYaw = approachYaw(modelHeadYaw, rotation[0], step);
+            modelHeadPitch = approach(modelHeadPitch, rotation[1], step);
+            float gap = net.minecraft.util.Mth.wrapDegrees(modelHeadYaw - modelBodyYaw);
+   // Realistic: the torso only turns so fast, the way a body follows a head. Off: it is turned straight to it.
+            modelBodyYaw += realistic ? gap * 0.3F : gap;
+            gap = net.minecraft.util.Mth.wrapDegrees(modelHeadYaw - modelBodyYaw);
+            if (Math.abs(gap) > 50.0F) {
+                modelBodyYaw += gap - Math.signum(gap) * 50.0F;
+            }
+        } else {
+   // Returning: head and torso each close the same fraction of their own way back. Driven separately (the usual
+   // 0.3 neck chase) the head arrives first and the torso - which is the arms - keeps swinging afterwards, which is
+   // what reads as "the arm turns by itself" once the silent rotation ends.
+            float returnStep = realistic ? step * 0.6F : 1000.0F;
+            float headLeft = net.minecraft.util.Mth.wrapDegrees(cameraYaw - modelHeadYaw);
+            float fraction = Math.min(1.0F, returnStep / Math.max(1.0E-4F, Math.abs(headLeft)));
+            modelHeadYaw += headLeft * fraction;
+            modelHeadPitch = approach(modelHeadPitch, cameraPitch, returnStep);
+            modelBodyYaw += net.minecraft.util.Mth.wrapDegrees(cameraYaw - modelBodyYaw) * fraction;
+        }
+
+        player.yHeadRotO = modelHeadYawPrevious;
+        player.yHeadRot = modelHeadYaw;
+        player.ed().prevRotationPitchHead = modelHeadPitchPrevious;
+        player.ed().rotationPitchHead = modelHeadPitch;
+        player.yBodyRotO = modelBodyYawPrevious;
+        player.yBodyRot = modelBodyYaw;
+
+        if (!following
+            && Math.abs(net.minecraft.util.Mth.wrapDegrees(modelHeadYaw - cameraYaw)) < 0.05F
+            && Math.abs(modelHeadPitch - cameraPitch) < 0.05F
+            && Math.abs(net.minecraft.util.Mth.wrapDegrees(modelBodyYaw - cameraYaw)) < 0.5F) {
+   // Back on the camera: hand the model to vanilla again without an interpolation step.
+            modelPosed = false;
+            modelHeadYaw = cameraYaw;
+            player.yHeadRotO = cameraYaw;
+            player.yHeadRot = cameraYaw;
+            player.yBodyRotO = cameraYaw;
+            player.yBodyRot = cameraYaw;
+            player.ed().prevRotationPitchHead = cameraPitch;
+            player.ed().rotationPitchHead = cameraPitch;
+        }
+    }
+
+  // ---------------------------------------------------------------- first-person hand trace (temporary)
+
+    private static String blockTrace() {
+        wtf.moonlight.module.impl.combat.KillAura aura = Client.INSTANCE.getModuleManager() == null ? null
+            : Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
+        if (aura == null) {
+            return "-";
+        }
+        return (aura.isEnabled() ? "on" : "off") + "/" + (aura.isBlocking ? "blk" : "-")
+            + "/" + (aura.isFakeBlocking() ? "fake" : "-") + "/" + (aura.renderBlocking ? "rnd" : "-");
+    }
+
+  /** 诊断用：第一人称手/持物的输入每 tick 变化时写一行，用来定位“静默转头结束手臂动一下”到底是哪一项在动。 */
+    private static String handTracePrevious;
+
+    private static void handTrace(net.minecraft.client.player.LocalPlayer player) {
+        float[] rotation = wtf.moonlight.util.player.RotationUtil.currentRotation;
+        String now = player.getInventory().getSelectedSlot()
+            + "|" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem())
+            + "|" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getOffhandItem().getItem())
+            + "|" + player.isUsingItem() + "|" + player.getUseItemRemainingTicks()
+            + "|" + (player.attackAnim > 0.0F ? "1" : "0") + "|" + player.swingTime
+            + "|" + Math.round(player.yHeadRot) + "|" + Math.round(player.yBodyRot)
+            + "|" + (rotation == null ? "-" : String.valueOf(Math.round(rotation[0])))
+            + "|" + modelPosed
+            + "|" + wtf.moonlight.component.SpoofSlotComponent.isSpoofing()
+            + "|" + wtf.moonlight.component.SpoofSlotComponent.hasVisualOverride()
+            + "|" + blockTrace();
+        if (now.equals(handTracePrevious)) {
+            return;
+        }
+        handTracePrevious = now;
+        Client.LOGGER.info("[HandTrace] {} anim={} yaw={} pitch={} rot={}",
+            now, String.format(java.util.Locale.ROOT, "%.2f", player.attackAnim),
+            String.format(java.util.Locale.ROOT, "%.1f", player.getYRot()),
+            String.format(java.util.Locale.ROOT, "%.1f", player.getXRot()),
+            rotation == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f/%.1f", rotation[0], rotation[1]));
     }
 
     @Override
@@ -595,9 +761,9 @@ public final class ClientHookHandler implements HookHandler {
     public void beginRender2D(Render2DEvent event) {
         this.previous = RenderContext.push(event.graphics());
         Draw2D.resetFrame();
-        // 1.8 blurred the framebuffer with the vanilla HUD already in it: the blur source is taken after the GUI so far is drawn
+  // 1.8 blurred the framebuffer with the vanilla HUD already in it: the blur source is taken after the GUI so far is drawn
         BlurEngine.splitHere(event.graphics());
-        // 1.8 GuiIngame: PostProcessing.renderShaders() right before Render2DEvent
+  // 1.8 GuiIngame: PostProcessing.renderShaders() right before Render2DEvent
         Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.visual.PostProcessing.class).renderShaders();
     }
 

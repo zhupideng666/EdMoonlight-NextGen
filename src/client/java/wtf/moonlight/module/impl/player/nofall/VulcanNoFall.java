@@ -4,10 +4,10 @@ import com.cubk.EventTarget;
 import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.module.impl.player.NoFall;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 
 /**
- * LiquidBounce NoFallVulcan（Vulcan 2.7.7）：摔落距离超过 7 格时这个移动包报“在地面”，
+ *  NoFallVulcan（Vulcan 2.7.7）：摔落距离超过 7 格时这个移动包报“在地面”，
  * 同时清零摔落距离和 Y 速度。
  */
 public class VulcanNoFall extends Mode<NoFall> {

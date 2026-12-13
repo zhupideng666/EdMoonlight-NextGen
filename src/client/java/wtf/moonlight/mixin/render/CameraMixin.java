@@ -48,19 +48,19 @@ public abstract class CameraMixin {
       Hooks.handler().cameraUpdate(this.entity, type.isFirstPerson() ? 0 : type.isMirrored() ? 2 : 1, partialTicks);
    }
 
-   /** Free look / snap animation turns the camera, not the player (normal, not riding a lerping minecart). */
+  /** Free look / snap animation turns the camera, not the player (normal, not riding a lerping minecart). */
    @WrapOperation(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 1))
    private void ed$cameraRotation(Camera camera, float yaw, float pitch, Operation<Void> original) {
       original.call(camera, Hooks.handler().cameraYaw(yaw), Hooks.handler().cameraPitch(pitch));
    }
 
-   /** {@code detached = !isFirstPerson()}: the third person animation keeps the camera out while it flies back in. */
+  /** {@code detached = !isFirstPerson()}: the third person animation keeps the camera out while it flies back in. */
    @ModifyExpressionValue(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z", ordinal = 0))
    private boolean ed$firstPerson(boolean firstPerson) {
       return !Hooks.handler().cameraThirdPerson(!firstPerson);
    }
 
-   /** The detached branch: 1.8 orientCamera third person replaces mirror + distance + clip. */
+  /** The detached branch: 1.8 orientCamera third person replaces mirror + distance + clip. */
    @Inject(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isMirrored()Z"), cancellable = true)
    private void ed$thirdPerson(float partialTicks, CallbackInfo ci) {
       if (this.detached && Hooks.handler().cameraCustomThirdPerson()) {
@@ -106,24 +106,24 @@ public abstract class CameraMixin {
       }
 
       this.setPosition(new Vec3(eye.x - d4, eye.y - d6 + arc, eye.z - d5).add(h.cameraMotionOffset(this.entity, partialTicks)));
-      // looking back at the player: yaw turns by 180 * frontView, pitch mirrors with it
+  // looking back at the player: yaw turns by 180 * frontView, pitch mirrors with it
       this.setRotation(baseYaw + 180.0F * front, basePitch * (1.0F - 2.0F * front));
    }
 
-   /** 1.8 updateFovModifierHand: NoFov replaces the smoothed modifier. */
+  /** 1.8 updateFovModifierHand: NoFov replaces the smoothed modifier. */
    @Inject(method = "tickFov", at = @At("TAIL"))
    private void ed$fovModifier(CallbackInfo ci) {
       this.fovModifier = Hooks.handler().fovModifierHand(this.fovModifier);
    }
 
-   /** Aspect Ratio: the projection width is height * aspect. */
+  /** Aspect Ratio: the projection width is height * aspect. */
    @WrapOperation(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setupPerspective(FFFFF)V"))
    private void ed$aspect(Camera camera, float zNear, float zFar, float fov, float width, float height, Operation<Void> original) {
       float aspect = height > 0.0F ? Hooks.handler().aspectRatio(width / height) : 1.0F;
       original.call(camera, zNear, zFar, fov, height > 0.0F ? height * aspect : width, height);
    }
 
-   /** Culling uses the same aspect, so nothing at the sides is culled while it is still on screen. */
+  /** Culling uses the same aspect, so nothing at the sides is culled while it is still on screen. */
    @ModifyArg(method = "createProjectionMatrixForCulling", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;perspective(FFFFZ)Lorg/joml/Matrix4f;"), index = 1)
    private float ed$cullAspect(float aspect) {
       return Hooks.handler().aspectRatio(aspect);

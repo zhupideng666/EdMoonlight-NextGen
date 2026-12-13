@@ -134,7 +134,7 @@ public class HackerDetector extends Module {
    private double explosionX;
    private double explosionY;
    private double explosionZ;
-   /** 本服是否真的有摔落伤害/击退（见过一次正常的才开始判，防止关伤害的服误判）。 */
+  /** 本服是否真的有摔落伤害/击退（见过一次正常的才开始判，防止关伤害的服误判）。 */
    public boolean fallDamageObserved;
    public boolean fallDamageDisabled;
    public boolean knockbackObserved;
@@ -193,8 +193,8 @@ public class HackerDetector extends Module {
          return;
       }
 
-      // 收包事件在 netty 线程，数据包本身随后才被排进主线程。这里同样排进主线程，
-      // 保证读到的是该包生效前的世界（方块旧状态）且不并发访问实体列表。
+  // 收包事件在 netty 线程，数据包本身随后才被排进主线程。这里同样排进主线程，
+  // 保证读到的是该包生效前的世界（方块旧状态）且不并发访问实体列表。
       if (packet instanceof ClientboundMoveEntityPacket move) {
          boolean ground = move.isOnGround();
          boolean rot = move.hasRotation();
@@ -276,7 +276,7 @@ public class HackerDetector extends Module {
       } else if (packet instanceof ClientboundSectionBlocksUpdatePacket updates) {
          ArrayList<BlockUpdate> changes = new ArrayList<>();
          updates.runUpdates((pos, state) -> changes.add(new BlockUpdate(pos.immutable(), state)));
-         // 一次改很多块的是结构/小游戏机制（起床战争速建塔等），不是玩家放的
+  // 一次改很多块的是结构/小游戏机制（起床战争速建塔等），不是玩家放的
          if (changes.size() > 4) {
             return;
          }
@@ -312,7 +312,7 @@ public class HackerDetector extends Module {
          d.serverYaw = yaw;
          d.serverPitch = pitch;
          d.hasServerRotation = true;
-         // 服务端（任何版本）都会把 pitch 夹到 ±90
+  // 服务端（任何版本）都会把 pitch 夹到 ±90
          if (pitch > 90.0F || pitch < -90.0F) {
             d.state("badPitch", pitch);
          }
@@ -415,11 +415,11 @@ public class HackerDetector extends Module {
       s.sprinting = p.isSprinting();
       s.using = p.isUsingItem();
       s.riding = p.isPassenger() || p.getVehicle() != null;
-      // 0x80 = 1.9+ 鞘翅滑翔（Via 映射后可能保留也可能被清掉，另有启发式兜底）
+  // 0x80 = 1.9+ 鞘翅滑翔（Via 映射后可能保留也可能被清掉，另有启发式兜底）
       s.gliding = p.isFallFlying();
       s.potion = !p.getActiveEffects().isEmpty();
       PlayerUtil.scanEnvironment(mc.level, s);
-      // 1.13+ 的游泳姿态与 0x10 位冲突，泡在水里时不把它当成"使用物品"
+  // 1.13+ 的游泳姿态与 0x10 位冲突，泡在水里时不把它当成"使用物品"
       s.swimming = s.liquid && s.sprinting;
       if (s.liquid) {
          s.using = false;
@@ -466,7 +466,7 @@ public class HackerDetector extends Module {
          d.swingTimes.pollFirst();
       }
 
-      // 摔落：记录腾空最高点，落地时算落差
+  // 摔落：记录腾空最高点，落地时算落差
       if (!s.ground) {
          if (Double.isNaN(d.airPeakY) || s.y > d.airPeakY) {
             d.airPeakY = s.y;
@@ -487,7 +487,7 @@ public class HackerDetector extends Module {
       d.push(s);
    }
 
-   /** 方块从空气变成实心：找唯一一个站在它正上方附近的玩家。 */
+  /** 方块从空气变成实心：找唯一一个站在它正上方附近的玩家。 */
    private void attributePlace(BlockPos pos) {
       PlayerData placer = null;
       int candidates = 0;
@@ -525,7 +525,7 @@ public class HackerDetector extends Module {
       while (it.hasNext()) {
          Map.Entry<Integer, Integer> entry = it.next();
          int hurtTick = entry.getValue();
-         // 晚 1 tick 归属：1.9+ 客户端先发攻击后发挥手，挥手可能下一 tick 才到
+  // 晚 1 tick 归属：1.9+ 客户端先发攻击后发挥手，挥手可能下一 tick 才到
          if (hurtTick > this.tick - 1) {
             continue;
          }
@@ -584,7 +584,7 @@ public class HackerDetector extends Module {
       this.selfAttacks.values().removeIf(t -> this.tick - t > 40);
    }
 
-   /** 受害者附近有怪物/弹射物/着火，伤害不一定来自近战。 */
+  /** 受害者附近有怪物/弹射物/着火，伤害不一定来自近战。 */
    private boolean otherDamageSource(PlayerData victim) {
       Player v = victim.player;
       if (v.isOnFire() || victim.lastLiquidTick >= this.tick - 2) {
@@ -604,7 +604,7 @@ public class HackerDetector extends Module {
       return false;
    }
 
-   /** 是否对这个玩家出结论（采样/归属对所有人都做，只有出提示时过滤）。 */
+  /** 是否对这个玩家出结论（采样/归属对所有人都做，只有出提示时过滤）。 */
    public boolean shouldCheck(PlayerData d) {
       Player player = d.player;
       if (player == mc.player ? !this.selfCheck.get() : false) {
@@ -623,7 +623,7 @@ public class HackerDetector extends Module {
          return false;
       }
 
-      // 不在 Tab 里且刚生成的多半是 NPC/假人
+  // 不在 Tab 里且刚生成的多半是 NPC/假人
       return player == mc.player || PlayerUtil.hasTabEntry(player) || player.tickCount > 100;
    }
 

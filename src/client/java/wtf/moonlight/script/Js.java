@@ -32,7 +32,7 @@ public final class Js {
    private Js() {
    }
 
-   /** 宿主函数体：拿到参数，返回任意 Java 值（自动转成 JS，见 {@link #of}）。 */
+  /** 宿主函数体：拿到参数，返回任意 Java 值（自动转成 JS，见 {@link #of}）。 */
    @FunctionalInterface
    public interface Fn {
       Object call(Args a);
@@ -43,9 +43,9 @@ public final class Js {
       void call(Args a);
    }
 
-   // ---------------------------------------------------------------- Context
+  // ---------------------------------------------------------------- Context
 
-   /** 包装工厂：Java 字符串 / 数字 / 布尔直接当 JS 原始值；Raven 对象用 {@link RavenJs.Obj}（字段读写 + 参数自动转换）。 */
+  /** 包装工厂：Java 字符串 / 数字 / 布尔直接当 JS 原始值；Brisk 对象用 {@link BriskJs.Obj}（字段读写 + 参数自动转换）。 */
    static final class Wraps extends WrapFactory {
       Wraps() {
          this.setJavaPrimitiveWrap(false);
@@ -66,8 +66,8 @@ public final class Js {
 
       @Override
       public Scriptable wrapAsJavaObject(Context cx, Scriptable scope, Object javaObject, TypeInfo staticType) {
-         if (javaObject != null && RavenJs.isRavenType(javaObject.getClass())) {
-            return new RavenJs.Obj(scope, javaObject);
+         if (javaObject != null && BriskJs.isBriskType(javaObject.getClass())) {
+            return new BriskJs.Obj(scope, javaObject);
          }
 
          return super.wrapAsJavaObject(cx, scope, javaObject, staticType);
@@ -79,18 +79,20 @@ public final class Js {
       protected void onContextCreated(Context cx) {
          super.onContextCreated(cx);
          cx.setLanguageVersion(Context.VERSION_ES6);
-         // 解释模式才有指令计数（看门狗）；也不用为每个脚本生成 class
+  // 解释模式才有指令计数（看门狗）；也不用为每个脚本生成 class
          cx.setInterpretedMode(true);
          cx.setInstructionObserverThreshold(10_000);
          cx.setMaximumInterpreterStackDepth(2_000);
          cx.setLocale(Locale.ENGLISH);
          cx.setWrapFactory(WRAPS);
          cx.setApplicationClassLoader(Js.class.getClassLoader());
+  // 沙箱：Packages / java.* / importClass / 包装 Java 对象都要过这张名单（见 ScriptSandbox）
+         cx.setClassShutter(ScriptSandbox.SHUTTER);
       }
 
       @Override
       protected void observeInstructionCount(Context cx, int instructionCount) {
-         Script s = RavenSupport.CURRENT.get();
+         Script s = BriskSupport.CURRENT.get();
          if (s == null) {
             s = Script.ASYNC.get();
          }
@@ -100,10 +102,10 @@ public final class Js {
          }
       }
 
-      /**
-       * Java 从外面直接调用 JS 函数（Rhino 把 JS 函数转成的 Runnable / Comparator 等接口、new Iface({...})）：
-       * 没经过 {@link Script#invoke} 时补上脚本锁、当前脚本和看门狗，出错只报告。
-       */
+  /**
+  * Java 从外面直接调用 JS 函数（Rhino 把 JS 函数转成的 Runnable / Comparator 等接口、new Iface({...})）：
+  * 没经过 {@link Script#invoke} 时补上脚本锁、当前脚本和看门狗，出错只报告。
+  */
       @Override
       protected Object doTopCall(Callable callable, Context cx, Scriptable scope, Scriptable thisObj, Object[] args) {
          Script s = Script.owner(scope);
@@ -120,7 +122,7 @@ public final class Js {
    static final Factory FACTORY = new Factory();
    private static volatile ScriptableObject shared;
 
-   /** 当前线程的 Context；没有就进入一个（调用方负责 {@link Context#exit()}）。 */
+  /** 当前线程的 Context；没有就进入一个（调用方负责 {@link Context#exit()}）。 */
    static Context enter() {
       return FACTORY.enterContext();
    }
@@ -130,7 +132,7 @@ public final class Js {
       T run(Context cx);
    }
 
-   /** 在 Context 里执行（已经在 Context 里就直接执行）。 */
+  /** 在 Context 里执行（已经在 Context 里就直接执行）。 */
    static <T> T with(CxBody<T> body) {
       Context cx = Context.getCurrentContext();
       if (cx != null) {
@@ -145,7 +147,7 @@ public final class Js {
       }
    }
 
-   /** 公用作用域：没有脚本在跑时建对象 / 数组用（事件参数、HUD 样式的 ctx ...）。 */
+  /** 公用作用域：没有脚本在跑时建对象 / 数组用（事件参数、HUD 样式的 ctx ...）。 */
    static Scriptable shared() {
       ScriptableObject s = shared;
       if (s == null) {
@@ -165,13 +167,13 @@ public final class Js {
       return s;
    }
 
-   /** 当前脚本的作用域（脚本在跑时），否则公用作用域。 */
+  /** 当前脚本的作用域（脚本在跑时），否则公用作用域。 */
    static Scriptable scope() {
-      Script s = RavenSupport.CURRENT.get();
+      Script s = BriskSupport.CURRENT.get();
       return s != null && s.scope != null ? s.scope : shared();
    }
 
-   // ---------------------------------------------------------------- 函数
+  // ---------------------------------------------------------------- 函数
 
    static final class HostFn extends BaseFunction {
       final String name;
@@ -210,12 +212,12 @@ public final class Js {
       }
    }
 
-   /** 宿主函数（返回值自动转换）。 */
+  /** 宿主函数（返回值自动转换）。 */
    public static Function fn(String name, Fn body) {
       return new HostFn(scope(), name, body);
    }
 
-   /** 无返回值的宿主函数。 */
+  /** 无返回值的宿主函数。 */
    public static Function proc(String name, Proc body) {
       return new HostFn(scope(), name, a -> {
          body.call(a);
@@ -223,7 +225,7 @@ public final class Js {
       });
    }
 
-   /** 在对象上定义一个宿主函数（返回 obj 方便链式）。 */
+  /** 在对象上定义一个宿主函数（返回 obj 方便链式）。 */
    public static Scriptable def(Scriptable obj, String name, Fn body) {
       obj.put(name, obj, new HostFn(scope(), name, body));
       return obj;
@@ -234,7 +236,7 @@ public final class Js {
       return obj;
    }
 
-   // ---------------------------------------------------------------- 对象 / 数组
+  // ---------------------------------------------------------------- 对象 / 数组
 
    public static Scriptable obj() {
       Scriptable scope = scope();
@@ -255,7 +257,7 @@ public final class Js {
       return a;
    }
 
-   /** 空的 JS 数组（用 Js.set(a, i, v) 从 0 开始填）。 */
+  /** 空的 JS 数组（用 Js.set(a, i, v) 从 0 开始填）。 */
    public static Scriptable newArr() {
       return arr(java.util.Collections.emptyList());
    }
@@ -264,12 +266,12 @@ public final class Js {
       return arr(java.util.Arrays.asList(items));
    }
 
-   /** 字符串列表 → JS 数组。 */
+  /** 字符串列表 → JS 数组。 */
    public static Scriptable strings(List<String> items) {
       return arr(items);
    }
 
-   /** obj.key = Java 值（自动转换）。 */
+  /** obj.key = Java 值（自动转换）。 */
    public static Scriptable set(Scriptable o, String key, Object value) {
       o.put(key, o, of(value, scope()));
       return o;
@@ -280,7 +282,7 @@ public final class Js {
       return o;
    }
 
-   /** obj.key（不存在时 null）。走原型链。 */
+  /** obj.key（不存在时 null）。走原型链。 */
    public static Object get(Object o, String key) {
       if (!(o instanceof Scriptable s)) {
          return null;
@@ -299,7 +301,7 @@ public final class Js {
       return v == Scriptable.NOT_FOUND || v instanceof Undefined ? null : v;
    }
 
-   /** 自有属性（不走原型链；读事件处理函数 onXxx 用）。 */
+  /** 自有属性（不走原型链；读事件处理函数 onXxx 用）。 */
    public static Object own(Object o, String key) {
       if (!(o instanceof Scriptable s) || !s.has(key, s)) {
          return null;
@@ -309,7 +311,7 @@ public final class Js {
       return v == Scriptable.NOT_FOUND || v instanceof Undefined ? null : v;
    }
 
-   /** 自有的可枚举键。 */
+  /** 自有的可枚举键。 */
    public static List<Object> keys(Object o) {
       List<Object> out = new ArrayList<>();
       if (o instanceof Scriptable s) {
@@ -321,7 +323,7 @@ public final class Js {
       return out;
    }
 
-   /** JS 数组 / Java 集合 / Java 数组 → 元素列表（null / undefined 为空列表）。 */
+  /** JS 数组 / Java 集合 / Java 数组 → 元素列表（null / undefined 为空列表）。 */
    public static List<Object> list(Object v) {
       List<Object> out = new ArrayList<>();
       Object u = v instanceof Wrapper w && !(v instanceof NativeArray) ? w.unwrap() : v;
@@ -339,7 +341,7 @@ public final class Js {
             out.add(Array.get(u, i));
          }
       } else if (u instanceof Scriptable s && !(u instanceof Function)) {
-         // 类数组对象 {0: .., 1: .., length: n}
+  // 类数组对象 {0: .., 1: .., length: n}
          Object len = ScriptableObject.getProperty(s, "length");
          if (len instanceof Number n) {
             for (int i = 0; i < n.intValue(); i++) {
@@ -351,17 +353,17 @@ public final class Js {
       return out;
    }
 
-   // ---------------------------------------------------------------- 值转换
+  // ---------------------------------------------------------------- 值转换
 
-   /** Java → JS（在当前脚本作用域里）。 */
+  /** Java → JS（在当前脚本作用域里）。 */
    public static Object of(Object o) {
       return of(o, scope());
    }
 
-   /**
-    * Java → JS：null → null；JS 值原样；数字 / 布尔 / 字符串是原始值；
-    * Collection / 原始数组 → JS 数组，Map → JS 对象；其他 Java 对象用 Rhino 的包装（方法、公有字段直接用）。
-    */
+  /**
+  * Java → JS：null → null；JS 值原样；数字 / 布尔 / 字符串是原始值；
+  * Collection / 原始数组 → JS 数组，Map → JS 对象；其他 Java 对象用 Rhino 的包装（方法、公有字段直接用）。
+  */
    public static Object of(Object o, Scriptable scope) {
       if (o == null) {
          return null;
@@ -410,7 +412,7 @@ public final class Js {
       return with(cx -> Context.javaToJS(o, scope, cx));
    }
 
-   /** JS → Java：包装解开，undefined → null，整数 → Integer，其他数字 → Double，JS 对象原样返回。 */
+  /** JS → Java：包装解开，undefined → null，整数 → Integer，其他数字 → Double，JS 对象原样返回。 */
    public static Object java(Object v) {
       if (v == null || v instanceof Undefined) {
          return null;
@@ -436,14 +438,14 @@ public final class Js {
       return v;
    }
 
-   /** 取包装里的 Java 对象，类型不对时报 JS 错误（Raven 的 Entity / ItemStack / 包对象也会解开）。 */
+  /** 取包装里的 Java 对象，类型不对时报 JS 错误（Brisk 的 Entity / ItemStack / 包对象也会解开）。 */
    public static <T> T unwrap(Object v, Class<T> type, String what) {
       Object o = v instanceof Wrapper w ? w.unwrap() : v;
       if (type.isInstance(o)) {
          return type.cast(o);
       }
 
-      Object raw = o == null ? null : wtf.moonlight.script.raven.Raven.Access.unwrap(o);
+      Object raw = o == null ? null : wtf.moonlight.script.brisk.Brisk.Access.unwrap(o);
       if (type.isInstance(raw)) {
          return type.cast(raw);
       }
@@ -504,7 +506,7 @@ public final class Js {
       return v instanceof Function;
    }
 
-   /** 普通 JS 对象 / 数组（不是函数、不是 Java 包装）。 */
+  /** 普通 JS 对象 / 数组（不是函数、不是 Java 包装）。 */
    public static boolean isObj(Object v) {
       return v instanceof Scriptable && !(v instanceof Function) && (!(v instanceof Wrapper) || v instanceof NativeArray || v instanceof NativeObject);
    }
@@ -513,12 +515,12 @@ public final class Js {
       return v instanceof NativeArray;
    }
 
-   /** Java 对象的包装（NativeJavaObject / Raven 对象）。 */
+  /** Java 对象的包装（NativeJavaObject / Brisk 对象）。 */
    public static boolean isJava(Object v) {
       return v instanceof Wrapper && !(v instanceof NativeArray) && !(v instanceof NativeObject);
    }
 
-   /** JS 的真假（0、""、null、undefined、NaN 为假）。 */
+  /** JS 的真假（0、""、null、undefined、NaN 为假）。 */
    public static boolean truthy(Object v) {
       if (isNil(v)) {
          return false;
@@ -536,7 +538,7 @@ public final class Js {
       return Context.toBoolean(v);
    }
 
-   /** 处理函数返回的是不是 false（用来取消事件）。 */
+  /** 处理函数返回的是不是 false（用来取消事件）。 */
    public static boolean isFalse(Object r) {
       return r instanceof Boolean b && !b;
    }
@@ -574,7 +576,7 @@ public final class Js {
       throw error("number expected, got " + typeName(v));
    }
 
-   /** 选项对象字段：o.key 不存在时用默认值。 */
+  /** 选项对象字段：o.key 不存在时用默认值。 */
    public static float f(Object o, String k, float def) {
       Object v = get(o, k);
       return v instanceof Number n ? n.floatValue() : def;
@@ -600,9 +602,9 @@ public final class Js {
       return isNil(v) ? def : str(v);
    }
 
-   // ---------------------------------------------------------------- 调用 / 错误
+  // ---------------------------------------------------------------- 调用 / 错误
 
-   /** 在 Context 里调用 JS 函数（不加锁、不限时：调用方是 {@link Script#invoke}）。 */
+  /** 在 Context 里调用 JS 函数（不加锁、不限时：调用方是 {@link Script#invoke}）。 */
    static Object call(Object fn, Scriptable scope, Object thisObj, Object[] args) {
       if (!(fn instanceof Callable c)) {
          return null;
@@ -617,7 +619,7 @@ public final class Js {
       return with(cx -> c.call(cx, scope, self, in));
    }
 
-   /** JS 错误（脚本里可以 try/catch，消息里有文件和行号）。用法：throw Js.error("...")。 */
+  /** JS 错误（脚本里可以 try/catch，消息里有文件和行号）。用法：throw Js.error("...")。 */
    public static RuntimeException error(String message) {
       if (Context.getCurrentContext() == null) {
          return new EvaluatorException(message);
@@ -626,12 +628,12 @@ public final class Js {
       return ScriptRuntime.constructError("Error", message);
    }
 
-   // ---------------------------------------------------------------- 颜色
+  // ---------------------------------------------------------------- 颜色
 
-   /**
-    * 颜色：ARGB 整数（0xFFRRGGBB；JS 的 0xFFRRGGBB 是正数，按 32 位截断）、
-    * "#RGB" / "#RRGGBB"（不透明）/ "#RRGGBBAA"、[r, g, b, a] 或 {r, g, b, a}（0-255，a 默认 255）、java.awt.Color。
-    */
+  /**
+  * 颜色：ARGB 整数（0xFFRRGGBB；JS 的 0xFFRRGGBB 是正数，按 32 位截断）、
+  * "#RGB" / "#RRGGBB"（不透明）/ "#RRGGBBAA"、[r, g, b, a] 或 {r, g, b, a}（0-255，a 默认 255）、java.awt.Color。
+  */
    public static int color(Object v, int def) {
       if (isNil(v)) {
          return def;

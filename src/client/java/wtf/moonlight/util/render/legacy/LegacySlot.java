@@ -221,14 +221,14 @@ public abstract class LegacySlot {
       }
    }
 
-   /**
-    * 世界外的列表：直接浮在场景上，没有底板；条目裁剪在列表区域内（不再用泥土条遮挡），
-    * 选中行是一层淡亮加左侧小点，滚动条是一根细线。
-    */
+  /**
+  * 世界外的列表：直接浮在场景上，没有底板；条目裁剪在列表区域内（不再用泥土条遮挡），
+  * 选中行是一层淡亮加左侧小点，滚动条是一根细线。
+  */
    private void drawModern(int mouseXIn, int mouseYIn) {
       this.mouseX = mouseXIn;
       this.mouseY = mouseYIn;
-      // 只有和界面一样宽的列表才画背景：材质包界面是两个 200 宽的列表并排，各画一遍会出现两个月亮、后一个盖住前一个
+  // 只有和界面一样宽的列表才画背景：材质包界面是两个 200 宽的列表并排，各画一遍会出现两个月亮、后一个盖住前一个
       net.minecraft.client.gui.screens.Screen screen = this.mc.gui.screen();
       if (screen == null || this.width >= screen.width) {
          wtf.moonlight.gui.main.MenuSky.drawScene(this.width, this.height);

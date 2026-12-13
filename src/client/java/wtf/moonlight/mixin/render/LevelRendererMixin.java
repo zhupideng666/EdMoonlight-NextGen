@@ -18,20 +18,20 @@ public abstract class LevelRendererMixin {
     @Shadow @Final private RenderTarget entityOutlineTarget;
     @Shadow @Final private LevelRenderState levelRenderState;
 
-    /** Keep the entity target as raw coloured silhouettes for GlowESP's own passes. */
+  /** Keep the entity target as raw coloured silhouettes for GlowESP's own passes. */
     @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;hasAnyOutline()Z"))
     private boolean ed$skipVanillaOutlinePostChain(boolean hasAnyOutline) {
         return hasAnyOutline && !Hooks.handler().customEntityOutline();
     }
 
-    /** The frame graph has finished writing the target by this point, so run GlowESP on it before vanilla blits it. */
+  /** The frame graph has finished writing the target by this point, so run GlowESP on it before vanilla blits it. */
     @Inject(method = "doEntityOutline", at = @At("HEAD"), cancellable = true)
     private void ed$renderEntityOutline(CallbackInfo ci) {
         if (Hooks.handler().customEntityOutline()) {
-            // render() clears LevelTargetBundle before GameRenderer calls this.
-            // entityOutlineTarget() reads that temporary bundle and returns null;
-            // the persistent target still owns this frame's silhouettes.
+  // render() clears LevelTargetBundle before GameRenderer calls this.
+  // entityOutlineTarget() reads that temporary bundle and returns null;
+  // the persistent target still owns this frame's silhouettes.
             if (this.levelRenderState.shouldShowEntityOutlines) {
                 Hooks.handler().renderEntityOutline(this.entityOutlineTarget);
             }

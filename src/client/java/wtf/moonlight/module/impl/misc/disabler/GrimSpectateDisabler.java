@@ -11,11 +11,11 @@ import java.util.Iterator;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.module.impl.misc.Disabler;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.packet.PacketUtils;
 
-/** RiseGrim 礼包 GrimSpectateDisabler，逻辑未改，仅适配 Moonlight API。 */
+/** PrimeGrim 礼包 GrimSpectateDisabler，逻辑未改，仅适配 Moonlight API。 */
 public class GrimSpectateDisabler extends Mode<Disabler> {
    private final ConcurrentLinkedQueue<Packet<?>> heldPackets = new ConcurrentLinkedQueue<>();
    private boolean flagged = false;

@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -121,7 +122,7 @@ public final class GroundRipple extends Module {
             if (t < 0 || t >= 1.0F) continue;
             int rings = r.big ? 3 : 2;
             for (int k = 0; k < rings; k++) {
-               // 后面的环晚一点出发
+  // 后面的环晚一点出发
                float tk = (t - k * 0.12F) / (1.0F - k * 0.12F);
                if (tk <= 0) continue;
                float ease = 1.0F - (float) Math.pow(1.0F - tk, 3);
@@ -130,13 +131,13 @@ public final class GroundRipple extends Module {
                ring(r, rad, a, pal, r.big ? 3.2F : 2.0F, k * 0.08F);
             }
             if (r.big) {
-               // 落地瞬间的地面闪光
+  // 落地瞬间的地面闪光
                float flash = Math.max(0.0F, 1.0F - t * 3.0F);
                if (flash > 0) {
                   int c = NeonPalette.color(pal, r.hue, 0.2F, flash * 0.6F * bright);
                   NeonPalette.groundBlob(r.x, r.y - 0.002, r.z, r.radius * 0.55, r.radius * 0.55, 0, c, 32);
                }
-               // 冲击波前沿的柔光带
+  // 冲击波前沿的柔光带
                float ease = 1.0F - (float) Math.pow(1.0F - t, 3);
                double outer = r.radius * ease;
                int band = NeonPalette.color(pal, r.hue, 0.2F, (1.0F - t) * 0.35F * bright);
@@ -158,7 +159,7 @@ public final class GroundRipple extends Module {
          double ang = Math.PI * 2 * i / seg;
          double x = r.x + Math.cos(ang) * rad, z = r.z + Math.sin(ang) * rad;
          int c = NeonPalette.color(pal, r.hue + hueOff + (float) i / seg * 0.25F, 0.2F, a);
-         Draw3D.line(px, r.y, pz, x, r.y, z, width * 3.0F, NeonPalette.withAlpha(pc, a * 0.2F), NeonPalette.withAlpha(c, a * 0.2F));
+         Draw3D.line(px, r.y, pz, x, r.y, z, width * 3.0F, ColorUtil.withAlpha(pc, a * 0.2F), ColorUtil.withAlpha(c, a * 0.2F));
          Draw3D.line(px, r.y, pz, x, r.y, z, width, pc, c);
          px = x;
          pz = z;

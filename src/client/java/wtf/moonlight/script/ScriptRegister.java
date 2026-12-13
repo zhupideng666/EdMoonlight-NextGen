@@ -27,7 +27,7 @@ final class ScriptRegister {
       throw Js.error("unknown category '" + name + "' (Combat, Movement, Player, Misc, Visual, Display, Scripts ...)");
    }
 
-   /** 选项对象里的 onXxx / draw 函数抄到句柄上（ScriptModule / ScriptHud 分发时按 handle.onXxx 查）。 */
+  /** 选项对象里的 onXxx / draw 函数抄到句柄上（ScriptModule / ScriptHud 分发时按 handle.onXxx 查）。 */
    private static void copyHandlers(Object opts, Scriptable handle) {
       if (!Js.isObj(opts)) {
          return;
@@ -42,7 +42,7 @@ final class ScriptRegister {
       }
    }
 
-   /** script.module({name, category, key, description, enabled}) 或 script.module(name, category, key)。 */
+  /** script.module({name, category, key, description, enabled}) 或 script.module(name, category, key)。 */
    static Scriptable module(Script script, Args a) {
       Object o = a.isObj(1) ? a.arg1() : null;
       String name = o != null ? Js.s(o, "name", null) : a.str(1);
@@ -79,14 +79,14 @@ final class ScriptRegister {
       Js.def(h, "keyName", b -> m.getKeyBind() <= 0 ? "" : wtf.moonlight.util.input.Keyboard.getKeyName(m.getKeyBind()));
       Js.defProc(h, "setKey", b -> m.setKeyBind(b.nil(1) ? 0 : ScriptInputLib.key(b.arg1())));
       Js.defProc(h, "setHidden", b -> m.setHidden(b.b(1, true)));
-      // m.hud({...})：绑定到这个模块的 HUD 元素（模块开着才显示）
+  // m.hud({...})：绑定到这个模块的 HUD 元素（模块开着才显示）
       Js.def(h, "hud", b -> hud(script, b, m));
       ScriptValues.install(script, h, m.getValues());
       copyHandlers(o, h);
       return h;
    }
 
-   /** script.hud({name, x, y, width, height, draw(w, h) {...}}) 或 script.hud(name, drawFn)。draw 里的 this 是 HUD 句柄。 */
+  /** script.hud({name, x, y, width, height, draw(w, h) {...}}) 或 script.hud(name, drawFn)。draw 里的 this 是 HUD 句柄。 */
    static Scriptable hud(Script script, Args a, ScriptModule owner) {
       Object o = a.isObj(1) ? a.arg1() : null;
       String name = o != null ? Js.s(o, "name", owner != null ? owner.getName() : null) : a.s(1, owner != null ? owner.getName() : null);
@@ -142,7 +142,7 @@ final class ScriptRegister {
       return h;
    }
 
-   /** 初始位置：0..1 是屏幕比例；大于 1 是像素；负数从右 / 下边算。 */
+  /** 初始位置：0..1 是屏幕比例；大于 1 是像素；负数从右 / 下边算。 */
    private static float frac(float v, float screen, float size) {
       if (v >= 0.0F && v <= 1.0F) {
          return v;
@@ -152,7 +152,7 @@ final class ScriptRegister {
       return Math.max(0.0F, Math.min(1.0F, px / Math.max(1.0F, screen)));
    }
 
-   /** script.command({name, aliases: [], usage, run(args, line), complete(args)}) 或 script.command(name, fn)。 */
+  /** script.command({name, aliases: [], usage, run(args, line), complete(args)}) 或 script.command(name, fn)。 */
    static void command(Script script, Args a) {
       Object o = a.isObj(1) ? a.arg1() : null;
       List<String> names = new ArrayList<>();
@@ -186,7 +186,7 @@ final class ScriptRegister {
       script.commands.add(c);
    }
 
-   /** 加载完成后：给有设置的脚本模块加 .模块名 命令（和内置模块一样）。 */
+  /** 加载完成后：给有设置的脚本模块加 .模块名 命令（和内置模块一样）。 */
    static void moduleCommands(Script script) {
       for (ScriptModule m : script.modules) {
          if (!m.getValues().isEmpty()) {

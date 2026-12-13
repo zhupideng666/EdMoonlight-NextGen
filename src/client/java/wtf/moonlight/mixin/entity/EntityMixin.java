@@ -59,7 +59,7 @@ public abstract class EntityMixin implements EntityExt {
         return (Object) this == Minecraft.getInstance().player;
     }
 
-    /** 1.8 counted these before each entity update. */
+  /** 1.8 counted these before each entity update. */
     @Inject(method = "tick", at = @At("HEAD"))
     private void ed$countTicks(CallbackInfo ci) {
         EntityExt.Data d = this.ed$data;
@@ -75,7 +75,7 @@ public abstract class EntityMixin implements EntityExt {
         }
     }
 
-    /** 1.8 lastLastTickPos (position two ticks ago). */
+  /** 1.8 lastLastTickPos (position two ticks ago). */
     @Inject(method = "setOldPosAndRot()V", at = @At("HEAD"))
     private void ed$lastLastTickPos(CallbackInfo ci) {
         this.ed$data.lastLastTickPosX = this.xOld;
@@ -83,7 +83,7 @@ public abstract class EntityMixin implements EntityExt {
         this.ed$data.lastLastTickPosZ = this.zOld;
     }
 
-    /** PreStepEvent: the step-up height used for the step attempt (the "can step" check keeps the vanilla value). */
+  /** PreStepEvent: the step-up height used for the step attempt (the "can step" check keeps the vanilla value). */
     @ModifyExpressionValue(method = "collide", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;maxUpStep()F", ordinal = 1))
     private float ed$preStep(float stepHeight) {
         if (this.ed$isLocalPlayer()) {
@@ -98,7 +98,7 @@ public abstract class EntityMixin implements EntityExt {
         return this.ed$stepHeight;
     }
 
-    /** PostStepEvent: fired with the climbed height when a step-up movement is chosen. */
+  /** PostStepEvent: fired with the climbed height when a step-up movement is chosen. */
     @ModifyExpressionValue(method = "collide", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;subtract(DDD)Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 ed$postStep(Vec3 stepped) {
         if (this.ed$isLocalPlayer()) {
@@ -107,7 +107,7 @@ public abstract class EntityMixin implements EntityExt {
         return stepped;
     }
 
-    /** StrafeEvent / PostStrafeEvent (1.8 moveFlying). */
+  /** StrafeEvent / PostStrafeEvent (1.8 moveFlying). */
     @Inject(method = "moveRelative", at = @At("HEAD"), cancellable = true)
     private void ed$strafe(float speed, Vec3 input, CallbackInfo ci) {
         if (!this.ed$isLocalPlayer()) {
@@ -123,7 +123,7 @@ public abstract class EntityMixin implements EntityExt {
         this.setDeltaMovement(this.getDeltaMovement().add(delta));
     }
 
-    /** LookEvent: rotations modules look along the silent rotation. */
+  /** LookEvent: rotations modules look along the silent rotation. */
     @Inject(method = "getViewVector", at = @At("HEAD"), cancellable = true)
     private void ed$look(float a, CallbackInfoReturnable<Vec3> cir) {
         if (!this.ed$isLocalPlayer()) {

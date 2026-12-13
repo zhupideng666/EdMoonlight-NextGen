@@ -15,6 +15,7 @@ import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
+import wtf.moonlight.util.render.HudIcon;
 import wtf.moonlight.util.render.RoundedUtil;
 import wtf.moonlight.util.render.animations.Translate;
 import wtf.moonlight.util.render.animations.advanced.Animation;
@@ -36,7 +37,7 @@ public class NotificationManager implements InstanceAccess {
       post(new Notification(type, title, title));
    }
 
-   /** 模块开关通知：普通通知样式不变，Island 会把它们合并成滑动开关。 */
+  /** 模块开关通知：普通通知样式不变，Island 会把它们合并成滑动开关。 */
    public static void postToggle(String module, boolean enabled) {
       String description = module + (enabled ? ChatFormatting.GREEN + " enabled" : ChatFormatting.RED + " disabled");
       post(new Notification(enabled ? NotificationType.OKAY : NotificationType.WARNING, "Module", description).asToggle(module, enabled));
@@ -47,16 +48,17 @@ public class NotificationManager implements InstanceAccess {
    }
 
    private static void post(Notification notification) {
-      if (hud().isEnabled()) {
+  // Notifications 和 Island 独立消费通知，任一开启时都应入队。
+      if (hud().isEnabled() || INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.display.IslandHud.class).isEnabled()) {
          notifications.add(notification);
       }
    }
 
-   // 同屏上限：超出时从最旧的开始提前收起（只在正常渲染阶段做，shader 阶段沿用结果）
+  // 同屏上限：超出时从最旧的开始提前收起（只在正常渲染阶段做，shader 阶段沿用结果）
    private static void enforceLimit(ScaledResolution sr) {
       int limit = hud().max.getValue().intValue();
       if (hud().mode.is("Default")) {
-         // Default 从准星下方 55px 往下堆叠，额外保证不压到物品栏（底部约 40px）
+  // Default 从准星下方 55px 往下堆叠，额外保证不压到物品栏（底部约 40px）
          int fit = (int)((sr.getScaledHeight() / 2.0F - 55.0F - 40.0F) / 19.0F);
          limit = Math.min(limit, Math.max(1, fit));
       }
@@ -80,7 +82,7 @@ public class NotificationManager implements InstanceAccess {
       }
    }
 
-   // Default 模式描述走 NoFormat，§a/§c 会被吞掉，开/关只能靠图标区分；用压低饱和度的类型色，深色底上不刺眼
+  // Default 模式描述走 NoFormat，§a/§c 会被吞掉，开/关只能靠图标区分；用压低饱和度的类型色，深色底上不刺眼
    public static int typeTint(NotificationType type) {
       return switch (type) {
          case OKAY -> new Color(110, 220, 140).getRGB();
@@ -94,15 +96,15 @@ public class NotificationManager implements InstanceAccess {
       publish(sr, shader, false);
    }
 
-   // 模糊遮罩：模板缓冲只认“是否通过 alpha 测试”，遮罩颜色本身不影响模糊强度。
-   // 原先用 bgColor×淡入进度画遮罩，而 alphaFunc 常被别处绕过 GlStateManager 缓存留在 0.1，
-   // 低透明度像素被丢弃，模糊要等淡入走到一定程度才出现。改为不透明遮罩，首帧即生效（与 ProgressBar/BlockRate 一致）。
+  // 模糊遮罩：模板缓冲只认“是否通过 alpha 测试”，遮罩颜色本身不影响模糊强度。
+  // 原先用 bgColor×淡入进度画遮罩，而 alphaFunc 常被别处绕过 GlStateManager 缓存留在 0.1，
+  // 低透明度像素被丢弃，模糊要等淡入走到一定程度才出现。改为不透明遮罩，首帧即生效（与 ProgressBar/BlockRate 一致）。
    private static Color shaderMask(Interface setting, boolean blurPass, float fade) {
       return blurPass ? Color.WHITE : ColorUtil.applyOpacity(new Color(setting.bgColor(), true), fade);
    }
 
    public static void publish(ScaledResolution sr, boolean shader, boolean blurPass) {
-      // JS 脚本样式（hud.style("notifications", ...)）：脚本自己画，模糊遮罩阶段跳过
+  // JS 脚本样式（hud.style("notifications", ...)）：脚本自己画，模糊遮罩阶段跳过
       if (wtf.moonlight.script.HudStyles.active("notifications")) {
          if (!shader) {
             enforceLimit(sr);
@@ -112,43 +114,63 @@ public class NotificationManager implements InstanceAccess {
          return;
       }
 
-      // Naven：宽高各自平滑、到期收回宽度后才移除，和下面按 Animation 方向的流程不同
-      if (hud().mode.is(NavenNotification.MODE)) {
+  // Lumen：宽高各自平滑、到期收回宽度后才移除，和下面按 Animation 方向的流程不同
+      if (hud().mode.is(LumenNotification.MODE)) {
          if (!shader) {
             enforceLimit(sr);
          }
 
-         NavenNotification.publish(sr, shader, blurPass);
+         LumenNotification.publish(sr, shader, blurPass);
          return;
       }
 
-      // Southside（OneConfig 通知）：自己的进出/位置动画，没有阴影/模糊阶段
-      if (hud().mode.is(SouthsideNotification.MODE)) {
+  // Edge（OneConfig 通知）：自己的进出/位置动画，没有阴影/模糊阶段
+      if (hud().mode.is(EdgeNotification.MODE)) {
          if (!shader) {
             enforceLimit(sr);
          }
 
-         SouthsideNotification.publish(sr, shader);
+         EdgeNotification.publish(sr, shader);
          return;
       }
 
-      // Remix (NTE): Fuliki / Xylitol (Remix), top-right, removed by Remix lifetime
-      if (RemixNotification.is(hud().mode.getValue())) {
+  // Modern (NTE): Fuliki / Classic (Modern), top-right, removed by Modern lifetime
+      if (ModernNotification.is(hud().mode.getValue())) {
          if (!shader) {
             enforceLimit(sr);
          }
 
-         RemixNotification.publish(sr, shader, hud().mode.getValue());
+         ModernNotification.publish(sr, shader, hud().mode.getValue());
          return;
       }
 
-      // Flux：自己的滑入/堆叠动画，模糊在正常阶段直接画
-      if (hud().mode.is(FluxNotification.MODE)) {
+  // Moonlight：自己的滑入/堆叠/开关动画，遮罩用上一帧的位置
+      if (hud().mode.is(MoonlightNotification.MODE)) {
          if (!shader) {
             enforceLimit(sr);
          }
 
-         FluxNotification.publish(sr, shader);
+         MoonlightNotification.publish(sr, shader, blurPass);
+         return;
+      }
+
+  // Jello（Sigma 5）：自己的进出/堆叠动画，模糊在正常阶段直接画
+      if (hud().mode.is(JelloNotification.MODE)) {
+         if (!shader) {
+            enforceLimit(sr);
+         }
+
+         JelloNotification.publish(sr, shader);
+         return;
+      }
+
+  // Surge：自己的滑入/堆叠动画，模糊在正常阶段直接画
+      if (hud().mode.is(SurgeNotification.MODE)) {
+         if (!shader) {
+            enforceLimit(sr);
+         }
+
+         SurgeNotification.publish(sr, shader);
          return;
       }
 
@@ -163,7 +185,7 @@ public class NotificationManager implements InstanceAccess {
          float height = (float)notification.getHeight();
          Animation animation = notification.getAnimation();
          animation.setDirection(notification.isExpired() ? Direction.BACKWARDS : Direction.FORWARDS);
-         // 原先 Exhi 模式被排除在移除之外，但收起动画结束后它本来就不再绘制，队列只会无限增长
+  // 原先 Exhi 模式被排除在移除之外，但收起动画结束后它本来就不再绘制，队列只会无限增长
          if (notification.getAnimation().finished(Direction.BACKWARDS)) {
             notifications.remove(notification);
          }
@@ -174,7 +196,7 @@ public class NotificationManager implements InstanceAccess {
             float actualOffset = 0.0F;
             String var12 = hud().mode.getValue();
             switch (var12) {
-               case "Augustus":
+               case "Nova":
                   animation.setDuration(500);
                   actualOffset = 10.0F;
                   x = sr.getScaledWidth() - width * (float)animation.getOutput();
@@ -186,8 +208,8 @@ public class NotificationManager implements InstanceAccess {
 
                   yOffset += (float)((height + actualOffset) * animation.getOutput());
                   break;
-               case "Augustus 2":
-                  // 坐标在 shader 阶段也要算，否则模糊遮罩画在 (0,0)
+               case "Nova 2":
+  // 坐标在 shader 阶段也要算，否则模糊遮罩画在 (0,0)
                   notification.getAnimation().setDuration(300);
                   actualOffset = 2.0F;
                   x = (float)(sr.getScaledWidth() - (width + 2.0F) * animation.getOutput());
@@ -225,19 +247,10 @@ public class NotificationManager implements InstanceAccess {
                      RenderUtil.drawRect(lineX, yVal + 3.5F, 0.6F, height - 6.0F, ColorUtil.applyOpacity(new Color(100, 100, 100, 150), fade));
                      float iconX = x + (iconAreaWidth - 8.0F) / 2.0F;
                      float iconY = yVal + (height - 2.0F) / 2.0F;
-                     // 字体渲染器把 alpha=0 当作不透明，淡出最后几帧会闪一下，低透明度时直接跳过文字
+  // 字体渲染器把 alpha=0 当作不透明，淡出最后几帧会闪一下，低透明度时直接跳过文字
                      if (fade > 0.15F) {
                         int iconColor = ColorUtil.applyOpacity(hud().typedIcon.get() ? typeTint(notification.getNotificationType()) : -1, fade);
-                        if (notification.getNotificationType() == NotificationType.INFO) {
-                           Fonts.noti.get(20.0F).drawStringNoFormat("B", iconX + 2.0F, iconY, iconColor);
-                        } else if (notification.getNotificationType() == NotificationType.NOTIFY) {
-                           Fonts.noti.get(20.0F).drawStringNoFormat("A", iconX + 2.0F, iconY, iconColor);
-                        } else if (notification.getNotificationType() == NotificationType.WARNING) {
-                           // icon.ttf 的开关图形墨迹中心偏字体盒下半部，按实测墨迹中心微调使其在 16px 条内居中
-                           Fonts.Icon.get(20.0F).drawStringNoFormat("q", iconX - 0.5F, iconY - 1.0F, iconColor);
-                        } else {
-                           Fonts.Icon.get(20.0F).drawStringNoFormat("X", iconX - 0.5F, iconY - 1.0F, iconColor);
-                        }
+                        HudIcon.draw(HudIcon.of(notification.getNotificationType()), x + iconAreaWidth / 2.0F, yVal + height / 2.0F, 9.0F, iconColor);
 
                         Fonts.interMedium
                            .get(15.0F)
@@ -249,7 +262,7 @@ public class NotificationManager implements InstanceAccess {
                            );
                      }
                   } else {
-                     // 阴影/模糊跟随淡入淡出，否则收起时会残留一块不透明的影子
+  // 阴影/模糊跟随淡入淡出，否则收起时会残留一块不透明的影子
                      RoundedUtil.drawRound(x, yVal, bgWidth, height, 4.0F, shaderMask(setting, blurPass, fade));
                   }
 
@@ -301,8 +314,8 @@ public class NotificationManager implements InstanceAccess {
 
                   yOffset += (height + actualOffset) * (float)notification.getAnimation().getOutput();
                   break;
-               case "Test2":
-                  // 坐标在 shader 阶段也要算，否则模糊遮罩画在 (0,0)
+               case "Test 2":
+  // 坐标在 shader 阶段也要算，否则模糊遮罩画在 (0,0)
                   notification.getAnimation().setDuration(350);
                   actualOffset = 10.0F;
                   x = (float)(sr.getScaledWidth() - (width + 5.0F) * animation.getOutput());
@@ -326,7 +339,7 @@ public class NotificationManager implements InstanceAccess {
 
                   yOffset += (height + actualOffset) * (float)notification.getAnimation().getOutput();
                   break;
-               case "Exhi":
+               case "Exhibition":
                   Translate translate = notification.getTranslate();
                   boolean middlePos = hud().center.get()
                      && mc.player != null
@@ -392,15 +405,7 @@ public class NotificationManager implements InstanceAccess {
                         INSTANCE.getModuleManager().getModule(Interface.class).color(0),
                         INSTANCE.getModuleManager().getModule(Interface.class).color(90)
                      );
-                     if (notification.getNotificationType() == NotificationType.INFO) {
-                        Fonts.noti.get(42.0F).drawStringNoFormat("B", x + 11.0F, y + 8.0F, 0);
-                     } else if (notification.getNotificationType() == NotificationType.NOTIFY) {
-                        Fonts.noti.get(42.0F).drawStringNoFormat("A", x + 14.0F, y + 8.0F, 0);
-                     } else if (notification.getNotificationType() == NotificationType.WARNING) {
-                        Fonts.noti2.get(42.0F).drawStringNoFormat("L", x + 9.0F, y + 10.0F, 0);
-                     } else {
-                        Fonts.noti2.get(42.0F).drawStringNoFormat("M", x + 8.0F, y + 10.0F, 0);
-                     }
+                     HudIcon.draw(HudIcon.of(notification.getNotificationType()), x + 16.0F, y + 15.0F, 15.0F, 0xFF000000);
 
                      Fonts.interSemiBold.get(20.0F).drawStringNoFormat(notification.getTitle(), x + 34.0F, y + 4.0F, -1);
                      Fonts.interMedium.get(17.0F).drawStringNoFormat(notification.getDescription(), x + 34.0F, y + 17.0F, -1);
@@ -423,14 +428,13 @@ public class NotificationManager implements InstanceAccess {
                   if (!shader) {
                      Fonts.interRegular.get(22.0F).drawStringWithShadow(notification.getTitle(), x + 32.0F, y + 6.0F, -1);
                      Fonts.interRegular.get(20.0F).drawStringWithShadow(notification.getDescription(), x + 32.0F, y + 20.0F, -1);
-                     Fonts.noti2
-                        .get(50.0F)
-                        .drawStringNoFormat(
-                           "k",
-                           x + 9.5F,
-                           y + 10.0F,
-                           new Color(INSTANCE.getModuleManager().getModule(Interface.class).color(0), true).darker().darker().darker().getRGB()
-                        );
+                     HudIcon.draw(
+                        HudIcon.of(notification.getNotificationType()),
+                        x + 15.5F,
+                        y + 17.5F,
+                        15.0F,
+                        new Color(INSTANCE.getModuleManager().getModule(Interface.class).color(0), true).darker().darker().darker().getRGB() | 0xFF000000
+                     );
                   }
 
                   yOffset += (float)((height + actualOffset) * animation.getOutput());
@@ -451,17 +455,17 @@ public class NotificationManager implements InstanceAccess {
                      .drawString(notification.getDescription(), x + 6.0F, y + height - Fonts.interSemiBold.get(20.0F).getHeight(), -1);
                   yOffset += (float)((height + actualOffset) * animation.getOutput());
                   break;
-               case XylitolNotification.MODE:
-                  // Xylitol HUD.drawNotifications / drawNotificationsEffects（offsetValue 恒为 0）
+               case ClassicNotification.MODE:
+  // Classic HUD.drawNotifications / drawNotificationsEffects（offsetValue 恒为 0）
                   animation.setDuration(200);
                   actualOffset = 3.0F;
                   x = (float)(sr.getScaledWidth() - (width + 5.0F) * animation.getOutput());
                   y = sr.getScaledHeight() - (yOffset + 18.0F + 0.0F + height + 15.0F);
                   if (!shader) {
-                     XylitolNotification.drawLettuce(notification, x, y, width, height);
+                     ClassicNotification.drawLettuce(notification, x, y, width, height);
                   } else {
-                     // 模糊遮罩要不透明；阴影/泛光阶段按 Xylitol 的 bloom 分支画类型色进度
-                     XylitolNotification.blurLettuce(notification, x, y, width, height, !blurPass);
+  // 模糊遮罩要不透明；阴影/泛光阶段按 Classic 的 bloom 分支画类型色进度
+                     ClassicNotification.blurLettuce(notification, x, y, width, height, !blurPass);
                   }
 
                   yOffset += (float)((height + actualOffset) * animation.getOutput());

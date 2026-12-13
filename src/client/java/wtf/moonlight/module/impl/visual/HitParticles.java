@@ -32,13 +32,14 @@ import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.TimerUtil;
 import wtf.moonlight.util.render.RenderUtil;
+import static wtf.moonlight.util.render.RenderUtil.playerViewX;
 
 @ModuleInfo(
    name = "HitParticles",
    category = Categor.Visual
 )
 public class HitParticles extends Module {
-   public final ListValue modeValue = new ListValue("Mode", new String[]{"Triangle", "Circle"}, "Triangle", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Triangle", "Circle"}, "Triangle", this);
    private final SliderValue amount = new SliderValue("Amount", 3.0F, 0.0F, 10.0F, this);
    private final BoolValue physics = new BoolValue("Physics", true, this);
    private final List<HitParticles.AttackParticle> particles = new ArrayList<>();
@@ -122,7 +123,7 @@ public class HitParticles extends Module {
             GlStateManager.scale(-0.04F, -0.04F, -0.04F);
             GlStateManager.rotate(-mc.gameRenderer.mainCamera().yRot(), 0.0F, 1.0F, 0.0F);
             GlStateManager.rotate(playerViewX(), mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT ? -1.0F : 1.0F, 0.0F, 0.0F);
-            if (this.modeValue.getValue().equals("Triangle")) {
+            if (this.mode.getValue().equals("Triangle")) {
                glDrawTriangle(0.0, -1.5, -1.0, 0.0, 1.0, 0.0, color.hashCode());
                if (distanceFromPlayer < 4.0) {
                   glDrawTriangle(0.0, -1.5, -1.0, 0.0, 1.0, 0.0, new Color(color.getRed(), color.getGreen(), color.getBlue(), 50).hashCode());
@@ -133,7 +134,7 @@ public class HitParticles extends Module {
                }
             }
 
-            if (Objects.equals(this.modeValue.getValue(), "Circle")) {
+            if (Objects.equals(this.mode.getValue(), "Circle")) {
                drawFilledCircleNoGL(0.0F, 0.0F, 0.7, color.hashCode(), quality);
                if (distanceFromPlayer < 4.0) {
                   drawFilledCircleNoGL(0.0F, 0.0F, 1.4, new Color(color.getRed(), color.getGreen(), color.getBlue(), 50).hashCode(), quality);
@@ -156,14 +157,8 @@ public class HitParticles extends Module {
       GL11.glColor3d(255.0, 255.0, 255.0);
    }
 
-   /** 1.8 RenderManager.playerViewX: the pitch, not mirrored in front view (the 1.21 camera negates it there). */
-   private static float playerViewX() {
-      float pitch = mc.gameRenderer.mainCamera().xRot();
-      return mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT ? -pitch : pitch;
-   }
-
-   // 1.8 RenderUtil.glDrawTriangle / drawFilledCircleNoGL: immediate-mode GL, so they draw in the current (world) matrix.
-   // The 1.21 RenderUtil versions draw through Draw2D (GUI only), hence these copies on the legacy GL emulation.
+  // 1.8 RenderUtil.glDrawTriangle / drawFilledCircleNoGL: immediate-mode GL, so they draw in the current (world) matrix.
+  // The 1.21 RenderUtil versions draw through Draw2D (GUI only), hence these copies on the legacy GL emulation.
    private static void glDrawTriangle(double x, double y, double x1, double y1, double x2, double y2, int colour) {
       RenderUtil.color(colour);
       GL11.glBegin(4);
@@ -188,7 +183,7 @@ public class HitParticles extends Module {
 
    public static class AttackParticle {
       private final TimerUtil removeTimer = new TimerUtil();
-      // 1.8 Vec3 (client copy had mutable coordinates); 1.21 Vec3 is immutable
+  // 1.8 Vec3 (client copy had mutable coordinates); 1.21 Vec3 is immutable
       public final Vector3d position;
       private final Vector3d delta;
 

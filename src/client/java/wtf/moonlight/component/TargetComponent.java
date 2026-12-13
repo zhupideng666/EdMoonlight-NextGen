@@ -9,7 +9,7 @@ import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.util.misc.InstanceAccess;
 
 /**
- * 移植自 OpenRise {@code com.alan.clients.component.impl.player.TargetComponent}。
+ * 。
  * 目标过滤沿用 Moonlight KillAura 的 {@link KillAura#isValid}（队伍 / 好友 / AntiBot / 实体类型）。
  */
 public final class TargetComponent implements InstanceAccess {
@@ -38,8 +38,8 @@ public final class TargetComponent implements InstanceAccess {
          return List.of();
       }
 
-      // Velocity only needs a nearby combat candidate. Query the level's spatial index instead of
-      // walking every entity in the render list (which also contains distant item/projectile entities).
+  // Velocity only needs a nearby combat candidate. Query the level's spatial index instead of
+  // walking every entity in the render list (which also contains distant item/projectile entities).
       AABB searchBox = mc.player.getBoundingBox().inflate(64.0);
       return mc.level.getEntities(mc.player, searchBox,
             entity -> entity instanceof LivingEntity

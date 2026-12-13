@@ -55,10 +55,10 @@ public class DamageParticles extends Module {
 
    @EventTarget
    public void onRender(Render2DEvent e) {
-      // 1.8 drew the text as a camera-facing billboard in the world pass (scale 0.03 per font pixel).
-      // 1.21: text cannot be drawn in the world pass of the client renderer, so the billboard is projected
-      // and drawn in the HUD pass with the same on-screen size.
-      // EdMoonlight-TODO: 1.8 text was depth tested (hidden behind blocks); the HUD pass draws it through walls
+  // 1.8 drew the text as a camera-facing billboard in the world pass (scale 0.03 per font pixel).
+  // 1.21: text cannot be drawn in the world pass of the client renderer, so the billboard is projected
+  // and drawn in the HUD pass with the same on-screen size.
+  // EdMoonlight-TODO: 1.8 text was depth tested (hidden behind blocks); the HUD pass draws it through walls
       if (e.graphics() == null) {
          return;
       }

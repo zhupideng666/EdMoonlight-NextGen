@@ -14,10 +14,13 @@ import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
 import wtf.moonlight.gui.widget.Widget;
 import wtf.moonlight.module.impl.display.Watermark;
+import wtf.moonlight.util.render.HudIcon;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RoundedUtil;
 
 public class WatermarkWidget extends Widget {
+  /** 图标段宽度：文字起点 = 段起点 + ICON_ADV - 6（图标 8.5 + 间距 2.5）。 */
+   private static final float ICON_ADV = 17.0F;
    private final DateFormat dateFormat = new SimpleDateFormat("hh:mm a");
 
    public WatermarkWidget() {
@@ -32,7 +35,6 @@ public class WatermarkWidget extends Widget {
       String clientName = this.setting.clientName.getValue();
       FontRenderer titleFont = Fonts.MuseBold.get(20.0F);
       FontRenderer info = Fonts.interSemiBold.get(16.0F);
-      FontRenderer iconfont = Fonts.nursultan.get(18.0F);
       Watermark watermarkModule = Client.INSTANCE.getModuleManager().getModule(Watermark.class);
       boolean showUser = watermarkModule.nlOptions.isEnabled("User");
       boolean showFPS = watermarkModule.nlOptions.isEnabled("FPS");
@@ -43,7 +45,7 @@ public class WatermarkWidget extends Widget {
          totalWidth += 6.0F;
          float infoSectionWidth = 0.0F;
          if (showUser) {
-            infoSectionWidth += iconfont.getStringWidth("W ") + info.getStringWidth(mc.player.getName().getString());
+            infoSectionWidth += ICON_ADV + info.getStringWidth(mc.player.getName().getString());
          }
 
          if (showFPS) {
@@ -51,7 +53,7 @@ public class WatermarkWidget extends Widget {
                infoSectionWidth += 6.0F;
             }
 
-            infoSectionWidth += iconfont.getStringWidth("X ") + info.getStringWidth(mc.getFps() + "fps");
+            infoSectionWidth += ICON_ADV + info.getStringWidth(mc.getFps() + "fps");
          }
 
          if (showTime) {
@@ -59,7 +61,7 @@ public class WatermarkWidget extends Widget {
                infoSectionWidth += 6.0F;
             }
 
-            infoSectionWidth += iconfont.getStringWidth("V ") + info.getStringWidth(this.dateFormat.format(new Date()));
+            infoSectionWidth += ICON_ADV + info.getStringWidth(this.dateFormat.format(new Date()));
          }
 
          totalWidth += infoSectionWidth + 6.0F;
@@ -83,10 +85,6 @@ public class WatermarkWidget extends Widget {
       boolean showTime = watermarkModule.nlOptions.isEnabled("Time");
       FontRenderer titleFont = Fonts.MuseBold.get(20.0F);
       FontRenderer info = Fonts.interSemiBold.get(16.0F);
-      FontRenderer iconfont = Fonts.nursultan.get(18.0F);
-      String userIcon = "W ";
-      String fpsIcon = "X ";
-      String timeIcon = "V ";
       int bgY = (int)(this.renderY + 0.5);
       int textY = (int)(this.renderY + 5.5);
       float clientNameWidth = titleFont.getStringWidth(displayName) + 8;
@@ -94,7 +92,7 @@ public class WatermarkWidget extends Widget {
       boolean hasInfoSection = showUser || showFPS || showTime;
       if (hasInfoSection) {
          if (showUser) {
-            infoSectionWidth += iconfont.getStringWidth(userIcon) + info.getStringWidth(mc.player.getName().getString());
+            infoSectionWidth += ICON_ADV + info.getStringWidth(mc.player.getName().getString());
          }
 
          if (showFPS) {
@@ -102,7 +100,7 @@ public class WatermarkWidget extends Widget {
                infoSectionWidth += 6.0F;
             }
 
-            infoSectionWidth += iconfont.getStringWidth(fpsIcon) + info.getStringWidth(mc.getFps() + "fps");
+            infoSectionWidth += ICON_ADV + info.getStringWidth(mc.getFps() + "fps");
          }
 
          if (showTime) {
@@ -110,7 +108,7 @@ public class WatermarkWidget extends Widget {
                infoSectionWidth += 6.0F;
             }
 
-            infoSectionWidth += iconfont.getStringWidth(timeIcon) + info.getStringWidth(this.dateFormat.format(new Date()));
+            infoSectionWidth += ICON_ADV + info.getStringWidth(this.dateFormat.format(new Date()));
          }
 
          infoSectionWidth += 6.0F;
@@ -132,9 +130,9 @@ public class WatermarkWidget extends Widget {
             );
             float currentX = this.renderX + 2.0F + clientNameWidth + 6.0F + 6.0F;
             if (showUser) {
-               iconfont.drawString(userIcon, (double)currentX, textY + 0.5, NeverLose.iconRGB);
-               info.drawString(mc.player.getName(), currentX + iconfont.getStringWidth(userIcon) - 6.0F, (float)textY, NeverLose.textRGB);
-               currentX += iconfont.getStringWidth(userIcon) + info.getStringWidth(mc.player.getName().getString());
+               this.infoIcon(HudIcon.Kind.USER, currentX + ICON_ADV - 6.0F, bgY);
+               info.drawString(mc.player.getName(), currentX + ICON_ADV - 6.0F, (float)textY, NeverLose.textRGB);
+               currentX += ICON_ADV + info.getStringWidth(mc.player.getName().getString());
             }
 
             if (showFPS) {
@@ -142,9 +140,9 @@ public class WatermarkWidget extends Widget {
                   currentX += 6.0F;
                }
 
-               iconfont.drawString(fpsIcon, (double)currentX, textY + 0.5, NeverLose.iconRGB);
-               info.drawString(mc.getFps() + "fps", currentX + iconfont.getStringWidth(fpsIcon) - 6.0F, (float)textY, NeverLose.textRGB);
-               currentX += iconfont.getStringWidth(fpsIcon) + info.getStringWidth(mc.getFps() + "fps");
+               this.infoIcon(HudIcon.Kind.GAUGE, currentX + ICON_ADV - 6.0F, bgY);
+               info.drawString(mc.getFps() + "fps", currentX + ICON_ADV - 6.0F, (float)textY, NeverLose.textRGB);
+               currentX += ICON_ADV + info.getStringWidth(mc.getFps() + "fps");
             }
 
             if (showTime) {
@@ -153,8 +151,8 @@ public class WatermarkWidget extends Widget {
                }
 
                String times = this.dateFormat.format(new Date());
-               iconfont.drawString(timeIcon, (double)currentX, textY + 0.5, NeverLose.iconRGB);
-               info.drawString(times, currentX + iconfont.getStringWidth(timeIcon) - 6.0F, (float)textY, NeverLose.textRGB);
+               this.infoIcon(HudIcon.Kind.CLOCK, currentX + ICON_ADV - 6.0F, bgY);
+               info.drawString(times, currentX + ICON_ADV - 6.0F, (float)textY, NeverLose.textRGB);
             }
          }
       } else {
@@ -174,13 +172,13 @@ public class WatermarkWidget extends Widget {
       }
    }
 
-   /** 水印改由 HUD 编辑器的 Watermark 实例绘制（样式 NeverLose 时调用 drawAt），这里不再自己渲染。 */
+  /** 水印改由 HUD 编辑器的 Watermark 实例绘制（样式 NeverLose 时调用 drawAt），这里不再自己渲染。 */
    @Override
    public boolean shouldRender() {
       return false;
    }
 
-   /** 在 (x, y) 处绘制 NeverLose 样式；返回尺寸 {w, h}。renderX/Y 只在这次绘制中使用。 */
+  /** 在 (x, y) 处绘制 NeverLose 样式；返回尺寸 {w, h}。renderX/Y 只在这次绘制中使用。 */
    public float[] drawAt(float x, float y, boolean shadow) {
       this.renderX = x - 2.0F;
       this.renderY = y - 0.5F;
@@ -193,8 +191,15 @@ public class WatermarkWidget extends Widget {
       return new float[]{this.width, this.height};
    }
 
-   /** 测量尺寸（不绘制）。 */
+  /** 测量尺寸（不绘制）。 */
    public float[] measure() {
       return new float[]{Math.max(20.0F, this.width), Math.max(10.0F, this.height)};
+   }
+
+  /** 信息段图标：放在文字左侧 2.5 处，垂直居中于背景条。textX = 文字起点。 */
+   private void infoIcon(HudIcon.Kind kind, float textX, int bgY) {
+      float size = 8.5F;
+      float barH = Fonts.interRegular.get(20.0F).getHeight() + 2;
+      HudIcon.draw(kind, textX - 2.5F - size / 2.0F, bgY + barH / 2.0F, size, NeverLose.iconRGB | 0xFF000000);
    }
 }

@@ -34,7 +34,7 @@ import wtf.moonlight.util.render.RenderUtil;
 public final class MultiplayerPage extends OrbitWidgetPage {
    private static final float ICON = 22.0F;
    private final JoinMultiplayerScreen multi;
-   /** Widgets that are not part of the vanilla footer (ViaFabricPlus button): top right */
+  /** Widgets that are not part of the vanilla footer (ViaFabricPlus button): top right */
    private final List<AbstractWidget> corner = new ArrayList<>();
    private Object lastSelected;
    private int preloaded = -1;
@@ -50,7 +50,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       return list == null ? List.of() : list.children();
    }
 
-   // ---------------------------------------------------------------- widgets
+  // ---------------------------------------------------------------- widgets
 
    @Override
    protected void sort(List<AbstractWidget> listWidgets, List<AbstractWidget> direct) {
@@ -58,7 +58,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       this.barLeft.clear();
       this.barRight.clear();
       this.corner.clear();
-      // 1.8 order from the right: join, add, direct, refresh, delete, edit
+  // 1.8 order from the right: join, add, direct, refresh, delete, edit
       String[] keys = {"selectServer.select", "selectServer.add", "selectServer.direct", "selectServer.refresh", "selectServer.delete", "selectServer.edit"};
       AbstractWidget[] right = new AbstractWidget[keys.length];
       List<AbstractWidget> other = new ArrayList<>();
@@ -97,7 +97,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       this.corner.addAll(other);
    }
 
-   // ---------------------------------------------------------------- orbit
+  // ---------------------------------------------------------------- orbit
 
    @Override
    protected int count() {
@@ -106,7 +106,9 @@ public final class MultiplayerPage extends OrbitWidgetPage {
 
    @Override
    protected boolean isHeader(int i) {
-      return false;
+  // 「正在扫描局域网」与局域网标题是分组行，不是条目：不编号、不可点
+      List<ServerSelectionList.Entry> entries = this.entries();
+      return i >= 0 && i < entries.size() && entries.get(i) instanceof ServerSelectionList.LANHeader;
    }
 
    @Override
@@ -118,7 +120,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
    @Override
    protected void drawOrbit(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
       List<ServerSelectionList.Entry> entries = this.entries();
-      // 1.8 prepareEntries: every server pings and uploads its icon, not only the ones on the visible part of the orbit
+  // 1.8 prepareEntries: every server pings and uploads its icon, not only the ones on the visible part of the orbit
       for (ServerSelectionList.Entry e : entries) {
          if (e instanceof ServerSelectionList.OnlineServerEntry online) {
             wtf.moonlight.gui.ext.OnlineServerEntryExt.of(online).ed$prepare();
@@ -140,7 +142,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
          MenuStyle.preload(texts.toArray(new String[0]));
       }
 
-      // keyboard up / down: turn the selection into view
+  // keyboard up / down: turn the selection into view
       ServerSelectionList list = wtf.moonlight.gui.ext.MultiplayerScreenExt.of(this.multi).ed$list();
       Object selected = list == null ? null : list.getSelected();
       if (selected != this.lastSelected) {
@@ -168,7 +170,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       }
    }
 
-   /** 1.8 ServerListEntryNormal.drawOrbit: icon, name, MOTD under it, player count and ping dot at the right end. */
+  /** 1.8 ServerListEntryNormal.drawOrbit: icon, name, MOTD under it, player count and ping dot at the right end. */
    private void paintServer(GuiGraphicsExtractor g, ServerSelectionList.OnlineServerEntry entry, float x, float cy, float maxW, float emph, float alpha, int mouseX, int mouseY) {
       Minecraft mc = Minecraft.getInstance();
       ServerData server = entry.getServerData();
@@ -181,9 +183,10 @@ public final class MultiplayerPage extends OrbitWidgetPage {
 
       float tx = x + ICON + 8.0F;
       float right = x + maxW;
+      float rs = MenuStyle.scale();
       String pop = incompatible ? ChatFormatting.DARK_RED + server.version.getString() : legacy(server.status);
-      float pw = MenuStyle.textWidth(pop, 11.0F, false);
-      // ping dot: green < 150 ms, yellow < 600, red slower / unreachable; a breathing grey dot while pinging
+      float pw = MenuStyle.textWidth(pop, MenuStyle.metaSize(), false);
+  // ping dot: green < 150 ms, yellow < 600, red slower / unreachable; a breathing grey dot while pinging
       Color c;
       float da = 0.9F;
       Component tip;
@@ -204,20 +207,20 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       }
 
       float dotX = right - 3.0F;
-      float nameY = cy - 5.5F;
+      float nameY = cy + MenuStyle.ROW_TITLE_DY * rs;
       MenuStyle.dot(dotX, nameY, 2.0F, c, da * alpha);
-      MenuStyle.text(pop, dotX - 8.0F - pw, nameY, 11.0F, false, 0.4F * alpha);
+      MenuStyle.text(pop, dotX - 8.0F - pw, nameY, MenuStyle.metaSize(), false, 0.4F * alpha);
       float nameMax = dotX - 8.0F - pw - 10.0F - tx;
       float a = (0.55F + 0.45F * emph) * alpha;
-      MenuStyle.text(MenuStyle.trim(server.name, 15.0F, true, Math.max(20.0F, nameMax)), tx, nameY, 15.0F, true, a);
-      // MOTD in the vanilla font with its colours, first line only
+      MenuStyle.text(MenuStyle.trim(server.name, MenuStyle.rowSize(), true, Math.max(20.0F, nameMax)), tx, nameY, MenuStyle.rowSize(), true, a);
+  // MOTD in the vanilla font with its colours, first line only
       List<FormattedCharSequence> lines = mc.font.split(server.motd, (int)Math.max(40.0F, right - tx));
       int ma = (int)(255.0F * alpha * (0.55F + 0.35F * emph));
       if (!lines.isEmpty() && ma >= 3) {
          g.text(mc.font, lines.get(0), (int)tx, (int)(cy + 3.0F), ma << 24 | 0x9A9EAE, false);
       }
 
-      // tooltips: ping dot -> status, player count -> player list
+  // tooltips: ping dot -> status, player count -> player list
       if (alpha > 0.6F && mouseY >= nameY - 5.0F && mouseY <= nameY + 5.0F) {
          if (mouseX >= dotX - 5.0F && mouseX <= dotX + 5.0F) {
             g.setTooltipForNextFrame(tip, mouseX, mouseY);
@@ -227,25 +230,25 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       }
    }
 
-   /** 1.8 ServerListEntryLanDetected.drawOrbit: title, then MOTD · address. */
+  /** 1.8 ServerListEntryLanDetected.drawOrbit: title, then MOTD · address. */
    private static void paintLan(LanServer lan, float x, float cy, float maxW, float emph, float alpha) {
       Minecraft mc = Minecraft.getInstance();
       String addr = mc.options.hideServerAddress ? Component.translatable("selectServer.hiddenAddress").getString() : lan.getAddress();
-      MenuStyle.text(Component.translatable("lanServer.title").getString(), x, cy - 5.5F, 15.0F, true, (0.55F + 0.45F * emph) * alpha);
+      MenuStyle.text(Component.translatable("lanServer.title").getString(), x, cy + MenuStyle.ROW_TITLE_DY * MenuStyle.scale(), MenuStyle.rowSize(), true, (0.55F + 0.45F * emph) * alpha);
       String meta = lan.getMotd() + "  ·  " + addr;
-      MenuStyle.text(MenuStyle.trim(meta, 11.0F, false, maxW), x, cy + 7.5F, 11.0F, false, (0.3F + 0.15F * emph) * alpha);
+      MenuStyle.text(MenuStyle.trim(meta, MenuStyle.metaSize(), false, maxW), x, cy + MenuStyle.ROW_META_DY * MenuStyle.scale(), MenuStyle.metaSize(), false, (0.3F + 0.15F * emph) * alpha);
    }
 
-   /** 1.8 ServerListEntryLanScan.drawOrbit: a faint line and three dots lighting up in turn. */
+  /** 1.8 ServerListEntryLanScan.drawOrbit: a faint line and three dots lighting up in turn. */
    static void paintScanning(String text, float x, float cy, float alpha) {
-      float w = MenuStyle.text(text, x, cy, 12.0F, false, 0.32F * alpha);
+      float w = MenuStyle.text(text, x, cy, MenuStyle.metaSize(), false, 0.32F * alpha);
       long phase = System.currentTimeMillis() / 300L % 3L;
       for (int d = 0; d < 3; d++) {
          MenuStyle.dot(x + w + 8.0F + d * 6.0F, cy, 1.3F, Color.WHITE, (d == phase ? 0.7F : 0.2F) * alpha);
       }
    }
 
-   /** The component as a §-coded string for the Inter font (colours only). */
+  /** The component as a §-coded string for the Inter font (colours only). */
    static String legacy(Component c) {
       StringBuilder sb = new StringBuilder();
       c.visit((style, text) -> {
@@ -289,14 +292,14 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       return best;
    }
 
-   // ---------------------------------------------------------------- corner
+  // ---------------------------------------------------------------- corner
 
    @Override
    protected void drawExtra(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
       drawCorner(this, this.corner, g, mouseX, mouseY, partialTick);
    }
 
-   /** Extra header widgets (protocol button, search field) at the top right, on the title's line, right to left. */
+  /** Extra header widgets (protocol button, search field) at the top right, on the title's line, right to left. */
    static void drawCorner(OrbitWidgetPage page, List<AbstractWidget> widgets, GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
       float rx = page.screen.width - 16.0F;
       for (AbstractWidget w : widgets) {
@@ -311,13 +314,14 @@ public final class MultiplayerPage extends OrbitWidgetPage {
 
          rx -= bw;
          float h = MenuScreens.styled(w) ? 16.0F : w.getHeight();
-         page.place(w, rx, 14.0F, bw, h, 1.0F);
-         page.drawWidget(g, w, rx, 14.0F, bw, h, MenuStyle.STYLE_NORMAL, 1.0F, mouseX, mouseY, partialTick);
+         float cy = MenuStyle.cornerY();
+         page.place(w, rx, cy, bw, h, 1.0F);
+         page.drawWidget(g, w, rx, cy, bw, h, MenuStyle.STYLE_NORMAL, 1.0F, mouseX, mouseY, partialTick);
          rx -= 10.0F;
       }
    }
 
-   // ---------------------------------------------------------------- input
+  // ---------------------------------------------------------------- input
 
    private AbstractWidget hit(double x, double y) {
       for (int i = this.targets.size() - 1; i >= 0; i--) {
@@ -330,12 +334,12 @@ public final class MultiplayerPage extends OrbitWidgetPage {
       return null;
    }
 
-   /** The camera waits at the server list's position until the world is entered (1.8 GuiMultiplayer.connectToServer). */
+  /** The camera waits at the server list's position until the world is entered (1.8 GuiMultiplayer.connectToServer). */
    private void join(Runnable action) {
       MenuSky.beginJoin(false);
       action.run();
       if (Minecraft.getInstance().gui.screen() == this.screen) {
-         // nothing happened (no selection, refused): not joining after all
+  // nothing happened (no selection, refused): not joining after all
          MenuSky.endJoin();
       }
    }
@@ -364,7 +368,7 @@ public final class MultiplayerPage extends OrbitWidgetPage {
 
          boolean dbl = doubleClick && i == this.lastClicked && list.getSelected() == e;
          this.lastClicked = i;
-         // focus the list on the entry: selects it (vanilla buttons update), arrow keys continue from it
+  // focus the list on the entry: selects it (vanilla buttons update), arrow keys continue from it
          this.screen.setFocused(list);
          list.setFocused(e);
          this.orbit.ensureVisible(i);

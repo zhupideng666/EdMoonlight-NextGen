@@ -10,13 +10,13 @@ import org.jspecify.annotations.Nullable;
  * here it is a Fabric render-state data key, set by {@code mixin.render.EntityRendererMixin}).
  */
 public final class RenderStates {
-    /** Same key as {@link wtf.moonlight.module.impl.visual.RenderStates#ENTITY} (one key, set by the hook). */
+  /** Same key as (one key, set by the hook). */
     public static final RenderStateDataKey<Entity> ENTITY = wtf.moonlight.module.impl.visual.RenderStates.ENTITY;
 
     private RenderStates() {
     }
 
-    /** The entity this state was extracted from this frame (null for states not extracted from an entity). */
+  /** The entity this state was extracted from this frame (null for states not extracted from an entity). */
     public static @Nullable Entity entity(EntityRenderState state) {
         return state.getData(ENTITY);
     }

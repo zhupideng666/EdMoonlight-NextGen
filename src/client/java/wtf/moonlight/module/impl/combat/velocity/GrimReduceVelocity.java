@@ -30,7 +30,7 @@ import wtf.moonlight.module.impl.combat.Velocity;
 import wtf.moonlight.module.impl.movement.Scaffold;
 import wtf.moonlight.module.impl.movement.Speed;
 import wtf.moonlight.module.impl.movement.speed.GrimSpeed;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.MovementCorrection;
@@ -40,11 +40,11 @@ import wtf.moonlight.util.player.PlayerUtil;
 import wtf.moonlight.util.player.RotationUtil;
 
 /**
- * RiseGrim 礼包 GrimReduceVelocity，逻辑未改，仅适配 Moonlight API。
+ * PrimeGrim 礼包 GrimReduceVelocity，逻辑未改，仅适配 Moonlight API。
  * 混淆映射：ae = ticksSinceVelocity，Zl = ticksSinceTeleport，tR = offGroundTicks，aY = ticksSinceAttack（EntityTickComponent），
  * jE = KillAura.target，m = ServerboundSwingPacket，z = ClientboundTeleportEntityPacket，ad = ClientboundSetEntityDataPacket，
  * TargetComponent.f(range) = getTargets(range)，bR() = getTargets()，PlayerUtil.v = calculatePerfectRangeToEntity，RotationUtil.y = getAngles。
- * Rise 优先级 VERY_LOW(0)/MEDIUM(2) 映射为 Moonlight 12/10。
+ * Prime 优先级 VERY_LOW(0)/MEDIUM(2) 映射为 Moonlight 12/10。
  */
 public class GrimReduceVelocity extends Mode<Velocity> {
    public static boolean dj = false;
@@ -114,9 +114,9 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          event.setCancelled(true);
       }
 
-      // Grim 2.3.65：只暂存 S32/S14/S1C/S18 时，S08、药水、属性等包会先于它们的 transaction 到达客户端，
-      // 回弹时客户端在 pong 发出前就应答了 S08 → BadPacketsN + 无限重发（SetbackTeleportUtil.java:286-308）。
-      // 改为暂存击退之后的所有包（KeepAlive / Respawn 除外），整体保持原顺序释放，在 Grim 看来就是普通延迟。
+  // Grim 2.3.65：只暂存 S32/S14/S1C/S18 时，S08、药水、属性等包会先于它们的 transaction 到达客户端，
+  // 回弹时客户端在 pong 发出前就应答了 S08 → BadPacketsN + 无限重发（SetbackTeleportUtil.java:286-308）。
+  // 改为暂存击退之后的所有包（KeepAlive / Respawn 除外），整体保持原顺序释放，在 Grim 看来就是普通延迟。
       if (dj && !event.isCancelled() && !(packet instanceof ClientboundKeepAlivePacket) && !(packet instanceof ClientboundRespawnPacket)) {
          this.delayedPackets.add(packet);
          event.setCancelled(true);
@@ -189,7 +189,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
                || movingObjectPosition instanceof EntityHitResult entityHit && entityHit.getEntity() == entityLivingBase4
                || this.range.getValue().intValue() <= 3
          )) {
-            // Grim 2.3.65：原逻辑在此把 pitch 转到 ~90（看脚下）后照样补刀，Reach 判定未命中碰撞箱（Reach.java:98/136/201），已去掉
+  // Grim 2.3.65：原逻辑在此把 pitch 转到 ~90（看脚下）后照样补刀，Reach 判定未命中碰撞箱（Reach.java:98/136/201），已去掉
          }
       } else {
          LivingEntity entityLivingBase5 = list.get(0);
@@ -205,7 +205,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          if (!((hit.isPresent() ? vec3.distanceTo(hit.get()) : vec3.distanceTo(closestPointOnBox(vec3, axisAlignedBB))) <= 3.0)
             && mc.player.ed().ticksSinceVelocity <= this.reduceTicks.getValue().intValue()
             && !BadPacketsComponent.bad(false, false, false, true, false)) {
-            // 同上：去掉 pitch ~90 转头
+  // 同上：去掉 pitch ~90 转头
          }
       }
 
@@ -213,7 +213,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          return;
       }
 
-      // Grim 2.3.65 Reach：原逻辑会对 Range（默认 8 格）内目标补刀，超过 3 格必被 Reach 取消/判定
+  // Grim 2.3.65 Reach：原逻辑会对 Range（默认 8 格）内目标补刀，超过 3 格必被 Reach 取消/判定
       if (mc.player.distanceTo(entityLivingBase) > 3.0F) {
          return;
       }
@@ -241,7 +241,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
       this.attackWithLegacyOrder(entityLivingBase);
    }
 
-   /** Legacy 1.8 target: send C02 before C0A and still run the local attack side effects used by prediction. */
+  /** Legacy 1.8 target: send C02 before C0A and still run the local attack side effects used by prediction. */
    private void attackWithLegacyOrder(Entity target) {
       KillAura aura = this.getModule(KillAura.class);
       if (aura.isEnabled() && (!(target instanceof LivingEntity living) || !aura.canAttackTarget(living))) {
@@ -286,7 +286,7 @@ public class GrimReduceVelocity extends Mode<Velocity> {
          flushingPackets = false;
       }
 
-      // 防止 Delay Plus 在地面上目标一直 >= 2.7 格时无限暂存（Grim max-transaction-time 60s 会踢出）
+  // 防止 Delay Plus 在地面上目标一直 >= 2.7 格时无限暂存（Grim max-transaction-time 60s 会踢出）
       if (dj) {
          this.holdTicks++;
       } else {

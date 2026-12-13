@@ -8,11 +8,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Speed;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.player.MovementUtil;
 
 /**
- * LiquidBounce SpeedVulcanGround286（Vulcan 2.8.6）：不跳，贴地 strafe 0.42（侧移 0.41，速度 II+ 0.59），
+ *  SpeedVulcanGround286（Vulcan 2.8.6）：不跳，贴地 strafe 0.42（侧移 0.41，速度 II+ 0.59），
  * Y 速度 0.005，发出的位置 Y 再 +0.005。按住跳跃键时不生效（正常跳）。
  */
 public class VulcanGround286Speed extends Mode<Speed> {

@@ -12,6 +12,7 @@ import wtf.moonlight.music.core.api.model.Album;
 import wtf.moonlight.music.core.api.model.Artist;
 import wtf.moonlight.music.core.api.model.Playlist;
 import wtf.moonlight.music.core.api.model.Song;
+import static wtf.moonlight.util.JsonUtil.str;
 
 /** 网易云 JSON → model。新接口用 ar/al/dt，老接口用 artists/album/duration，两种都认。 */
 final class NeteaseJson {
@@ -60,11 +61,6 @@ final class NeteaseJson {
       JsonObject creator = obj(o, "creator");
       long creatorId = creator != null ? num(creator, "userId") : num(o, "userId");
       return new Playlist(num(o, "id"), str(o, "name"), str(o, "coverImgUrl"), creatorId, (int)num(o, "trackCount"), List.copyOf(tracks));
-   }
-
-   static String str(JsonObject o, String key) {
-      JsonElement e = o == null ? null : o.get(key);
-      return e == null || e.isJsonNull() || !e.isJsonPrimitive() ? "" : e.getAsString();
    }
 
    static long num(JsonObject o, String key) {

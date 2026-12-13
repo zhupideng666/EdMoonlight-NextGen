@@ -17,7 +17,7 @@ final class ScriptFonts {
    private ScriptFonts() {
    }
 
-   /** null = 原版字体。 */
+  /** null = 原版字体。 */
    static FontRenderer resolve(String name, float size) {
       String n = name == null ? DEFAULT : name;
       if (n.equalsIgnoreCase("minecraft") || n.equalsIgnoreCase("mc") || n.equalsIgnoreCase("vanilla")) {
@@ -69,7 +69,7 @@ final class ScriptFonts {
       return sb.toString();
    }
 
-   /** 文字选项：字体、字号、阴影、水平对齐（left/center/right）、垂直对齐（top/middle/bottom）。 */
+  /** 文字选项：字体、字号、阴影、水平对齐（left/center/right）、垂直对齐（top/middle/bottom）。 */
    static final class Style {
       String font = DEFAULT;
       float size = DEFAULT_SIZE;
@@ -77,7 +77,7 @@ final class ScriptFonts {
       String align = "left";
       String valign = "top";
 
-      /** 第 5 个参数起：选项对象 / 字体句柄 / 字号 / 字体名，可以混用：draw.text(s, x, y, c, "interBold", 18)。 */
+  /** 第 5 个参数起：选项对象 / 字体句柄 / 字号 / 字体名，可以混用：draw.text(s, x, y, c, "interBold", 18)。 */
       static Style of(Object a, Object b) {
          Style s = new Style();
          s.apply(a);
@@ -120,7 +120,7 @@ final class ScriptFonts {
       return f == null ? 8.0F * (size / DEFAULT_SIZE) : f.getHeight();
    }
 
-   /** 画文字，返回宽度。 */
+  /** 画文字，返回宽度。 */
    static float draw(String text, float x, float y, int color, Style st) {
       FontRenderer f = st.renderer();
       float w = width(f, st.size, text);

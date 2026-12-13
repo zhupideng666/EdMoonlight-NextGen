@@ -31,11 +31,16 @@ public class ConfigManager {
    }
 
    public boolean loadConfig(Config config) {
+      if (config instanceof ModuleConfig) {
+  // 加载本地配置会覆盖内存：试用结束，不再需要回退
+         CloudConfigStore.discardTrial();
+      }
+
       if (config == null) {
          Client.LOGGER.warn("Attempted to load a null configuration.");
          return false;
       } else if (!config.getFile().isFile()) {
-         // 首次启动还没有这个配置文件，属于正常情况（不打堆栈）
+  // 首次启动还没有这个配置文件，属于正常情况（不打堆栈）
          Client.LOGGER.info("Config {} not found yet, using defaults", config.getName());
          return false;
       } else {
@@ -80,7 +85,9 @@ public class ConfigManager {
       }
 
       try {
-         JsonObject jsonObject = config.saveConfig();
+  // 试用市场配置期间，当前配置与 HUD 布局写试用前的状态：试用永远不落盘
+         JsonObject override = CloudConfigStore.trialOverride(config);
+         JsonObject jsonObject = override != null ? override : config.saveConfig();
          String jsonString = gson.toJson((JsonElement)jsonObject);
          try (FileWriter writer = new FileWriter(config.getFile(), StandardCharsets.UTF_8)) {
             writer.write(jsonString);
@@ -95,6 +102,8 @@ public class ConfigManager {
    }
 
    public boolean saveModuleConfig(String name) {
+  // 明确保存本地配置：试用中的市场配置就此转正（存进去的是当前内存状态）
+      CloudConfigStore.discardTrial();
       if (!this.saveConfig(new ModuleConfig(name))) {
          return false;
       }
@@ -134,6 +143,13 @@ public class ConfigManager {
 
       if (!this.loadConfig(this.account) && this.account.getFile().isFile()) {
          Client.LOGGER.warn("Failed to load account config.");
+      }
+      if (this.account.needsResave()) {
+  // tokens from an older build were plain text: write them back encrypted now
+         if (this.saveConfig(this.account)) {
+            this.account.resaved();
+            Client.LOGGER.info("[Alt] Encrypted the alt account tokens in {}", this.account.getFile().getName());
+         }
       }
    }
 

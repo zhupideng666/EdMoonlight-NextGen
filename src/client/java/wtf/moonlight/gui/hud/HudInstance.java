@@ -18,13 +18,13 @@ public abstract class HudInstance implements HudItem {
    public final String uid;
    public final String type;
    public String title;
-   /** 左上角（屏幕宽高的比例）。 */
+  /** 左上角（屏幕宽高的比例）。 */
    public float x;
    public float y;
    public boolean shown = true;
    public final SliderValue scale = new SliderValue("Scale", 1.0F, 0.5F, 2.0F, 0.05F, null);
    protected final List<Value> values = new ArrayList<>();
-   /** 上一帧绘制时的屏幕区域（编辑器命中用）。 */
+  /** 上一帧绘制时的屏幕区域（编辑器命中用）。 */
    protected float[] lastBounds;
 
    protected HudInstance(String uid, String type) {
@@ -33,13 +33,13 @@ public abstract class HudInstance implements HudItem {
       this.values.add(this.scale);
    }
 
-   /** 本地尺寸 {w, h}（未缩放）。 */
+  /** 本地尺寸 {w, h}（未缩放）。 */
    public abstract float[] size();
 
-   /** 在本地坐标里绘制内容。 */
+  /** 在本地坐标里绘制内容。 */
    public abstract void draw();
 
-   /** 模糊/阴影遮罩（本地坐标）；没有背景的实例什么也不画。 */
+  /** 模糊/阴影遮罩（本地坐标）；没有背景的实例什么也不画。 */
    public void drawMask(boolean blurPass) {
    }
 
@@ -92,6 +92,11 @@ public abstract class HudInstance implements HudItem {
    @Override
    public void moveTo(float px, float py) {
       ScaledResolution sr = new ScaledResolution(mc);
+  // same clamp as HudManager.place, so the editor frame and the "x, y" label stay on the element at the screen edge
+      float[] s = this.size();
+      float k = this.scale.getValue();
+      px = Math.max(0.0F, Math.min(sr.getScaledWidth() - s[0] * k, px));
+      py = Math.max(0.0F, Math.min(sr.getScaledHeight() - s[1] * k, py));
       this.x = px / sr.getScaledWidth();
       this.y = py / sr.getScaledHeight();
       this.lastBounds = null;

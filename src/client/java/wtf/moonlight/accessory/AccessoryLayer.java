@@ -34,12 +34,12 @@ import wtf.moonlight.module.impl.accessories.Wings;
  */
 public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
    private static final TextureCache PET_TEXTURES = new TextureCache(16);
-   /** 提取阶段记下的本地玩家信息；不是本地玩家时为 null。 */
+  /** 提取阶段记下的本地玩家信息；不是本地玩家时为 null。 */
    public static final RenderStateDataKey<Target> TARGET = RenderStateDataKey.create(() -> "edmoonlight:accessory_target");
-   /** Lunar 披风纹理（已就绪时）；没有为 null。 */
+  /** Lunar 披风纹理（已就绪时）；没有为 null。 */
    public static final RenderStateDataKey<Identifier> CAPE = RenderStateDataKey.create(() -> "edmoonlight:lunar_cape");
 
-   /** player：本地玩家；preview：在 ClickGUI 预览里画；partialTicks：提取时的插值。 */
+  /** player：本地玩家；preview：在 ClickGUI 预览里画；partialTicks：提取时的插值。 */
    public record Target(AbstractClientPlayer player, boolean preview, float partialTicks) {
    }
 
@@ -54,7 +54,7 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
       super(renderer);
    }
 
-   /** AvatarRenderer.extractRenderState 末尾调用：记录饰品需要的实体信息，并按 1.8 的规则藏起头盔 / 头部方块、换 Lunar 披风。 */
+  /** AvatarRenderer.extractRenderState 末尾调用：记录饰品需要的实体信息，并按 1.8 的规则藏起头盔 / 头部方块、换 Lunar 披风。 */
    public static void extract(Avatar entity, AvatarRenderState state, float partialTicks) {
       state.setData(TARGET, null);
       state.setData(CAPE, null);
@@ -62,18 +62,18 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
          return;
       }
 
-      // The accessory layer is attached to every AvatarRenderer, but these cosmetics
-      // are local-player-only. Avoid module and texture lookups for every remote player.
+  // The accessory layer is attached to every AvatarRenderer, but these cosmetics
+  // are local-player-only. Avoid module and texture lookups for every remote player.
       if (entity != Minecraft.getInstance().player) {
          return;
       }
 
-      // Lunar 自己画 Lunar 披风 / 肩宠 / 头饰：这里只留 Wings，避免同一件饰品画两份
+  // Lunar 自己画 Lunar 披风 / 肩宠 / 头饰：这里只留 Wings，避免同一件饰品画两份
       boolean lunar = wtf.moonlight.util.LunarCompat.isLunar();
 
       try {
          if (!lunar && !AccessoryHooks.inPreview() && AccessoryHooks.hideHelmet(entity)) {
-            // 1.8 LayerArmorBase(armorSlot 4) 与 LayerCustomHead 都跳过：盔甲头部 + 头部物品 / 头颅
+  // 1.8 LayerArmorBase(armorSlot 4) 与 LayerCustomHead 都跳过：盔甲头部 + 头部物品 / 头颅
             state.headEquipment = ItemStack.EMPTY;
             state.headItem.clear();
             state.wornHeadType = null;
@@ -85,7 +85,7 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
             Identifier tex = cape.bind();
             state.setData(CAPE, tex);
             if (tex != null && state.skin != null) {
-               // vanilla CapeLayer draws state.skin.cape(): swap in the Lunar texture (1.8 bound it before LayerCape)
+  // vanilla CapeLayer draws state.skin.cape(): swap in the Lunar texture (1.8 bound it before LayerCape)
                state.skin = new net.minecraft.world.entity.player.PlayerSkin(state.skin.body(), new LunarCapeAsset(tex), state.skin.elytra(),
                   state.skin.model(), state.skin.secure());
             }
@@ -102,7 +102,7 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
    @Override
    public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
       Target target = state.getData(TARGET);
-      // ClickGUI 预览里不画饰品：NameTags / ChinaHat 等预览按原版头顶高度画，饰品会挡住它们
+  // ClickGUI 预览里不画饰品：NameTags / ChinaHat 等预览按原版头顶高度画，饰品会挡住它们
       if (target == null || state.isInvisible || target.preview()) {
          return;
       }
@@ -157,7 +157,7 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
       pose.popPose();
    }
 
-   /** 1.8 / 1.21 头部物品共同的那段变换。 */
+  /** 1.8 / 1.21 头部物品共同的那段变换。 */
    private static void headItemSpace(PoseStack pose) {
       pose.translate(0.0F, -0.25F, 0.0F);
       pose.mulPose(Axis.YP.rotationDegrees(180.0F));
@@ -180,7 +180,7 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
       inst.update(target.player(), target.partialTicks(), gui);
       float topG = inst.topY();
       if (!gui && !Float.isNaN(topG)) {
-         // G 系 y → 部件局部 y：1.5 - y/16（头 / 身体的枢轴都在站姿原点）
+  // G 系 y → 部件局部 y：1.5 - y/16（头 / 身体的枢轴都在站姿原点）
          AccessoryHooks.reportPetTop(AccessoryHooks.bodyToWorld(1.5 - topG / 16.0 - pet.offsetY.getValue()));
       }
       boolean left = pet.side.is("Left");
@@ -194,9 +194,9 @@ public final class AccessoryLayer extends RenderLayer<AvatarRenderState, PlayerM
       (inst.def.head ? model.head : model.body).translateAndRotate(pose);
       pose.translate(pet.offsetX.getValue() * (left ? -1.0F : 1.0F), -pet.offsetY.getValue(), pet.offsetZ.getValue());
       pose.translate(0.0F, 1.5F, 0.0F);
-      // G 系 → 模型像素：x_m = -x_G，y_m = 24 - y_G，z 不变（右肩时行列式为正）；左肩再镜像一次
+  // G 系 → 模型像素：x_m = -x_G，y_m = 24 - y_G，z 不变（右肩时行列式为正）；左肩再镜像一次
       pose.scale(left ? 0.0625F : -0.0625F, -0.0625F, 0.0625F);
-      // 左肩是镜像（行列式为负）：1.8 用 glFrontFace(GL_CW)，26.2 管线固定绕向，改为倒序输出每个四边形的顶点
+  // 左肩是镜像（行列式为负）：1.8 用 glFrontFace(GL_CW)，26.2 管线固定绕向，改为倒序输出每个四边形的顶点
       inst.draw(texture, pose, collector, light, left);
       pose.popPose();
    }

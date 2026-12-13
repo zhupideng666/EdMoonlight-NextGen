@@ -29,7 +29,7 @@ import wtf.moonlight.util.render.engine.RenderContext;
  */
 public final class M3WavyLinear implements AutoCloseable {
     public static final float THICKNESS = 3, AMPLITUDE = 2, WAVELENGTH = 16, GAP = 4;
-    /** Logical height of the drawn strip, centred on the track. */
+  /** Logical height of the drawn strip, centred on the track. */
     public static final float HEIGHT = THICKNESS + AMPLITUDE * 2 + 2;
     private static final double WAVE_SPEED = WAVELENGTH; // logical px per second
     private static final Set<M3WavyLinear> LIVE = Collections.newSetFromMap(new WeakHashMap<>());
@@ -67,7 +67,7 @@ public final class M3WavyLinear implements AutoCloseable {
         dirty = true;
     }
 
-    /** Draws the indicator with its track centred on {@code centerY}. */
+  /** Draws the indicator with its track centred on {@code centerY}. */
     public void draw(float x, float centerY, float width, int activeColor, int trackColor, float alpha) {
         if (RenderContext.graphics() == null || Draw2D.pass() != Draw2D.Pass.NORMAL || alpha <= 0 || width <= 0) return;
         long now = System.nanoTime();
@@ -81,7 +81,7 @@ public final class M3WavyLinear implements AutoCloseable {
             track = trackColor;
             dirty = true;
         }
-        // The wave travels continuously, so it is re-rastered every upload slot (capped at 60 Hz).
+  // The wave travels continuously, so it is re-rastered every upload slot (capped at 60 Hz).
         boolean moving = amplitudePlayhead > 0;
         if ((dirty || moving) && (lastUpload == 0 || now - lastUpload >= 16_666_667L)) {
             raster(now);
@@ -152,12 +152,12 @@ public final class M3WavyLinear implements AutoCloseable {
         double end = progress * length;
         BasicStroke stroke = new BasicStroke(THICKNESS, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
         g.setStroke(stroke);
-        // Track: from the gap after the active indicator to the end; hidden once the indicator reaches it.
+  // Track: from the gap after the active indicator to the end; hidden once the indicator reaches it.
         double trackStart = progress <= 0 ? 0 : end + GAP;
         if (trackStart < length - THICKNESS && alphaOf(track) > 0) {
             g.setColor(new Color(track, true));
             g.draw(new Line2D.Double(trackStart + half, cy, length - half, cy));
-            // Stop indicator: a primary dot at the end of the track.
+  // Stop indicator: a primary dot at the end of the track.
             if (alphaOf(primary) > 0) {
                 double r = half * 0.75;
                 g.setColor(new Color(primary, true));
@@ -167,7 +167,7 @@ public final class M3WavyLinear implements AutoCloseable {
         if (end <= 0 || alphaOf(primary) == 0) return;
         g.setColor(new Color(primary, true));
         if (end < THICKNESS) {
-            // Tiny progress shrinks the cap instead of showing a full-width dot.
+  // Tiny progress shrinks the cap instead of showing a full-width dot.
             double r = half * end / THICKNESS;
             g.fill(new Ellipse2D.Double(end / 2 - r, cy - r, r * 2, r * 2));
             return;
@@ -203,7 +203,7 @@ public final class M3WavyLinear implements AutoCloseable {
         reset();
     }
 
-    /** Frees the GPU texture and raster; animation state is kept. */
+  /** Frees the GPU texture and raster; animation state is kept. */
     private void release() {
         if (texture != null) texture.close();
         if (graphics != null) graphics.dispose();

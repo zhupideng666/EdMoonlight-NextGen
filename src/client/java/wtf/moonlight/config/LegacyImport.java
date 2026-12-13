@@ -51,7 +51,7 @@ public final class LegacyImport {
       }
    }
 
-   /** The 1.8 version folder sits next to this one in the launcher (version isolation) or is the game dir itself. */
+  /** The 1.8 version folder sits next to this one in the launcher (version isolation) or is the game dir itself. */
    private static @Nullable Path find(File gameDir) {
       Path game = gameDir.toPath().toAbsolutePath().normalize();
       List<Path> candidates = new ArrayList<>();
@@ -126,7 +126,7 @@ public final class LegacyImport {
       }
    }
 
-   /** UTF-8 when the bytes are valid UTF-8, otherwise GBK (the 1.8 client's platform charset). */
+  /** UTF-8 when the bytes are valid UTF-8, otherwise GBK (the 1.8 client's platform charset). */
    private static String decode(byte[] bytes) {
       try {
          return StandardCharsets.UTF_8.newDecoder()

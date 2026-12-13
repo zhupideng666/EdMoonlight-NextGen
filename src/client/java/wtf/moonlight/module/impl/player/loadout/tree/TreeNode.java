@@ -21,11 +21,11 @@ import wtf.moonlight.module.impl.player.loadout.RuleCondition;
  */
 public final class TreeNode {
    public enum Type {
-      BRANCH("主干"),
-      MATCH("物品"),
-      GROUP("组"),
-      IF("条件"),
-      ELSE("否则");
+      BRANCH("Branch"),
+      MATCH("Item"),
+      GROUP("Group"),
+      IF("If"),
+      ELSE("Else");
 
       private final String zh;
 
@@ -229,11 +229,11 @@ public final class TreeNode {
       }
       return switch (this.type) {
          case BRANCH -> branchTitle(this.branchKey);
-         case MATCH -> this.matchers.isEmpty() ? "空物品节点"
+         case MATCH -> this.matchers.isEmpty() ? "Empty item"
             : this.matchers.get(0).label() + (this.matchers.size() > 1 ? " +" + (this.matchers.size() - 1) : "");
-         case GROUP -> (this.best ? "组 · 最佳" : "组 · 顺序") + " (" + this.children.size() + ")";
+         case GROUP -> (this.best ? "Group · Best" : "Group · Order") + " (" + this.children.size() + ")";
          case IF -> this.condition.label();
-         case ELSE -> "否则";
+         case ELSE -> "Else";
       };
    }
 
@@ -242,8 +242,8 @@ public final class TreeNode {
          return "?";
       }
       if (key.startsWith("slot")) {
-         return "格子 " + (Integer.parseInt(key.substring(4)) + 1);
+         return "Slot " + (Integer.parseInt(key.substring(4)) + 1);
       }
-      return key.equals("keep") ? "保留" : key.equals("toss") ? "丢弃" : key;
+      return key.equals("keep") ? "Keep" : key.equals("toss") ? "Toss" : key;
    }
 }

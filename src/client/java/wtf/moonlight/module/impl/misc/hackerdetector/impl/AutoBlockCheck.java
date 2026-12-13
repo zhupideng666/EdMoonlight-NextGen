@@ -31,7 +31,7 @@ public class AutoBlockCheck extends Check {
          }
       }
 
-      // 挥手后 2 tick 仍在用才算（防止松开的元数据晚到）
+  // 挥手后 2 tick 仍在用才算（防止松开的元数据晚到）
       data.state(this.key("pending"), t + 2);
    }
 

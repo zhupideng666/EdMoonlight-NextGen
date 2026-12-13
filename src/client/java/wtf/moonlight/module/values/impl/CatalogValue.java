@@ -22,7 +22,7 @@ public class CatalogValue extends StringValue {
       return this.catalog.get();
    }
 
-   /** 选中项的加载状态（下载中 / 失败），没有返回 null。 */
+  /** 选中项的加载状态（下载中 / 失败），没有返回 null。 */
    public String status() {
       return this.status == null ? null : this.status.get();
    }

@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -70,13 +71,13 @@ public final class NeonTrail extends Module {
          ArrayDeque<Vec3> q = this.trails.computeIfAbsent(p.getId(), k -> new ArrayDeque<>());
          Vec3 now = p.position();
          Vec3 last = q.peekLast();
-         // 站着不动时尾巴慢慢收回
+  // 站着不动时尾巴慢慢收回
          if (last == null || last.distanceToSqr(now) > 1.0E-4) {
             q.addLast(now);
          } else if (!q.isEmpty()) {
             q.pollFirst();
          }
-         // 传送 / 重生：断开
+  // 传送 / 重生：断开
          if (last != null && last.distanceToSqr(now) > 25.0) {
             q.clear();
             q.addLast(now);
@@ -108,12 +109,12 @@ public final class NeonTrail extends Module {
             if (q == null || q.size() < 2) continue;
             int n = q.size();
             Vec3[] pts = q.toArray(new Vec3[n + 1]);
-            // 头接到当前插值位置，避免一跳一跳
+  // 头接到当前插值位置，避免一跳一跳
             pts[n] = p.getPosition(pt);
             int total = n + 1;
             for (int i = 1; i < total; i++) {
                Vec3 a = pts[i - 1], b = pts[i];
-               // 第一人称下脚边那几段会挡视线
+  // 第一人称下脚边那几段会挡视线
                if (firstPerson && p == mc.player && b.distanceToSqr(cam) < 2.2) continue;
                float fa = (float) (i - 1) / (total - 1), fb = (float) i / (total - 1);
                float alA = fa * fa * bright, alB = fb * fb * bright;
@@ -121,16 +122,16 @@ public final class NeonTrail extends Module {
                int cb = NeonPalette.color(pal, fb * 0.8F, spd * 0.35F, alB);
                double y0 = a.y + 0.03, y1 = b.y + 0.03;
                if (curtain) {
-                  // 帘幕：底部亮，顶部透明
-                  Draw3D.vertex(a.x, y0, a.z, NeonPalette.withAlpha(ca, alA * 0.55F));
+  // 帘幕：底部亮，顶部透明
+                  Draw3D.vertex(a.x, y0, a.z, ColorUtil.withAlpha(ca, alA * 0.55F));
                   Draw3D.vertex(a.x, y0 + h, a.z, ca & 0xFFFFFF);
                   Draw3D.vertex(b.x, y1 + h, b.z, cb & 0xFFFFFF);
-                  Draw3D.vertex(b.x, y1, b.z, NeonPalette.withAlpha(cb, alB * 0.55F));
+                  Draw3D.vertex(b.x, y1, b.z, ColorUtil.withAlpha(cb, alB * 0.55F));
                }
-               Draw3D.line(a.x, y0, a.z, b.x, y1, b.z, 9.0F, NeonPalette.withAlpha(ca, alA * 0.25F), NeonPalette.withAlpha(cb, alB * 0.25F));
+               Draw3D.line(a.x, y0, a.z, b.x, y1, b.z, 9.0F, ColorUtil.withAlpha(ca, alA * 0.25F), ColorUtil.withAlpha(cb, alB * 0.25F));
                Draw3D.line(a.x, y0, a.z, b.x, y1, b.z, 2.5F, ca, cb);
                if (curtain) {
-                  Draw3D.line(a.x, y0 + h, a.z, b.x, y1 + h, b.z, 1.2F, NeonPalette.withAlpha(ca, alA * 0.35F), NeonPalette.withAlpha(cb, alB * 0.35F));
+                  Draw3D.line(a.x, y0 + h, a.z, b.x, y1 + h, b.z, 1.2F, ColorUtil.withAlpha(ca, alA * 0.35F), ColorUtil.withAlpha(cb, alB * 0.35F));
                }
             }
          }

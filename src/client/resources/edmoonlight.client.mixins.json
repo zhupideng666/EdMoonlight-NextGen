@@ -5,9 +5,13 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"client.KeyboardHandlerMixin",
+		"client.ClientClockManagerMixin",
+		"client.ClientLevelShadowMixin",
 		"client.MinecraftMixin",
 		"client.MouseHandlerMixin",
 		"client.MultiPlayerGameModeMixin",
+		"client.PacketBreakGameModeMixin",
+		"client.PacketBreakMinecraftMixin",
 		"entity.EntityMixin",
 		"entity.LivingEntityMixin",
 		"entity.PlayerMixin",
@@ -15,7 +19,9 @@
 		"misc.HitResultMixin",
 		"network.ClientPacketListenerMixin",
 		"network.ClientCommonPacketListenerMixin",
+		"network.ClientConfigurationListenerMixin",
 		"network.ConnectionMixin",
+		"test.IntegratedServerTestMixin",
 		"player.KeyboardInputMixin",
 		"player.LocalPlayerMixin"
 	],

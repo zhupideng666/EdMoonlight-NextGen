@@ -125,17 +125,17 @@ public final class PingSpoofComponent implements InstanceAccess {
 
    @EventTarget
    public void onPacket(PacketEvent event) {
-      // A cancelled packet already belongs to another buffer (e.g. Blink). Owning it twice
-      // replays the same Pong/KeepAlive twice when the two queues are released independently.
+  // A cancelled packet already belongs to another buffer (e.g. Blink). Owning it twice
+  // replays the same Pong/KeepAlive twice when the two queues are released independently.
       if (event.isCancelled()) return;
       Packet<?> packet = event.getPacket();
       if ((client && event.getState() == PacketEvent.State.OUTGOING || server && event.getState() == PacketEvent.State.INCOMING)
          && enabled
          && mc.player != null) {
          if (isConnectionStatePacket(packet)) {
-            // Login/respawn/configuration/disconnect tear down or replace the level. Replaying them later from
-            // onMotion runs that teardown inside LocalPlayer.tick and crashes other mods mid-tick. Let them through
-            // now; anything still queued belongs to the old world/protocol, so drop it.
+  // Login/respawn/configuration/disconnect tear down or replace the level. Replaying them later from
+  // onMotion runs that teardown inside LocalPlayer.tick and crashes other mods mid-tick. Let them through
+  // now; anything still queued belongs to the old world/protocol, so drop it.
             packets.clear();
             positions.clear();
             disable();
@@ -165,8 +165,8 @@ public final class PingSpoofComponent implements InstanceAccess {
       if (!packets.isEmpty()) {
          boolean enabled = PingSpoofComponent.enabled;
          PingSpoofComponent.enabled = false;
-         // Take the queue before replaying: a replayed ClientboundStartConfigurationPacket clears the level,
-         // fires WorldEvent -> dispatch() again, and must not see (and replay) the same packets a second time.
+  // Take the queue before replaying: a replayed ClientboundStartConfigurationPacket clears the level,
+  // fires WorldEvent -> dispatch() again, and must not see (and replay) the same packets a second time.
          ArrayList<TimedPacket> pending = new ArrayList<>(packets);
          packets.clear();
          positions.clear();
@@ -229,7 +229,7 @@ public final class PingSpoofComponent implements InstanceAccess {
       PingSpoofComponent.enabled = enabled;
    }
 
-   /** Removes the head packet before handling it, so a re-entrant dispatch() cannot replay it again. */
+  /** Removes the head packet before handling it, so a re-entrant dispatch() cannot replay it again. */
    private static void replayNext() {
       TimedPacket next = packets.poll();
       if (!positions.isEmpty()) {
@@ -351,7 +351,7 @@ public final class PingSpoofComponent implements InstanceAccess {
       return null;
    }
 
-   /** 1.8 used net.minecraft.util.Tuple (removed in 26.2): packet classes of a group + whether the group is delayed. */
+  /** 1.8 used net.minecraft.util.Tuple (removed in 26.2): packet classes of a group + whether the group is delayed. */
    static final class PacketGroup {
       private final Class[] a;
       private Boolean b;

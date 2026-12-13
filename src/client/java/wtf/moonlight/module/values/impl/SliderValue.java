@@ -7,6 +7,7 @@ import wtf.moonlight.module.values.Value;
 
 public class SliderValue extends Value {
    private float value;
+   private final float defaultValue;
    private final float min;
    private final float max;
    private final float increment;
@@ -14,6 +15,7 @@ public class SliderValue extends Value {
    public SliderValue(String name, float value, float min, float max, float increment, Module module, Supplier<Boolean> visible) {
       super(name, module, visible);
       this.value = value;
+      this.defaultValue = value;
       this.min = min;
       this.max = max;
       this.increment = increment;
@@ -22,6 +24,7 @@ public class SliderValue extends Value {
    public SliderValue(String name, float value, float min, float max, Module module, Supplier<Boolean> visible) {
       super(name, module, visible);
       this.value = value;
+      this.defaultValue = value;
       this.min = min;
       this.max = max;
       this.increment = 1.0F;
@@ -30,6 +33,7 @@ public class SliderValue extends Value {
    public SliderValue(String name, float value, float min, float max, float increment, Module module) {
       super(name, module, () -> true);
       this.value = value;
+      this.defaultValue = value;
       this.min = min;
       this.max = max;
       this.increment = increment;
@@ -38,6 +42,7 @@ public class SliderValue extends Value {
    public SliderValue(String name, float value, float min, float max, Module module) {
       super(name, module, () -> true);
       this.value = value;
+      this.defaultValue = value;
       this.min = min;
       this.max = max;
       this.increment = 1.0F;
@@ -61,5 +66,15 @@ public class SliderValue extends Value {
 
    public float getIncrement() {
       return this.increment;
+   }
+
+   @Override
+   public boolean isDefault() {
+      return Math.abs(this.getValue() - Mth.clamp(this.defaultValue, this.min, this.max)) < 1.0E-4F;
+   }
+
+   @Override
+   public void reset() {
+      this.setValue(this.defaultValue);
    }
 }

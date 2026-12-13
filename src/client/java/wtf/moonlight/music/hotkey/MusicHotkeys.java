@@ -50,7 +50,7 @@ public final class MusicHotkeys {
       }
    }
 
-   /** 打开 ClickGUI 并停在 Music 页。 */
+  /** 打开 ClickGUI 并停在 Music 页。 */
    private void openPanel(Minecraft mc, MusicCore core) {
       wtf.moonlight.gui.click.dropdown.DropdownGUI gui = Client.INSTANCE.getDropdownGUI();
       gui.revealMusic();

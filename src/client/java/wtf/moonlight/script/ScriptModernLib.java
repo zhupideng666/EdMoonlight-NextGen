@@ -107,7 +107,7 @@ final class ScriptModernLib {
       return s == null || s.isEmpty() ? null : ScriptInventoryLib.stack(s);
    }
 
-   /** entity.info(e)：常用状态一次拿全（自己时可省略参数）。 */
+  /** entity.info(e)：常用状态一次拿全（自己时可省略参数）。 */
    static Scriptable info(Entity e) {
       Scriptable t = Js.obj();
       Js.set(t, "id", e.getId());
@@ -169,7 +169,7 @@ final class ScriptModernLib {
       Js.def(t, "is", a -> typeId(ent(a, 1)).equalsIgnoreCase(a.str(2).replace("minecraft:", "")));
       Js.def(t, "offHand", a -> stack(living(a, 1).getOffhandItem()));
       Js.def(t, "mainHand", a -> stack(living(a, 1).getMainHandItem()));
-      // equipment(e, "head"|"chest"|"legs"|"feet"|"mainhand"|"offhand")
+  // equipment(e, "head"|"chest"|"legs"|"feet"|"mainhand"|"offhand")
       Js.def(t, "equipment", a -> stack(living(a, 1).getItemBySlot(slot(a.s(2, "mainhand")))));
       Js.def(t, "effects", a -> effects(living(a, 1)));
       Js.def(t, "blocking", a -> living(a, 1).isBlocking());
@@ -183,7 +183,7 @@ final class ScriptModernLib {
          var team = ent(a, 1).getTeam();
          return team == null ? null : team.getName();
       });
-      // attribute(e, "attack_speed" | "minecraft:movement_speed" ...) -> 当前值（带装备 / 药水加成）；没有这个属性时 null
+  // attribute(e, "attack_speed" | "minecraft:movement_speed" ...) -> 当前值（带装备 / 药水加成）；没有这个属性时 null
       Js.def(t, "attribute", a -> {
          LivingEntity le = living(a, 1);
          String name = a.str(2);
@@ -195,10 +195,10 @@ final class ScriptModernLib {
 
          return le.getAttributeValue(holder.get());
       });
-      // attackStrength([partialTicks=0.5]) / attackDelay()：自己的攻击冷却（1.9+）
+  // attackStrength([partialTicks=0.5]) / attackDelay()：自己的攻击冷却（1.9+）
       Js.def(t, "attackStrength", a -> (double)self().getAttackStrengthScale(a.f(1, 0.5F)));
       Js.def(t, "attackDelay", a -> (double)self().getCurrentItemAttackStrengthDelay());
-      // itemCooldown([stack = 手上的]) -> 0..1（珍珠、紫颂果、盾牌被斧头打掉后 ...）
+  // itemCooldown([stack = 手上的]) -> 0..1（珍珠、紫颂果、盾牌被斧头打掉后 ...）
       Js.def(t, "itemCooldown", a -> {
          ItemStack s = a.nil(1) ? self().getMainHandItem() : a.java(1, ItemStack.class, "item stack");
          return (double)self().getCooldowns().getCooldownPercent(s, 0.0F);
@@ -210,7 +210,7 @@ final class ScriptModernLib {
       return t;
    }
 
-   // ---------------------------------------------------------------- packets
+  // ---------------------------------------------------------------- packets
 
    private static InteractionHand hand(Args a, int i) {
       return a.s(i, "main").toLowerCase().startsWith("off") ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
@@ -238,32 +238,32 @@ final class ScriptModernLib {
 
    static Scriptable packetsLib() {
       Scriptable t = Js.obj();
-      // 构造（不发送）：返回原版包对象，传给 client.sendPacket / sendPacketNoEvent
+  // 构造（不发送）：返回原版包对象，传给 client.sendPacket / sendPacketNoEvent
       Js.def(t, "swing", a -> new ServerboundSwingPacket(hand(a, 1)));
       Js.def(t, "useItem", a -> PacketUtils.useItemPacket(hand(a, 1)));
-      // useItemOn(x, y, z, face 0..5, [hitX, hitY, hitZ])
+  // useItemOn(x, y, z, face 0..5, [hitX, hitY, hitZ])
       Js.def(t, "useItemOn", a -> PacketUtils.useItemOnPacket(new BlockPos(a.i(1, 0), a.i(2, 0), a.i(3, 0)), a.i(4, 1),
          a.f(5, 0.5F), a.f(6, 0.5F), a.f(7, 0.5F)));
       Js.def(t, "slot", a -> new ServerboundSetCarriedItemPacket(a.i(1, 0)));
       Js.def(t, "attack", a -> new ServerboundAttackPacket(a.java(1, Entity.class, "entity").getId()));
-      // action(name, [x, y, z], [face=down])：挖方块 / 丢物品 / 松开使用 / 交换副手
+  // action(name, [x, y, z], [face=down])：挖方块 / 丢物品 / 松开使用 / 交换副手
       Js.def(t, "action", a -> new ServerboundPlayerActionPacket(action(a.str(1)),
          a.isNum(2) ? new BlockPos(a.i(2, 0), a.i(3, 0), a.i(4, 0)) : BlockPos.ZERO, Direction.from3DDataValue(a.i(5, 0))));
       Js.def(t, "command", a -> new ServerboundPlayerCommandPacket(self(), command(a.str(1))));
       Js.def(t, "closeContainer", a -> new ServerboundContainerClosePacket(a.isNum(1) ? a.i(1, 0) : self().containerMenu.containerId));
-      // 位置 / 朝向：pos(x, y, z, onGround) / rot(yaw, pitch, onGround) / posRot(x, y, z, yaw, pitch, onGround) / ground(onGround)
+  // 位置 / 朝向：pos(x, y, z, onGround) / rot(yaw, pitch, onGround) / posRot(x, y, z, yaw, pitch, onGround) / ground(onGround)
       Js.def(t, "pos", a -> new ServerboundMovePlayerPacket.Pos(a.d(1, 0), a.d(2, 0), a.d(3, 0), a.b(4, true), self().horizontalCollision));
       Js.def(t, "rot", a -> new ServerboundMovePlayerPacket.Rot(a.f(1, 0), a.f(2, 0), a.b(3, true), self().horizontalCollision));
       Js.def(t, "posRot", a -> new ServerboundMovePlayerPacket.PosRot(a.d(1, 0), a.d(2, 0), a.d(3, 0), a.f(4, 0), a.f(5, 0), a.b(6, true),
          self().horizontalCollision));
       Js.def(t, "ground", a -> new ServerboundMovePlayerPacket.StatusOnly(a.b(1, true), self().horizontalCollision));
-      // 直接发送：send(packet) / sendNoEvent(packet)
+  // 直接发送：send(packet) / sendNoEvent(packet)
       Js.defProc(t, "send", a -> PacketUtils.sendPacket(a.java(1, Packet.class, "packet")));
       Js.defProc(t, "sendNoEvent", a -> PacketUtils.sendPacketNoEvent(a.java(1, Packet.class, "packet")));
-      // 包名：name(p) -> "ServerboundSwingPacket"；serverbound(p)
+  // 包名：name(p) -> "ServerboundSwingPacket"；serverbound(p)
       Js.def(t, "name", a -> a.java(1, Packet.class, "packet").getClass().getSimpleName());
       Js.def(t, "serverbound", a -> PacketUtils.isClientPacket(a.java(1, Packet.class, "packet")));
-      // 服务器版本（ViaFabricPlus 目标协议）：version() -> "1.8.x" 等；atLeast("1.9")
+  // 服务器版本（ViaFabricPlus 目标协议）：version() -> "1.8.x" 等；atLeast("1.9")
       Js.def(t, "version", a -> ProtocolUtil.targetVersion().getName());
       Js.def(t, "legacy", a -> ProtocolUtil.isOlderThanOrEqual1_8());
       return t;

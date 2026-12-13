@@ -145,9 +145,9 @@ public class BedNuker extends Module {
             return;
          }
 
-         // 1.8 drew the percentage as a camera-facing billboard here (translate to the block centre, rotate by the
-         // view angles, scale -0.02266667). 1.21 has no 3D text in the world pass, so the same billboard is drawn
-         // in onRender2D from the projected block centre with the equivalent on-screen scale.
+  // 1.8 drew the percentage as a camera-facing billboard here (translate to the block centre, rotate by the
+  // view angles, scale -0.02266667). 1.21 has no 3D text in the world pass, so the same billboard is drawn
+  // in onRender2D from the projected block centre with the equivalent on-screen scale.
          this.drawProgressText = true;
       }
    }
@@ -200,7 +200,7 @@ public class BedNuker extends Module {
          return;
       }
 
-      // GUI pixels per 1.8 text pixel at the block's distance
+  // GUI pixels per 1.8 text pixel at the block's distance
       float scale = (float)Math.hypot(above[0] - center[0], above[1] - center[1]);
       String progressStr = (int)(100.0 * (this.breakProgress / 1.0)) + "%";
       net.minecraft.client.gui.GuiGraphicsExtractor g = wtf.moonlight.util.render.engine.RenderContext.graphics();
@@ -398,7 +398,7 @@ public class BedNuker extends Module {
       return n;
    }
 
-   // 1.8 EnchantmentHelper.getAquaAffinityModifier: aqua affinity on any armour piece
+  // 1.8 EnchantmentHelper.getAquaAffinityModifier: aqua affinity on any armour piece
    private static boolean hasAquaAffinity() {
       for (ItemStack armor : InventoryUtil.armor(mc.player)) {
          if (armor != null && !armor.isEmpty() && InventoryUtil.enchantLevel(Enchantments.AQUA_AFFINITY, armor) > 0) {

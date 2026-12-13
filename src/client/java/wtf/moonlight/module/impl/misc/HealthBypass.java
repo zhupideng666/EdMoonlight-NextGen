@@ -34,11 +34,11 @@ public final class HealthBypass extends Module {
             continue;
          }
 
-         // Servers may mask entity health as 20. Always re-read the score, including after our own setHealth.
+  // Servers may mask entity health as 20. Always re-read the score, including after our own setHealth.
          ReadOnlyScoreInfo score = objective == null ? null : scoreboard.getPlayerScoreInfo(player, objective);
          float health = player.getHealth();
          if (score != null) {
-            // Scores may round down to zero or arrive late. They must not start a local death animation.
+  // Scores may round down to zero or arrive late. They must not start a local death animation.
             health = Math.max(MIN_ALIVE_HEALTH, score.value());
          } else if (health <= 0.6F) {
             health = 20.0F;

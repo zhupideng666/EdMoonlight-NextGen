@@ -30,9 +30,9 @@ public final class Catalog {
    public static final class Entry {
       public final String id;
       public final String name;
-      /** 小写名字，搜索用。 */
+  /** 小写名字，搜索用。 */
       public final String key;
-      /** 头饰 / 翅膀：模型路径（相对 wearable/models/）；宠物：gek 路径；披风：null。 */
+  /** 头饰 / 翅膀：模型路径（相对 wearable/models/）；宠物：gek 路径；披风：null。 */
       public final String path;
       public final String preview;
       public final LunarCapes.Entry cape;
@@ -60,7 +60,7 @@ public final class Catalog {
    public final String noun;
    public final List<Entry> entries;
    private final Map<String, Entry> byId = new HashMap<>();
-   /** 缩略图宽高比（高 / 宽）。 */
+  /** 缩略图宽高比（高 / 宽）。 */
    public final float aspect;
 
    private Catalog(String noun, List<Entry> entries, float aspect) {
@@ -145,10 +145,10 @@ public final class Catalog {
       }
    }
 
-   /**
-    * 在 (x, y, w, h) 里画缩略图（GUI 坐标，调用方已设裁剪）。spin = 模型转角（度）。
-    * 返回 false = 还没加载好（调用方可画占位）。
-    */
+  /**
+  * 在 (x, y, w, h) 里画缩略图（GUI 坐标，调用方已设裁剪）。spin = 模型转角（度）。
+  * 返回 false = 还没加载好（调用方可画占位）。
+  */
    public boolean drawThumbnail(Entry e, float x, float y, float w, float h, float alpha, float spin) {
       if (e.cape != null && e.cape.frameTime() > 0) {
          StripTexture animated = LunarCapes.thumbnail(e.cape);
@@ -185,7 +185,7 @@ public final class Catalog {
          PoseStack pose = new PoseStack();
          pose.translate(0.0F, 0.0F, -2000.0F);
          pose.translate(targetW / 2.0F, targetH / 2.0F, 150.0F);
-         // GUI 的 y 向下：绕 X 转 180°（y、z 同时取反，行列式仍为正，背面剔除不受影响）
+  // GUI 的 y 向下：绕 X 转 180°（y、z 同时取反，行列式仍为正，背面剔除不受影响）
          pose.scale(scale, -scale, -scale);
          pose.mulPose(Axis.XP.rotationDegrees(-18.0F));
          pose.mulPose(Axis.YP.rotationDegrees(spin));

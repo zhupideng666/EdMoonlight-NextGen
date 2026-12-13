@@ -87,9 +87,9 @@ final class ScriptHttp {
 
    static Scriptable create(Script script) {
       Scriptable t = Js.obj();
-      // get(url, callback, [headers])
+  // get(url, callback, [headers])
       Js.defProc(t, "get", a -> request(script, "GET", a.str(1), null, a.arg(3), a.arg(2)));
-      // post(url, body | object(按 JSON 发送), callback, [headers])
+  // post(url, body | object(按 JSON 发送), callback, [headers])
       Js.defProc(t, "post", a -> {
          Object body = a.arg(2);
          Scriptable headers = a.isObj(4) ? a.obj(4) : Js.obj();
@@ -105,7 +105,7 @@ final class ScriptHttp {
 
          request(script, "POST", a.str(1), text, headers, a.arg(3));
       });
-      // request{method="PUT", url=..., body=..., headers={...}, callback=fn}
+  // request{method="PUT", url=..., body=..., headers={...}, callback=fn}
       Js.defProc(t, "request", a -> {
          Scriptable o = a.obj(1);
          Object body = Js.get(o, "body");

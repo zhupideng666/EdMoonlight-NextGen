@@ -42,7 +42,7 @@ public final class ScriptValues {
       }
    }
 
-   /** 值 → JS：slider 数字、bool、mode 字符串、text 字符串、color ARGB 整数、multi {名字: bool}、range {low, high}。 */
+  /** 值 → JS：slider 数字、bool、mode 字符串、text 字符串、color ARGB 整数、multi {名字: bool}、range {low, high}。 */
    public static Object get(Value v) {
       if (v instanceof SliderValue s) {
          return (double)s.getValue();
@@ -97,7 +97,7 @@ public final class ScriptValues {
             throw Js.error("object or array expected for " + v.getName());
          }
 
-         // 数组 = 选中列表；对象 = 逐个设置
+  // 数组 = 选中列表；对象 = 逐个设置
          boolean array = Js.isArr(x);
          List<Object> selected = array ? Js.list(x) : null;
          for (BoolValue b : m.getValues()) {
@@ -125,7 +125,7 @@ public final class ScriptValues {
       }
    }
 
-   /** 选项信息（modules.settings 用）。 */
+  /** 选项信息（modules.settings 用）。 */
    public static Scriptable describe(Value v) {
       Scriptable t = Js.obj();
       Js.set(t, "name", v.getName());
@@ -158,10 +158,10 @@ public final class ScriptValues {
       return t;
    }
 
-   /**
-    * 在句柄上装 slider / bool / mode / text / color / multi / range。
-    * 每个方法返回设置句柄：s.get()、s.set(v)、s.visible(fn)、s.onChange(fn)、s.name、s.raw。
-    */
+  /**
+  * 在句柄上装 slider / bool / mode / text / color / multi / range。
+  * 每个方法返回设置句柄：s.get()、s.set(v)、s.visible(fn)、s.onChange(fn)、s.name、s.raw。
+  */
    static void install(Script script, Scriptable handle, List<Value> sink) {
       Consumer<Value> add = v -> {
          for (Value o : sink) {
@@ -282,12 +282,12 @@ public final class ScriptValues {
          vis.fn = a.isFn(1) ? a.arg1() : null;
          return h;
       });
-      // 设置变了就调用 fn(新值, 旧值)（ClickGUI、.命令、脚本自己改都算）
+  // 设置变了就调用 fn(新值, 旧值)（ClickGUI、.命令、脚本自己改都算）
       Js.def(h, "onChange", a -> {
          ScriptSettingWatch.watch(script, v, a.fn(1));
          return h;
       });
-      // multi: s.has("Players")
+  // multi: s.has("Players")
       Js.def(h, "has", a -> {
          if (v instanceof MultiBoolValue m) {
             String n = a.str(1);
@@ -303,7 +303,7 @@ public final class ScriptValues {
       return h;
    }
 
-   /** 设置的可见条件（JS 函数）；没有函数时总是可见。 */
+  /** 设置的可见条件（JS 函数）；没有函数时总是可见。 */
    static final class VisibleRef implements Supplier<Boolean> {
       final Script script;
       Object fn;
@@ -325,7 +325,7 @@ public final class ScriptValues {
       }
    }
 
-   /** 位置参数或一个选项对象：m.slider("Speed", 1, 0, 5, 0.1) 等于 m.slider({name: "Speed", default: 1, min: 0, max: 5, step: 0.1})。 */
+  /** 位置参数或一个选项对象：m.slider("Speed", 1, 0, 5, 0.1) 等于 m.slider({name: "Speed", default: 1, min: 0, max: 5, step: 0.1})。 */
    static final class Opts {
       final Args a;
       final Scriptable table;

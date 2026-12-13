@@ -7,9 +7,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import wtf.moonlight.script.RavenHooks;
+import wtf.moonlight.script.BriskHooks;
 
-/** Raven onMouse(button, state)：游戏内（没开界面时）的鼠标按键和滚轮，返回 false 取消。 */
+/** Brisk onMouse(button, state)：游戏内（没开界面时）的鼠标按键和滚轮，返回 false 取消。 */
 @Mixin(MouseHandler.class)
 public abstract class ScriptHooksMixin {
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
@@ -23,7 +23,7 @@ public abstract class ScriptHooksMixin {
             wtf.moonlight.gui.widget.impl.KeystrokesWidget.recordClick(info.input());
         }
 
-        if (!RavenHooks.mouse(info.input(), action == 1, 0)) {
+        if (!BriskHooks.mouse(info.input(), action == 1, 0)) {
             ci.cancel();
         }
     }
@@ -35,7 +35,7 @@ public abstract class ScriptHooksMixin {
             return;
         }
 
-        if (!RavenHooks.mouse(-1, false, y > 0.0 ? 1 : -1)) {
+        if (!BriskHooks.mouse(-1, false, y > 0.0 ? 1 : -1)) {
             ci.cancel();
         }
     }

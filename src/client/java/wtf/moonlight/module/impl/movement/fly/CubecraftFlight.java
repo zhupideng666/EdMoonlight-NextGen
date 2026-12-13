@@ -3,24 +3,24 @@ package wtf.moonlight.module.impl.movement.fly;
 import com.cubk.EventTarget;
 import wtf.moonlight.events.player.MoveEvent;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.util.TimerUtil;
 import wtf.moonlight.util.misc.GameTimer;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.MovementUtil;
-import wtf.moonlight.util.player.RemixMove;
+import wtf.moonlight.util.player.ModernMove;
 
 /**
- * Remix 1.6.3 Flight 的 CUBECRAFT 模式：开启时在地面发 3 个下沉 2 格的落地包，
+ * Modern 1.6.3 Flight 的 CUBECRAFT 模式：开启时在地面发 3 个下沉 2 格的落地包，
  * 500ms 后按 tick 奇偶交替“上 0.0625 冲 2.0 / 下 0.06251 停”，timer 1.2/0.4 交替。
  */
-public class CubecraftFlight extends Mode<Fly> {
+public class CubeCraftFlight extends Mode<Fly> {
    private final BoolValue stopMotion = this.bool("Stop Motion", false);
    private final TimerUtil timer = new TimerUtil();
    private double speed;
 
-   public CubecraftFlight(String name, Fly parent) {
+   public CubeCraftFlight(String name, Fly parent) {
       super(name, parent);
    }
 
@@ -29,7 +29,7 @@ public class CubecraftFlight extends Mode<Fly> {
       this.speed = 0.0;
       if (mc.player != null && mc.player.onGround()) {
          for (int i = 0; i < 3; i++) {
-            PacketUtils.sendPacket(RemixMove.pos(mc.player.getX(), mc.player.getY() - 2.0, mc.player.getZ(), true));
+            PacketUtils.sendPacket(ModernMove.pos(mc.player.getX(), mc.player.getY() - 2.0, mc.player.getZ(), true));
          }
       }
 
@@ -40,9 +40,9 @@ public class CubecraftFlight extends Mode<Fly> {
    public void onDisable() {
       GameTimer.setSpeed(1.0F);
       if (mc.player != null) {
-         RemixMove.setMotionY(0.0);
+         ModernMove.setMotionY(0.0);
          if (this.stopMotion.get()) {
-            RemixMove.setMotion(0.0);
+            ModernMove.setMotion(0.0);
          }
       }
    }
@@ -68,6 +68,6 @@ public class CubecraftFlight extends Mode<Fly> {
          this.speed = 0.0;
       }
 
-      RemixMove.setSpeed(event, this.speed);
+      ModernMove.setSpeed(event, this.speed);
    }
 }

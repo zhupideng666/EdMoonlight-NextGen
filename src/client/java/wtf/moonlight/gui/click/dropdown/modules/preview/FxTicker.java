@@ -17,7 +17,7 @@ final class FxTicker {
    private float acc;
    private long ticks;
 
-   /** 本帧应推进的刻数（调用后 {@link #partial()} 生效）。 */
+  /** 本帧应推进的刻数（调用后 {@link #partial()} 生效）。 */
    int advance(float seconds) {
       if (this.last < 0.0F) {
          this.last = seconds;
@@ -37,31 +37,27 @@ final class FxTicker {
       return n;
    }
 
-   /** 自开始以来的总刻数（做 ticksExisted % n 这类判断）。 */
+  /** 自开始以来的总刻数（做 ticksExisted % n 这类判断）。 */
    long ticks() {
       return this.ticks;
    }
 
-   /** 0..1：距下一刻的进度（renderPartialTicks）。 */
+  /** 0..1：距下一刻的进度（renderPartialTicks）。 */
    float partial() {
       return Math.min(1.0F, this.acc / TICK);
    }
 
-   /** 模块 SmoothStepAnimation(400ms) 的输出：t = 已过时间 / 400ms，平滑插值 3t²−2t³。 */
+  /** 模块 SmoothStepAnimation(400ms) 的输出：t = 已过时间 / 400ms，平滑插值 3t²−2t³。 */
    static float smoothStep(float t) {
       t = Math.max(0.0F, Math.min(1.0F, t));
       return t * t * (3.0F - 2.0F * t);
-   }
-
-   static int argb(int rgb, float alpha) {
-      return Math.max(0, Math.min(255, Math.round(alpha * 255.0F))) << 24 | rgb & 0xFFFFFF;
    }
 
    static float lerp(float a, float b, float t) {
       return a + (b - a) * t;
    }
 
-   /** 按名字取模块的设置（这些模块的设置字段是 private 的，用 Module.getValue 读，不改模块）。 */
+  /** 按名字取模块的设置（这些模块的设置字段是 private 的，用 Module.getValue 读，不改模块）。 */
    static <V extends Value> V setting(Module m, String name) {
       Value v = m.getValue(name);
       if (v == null) {

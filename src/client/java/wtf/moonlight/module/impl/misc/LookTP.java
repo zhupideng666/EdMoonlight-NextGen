@@ -23,7 +23,7 @@ import wtf.moonlight.util.input.Keyboard;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
- * Remix (NTE 1.0-SNAPSHOT) LookTP：按住左 Alt + 右键，传送到准星看着的方块（射线 10000 格）。
+ * Modern (NTE 1.0-SNAPSHOT) LookTP：按住左 Alt + 右键，传送到准星看着的方块（射线 10000 格）。
  * 路径按每 4 格一个点拆分；默认一次性连发位置包，Clientside Teleport 时改为每 tick 用移动包走一个点、
  * 本地位置锁住，走完再把本地位置放到终点。途中收到拉回即失败。
  */

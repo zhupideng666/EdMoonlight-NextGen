@@ -37,14 +37,14 @@ public final class ScriptSettingWatch {
    }
 
    private static final List<Watch> WATCHES = new ArrayList<>();
-   /** settingChange 事件用：模块名/设置名 → 快照。 */
+  /** settingChange 事件用：模块名/设置名 → 快照。 */
    private static final Map<Value, Object> ALL = new HashMap<>();
    private static boolean allPrimed;
 
    private ScriptSettingWatch() {
    }
 
-   /** Module.setEnabled 末尾调用（任意线程）。没有脚本时什么都不做。 */
+  /** Module.setEnabled 末尾调用（任意线程）。没有脚本时什么都不做。 */
    public static void moduleToggled(Module m, boolean enabled) {
       Script[] scripts = ScriptManager.activeScripts();
       if (scripts.length == 0) {
@@ -69,7 +69,7 @@ public final class ScriptSettingWatch {
          }
       };
       net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-      // 下一轮再发：不在别的模块的 onEnable 中间调用脚本（脚本里再开关模块也不会递归）
+  // 下一轮再发：不在别的模块的 onEnable 中间调用脚本（脚本里再开关模块也不会递归）
       mc.execute(fire);
    }
 
@@ -81,7 +81,7 @@ public final class ScriptSettingWatch {
       WATCHES.removeIf(w -> w.script == script);
    }
 
-   /** 设置当前值的快照（可以用 equals 比较）。 */
+  /** 设置当前值的快照（可以用 equals 比较）。 */
    static Object snapshot(Value v) {
       if (v instanceof MultiBoolValue m) {
          List<Boolean> l = new ArrayList<>();
@@ -104,7 +104,7 @@ public final class ScriptSettingWatch {
       return Js.isObj(o) ? String.valueOf(o) : o;
    }
 
-   /** 每个客户端 tick（ScriptEvents.onTick）。 */
+  /** 每个客户端 tick（ScriptEvents.onTick）。 */
    static void tick() {
       List<Watch> due = null;
       synchronized (ScriptSettingWatch.class) {

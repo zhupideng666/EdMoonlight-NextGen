@@ -9,14 +9,14 @@ import net.minecraft.network.protocol.common.*;
 import net.minecraft.network.protocol.game.*;
 
 /**
- * 1.8 包名 ↔ 26.2 包类。脚本（EdMoonlight 自己的 packet.* 和 Raven B4）按 1.8 名字认包："C03"、"S12PacketEntityVelocity"。
+ * 1.8 包名 ↔ 26.2 包类。脚本（EdMoonlight 自己的 packet.* 和 Brisk B4）按 1.8 名字认包："C03"、"S12PacketEntityVelocity"。
  * 一个 1.8 名字可以对应几个 26.2 包（S02 = 系统 / 玩家 / 伪装聊天，C02 = 攻击 + 交互，C08 = 对方块用 + 对空气用）；
  * 1.8 的父子关系保留（C04/C05/C06 也算 C03，S15/S16/S17 也算 S14）。没有 1.8 对应的包用 26.2 的简单类名。
  */
 public final class PacketNames {
-   /** 1.8 名字 → 26.2 类（第一个是 packet.class(name) 返回的那个）。 */
+  /** 1.8 名字 → 26.2 类（第一个是 packet.class(name) 返回的那个）。 */
    private static final Map<String, List<Class<?>>> BY_NAME = new LinkedHashMap<>();
-   /** 26.2 类 → 1.8 名字（精确类）。 */
+  /** 26.2 类 → 1.8 名字（精确类）。 */
    private static final Map<Class<?>, String> BY_CLASS = new LinkedHashMap<>();
    private static final Map<Class<?>, String> CACHE = new ConcurrentHashMap<>();
    private static final String[] PACKAGES = {
@@ -131,7 +131,7 @@ public final class PacketNames {
       BY_CLASS.putIfAbsent(c, name);
    }
 
-   /** 包的 1.8 名字（"C04PacketPlayerPosition"）；没有对应的返回 26.2 简单类名。 */
+  /** 包的 1.8 名字（"C04PacketPlayerPosition"）；没有对应的返回 26.2 简单类名。 */
    public static String name(Object packet) {
       return packet == null ? "null" : name(packet.getClass());
    }
@@ -149,7 +149,7 @@ public final class PacketNames {
       });
    }
 
-   /** 这个包的全部名字：1.8 名字（含 1.8 父类：C04 → C03，S15 → S14）和 26.2 类名（含父类）。 */
+  /** 这个包的全部名字：1.8 名字（含 1.8 父类：C04 → C03，S15 → S14）和 26.2 类名（含父类）。 */
    public static List<String> names(Object packet) {
       List<String> out = new ArrayList<>();
       for (Class<?> x = packet.getClass(); x != null && x != Object.class; x = x.getSuperclass()) {
@@ -164,7 +164,7 @@ public final class PacketNames {
       return out;
    }
 
-   /** 名字匹配：完整名字（"C03PacketPlayer"、"ServerboundSwingPacket"）或前缀（"C03"、"S12"）；前缀后面不能紧跟数字（"S1" 不匹配 "S12"）。 */
+  /** 名字匹配：完整名字（"C03PacketPlayer"、"ServerboundSwingPacket"）或前缀（"C03"、"S12"）；前缀后面不能紧跟数字（"S1" 不匹配 "S12"）。 */
    public static boolean matches(Object packet, String q) {
       for (String n : names(packet)) {
          if (n.equalsIgnoreCase(q) || n.length() > q.length() && n.regionMatches(true, 0, q, 0, q.length()) && !Character.isDigit(n.charAt(q.length()))) {
@@ -175,12 +175,12 @@ public final class PacketNames {
       return false;
    }
 
-   /** 是不是客户端发出的包（Serverbound = 1.8 的 C 包）。 */
+  /** 是不是客户端发出的包（Serverbound = 1.8 的 C 包）。 */
    public static boolean outgoing(Object packet) {
       return packet.getClass().getSimpleName().startsWith("Serverbound");
    }
 
-   /** 1.8 名字 / 1.8 前缀 / 26.2 简单类名 / 完整类名 → 26.2 类。 */
+  /** 1.8 名字 / 1.8 前缀 / 26.2 简单类名 / 完整类名 → 26.2 类。 */
    public static Class<?> forName(String name) {
       if (name.contains(".")) {
          try {
@@ -220,7 +220,7 @@ public final class PacketNames {
       throw Js.error("unknown packet '" + name + "'");
    }
 
-   /** 一个 1.8 名字对应的全部 26.2 类（未知名字 → 空）。 */
+  /** 一个 1.8 名字对应的全部 26.2 类（未知名字 → 空）。 */
    public static List<Class<?>> classes(String name) {
       return BY_NAME.getOrDefault(name, List.of());
    }

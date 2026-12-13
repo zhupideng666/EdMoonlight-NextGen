@@ -38,7 +38,7 @@ public final class LyricStore {
       this.api = api;
    }
 
-   /** songId ≤ 0：没有歌在放。重复请求同一首无效果（失败过的会重试）。 */
+  /** songId ≤ 0：没有歌在放。重复请求同一首无效果（失败过的会重试）。 */
    public void request(long songId) {
       if (songId <= 0L) {
          this.entry = NONE;
@@ -70,14 +70,14 @@ public final class LyricStore {
             }
          }
 
-         // 期间又切了歌就丢掉
+  // 期间又切了歌就丢掉
          if (this.entry.songId() == songId) {
             this.entry = ex != null ? new Entry(songId, Status.FAILED, Lyrics.EMPTY) : new Entry(songId, Status.READY, lyrics);
          }
       });
    }
 
-   /** songId 对应的歌词状态；和当前请求的不是同一首时返回 NONE。 */
+  /** songId 对应的歌词状态；和当前请求的不是同一首时返回 NONE。 */
    public Entry current(long songId) {
       Entry e = this.entry;
       return e.songId() == songId ? e : NONE;

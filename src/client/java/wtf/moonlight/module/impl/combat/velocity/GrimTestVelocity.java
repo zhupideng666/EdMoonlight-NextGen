@@ -40,7 +40,7 @@ import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.events.player.VelocityEvent;
 import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.impl.combat.Velocity;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
@@ -48,7 +48,7 @@ import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
- * RiseGrim 礼包 GrimTestVelocity，逻辑未改，仅适配 Moonlight API。
+ * PrimeGrim 礼包 GrimTestVelocity，逻辑未改，仅适配 Moonlight API。
  * 混淆映射：ab = ClientboundEntityEventPacket，a = ClientboundKeepAlivePacket，c = ClientboundSystemChatPacket，bt = ClientboundCustomPayloadPacket。
  * Grim Full 的 setPacket 改为原地修改 yaw/pitch（原逻辑只替换同类型 C05/C06，等价）。
  */
@@ -61,10 +61,8 @@ public final class GrimTestVelocity extends Mode<Velocity> {
       "Delay Speed Threshold", 0.6, 0.1, 2, 0.05, () -> !this.u("Reduce") || !this.delayRelease.get()
    );
    private final SliderValue delayTimeoutMs = this.number("Delay Timeout (ms)", 5000, 50, 10000, 50, () -> !this.u("Reduce") || !this.delayRelease.get());
-   private final BoolValue delayLogging = this.bool("Delay Logging", false, () -> !this.u("Reduce") || !this.delayRelease.get());
    private final SliderValue jumpResetTick = this.number("Jump Reset Tick", 1, 0, 9, 1, () -> !this.u("Jump Reset"));
    private final SliderValue grimLevel = this.number("Grim Level", 0.001, 0.001, 0.1, 0.001, () -> !this.u("Grim Full"));
-   private final BoolValue logging = this.bool("Logging", true);
    private Entity target;
    private boolean velocityReceived;
    private int jumpResetCountdown;
@@ -100,7 +98,7 @@ public final class GrimTestVelocity extends Mode<Velocity> {
                   float f4 = f1 + (this.random.nextBoolean() ? 1 : -1) * f2;
                   if (c03packetplayer instanceof ServerboundMovePlayerPacket.PosRot || c03packetplayer instanceof ServerboundMovePlayerPacket.Rot) {
                      c03packetplayer.yRot = f3;
-                     // pitch 噪声可能把 ±90 推到 90.001，Grim 2.3.65 BadPacketsD 判定越界
+  // pitch 噪声可能把 ±90 推到 90.001，Grim 2.3.65 BadPacketsD 判定越界
                      c03packetplayer.xRot = Mth.clamp(f4, -90.0F, 90.0F);
                   }
                }
@@ -191,7 +189,7 @@ public final class GrimTestVelocity extends Mode<Velocity> {
                   this.t("Flagged, using normal reduce this time.");
                }
 
-               // 在 netty 线程只“预约”，真正生效放到主线程 VelocityEvent（S12 应用前一刻），避免击退还没应用就先减速
+  // 在 netty 线程只“预约”，真正生效放到主线程 VelocityEvent（S12 应用前一刻），避免击退还没应用就先减速
                this.armedAttacks = this.getRandomAttackCount();
                this.wasNotSprinting = !mc.player.isSprinting();
             }
@@ -251,7 +249,7 @@ public final class GrimTestVelocity extends Mode<Velocity> {
                this.velocityApplied = true;
                return;
             }
-            // 先释放暂存的 transaction 再攻击：否则 C02 会夹在 C03 与 pong 之间，触发 PostCheck（PostCheck.java:85-90）
+  // 先释放暂存的 transaction 再攻击：否则 C02 会夹在 C03 与 pong 之间，触发 PostCheck（PostCheck.java:85-90）
             Vec3 velocity = this.pendingVelocity;
             this.endDelay(true);
             int i = this.getRandomAttackCount();
@@ -313,15 +311,15 @@ public final class GrimTestVelocity extends Mode<Velocity> {
                this.pendingAttacks = 0;
                break;
             }
-            // 1.8：只发 C02 + swingItem，减速在下面按 Grim 允许的次数手动做（本地攻击会再 ×0.6 一次）
+  // 1.8：只发 C02 + swingItem，减速在下面按 Grim 允许的次数手动做（本地攻击会再 ×0.6 一次）
             wtf.moonlight.util.packet.PacketUtils.sendPacket(attack);
             mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-            // Grim 2.3.65 只允许 PacketPlayerAttack.java:53-73 计算出的减速次数；多出的 ×0.6 = Simulation / AntiKB
+  // Grim 2.3.65 只允许 PacketPlayerAttack.java:53-73 计算出的减速次数；多出的 ×0.6 = Simulation / AntiKB
             if (slows-- > 0) {
                mc.player.setDeltaMovement(mc.player.getDeltaMovement().x * 0.6, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z * 0.6);
             }
 
-            // 原逻辑此处 mc.player.onGround = false：客户端改用空中摩擦而 Grim 按地面预测，每次都偏移 → 已删
+  // 原逻辑此处 mc.player.onGround = false：客户端改用空中摩擦而 Grim 按地面预测，每次都偏移 → 已删
             this.pendingAttacks--;
          }
 
@@ -334,7 +332,7 @@ public final class GrimTestVelocity extends Mode<Velocity> {
 
    @EventTarget
    public void onMoveInput(MoveInputEvent event) {
-      // 原逻辑在 PRE 先减计数再在这里判断 == 1，默认 Jump Reset Tick=1 时几乎从不触发；改为在这里倒数（0 = 关闭）
+  // 原逻辑在 PRE 先减计数再在这里判断 == 1，默认 Jump Reset Tick=1 时几乎从不触发；改为在这里倒数（0 = 关闭）
       if (mc.player != null && this.u("Jump Reset") && this.jumpResetCountdown > 0 && --this.jumpResetCountdown == 0 && mc.player.onGround()) {
          event.setJumping(true);
          event.setForward(1.0F);
@@ -380,12 +378,12 @@ public final class GrimTestVelocity extends Mode<Velocity> {
    }
 
    private void t(String var1) {
-      if (this.logging.get() && this.delayLogging.get()) {
+      if (wtf.moonlight.module.impl.misc.Debug.on(wtf.moonlight.module.impl.misc.Debug.Channel.VELOCITY_TEST)) {
          DebugUtil.sendMessage("[Delay] " + var1);
       }
    }
 
-   /** Grim 2.3.65 PacketPlayerAttack.java:53-73：1.8 客户端（无击退附魔）每 tick 最多 1 次 ×0.6，1.9+ 最多 5 次。 */
+  /** Grim 2.3.65 PacketPlayerAttack.java:53-73：1.8 客户端（无击退附魔）每 tick 最多 1 次 ×0.6，1.9+ 最多 5 次。 */
    private int allowedSlows() {
       boolean legacy = ProtocolUtil.isOlderThanOrEqual1_8();
       boolean knockbackEnchant = InventoryUtil.enchantLevel(InventoryUtil.legacyEnchantment(19), mc.player.getMainHandItem()) > 0;

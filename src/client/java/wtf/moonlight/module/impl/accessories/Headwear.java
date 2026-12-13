@@ -19,7 +19,7 @@ public class Headwear extends Module {
    });
    public final BoolValue hideHelmet = new BoolValue("Hide Helmet", true, this);
 
-   /** 当前要画的模型路径，没有返回 null。 */
+  /** 当前要画的模型路径，没有返回 null。 */
    public String modelPath() {
       Catalog.Entry e = this.item.selected();
       if (!this.isEnabled() || e == null) {
@@ -29,7 +29,7 @@ public class Headwear extends Module {
       return this.shiny.get() && e.hasShiny ? e.id + "/shiny" : e.path;
    }
 
-   /** 这个实体的头盔 / 头部方块要不要藏起来（只对自己）。 */
+  /** 这个实体的头盔 / 头部方块要不要藏起来（只对自己）。 */
    public boolean hidesHelmet(Entity entity) {
       return entity == mc.player && this.hideHelmet.get() && this.modelPath() != null;
    }

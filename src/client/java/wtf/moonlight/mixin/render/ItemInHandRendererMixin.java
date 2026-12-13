@@ -33,11 +33,30 @@ public abstract class ItemInHandRendererMixin {
     }
 
     @Shadow private float mainHandHeight;
+    @Shadow private float oMainHandHeight;
+    @Shadow private net.minecraft.world.item.ItemStack mainHandItem;
 
-    /**
-     * Animations / KillAura blocking display (1.8 ItemRenderer.renderItemInFirstPerson): the right main hand with an item
-     * is drawn by the client with the 1.8 transforms; maps and the bare arm stay vanilla.
-     */
+  /**
+  * 静默切槽结束后切回原物品：原版会把这个变化当成换物品，把手压下去再抬起来播一遍切换动画，关掉模块那一下看到的
+  * “手臂动一下”就是它。这里直接把人放到满高度、把显示物品换成新的，省掉这次动画。
+  */
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void ed$instantSwap(CallbackInfo ci) {
+        if (!SpoofSlotComponent.consumeInstantSwap()) {
+            return;
+        }
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null) {
+            this.mainHandItem = player.getMainHandItem();
+            this.mainHandHeight = 1.0F;
+            this.oMainHandHeight = 1.0F;
+        }
+    }
+
+  /**
+  * Animations / KillAura blocking display (1.8 ItemRenderer.renderItemInFirstPerson): the right main hand with an item
+  * is drawn by the client with the 1.8 transforms; maps and the bare arm stay vanilla.
+  */
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void ed$firstPerson(AbstractClientPlayer player, float frameInterp, float xRot, InteractionHand hand, float attack, ItemStack stack,
                                 float inverseArmHeight, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {

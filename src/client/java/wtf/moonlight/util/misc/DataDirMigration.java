@@ -18,12 +18,12 @@ public final class DataDirMigration {
    private DataDirMigration() {
    }
 
-   /**
-    * 只在新目录还不存在时迁移，已有新目录时不碰旧目录。
-    * 优先整体改名（同一磁盘上是原子操作）；改名失败（如文件被占用）时逐个复制，旧目录保留不删。
-    *
-    * @return 实际做了迁移（改名或复制）返回 true
-    */
+  /**
+  * 只在新目录还不存在时迁移，已有新目录时不碰旧目录。
+  * 优先整体改名（同一磁盘上是原子操作）；改名失败（如文件被占用）时逐个复制，旧目录保留不删。
+  *
+  * @return 实际做了迁移（改名或复制）返回 true
+  */
    public static boolean migrate(File legacy, File target) {
       if (target.exists() || !legacy.isDirectory()) {
          return false;

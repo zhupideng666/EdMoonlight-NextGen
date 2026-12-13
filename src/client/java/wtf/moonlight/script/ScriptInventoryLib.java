@@ -21,7 +21,7 @@ import org.mozilla.javascript.Scriptable;
 final class ScriptInventoryLib {
    private static final Minecraft mc = Minecraft.getInstance();
 
-   /** armor(0 头 .. 3 脚)。 */
+  /** armor(0 头 .. 3 脚)。 */
    private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
    private ScriptInventoryLib() {
@@ -33,7 +33,7 @@ final class ScriptInventoryLib {
       }
 
       Scriptable t = Js.obj();
-      // name 是 26.2 的物品 ID 路径（"diamond_sword"）；id 是注册表序号（26.2 没有 1.8 的固定数字 ID）
+  // name 是 26.2 的物品 ID 路径（"diamond_sword"）；id 是注册表序号（26.2 没有 1.8 的固定数字 ID）
       Js.set(t, "name", Legacy18.itemName(s.getItem()));
       Js.set(t, "id", Legacy18.itemId(s.getItem()));
       Js.set(t, "count", s.getCount());
@@ -68,7 +68,7 @@ final class ScriptInventoryLib {
          mc.player.getInventory().setSelectedSlot(Math.max(0, Math.min(8, a.i(1, 0))));
       });
       Js.def(t, "held", a -> mc.player == null ? null : stack(mc.player.getMainHandItem()));
-      // stack(i)：玩家物品栏 0-35（0-8 是快捷栏）
+  // stack(i)：玩家物品栏 0-35（0-8 是快捷栏）
       Js.def(t, "stack", a -> {
          need();
          int i = a.i(1, 0);
@@ -79,7 +79,7 @@ final class ScriptInventoryLib {
          int i = a.i(1, 0);
          return i < 0 || i > 3 ? null : stack(mc.player.getItemBySlot(ARMOR[i]));
       });
-      // find(name 或 fn(stack)->bool, [hotbarOnly]) -> {slot, item}
+  // find(name 或 fn(stack)->bool, [hotbarOnly]) -> {slot, item}
       Js.def(t, "find", a -> {
          need();
          Object q = a.arg1();
@@ -115,16 +115,16 @@ final class ScriptInventoryLib {
 
          return n;
       });
-      // click(slot, button=0, mode=0)：当前打开的容器（没开就是玩家背包）里点一下；slot 是容器槽位号
+  // click(slot, button=0, mode=0)：当前打开的容器（没开就是玩家背包）里点一下；slot 是容器槽位号
       Js.defProc(t, "click", a -> {
          need();
          AbstractContainerMenu c = mc.player.containerMenu;
-         // mode 是 1.8 的点击模式编号（0 拾取 / 1 Shift / 2 数字键 / 3 中键 / 4 丢弃 / 5 拖动 / 6 双击），和 ContainerInput 的 id 一样
+  // mode 是 1.8 的点击模式编号（0 拾取 / 1 Shift / 2 数字键 / 3 中键 / 4 丢弃 / 5 拖动 / 6 双击），和 ContainerInput 的 id 一样
          int mode = a.i(3, 0);
          ContainerInput input = mode >= 0 && mode < ContainerInput.values().length ? ContainerInput.values()[mode] : ContainerInput.PICKUP;
          mc.gameMode.handleContainerInput(c.containerId, a.i(1, 0), a.i(2, 0), input, mc.player);
       });
-      // container() -> {title, size, slots}，没开容器时 nil；containerStack(i) -> 容器槽位上的物品
+  // container() -> {title, size, slots}，没开容器时 nil；containerStack(i) -> 容器槽位上的物品
       Js.def(t, "container", a -> {
          if (mc.player == null || !(mc.gui.screen() instanceof AbstractContainerScreen<?> screen) || screen instanceof InventoryScreen) {
             return null;

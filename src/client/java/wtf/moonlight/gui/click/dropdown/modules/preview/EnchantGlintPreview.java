@@ -13,7 +13,7 @@ import wtf.moonlight.module.impl.visual.EnchantGlint;
  * Animations 的 1.7 Enchant Glint 开着时游戏里走的是旧光泽路径，那条路径的顶点色写死原版紫色（模块颜色不生效），预览照实显示并在标题注明。
  */
 final class EnchantGlintPreview extends PlayerPreview {
-   /** 不带附魔的剑：光泽由预览自己按模块颜色叠，避免原版再画一层默认色。 */
+  /** 不带附魔的剑：光泽由预览自己按模块颜色叠，避免原版再画一层默认色。 */
    private final ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
    private final EnchantGlint glint;
 
@@ -58,7 +58,7 @@ final class EnchantGlintPreview extends PlayerPreview {
    protected void fx3d(Stage s) {
       int c = (this.old() ? PreviewModels.VANILLA_GLINT : this.color()) & 0xFFFFFF;
       float t = this.scene.seconds();
-      // 剑后面一圈正对镜头的柔光（加色，淡淡一层；被剑身挡住的部分不画）
+  // 剑后面一圈正对镜头的柔光（加色，淡淡一层；被剑身挡住的部分不画）
       Fx3D.additiveBlend();
       Fx3D.billboard(0.0F, 0.9F, -0.3F);
       GlStateManager.rotate(90.0F, 1.0F, 0.0F, 0.0F);
@@ -68,10 +68,10 @@ final class EnchantGlintPreview extends PlayerPreview {
       PreviewModels.beginSolid(this.scene);
       try {
          GlStateManager.pushMatrix();
-         // 剑中心在腰部高度（视角的转轴），缓慢左右摆动、上下轻浮
+  // 剑中心在腰部高度（视角的转轴），缓慢左右摆动、上下轻浮
          GlStateManager.translate(0.0F, 0.9F + (float)Math.sin(t * 1.3F) * 0.04F, 0.0F);
          GlStateManager.rotate((float)Math.sin(t * 0.7F) * 28.0F, 0.0F, 1.0F, 0.0F);
-         // 贴图里剑尖在右上：转 45° 让剑竖起来（剑尖朝上）
+  // 贴图里剑尖在右上：转 45° 让剑竖起来（剑尖朝上）
          GlStateManager.rotate(45.0F, 0.0F, 0.0F, 1.0F);
          GlStateManager.scale(2.1F, 2.1F, 2.1F);
          PreviewModels.bakedItem(this.sword, null);

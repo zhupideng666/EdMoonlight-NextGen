@@ -16,7 +16,7 @@ public final class ResidualCorrector {
    public double lambda = 0.995;
    public int minSamples = 30;
    public double maxCorrection = 0.5;
-   /** 修正后误差至少要比不修正低这么多（比例）才启用。 */
+  /** 修正后误差至少要比不修正低这么多（比例）才启用。 */
    public double requiredGain = 0.15;
    private int samples;
    private double errBase = Double.NaN;
@@ -41,7 +41,7 @@ public final class ResidualCorrector {
       this.errCorr = Double.NaN;
    }
 
-   /** 特征都缩放到 ~[-1,1]：偏置、飞行+提前量（秒）、水平速度×时间、竖直速度×时间、往返延迟（秒）。 */
+  /** 特征都缩放到 ~[-1,1]：偏置、飞行+提前量（秒）、水平速度×时间、竖直速度×时间、往返延迟（秒）。 */
    public static double[] features(double leadTicks, double horizontalSpeed, double verticalSpeed, double latencyTicks) {
       double ts = leadTicks / 20.0;
       return new double[]{
@@ -60,7 +60,7 @@ public final class ResidualCorrector {
          && this.errCorr < this.errBase * (1.0 - this.requiredGain);
    }
 
-   /** 可信度 0..1：修正相对不修正的误差改善幅度。 */
+  /** 可信度 0..1：修正相对不修正的误差改善幅度。 */
    public double reliability() {
       if (!this.ready()) {
          return 0.0;
@@ -99,7 +99,7 @@ public final class ResidualCorrector {
       return out;
    }
 
-   /** label = {along, lateral, vertical}，单位格。 */
+  /** label = {along, lateral, vertical}，单位格。 */
    public void update(double[] f, double[] label) {
       if (!valid(f) || label == null || label.length != 3 || !valid(label)) {
          return;
@@ -110,7 +110,7 @@ public final class ResidualCorrector {
          y[k] = ProjectilePredictor.clamp(label[k], -LABEL_CLIP, LABEL_CLIP);
       }
 
-      // 先用更新前的权重做验证（prequential），再学习
+  // 先用更新前的权重做验证（prequential），再学习
       double[] c = this.raw(f);
       double eb = y[0] * y[0] + y[1] * y[1] + y[2] * y[2];
       double ec = sq(y[0] - c[0]) + sq(y[1] - c[1]) + sq(y[2] - c[2]);
@@ -154,7 +154,7 @@ public final class ResidualCorrector {
          trace += this.P[i][i];
       }
 
-      // 遗忘因子在激励不足时会让 P 发散：超界就重置协方差（保留权重）
+  // 遗忘因子在激励不足时会让 P 发散：超界就重置协方差（保留权重）
       if (!(trace < 1.0E4) || Double.isNaN(trace)) {
          for (int i = 0; i < DIM; i++) {
             java.util.Arrays.fill(this.P[i], 0.0);

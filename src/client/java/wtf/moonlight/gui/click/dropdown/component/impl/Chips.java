@@ -23,7 +23,7 @@ final class Chips {
       return DropdownStyle.small();
    }
 
-   /** 每个元素为 {x, y, w, h}。 */
+  /** 每个元素为 {x, y, w, h}。 */
    static List<float[]> layout(List<String> items, float x, float y, float width) {
       DropdownFont font = font();
       float left = x + DropdownStyle.SET_PAD;
@@ -78,7 +78,4 @@ final class Chips {
       );
    }
 
-   static boolean inside(float[] r, int mouseX, int mouseY) {
-      return mouseX >= r[0] && mouseX <= r[0] + r[2] && mouseY >= r[1] && mouseY <= r[1] + r[3];
-   }
 }

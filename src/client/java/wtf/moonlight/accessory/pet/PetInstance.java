@@ -23,7 +23,7 @@ public final class PetInstance {
    public final PetDefinition def;
    final Molang.Env env;
    private final int bones;
-   /** 本帧最终姿态：每骨骼 rot xyz、pos xyz、scale xyz。 */
+  /** 本帧最终姿态：每骨骼 rot xyz、pos xyz、scale xyz。 */
    private final float[] pose;
    private final boolean[] poseSet;
    private final float[] world;
@@ -32,7 +32,7 @@ public final class PetInstance {
    private long lastNanos;
    private double life;
    private long lastTick = Long.MIN_VALUE;
-   // 每 tick 的运动量（世界速度，格/秒）与平滑值
+  // 每 tick 的运动量（世界速度，格/秒）与平滑值
    private double velX, velY, velZ;
    private double smX, smY, smZ, smYWorld, smGround, smMoving;
    private double afk;
@@ -102,7 +102,7 @@ public final class PetInstance {
    private static final int OCEAN = h("c.in_ocean"), DESERT = h("c.in_desert"), BIOME = h("c.biome_id"), LIGHT = h("c.light_level");
    private static final int TIMER1 = h("c.timer1"), TIMER2 = h("c.timer2"), TIMER3 = h("c.timer3"), HIDE_PLATFORM = h("option.hide_platform");
 
-   /** 推进到当前时刻。partialTicks 用于插值位置；gui = 在 ClickGUI 预览里画。 */
+  /** 推进到当前时刻。partialTicks 用于插值位置；gui = 在 ClickGUI 预览里画。 */
    public void update(Player p, float partialTicks, boolean gui) {
       long now = System.nanoTime();
       double dt = this.lastNanos == 0L ? 0.0 : (now - this.lastNanos) / 1.0E9;
@@ -147,7 +147,7 @@ public final class PetInstance {
    private void advance(Controller c, double dt) {
       int pick = -1;
       for (int i = 0; i < c.states.length; i++) {
-         // 条件里的 q.anim_time 指当前状态的动画时间
+  // 条件里的 q.anim_time 指当前状态的动画时间
          this.host(ANIM, c.current == i ? this.animTime(c) : 0.0);
          if (Molang.truthy(Molang.run(c.states[i].condition, this.env))) {
             pick = i;
@@ -266,7 +266,7 @@ public final class PetInstance {
       long tick = p.tickCount;
       this.env.tick = tick;
       if (tick != this.lastTick) {
-         // 每 tick 取一次位移（格/秒），之后逐帧平滑
+  // 每 tick 取一次位移（格/秒），之后逐帧平滑
          this.velX = (p.getX() - p.xOld) * 20.0;
          this.velY = (p.getY() - p.yOld) * 20.0;
          this.velZ = (p.getZ() - p.zOld) * 20.0;
@@ -275,13 +275,13 @@ public final class PetInstance {
       }
 
       if (gui) {
-         // 预览里人是站定的（ScenePose 只摆动作不移动）
+  // 预览里人是站定的（ScenePose 只摆动作不移动）
          this.velX = this.velY = this.velZ = 0.0;
       }
 
       float yaw = p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * pt;
       double rad = Math.toRadians(yaw);
-      // 实体朝向：前 = (-sin, cos)，右 = (-cos, -sin)
+  // 实体朝向：前 = (-sin, cos)，右 = (-cos, -sin)
       double fwd = -Math.sin(rad) * this.velX + Math.cos(rad) * this.velZ;
       double right = -Math.cos(rad) * this.velX - Math.sin(rad) * this.velZ;
       double ground = Math.sqrt(this.velX * this.velX + this.velZ * this.velZ);
@@ -334,7 +334,7 @@ public final class PetInstance {
       this.host(BODY_Y, Mth.wrapDegrees(yaw));
       this.host(HEALTH, p.getHealth());
       this.host(MAX_HEALTH, p.getMaxHealth());
-      // 挂机计时：移动或转头就清零
+  // 挂机计时：移动或转头就清零
       boolean active = moving || Float.isNaN(this.lastYaw) || Math.abs(p.getYRot() - this.lastYaw) > 0.5F || Math.abs(p.getXRot() - this.lastPitch) > 0.5F;
       this.lastYaw = p.getYRot();
       this.lastPitch = p.getXRot();
@@ -358,7 +358,7 @@ public final class PetInstance {
       this.host(DESERT, biome.contains("desert") ? 1.0 : 0.0);
       this.host(BIOME, biomeId);
       this.host(LIGHT, light);
-      // c.timerN：脚本赋值后按秒倒数到 0
+  // c.timerN：脚本赋值后按秒倒数到 0
       for (int t : new int[]{TIMER1, TIMER2, TIMER3}) {
          int slot = this.def.host[t];
          this.env.vars[slot] = Math.max(0.0, this.env.vars[slot] - dt);
@@ -376,7 +376,7 @@ public final class PetInstance {
       return 8.0;
    }
 
-   /** 上一次 update 后所有可见顶点的最高 y（G 系像素）；没有顶点返回 NaN。 */
+  /** 上一次 update 后所有可见顶点的最高 y（G 系像素）；没有顶点返回 NaN。 */
    public float topY() {
       float top = Float.NaN;
       PetGeometry geo = this.def.geometry;
@@ -401,9 +401,9 @@ public final class PetInstance {
       return top;
    }
 
-   /**
-    * 在 G 系（像素）里画所有方块：顶点经骨骼矩阵变换。调用方负责把 G 系放到身体上；reverse 用于镜像侧的四边形反向。
-    */
+  /**
+  * 在 G 系（像素）里画所有方块：顶点经骨骼矩阵变换。调用方负责把 G 系放到身体上；reverse 用于镜像侧的四边形反向。
+  */
    public void draw(Identifier texture, PoseStack pose, SubmitNodeCollector collector, int light, boolean reverse) {
       collector.submitCustomGeometry(pose, RenderTypes.entityTranslucentCullItemTarget(texture), (p, buffer) -> {
          PetGeometry geo = this.def.geometry;
@@ -415,7 +415,7 @@ public final class PetInstance {
 
             int m = b * 12;
             float[] w = this.world;
-            // 缩放为 0 的骨骼（脚本用来隐藏部件）直接跳过
+  // 缩放为 0 的骨骼（脚本用来隐藏部件）直接跳过
             if (Math.abs(w[m]) + Math.abs(w[m + 1]) + Math.abs(w[m + 2]) < 1.0E-5F
                && Math.abs(w[m + 4]) + Math.abs(w[m + 5]) + Math.abs(w[m + 6]) < 1.0E-5F) {
                continue;

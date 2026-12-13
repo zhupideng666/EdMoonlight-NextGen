@@ -30,11 +30,11 @@ import wtf.moonlight.util.misc.InstanceAccess;
 public class ScaffoldUtil implements InstanceAccess {
    private static int lastSelectedSlot = -1;
    private static long lastSwitchTime = 0L;
-   /**
-    * 1.8 blacklist. 1.8 blocks with metadata variants (carpet, stained glass pane, skull, banner, wooden/stone slab,
-    * flowers, sapling, tall grass, trapdoors, stairs, fence gates, buttons, pressure plates, rails, walls) are one block
-    * there and a family of blocks on 26.2: those are matched by class in {@link #isBlacklisted}.
-    */
+  /**
+  * 1.8 blacklist. 1.8 blocks with metadata variants (carpet, stained glass pane, skull, banner, wooden/stone slab,
+  * flowers, sapling, tall grass, trapdoors, stairs, fence gates, buttons, pressure plates, rails, walls) are one block
+  * there and a family of blocks on 26.2: those are matched by class in {@link #isBlacklisted}.
+  */
    static final List<Block> blacklistedBlocks = Arrays.asList(
       Blocks.AIR,
       Blocks.CAVE_AIR,
@@ -93,7 +93,7 @@ public class ScaffoldUtil implements InstanceAccess {
       Blocks.SLIME_BLOCK
    );
 
-   /** 1.8 blacklist incl. the 26.2 families of 1.8 metadata blocks. */
+  /** 1.8 blacklist incl. the 26.2 families of 1.8 metadata blocks. */
    public static boolean isBlacklisted(Block block) {
       return blacklistedBlocks.contains(block)
          || block instanceof net.minecraft.world.level.block.AnvilBlock

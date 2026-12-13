@@ -28,9 +28,9 @@ public final class DiscordIpc implements AutoCloseable {
     private static final int OP_CLOSE = 2;
     private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase().contains("win");
 
-    /** Windows named pipe, or null on unix. */
+  /** Windows named pipe, or null on unix. */
     private final RandomAccessFile pipe;
-    /** Unix domain socket, or null on Windows. */
+  /** Unix domain socket, or null on Windows. */
     private final SocketChannel socket;
 
     private DiscordIpc(RandomAccessFile pipe, SocketChannel socket) {
@@ -38,7 +38,7 @@ public final class DiscordIpc implements AutoCloseable {
         this.socket = socket;
     }
 
-    /** Opens the first available pipe and performs the handshake; returns the READY payload's {@code data.user}, or throws. */
+  /** Opens the first available pipe and performs the handshake; returns the READY payload's {@code data.user}, or throws. */
     public static DiscordIpc connect(String clientId, JsonObject[] userOut) throws IOException {
         IOException last = null;
         for (int i = 0; i < 10; i++) {
@@ -96,7 +96,7 @@ public final class DiscordIpc implements AutoCloseable {
         return dirs;
     }
 
-    /** SET_ACTIVITY; {@code activity} null clears the presence. Reads and discards the response. */
+  /** SET_ACTIVITY; {@code activity} null clears the presence. Reads and discards the response. */
     public void setActivity(JsonObject activity) throws IOException {
         JsonObject args = new JsonObject();
         args.addProperty("pid", ProcessHandle.current().pid());

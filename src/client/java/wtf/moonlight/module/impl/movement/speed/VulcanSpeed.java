@@ -6,13 +6,13 @@ import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
 import wtf.moonlight.module.impl.movement.Speed;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.player.MovementUtil;
 
 /**
- * Remix (1.21.11) Speed —— Vulcan：移动时落地自动跳，每 tick 按当前速度重新 strafe；
+ * Modern (1.21.11) Speed —— Vulcan：移动时落地自动跳，每 tick 按当前速度重新 strafe；
  * Damage Boost 在 hurtTime==1 时速度翻倍；LagBack Check 被拉回时关闭 Speed。
  * 原版直接调 jump()，这里改走跳跃输入（1.21.2+ 服务端按 PlayerInput 判断跳跃）。
  */

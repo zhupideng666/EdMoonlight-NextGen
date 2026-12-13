@@ -17,6 +17,7 @@ import wtf.moonlight.module.impl.visual.TargetHUD;
 import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.MoonDraw;
+import static wtf.moonlight.util.MathUtil.clamp01;
 
 /**
  * TargetHUD 的两种现代样式（同一套玻璃卡片 + 大号血量数字）：
@@ -59,7 +60,7 @@ final class TargetCards implements InstanceAccess {
       return INSTANCE.getModuleManager().getModule(TargetHUD.class);
    }
 
-   // ---------------------------------------------------------------- 尺寸
+  // ---------------------------------------------------------------- 尺寸
 
    static float duelHeight() {
       return hud().showArmor.get() ? 50.0F : 40.0F;
@@ -99,13 +100,13 @@ final class TargetCards implements InstanceAccess {
       return Math.max(Fonts.interBold.get(14.0F).getStringWidth("100%"), Fonts.interMedium.get(10.0F).getStringWidth("BLOCK"));
    }
 
-   /** 对方防砍率文字：没有样本时 "--"。 */
+  /** 对方防砍率文字：没有样本时 "--"。 */
    private static String blockValue(Player target) {
       float r = TargetBlockRate.rate(target);
       return r < 0.0F ? "--" : Math.round(r * 100.0F) + "%";
    }
 
-   /** 防砍率 ≥50% 橙色提示，其余白色；没有样本灰色。 */
+  /** 防砍率 ≥50% 橙色提示，其余白色；没有样本灰色。 */
    private static Color blockColor(Player target) {
       float r = TargetBlockRate.rate(target);
       if (r < 0.0F) {
@@ -115,9 +116,9 @@ final class TargetCards implements InstanceAccess {
       }
    }
 
-   // ---------------------------------------------------------------- 公共
+  // ---------------------------------------------------------------- 公共
 
-   /** 卡片底板；mask 时画不透明黑（模糊/阴影遮罩里低 alpha 会被丢弃）。 */
+  /** 卡片底板；mask 时画不透明黑（模糊/阴影遮罩里低 alpha 会被丢弃）。 */
    private static void card(float x, float y, float w, float h, float a, boolean mask, float pixel) {
       Color c = mask ? Color.BLACK : new Color(INK.getRed(), INK.getGreen(), INK.getBlue(), (int)(hud().cardAlpha.getValue() * a));
       ProgressBarWidget.fillRound(x, y, w, h, RADIUS, pixel, c, null, Float.MAX_VALUE);
@@ -131,10 +132,6 @@ final class TargetCards implements InstanceAccess {
       return new Color(255, 255, 255, alpha);
    }
 
-   private static float clamp01(float v) {
-      return Math.max(0.0F, Math.min(1.0F, v));
-   }
-
    private static float hurt(Player p) {
       return p.hurtTime == 0 ? 0.0F : clamp01((p.hurtTime - mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)) / 10.0F);
    }
@@ -143,7 +140,7 @@ final class TargetCards implements InstanceAccess {
       return pct <= hud().lowHealth.getValue() / 100.0F;
    }
 
-   /** 盔甲耐久 0..1，没穿 = -1；不掉耐久的头饰（南瓜/头颅）算满。顺序：头、胸、腿、靴。 */
+  /** 盔甲耐久 0..1，没穿 = -1；不掉耐久的头饰（南瓜/头颅）算满。顺序：头、胸、腿、靴。 */
    static float[] armor(Player p) {
       float[] out = new float[4];
       for (int i = 0; i < 4; i++) {
@@ -179,7 +176,7 @@ final class TargetCards implements InstanceAccess {
       return low;
    }
 
-   // ---------------------------------------------------------------- Duel
+  // ---------------------------------------------------------------- Duel
 
    static void duel(Player target, float x, float y, float w, float open, boolean mask, Interface ui, float pixel) {
       float h = duelHeight();
@@ -202,7 +199,7 @@ final class TargetCards implements InstanceAccess {
       MoonDraw.roundedFace(target, rightAv, avY, DUEL_AV, 4.5F, hurt(target), a, pixel);
       float lx = leftAv + DUEL_AV + 7.0F;
       float rr = rightAv - 7.0F;
-      // 血条：从中缝往两边，左 = 自己（主题色渐变），右 = 目标（白，残血变红）
+  // 血条：从中缝往两边，左 = 自己（主题色渐变），右 = 目标（白，残血变红）
       float barY = y + 28.0F;
       float span = rr - lx;
       float half = span / 2.0F - 0.75F;
@@ -267,7 +264,7 @@ final class TargetCards implements InstanceAccess {
       }
 
       if (hud.showBlockRate.get()) {
-         // 中间一列：BLOCK + 对方格挡到我攻击的比例，与两侧标签同一行
+  // 中间一列：BLOCK + 对方格挡到我攻击的比例，与两侧标签同一行
          FontRenderer valueFont = Fonts.interBold.get(11.0F);
          String value = blockValue(target);
          float bw = small.getStringWidth("BLOCK ") + valueFont.getStringWidth(value);
@@ -283,7 +280,7 @@ final class TargetCards implements InstanceAccess {
       }
    }
 
-   /** 头像下方 4 格：头/胸/腿/靴，没穿的格子很淡。 */
+  /** 头像下方 4 格：头/胸/腿/靴，没穿的格子很淡。 */
    private static void ticks(float x, float y, float w, float[] armor, float a, float pixel) {
       float gap = 1.5F;
       float seg = (w - gap * 3.0F) / 4.0F;
@@ -293,7 +290,7 @@ final class TargetCards implements InstanceAccess {
       }
    }
 
-   // ---------------------------------------------------------------- Armor
+  // ---------------------------------------------------------------- Armor
 
    static void body(Player target, float x, float y, float w, float open, boolean mask, Interface ui, float pixel) {
       float h = bodyHeight();
@@ -308,7 +305,7 @@ final class TargetCards implements InstanceAccess {
       float pct = clamp01(TargetHealth.ratio(target));
       s.update(pct);
       float[] armor = armor(target);
-      // 人形：头 4u / 躯干+手臂 5.5u / 腿 4u / 靴 1.6u，纵向居中
+  // 人形：头 4u / 躯干+手臂 5.5u / 腿 4u / 靴 1.6u，纵向居中
       float u = BODY_U;
       float figH = u * 15.1F + 3.0F;
       float bx = x + PAD + 1.0F;
@@ -355,7 +352,7 @@ final class TargetCards implements InstanceAccess {
       String hp = String.format("%.1f", target.getHealth());
       float hpY = y + 24.5F + off(26.0F);
       text(big, hp, tx, hpY, lowHp(pct) ? RED : Color.WHITE, a);
-      // 单位与大号数字底对齐
+  // 单位与大号数字底对齐
       text(small, "HP", tx + big.getStringWidth(hp) + 2.0F, hpY + BASE_26 - BASE_12, white(120), a);
       int low = weakest(armor);
       FontRenderer pctFont = Fonts.interBold.get(14.0F);
@@ -366,7 +363,7 @@ final class TargetCards implements InstanceAccess {
       text(pctFont, value, right - pctFont.getStringWidth(value), y + 22.0F + off(14.0F), vc, a);
       text(capFont, caption, right - capFont.getStringWidth(caption), y + 29.0F + off(10.0F), white(100), a);
       if (hud.showBlockRate.get()) {
-         // 盔甲列左边再一列：对方格挡到我攻击的比例
+  // 盔甲列左边再一列：对方格挡到我攻击的比例
          float colRight = right - armorColW() - 10.0F;
          String block = blockValue(target);
          text(pctFont, block, colRight - pctFont.getStringWidth(block), y + 22.0F + off(14.0F), blockColor(target), a);
@@ -374,13 +371,13 @@ final class TargetCards implements InstanceAccess {
       }
    }
 
-   /** 人形的一块：按耐久上色；没穿 = 很淡的白。 */
+  /** 人形的一块：按耐久上色；没穿 = 很淡的白。 */
    private static void part(float x, float y, float w, float h, float d, float a, float pixel) {
       Color c = d < 0.0F ? white((int)(30 * a)) : ColorUtil.applyOpacity(duraColor(d), 0.92F * a);
       ProgressBarWidget.fillRound(x, y, w, h, 0.9F, pixel, c, null, Float.MAX_VALUE);
    }
 
-   /** 平滑血量：shown 约 120ms 追上；ghost 掉血后停 350ms 再较慢追下来，回血直接跟上。 */
+  /** 平滑血量：shown 约 120ms 追上；ghost 掉血后停 350ms 再较慢追下来，回血直接跟上。 */
    private static final class Smooth {
       float shown = -1.0F;
       float ghost;

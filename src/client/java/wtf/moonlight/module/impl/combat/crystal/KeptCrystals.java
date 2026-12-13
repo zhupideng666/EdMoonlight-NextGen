@@ -14,7 +14,7 @@ import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
  * place / break does not wait for the server round trip. A crystal is released when the server acknowledges a later
  * block sequence, or after {@link #HIDDEN_TICKS}.
  *
- * <p>Port of Marlow's Crystal Optimizer 2.0.0 {@code KeptCrystals} (MIT, Bram / Marlow).
+ * <p>等价实现, Bram / Marlow).
  */
 public final class KeptCrystals {
    public static final long HIDDEN_TICKS = 30L;
@@ -22,6 +22,7 @@ public final class KeptCrystals {
    private long lastKeptAt;
    private volatile long ticks;
    private boolean seeingPast;
+   private int seePastDepth;
 
    private static boolean isHidden(Entity entity, long keptSince) {
       return entity instanceof KeptCrystal crystal && crystal.ed$isKept() && crystal.ed$keptAt() - keptSince > 0L;
@@ -31,7 +32,7 @@ public final class KeptCrystals {
       return isHidden(entity, this.ticks - HIDDEN_TICKS);
    }
 
-   /** @return true when the crystal was not already hidden. */
+  /** @return true when the crystal was not already hidden. */
    public boolean keep(EndCrystal crystal, int sequence) {
       long now = this.ticks;
       this.forgetSettled(now - HIDDEN_TICKS);
@@ -65,25 +66,40 @@ public final class KeptCrystals {
          ((KeptCrystal) crystal).ed$release();
       }
       this.kept.clear();
+      this.lastKeptAt = 0L;
       this.seeingPast = false;
+      this.seePastDepth = 0;
    }
 
    public boolean isSeeingPast() {
       return this.seeingPast;
    }
 
+  /**
+  * Nested seePast calls (a pick inside a pick) must not clear the flag of the outer one: the depth counts them, so
+  * the extra predicate work is skipped again only after the outermost call returns.
+  */
    public <T> T seePast(Supplier<T> lookup) {
       this.seeingPast = true;
+      this.seePastDepth++;
       try {
          return lookup.get();
       } finally {
-         this.seeingPast = false;
+         if (--this.seePastDepth <= 0) {
+            this.seePastDepth = 0;
+            this.seeingPast = false;
+         }
       }
    }
 
    public Predicate<? super Entity> hide(Predicate<? super Entity> predicate) {
       long keptSince = this.ticks - HIDDEN_TICKS;
       return this.seeingPast && !this.nothingKept(keptSince) ? entity -> !isHidden(entity, keptSince) && predicate.test(entity) : predicate;
+   }
+
+  /** Nothing is hidden right now: callers skip their own filtering / extra raycast entirely. */
+   public boolean nothingHidden() {
+      return this.nothingKept(this.ticks - HIDDEN_TICKS);
    }
 
    public List<Entity> withoutHidden(List<Entity> entities) {

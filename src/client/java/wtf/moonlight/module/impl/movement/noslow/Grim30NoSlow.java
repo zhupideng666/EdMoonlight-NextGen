@@ -13,18 +13,18 @@ import wtf.moonlight.events.player.RightClickEvent;
 import wtf.moonlight.events.player.SlowDownEvent;
 import wtf.moonlight.events.player.SprintEvent;
 import wtf.moonlight.module.impl.movement.NoSlowdown;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.MovementCorrection;
 import wtf.moonlight.util.player.RotationUtil;
 
 /**
- * RiseGrim 礼包 Grim30NoSlow，按 Grim 2.3.65 源码修正（混淆映射：pl = rotationYaw，cqL = onGroundTicks，tR = offGroundTicks）。
+ * PrimeGrim 礼包 Grim30NoSlow，按 Grim 2.3.65 源码修正（混淆映射：pl = rotationYaw，cqL = onGroundTicks，tR = offGroundTicks）。
  * <ul>
- *   <li>NoSlowA（checks/impl/movement/NoSlowA.java:35-44）只在<b>连续两 tick</b> 偏移 &gt; 0.001 时判定。原版按 on/offGround 奇偶取消，
- *       落地/起跳那一 tick 会连续两次不减速 → 回弹；改为严格隔一 tick 取消一次。</li>
- *   <li>已删：Heypixel 吞 C0F（GrimPlayer.java:313 TransactionOrder "skipped" + 延迟补偿停摆，2.3.65 也不需要）；
- *       moveFlying(1e-4/2e-4) 推力和蛛网 strafe(0.64)（Grim 不建模，逼近 / 超过 0.001 Simulation 阈值）。</li>
- *   <li>强制疾跑加饥饿判断：饥饿值 &lt;= 6 疾跑会触发 NoSlowB（NoSlowB.java:81）。</li>
+ *  <li>NoSlowA（checks/impl/movement/NoSlowA.java:35-44）只在<b>连续两 tick</b> 偏移 &gt; 0.001 时判定。原版按 on/offGround 奇偶取消，
+ *  落地/起跳那一 tick 会连续两次不减速 → 回弹；改为严格隔一 tick 取消一次。</li>
+ *  <li>已删：Heypixel 吞 C0F（GrimPlayer.java:313 TransactionOrder "skipped" + 延迟补偿停摆，2.3.65 也不需要）；
+ *  moveFlying(1e-4/2e-4) 推力和蛛网 strafe(0.64)（Grim 不建模，逼近 / 超过 0.001 Simulation 阈值）。</li>
+ *  <li>强制疾跑加饥饿判断：饥饿值 &lt;= 6 疾跑会触发 NoSlowB（NoSlowB.java:81）。</li>
  * </ul>
  */
 public class Grim30NoSlow extends Mode<NoSlowdown> {
@@ -82,7 +82,7 @@ public class Grim30NoSlow extends Mode<NoSlowdown> {
       }
 
       this.usingItemTicks++;
-      // 严格交替：永远不会连续两 tick 不减速
+  // 严格交替：永远不会连续两 tick 不减速
       boolean cancelThis = !this.cancelledLast && this.usingItemTicks > 1;
       this.cancelledLast = cancelThis;
       if (!cancelThis) {

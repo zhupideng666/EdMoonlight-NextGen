@@ -10,7 +10,7 @@ import net.minecraft.util.StringUtil;
 import wtf.moonlight.util.render.RenderUtil;
 
 public class LegacyTextField {
-   /** 1.8 GuiPageButtonList.GuiResponder (text changed callback). */
+  /** 1.8 GuiPageButtonList.GuiResponder (text changed callback). */
    public interface Responder {
       void func_175319_a(int id, String text);
    }
@@ -19,7 +19,7 @@ public class LegacyTextField {
    public final Font fontRendererInstance;
    public int xPosition;
    public int yPosition;
-   /** 不再是 final：轨道上的表单按可用宽度每帧调整输入框宽度 */
+  /** 不再是 final：轨道上的表单按可用宽度每帧调整输入框宽度 */
    public int width;
    public final int height;
    public String text = "";
@@ -343,10 +343,10 @@ public class LegacyTextField {
       }
    }
 
-   // ───────────── 世界外的输入框：Inter 字、细竖线光标、主题色底线 ─────────────
-   /** 整个输入框的不透明度（轨道上的表单展开时淡入），画之前由调用方设置，画完复位 */
+  // ───────────── 世界外的输入框：Inter 字、细竖线光标、主题色底线 ─────────────
+  /** 整个输入框的不透明度（轨道上的表单展开时淡入），画之前由调用方设置，画完复位 */
    public static float drawAlpha = 1.0F;
-   /** 世界外绘制用的滚动位置（Inter 的字宽和原版不同，不能用 lineScrollOffset） */
+  /** 世界外绘制用的滚动位置（Inter 的字宽和原版不同，不能用 lineScrollOffset） */
    private int modernScroll;
    private float focusAnim;
    private long lastModernFrame;
@@ -362,7 +362,7 @@ public class LegacyTextField {
       return wtf.moonlight.gui.font.Fonts.interMedium.get(wtf.moonlight.gui.main.MenuStyle.FIELD_TEXT);
    }
 
-   /** 世界外绘制时显示的文字（PasswordField 换成圆点） */
+  /** 世界外绘制时显示的文字（PasswordField 换成圆点） */
    protected String displayText() {
       return this.text;
    }
@@ -371,12 +371,12 @@ public class LegacyTextField {
       return modernFont().getStringWidth(s);
    }
 
-   /** 文字可用宽度：两边各留一点 */
+  /** 文字可用宽度：两边各留一点 */
    private float modernInner() {
       return this.width - 6.0F;
    }
 
-   /** 让光标保持在可见范围里 */
+  /** 让光标保持在可见范围里 */
    private void updateModernScroll() {
       String d = this.displayText();
       int cursor = Math.max(0, Math.min(this.cursorPosition, d.length()));
@@ -395,7 +395,7 @@ public class LegacyTextField {
       float dt = this.lastModernFrame == 0L ? 1.0F : Math.min(0.1F, (now - this.lastModernFrame) / 1.0E9F);
       this.lastModernFrame = now;
       this.focusAnim += ((this.isFocused ? 1.0F : 0.0F) - this.focusAnim) * (1.0F - (float)Math.exp(-14.0F * dt));
-      // 打字 / 移动光标时光标重新从亮开始
+  // 打字 / 移动光标时光标重新从亮开始
       if (this.cursorPosition != this.lastCursor || this.text.length() != this.lastTextLength) {
          this.lastCursor = this.cursorPosition;
          this.lastTextLength = this.text.length();
@@ -409,7 +409,7 @@ public class LegacyTextField {
       wtf.moonlight.gui.font.FontRenderer font = modernFont();
       float tx = this.xPosition + 3.0F;
       float cy = this.yPosition + this.height / 2.0F - 0.5F;
-      // 可见部分：从 modernScroll 开始，截到可用宽度
+  // 可见部分：从 modernScroll 开始，截到可用宽度
       int end = this.modernScroll;
       while (end < d.length() && this.modernWidth(d.substring(this.modernScroll, end + 1)) <= this.modernInner()) {
          end++;
@@ -417,7 +417,7 @@ public class LegacyTextField {
 
       String visible = d.substring(this.modernScroll, end);
       wtf.moonlight.gui.main.MenuStyle.scissor(this.xPosition, this.yPosition, this.width, this.height);
-      // 选区：一层淡淡的主题色
+  // 选区：一层淡淡的主题色
       int a = Math.max(this.modernScroll, Math.min(this.cursorPosition, this.selectionEnd));
       int b = Math.min(end, Math.max(this.cursorPosition, this.selectionEnd));
       if (b > a) {
@@ -428,7 +428,7 @@ public class LegacyTextField {
       }
 
       wtf.moonlight.gui.main.MenuStyle.text(visible, tx, cy, wtf.moonlight.gui.main.MenuStyle.FIELD_TEXT, true, (this.isEnabled ? 0.92F : 0.4F) * alpha);
-      // 光标：一条细竖线，平滑地明暗闪烁（输入时重新开始，保持亮着）
+  // 光标：一条细竖线，平滑地明暗闪烁（输入时重新开始，保持亮着）
       if (this.isFocused && this.cursorPosition >= this.modernScroll && this.cursorPosition <= end) {
          float t = (now - this.blinkStart) / 1.0E9F;
          float blink = t < 0.5F ? 1.0F : 0.5F + 0.5F * (float)Math.cos((t - 0.5F) * Math.PI * 2.0);
@@ -437,12 +437,12 @@ public class LegacyTextField {
       }
 
       wtf.moonlight.gui.main.MenuStyle.endScissor();
-      // IngameIME：组合串/候选框贴在光标处（Inter 字体下的光标位置）
+  // IngameIME：组合串/候选框贴在光标处（Inter 字体下的光标位置）
       int imeCaret = Math.max(this.modernScroll, Math.min(this.cursorPosition, end));
       wtf.moonlight.ingameime.Hooks.onDrawCaretModern(this, (int)(tx + this.modernWidth(d.substring(this.modernScroll, imeCaret))), (int)(cy - 4.0F));
    }
 
-   /** 世界外点击：按 Inter 的字宽把光标放到最近的字缝。 */
+  /** 世界外点击：按 Inter 的字宽把光标放到最近的字缝。 */
    private void clickModern(int mouseX) {
       this.updateModernScroll();
       String d = this.displayText();
@@ -467,7 +467,7 @@ public class LegacyTextField {
       }
 
       this.drawTextBoxVanilla();
-      // IngameIME：MixinGuiTextField.onDrawCaret（drawTextBox RETURN）
+  // IngameIME：MixinGuiTextField.onDrawCaret（drawTextBox RETURN）
       wtf.moonlight.ingameime.Hooks.onDrawCaret(
          this, this.fontRendererInstance, this.xPosition, this.yPosition, this.width, this.height, this.cursorPosition, this.lineScrollOffset, this.enableBackgroundDrawing
       );
@@ -548,7 +548,7 @@ public class LegacyTextField {
          p_146188_1_ = this.xPosition + this.width;
       }
 
-      // 1.8 used an inverting colour logic op; 1.21 has the same effect as the text highlight pipeline
+  // 1.8 used an inverting colour logic op; 1.21 has the same effect as the text highlight pipeline
       net.minecraft.client.gui.GuiGraphicsExtractor g = wtf.moonlight.util.render.engine.RenderContext.graphics();
       if (g != null) {
          g.textHighlight(Math.min(p_146188_1_, p_146188_3_), Math.min(p_146188_2_, p_146188_4_), Math.max(p_146188_1_, p_146188_3_), Math.max(p_146188_2_, p_146188_4_), true);
@@ -587,7 +587,7 @@ public class LegacyTextField {
    }
 
    public void setFocused(boolean p_146195_1_) {
-      // IngameIME：MixinGuiTextField.onSetFocus（setFocused HEAD）
+  // IngameIME：MixinGuiTextField.onSetFocus（setFocused HEAD）
       wtf.moonlight.ingameime.Hooks.onSetFocus(this, p_146195_1_);
       if (p_146195_1_ && !this.isFocused) {
          this.cursorCounter = 0;

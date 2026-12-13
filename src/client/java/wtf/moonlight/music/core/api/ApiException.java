@@ -8,15 +8,15 @@ import java.util.concurrent.ExecutionException;
 
 public final class ApiException extends RuntimeException {
    public enum Kind {
-      /** 连接失败、超时。 */
+  /** 连接失败、超时。 */
       NETWORK,
-      /** HTTP 非 2xx 或 code != 200（风控、参数被拒）。 */
+  /** HTTP 非 2xx 或 code != 200（风控、参数被拒）。 */
       BLOCKED,
-      /** 拿不到播放地址（会员、下架）。 */
+  /** 拿不到播放地址（会员、下架）。 */
       UNAVAILABLE,
-      /** code 301：需要登录或登录已失效。 */
+  /** code 301：需要登录或登录已失效。 */
       UNAUTHORIZED,
-      /** 响应结构缺字段。 */
+  /** 响应结构缺字段。 */
       MALFORMED
    }
 

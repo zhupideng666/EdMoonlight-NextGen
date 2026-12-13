@@ -13,8 +13,6 @@ import wtf.moonlight.util.render.animations.advanced.impl.SmoothStepAnimation;
 
 /** 布尔设置：左侧名称，右侧开关；整行可点击。 */
 public class BooleanComponent extends Component {
-   private static final float SWITCH_W = 16.0F;
-   private static final float SWITCH_H = 9.0F;
    private final BoolValue setting;
    private final SmoothStepAnimation toggleAnimation = new SmoothStepAnimation(175, 1.0);
 
@@ -31,16 +29,12 @@ public class BooleanComponent extends Component {
       boolean hover = DropdownStyle.hovered(this.getX(), this.getY(), this.getWidth(), this.getHeight(), mouseX, mouseY);
       float centerY = this.getY() + this.getHeight() / 2.0F;
       DropdownFont font = DropdownStyle.label();
-      float switchX = this.getX() + this.getWidth() - DropdownStyle.SET_PAD - SWITCH_W;
+      float switchX = this.getX() + this.getWidth() - DropdownStyle.SET_PAD - DropdownStyle.SWITCH_W;
       String name = DropdownStyle.trim(font, this.setting.getName(), switchX - this.getX() - DropdownStyle.SET_PAD - 4.0F);
       Color text = DropdownStyle.lerp(hover ? DropdownStyle.TEXT : DropdownStyle.TEXT_DIM, DropdownStyle.TEXT, t);
       font.drawString(name, this.getX() + DropdownStyle.SET_PAD, DropdownStyle.textY(font, centerY), text.getRGB());
-      float switchY = centerY - SWITCH_H / 2.0F;
-      Color off = DropdownStyle.white(hover ? 52 : 38);
-      DropdownStyle.round(switchX, switchY, SWITCH_W, SWITCH_H, SWITCH_H / 2.0F, DropdownStyle.lerp(off, DropdownStyle.accent(), t));
-      float knob = SWITCH_H - 2.0F;
-      float knobX = switchX + 1.0F + (SWITCH_W - knob - 2.0F) * t;
-      DropdownStyle.round(knobX, switchY + 1.0F, knob, knob, knob / 2.0F, DropdownStyle.lerp(new Color(200, 200, 205), Color.WHITE, t));
+  // same switch as the module header above it
+      DropdownStyle.drawSwitch(switchX, centerY - DropdownStyle.SWITCH_H / 2.0F, t, hover);
    }
 
    @Override

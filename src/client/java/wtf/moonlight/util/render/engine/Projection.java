@@ -31,17 +31,17 @@ public final class Projection {
         return cameraPos;
     }
 
-    /**
-     * Projects a world position to GUI coordinates.
-     *
-     * @return {x, y, depth} with depth in [0, 1) for points in front of the camera (like gluProject's window z),
-     *         or {@code null} when the point is behind the camera or no frame was rendered yet
-     */
+  /**
+  * Projects a world position to GUI coordinates.
+  *
+  * @return {x, y, depth} with depth in [0, 1) for points in front of the camera (like gluProject's window z),
+  *  or {@code null} when the point is behind the camera or no frame was rendered yet
+  */
     public static float @Nullable [] project2D(double x, double y, double z) {
         return project2DRelative(x - cameraPos.x, y - cameraPos.y, z - cameraPos.z);
     }
 
-    /** Same as {@link #project2D(double, double, double)} for a position relative to the camera (1.8 gluProject input). */
+  /** Same as {@link #project2D(double, double, double)} for a position relative to the camera (1.8 gluProject input). */
     public static float @Nullable [] project2DRelative(double x, double y, double z) {
         if (!valid) return null;
         Vector4f v = new Vector4f((float) x, (float) y, (float) z, 1.0F);

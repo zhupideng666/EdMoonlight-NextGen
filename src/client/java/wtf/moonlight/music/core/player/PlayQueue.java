@@ -44,10 +44,10 @@ final class PlayQueue {
       this.index = i;
    }
 
-   /**
-    * 下一首的下标；-1 表示没有下一首。
-    * auto=true 是一首播完后的自动续播：单曲循环重播本首，顺序模式到队尾就停；手动切歌时顺序模式会绕回队首。
-    */
+  /**
+  * 下一首的下标；-1 表示没有下一首。
+  * auto=true 是一首播完后的自动续播：单曲循环重播本首，顺序模式到队尾就停；手动切歌时顺序模式会绕回队首。
+  */
    int next(PlayerController.Mode mode, boolean auto) {
       int n = this.songs.size();
       if (n == 0) {

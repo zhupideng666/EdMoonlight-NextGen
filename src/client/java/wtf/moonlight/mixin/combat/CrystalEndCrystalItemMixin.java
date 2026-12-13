@@ -13,7 +13,7 @@ import wtf.moonlight.module.impl.combat.CrystalOptimizer;
 public abstract class CrystalEndCrystalItemMixin {
     @ModifyVariable(method = "useOn", at = @At("STORE"), ordinal = 0)
     private List<Entity> ed$skipHiddenCrystals(List<Entity> obstructing) {
-        // the integrated server runs this too: only the client copy may ignore kept crystals
+  // the integrated server runs this too: only the client copy may ignore kept crystals
         if (!obstructing.isEmpty() && obstructing.get(0).level().isClientSide()) {
             CrystalOptimizer module = CrystalOptimizer.active();
             if (module != null) {

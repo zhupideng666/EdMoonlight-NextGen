@@ -21,13 +21,13 @@ public final class TargetHudPreviewBridge {
       return Client.INSTANCE.getWidgetManager().get(TargetHUDWidget.class);
    }
 
-   /** 当前模式下这张卡片的 {宽, 高}（HUD 坐标，未乘 TargetHUD 的 Scale）。 */
+  /** 当前模式下这张卡片的 {宽, 高}（HUD 坐标，未乘 TargetHUD 的 Scale）。 */
    public static float[] size(Player target) {
       TargetHUDWidget w = widget();
       return new float[]{w.getTHUDWidth(target), w.getTHUDHeight()};
    }
 
-   /** 在 HUD 坐标 (x, y) 画 target 的卡片（完全展开状态）。 */
+  /** 在 HUD 坐标 (x, y) 画 target 的卡片（完全展开状态）。 */
    public static void draw(float x, float y, Player target) {
       TargetHUD hud = Client.INSTANCE.getModuleManager().getModule(TargetHUD.class);
       SHOWN.setDirection(Direction.FORWARDS);

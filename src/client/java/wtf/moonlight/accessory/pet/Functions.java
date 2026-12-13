@@ -34,7 +34,7 @@ final class Functions {
 
       Fn fn = resolve(name, scope);
       if (fn == null) {
-         // 未知函数：参数照常求值（可能带赋值副作用），结果为 0
+  // 未知函数：参数照常求值（可能带赋值副作用），结果为 0
          return e -> {
             for (Node a : args) {
                a.eval(e);
@@ -251,10 +251,10 @@ final class Functions {
       return -smin(-a, -b, k);
    }
 
-   /**
-    * q.&lt;查询&gt;_smooth[_&lt;缓动&gt;](秒)：以给定时长平滑地追随查询值。
-    * 布尔查询（is_*）按线性进度走完 0→1 再套缓动；连续值用指数逼近。状态存在隐藏槽位里，每个实例独立。
-    */
+  /**
+  * q.&lt;查询&gt;_smooth[_&lt;缓动&gt;](秒)：以给定时长平滑地追随查询值。
+  * 布尔查询（is_*）按线性进度走完 0→1 再套缓动；连续值用指数逼近。状态存在隐藏槽位里，每个实例独立。
+  */
    private static Node smooth(String name, Node[] args, Scope scope) {
       String rest = name.substring(2);
       int idx = rest.indexOf("_smooth");

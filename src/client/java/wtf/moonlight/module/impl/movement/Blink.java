@@ -78,13 +78,13 @@ public class Blink extends Module {
       try {
          first = PingSpoofComponent.positions.isEmpty() ? null : PingSpoofComponent.positions.get(0);
       } catch (RuntimeException ignored) {
-         // 网络线程同时在改列表
+  // 网络线程同时在改列表
          first = null;
       }
 
-      // 队列为空时原先每帧抛 IndexOutOfBounds
+  // 队列为空时原先每帧抛 IndexOutOfBounds
       if (this.showPrevPos.get() && first != null) {
-         // 世界坐标（1.8 是减去相机位置的渲染坐标）
+  // 世界坐标（1.8 是减去相机位置的渲染坐标）
          AABB box = mc.player.getBoundingBox().inflate(0.1, 0.1, 0.1);
          AABB axis = box.move(first[0] - mc.player.getX(), first[1] - mc.player.getY(), first[2] - mc.player.getZ());
          RenderUtil.drawAxisAlignedBB(axis, true, new Color(255, 255, 255, 150).getRGB());

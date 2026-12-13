@@ -3,6 +3,7 @@ import wtf.moonlight.util.render.engine.Draw3D;
 
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
@@ -15,13 +16,15 @@ import java.util.Iterator;
 import wtf.moonlight.util.render.legacy.GlStateManager;
 import wtf.moonlight.util.render.legacy.GL11;
 import wtf.moonlight.events.misc.WorldEvent;
+import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.AttackEvent;
 import wtf.moonlight.events.player.UpdateEvent;
+import wtf.moonlight.events.render.Render2DEvent;
 import wtf.moonlight.events.render.Render3DEvent;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
-import wtf.moonlight.module.impl.visual.xylitol.XylitolKillEffect;
+import wtf.moonlight.module.impl.visual.classic.ClassicKillEffect;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.module.values.impl.ListValue;
@@ -32,61 +35,116 @@ import wtf.moonlight.module.values.impl.SliderValue;
    category = Categor.Visual
 )
 public class DeadEffect extends Module {
-   // Default = 原有死亡残影；其余移植自 Xylitol KillEffect
+  // Default = 原有死亡残影；其余Classic KillEffect
    public final ListValue mode = new ListValue("Mode", modes(), "Default", this);
    public final ColorValue color = new ColorValue("Color", new Color(0, 128, 255), this, () -> this.mode.is("Default"));
    public final SliderValue speed = new SliderValue("Speed", 20.0F, 20.0F, 100.0F, this, () -> this.mode.is("Default"));
    public final SliderValue maxOffset = new SliderValue("Max Offset", 1.0F, 0.1F, 100.0F, 0.1F, this, () -> this.mode.is("Default"));
-   // Xylitol KillEffect 设置
-   private final ListValue killSound = new ListValue("Kill Sound", new String[]{"Squid", "Off"}, "Squid", this, this::isXylitol);
-   private final BoolValue tipsKills = new BoolValue("Tips Kills", false, this, this::isXylitol);
-   private final XylitolKillEffect xylitol = new XylitolKillEffect();
+  // Classic KillEffect 设置
+   private final ListValue killSound = new ListValue("Kill Sound", new String[]{"Squid", "Off"}, "Squid", this, this::isClassic);
+   private final BoolValue tipsKills = new BoolValue("Tips Kills", false, this, this::isClassic);
+  // 连杀播报（FPS 击杀提示风格），与 DeadEffect 模式无关，跟着模块整体开关
+   private final BoolValue killStreak = new BoolValue("Kill Streak", true, this);
+   private final SliderValue streakScale = new SliderValue("Streak Scale", 3.0F, 1.0F, 6.0F, 0.5F, this, () -> this.killStreak.get());
+   private final KillStreak streak = new KillStreak();
+   private Player streakTarget;
+   private final ClassicKillEffect classic = new ClassicKillEffect();
    private final ArrayDeque<DeadEffect.Person> popList = new ArrayDeque<>();
    private final LongArrayFIFOQueue frames = new LongArrayFIFOQueue();
    private int fps;
    private static final long ONE_SECOND = 1000000000L;
 
    private static String[] modes() {
-      String[] out = new String[XylitolKillEffect.MODES.length + 1];
+      String[] out = new String[ClassicKillEffect.MODES.length + 1];
       out[0] = "Default";
-      System.arraycopy(XylitolKillEffect.MODES, 0, out, 1, XylitolKillEffect.MODES.length);
+      System.arraycopy(ClassicKillEffect.MODES, 0, out, 1, ClassicKillEffect.MODES.length);
       return out;
    }
 
-   private boolean isXylitol() {
-      return XylitolKillEffect.is(this.mode.getValue());
+   private boolean isClassic() {
+      return ClassicKillEffect.is(this.mode.getValue());
    }
 
    @Override
    public void onEnable() {
-      this.xylitol.reset(this.tipsKills.get());
+      this.classic.reset(this.tipsKills.get());
+      this.resetStreak();
    }
 
    @Override
    public void onDisable() {
-      this.xylitol.reset(this.tipsKills.get());
+      this.classic.reset(this.tipsKills.get());
+      this.resetStreak();
    }
 
    @EventTarget
    public void onWorld(WorldEvent event) {
-      this.xylitol.reset(this.tipsKills.get());
+      this.classic.reset(this.tipsKills.get());
+      this.resetStreak();
+   }
+
+   @EventTarget
+   public void onPacket(PacketEvent event) {
+      if (event.getState() == PacketEvent.State.INCOMING && event.getPacket() instanceof ClientboundRespawnPacket) {
+         mc.execute(() -> {
+            this.classic.reset(this.tipsKills.get());
+            this.resetStreak();
+         });
+      }
    }
 
    @EventTarget
    public void onAttack(AttackEvent event) {
-      if (this.isXylitol() && event.getTargetEntity() != null) {
-         this.xylitol.onAttack(event.getTargetEntity());
+      if (this.isClassic() && event.getTargetEntity() != null) {
+         this.classic.onAttack(event.getTargetEntity());
       }
+
+      if (event.getTargetEntity() instanceof Player player) {
+         this.streakTarget = player;
+      }
+   }
+
+  /** KillSay 同一套判定：打过的玩家从世界里消失且离得够近，才算一次击杀。 */
+   private void updateStreakTarget() {
+      if (this.streakTarget == null) {
+         return;
+      }
+
+      if (mc.level == null || mc.player == null) {
+         this.streakTarget = null;
+         return;
+      }
+
+      if (this.streakTarget.isRemoved()) {
+         if (!mc.player.isRemoved() && !mc.player.isSpectator()
+            && Math.hypot(this.streakTarget.getX() - mc.player.getX(), this.streakTarget.getZ() - mc.player.getZ()) < 32.0) {
+            this.streak.onKill();
+         }
+
+         this.streakTarget = null;
+      } else if (mc.level.getEntity(this.streakTarget.getId()) != this.streakTarget) {
+         this.streakTarget = null;
+      }
+   }
+
+   private void resetStreak() {
+      this.streakTarget = null;
+      this.streak.reset();
+   }
+
+  /** 供 -Pgametest=killeffect 直接摆出某连杀的横幅。 */
+   public KillStreak streakForTest() {
+      return this.streak;
    }
 
    @EventTarget
    public void onRender3D(Render3DEvent event) {
-      // 没有死亡残影要画时什么都不做
+  // 没有死亡残影要画时什么都不做
       if (this.popList.isEmpty()) {
          return;
       }
 
-      // 1.8: depth off, texture off, GL_LINE polygon mode → the ghost is a wireframe drawn through walls
+  // 1.8: depth off, texture off, GL_LINE polygon mode → the ghost is a wireframe drawn through walls
       Draw3D.depthTest(false);
       Iterator<DeadEffect.Person> iterator = this.popList.iterator();
 
@@ -106,9 +164,17 @@ public class DeadEffect extends Module {
    }
 
    @EventTarget
+   public void onRender2D(Render2DEvent event) {
+      if (this.killStreak.get() && mc.player != null && !mc.player.isSpectator()) {
+         this.streak.render(event, this.streakScale.getValue());
+      }
+   }
+
+   @EventTarget
    public void onUpdate(UpdateEvent event) {
-      this.xylitol.onUpdate(this.mode.getValue(), this.killSound.is("Squid"), this.tipsKills.get());
-      if (this.isXylitol()) {
+      this.classic.onUpdate(this.mode.getValue(), this.killSound.is("Squid"), this.tipsKills.get());
+      this.updateStreakTarget();
+      if (this.isClassic()) {
          return;
       }
 
@@ -133,10 +199,10 @@ public class DeadEffect extends Module {
       }
    }
 
-   /** 1.8 renderEntity: the ghost model at the snapshot position, head-yaw rotated, stretched like 1.8 prepareScale. */
+  /** 1.8 renderEntity: the ghost model at the snapshot position, head-yaw rotated, stretched like 1.8 prepareScale. */
    private static void renderEntity(DeadEffect.Person person, int argb) {
       PlayerModel model = person.model;
-      // 1.8 showModel：外层只留帽子（renderEntity 里 bipedHeadwear = true、bipedHead = false）
+  // 1.8 showModel：外层只留帽子（renderEntity 里 bipedHeadwear = true、bipedHead = false）
       model.jacket.visible = false;
       model.leftPants.visible = false;
       model.rightPants.visible = false;
@@ -167,7 +233,7 @@ public class DeadEffect extends Module {
       return 1.0F / this.fps;
    }
 
-   /** Snapshot of the dying player (1.8 copied it into a fake EntityPlayer). */
+  /** Snapshot of the dying player (1.8 copied it into a fake EntityPlayer). */
    private static final class Person {
       private final PlayerModel model;
       private final double x;

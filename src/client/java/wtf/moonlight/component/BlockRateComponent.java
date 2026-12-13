@@ -32,8 +32,8 @@ import wtf.moonlight.util.player.InventoryUtil;
  *
  * <p>两个指标：</p>
  * <ul>
- *   <li><b>Uptime</b>：最近 {@link #WINDOW} tick 里，目标在 KillAura 格挡距离内的 tick 中，服务端处于格挡的占比；</li>
- *   <li><b>Hits</b>：战斗中自己收到 DamageEvent（含 Via 翻译的旧版受击）时服务端是否在格挡，保留最近 {@link #HIT_HISTORY} 次。</li>
+ *  <li><b>Uptime</b>：最近 {@link #WINDOW} tick 里，目标在 KillAura 格挡距离内的 tick 中，服务端处于格挡的占比；</li>
+ *  <li><b>Hits</b>：战斗中自己收到 DamageEvent（含 Via 翻译的旧版受击）时服务端是否在格挡，保留最近 {@link #HIT_HISTORY} 次。</li>
  * </ul>
  * 脱战超过 {@link #IDLE_RESET_TICKS} tick 后下次进入战斗重新统计。
  */
@@ -42,7 +42,7 @@ public final class BlockRateComponent implements InstanceAccess {
    public static final int HIT_HISTORY = 10;
    private static final int IDLE_RESET_TICKS = 60;
 
-   /** 推断出的服务端格挡状态（网络线程/主线程都会写）。 */
+  /** 推断出的服务端格挡状态（网络线程/主线程都会写）。 */
    private static volatile boolean serverBlocking;
    private static volatile int serverSlot = -1;
 
@@ -51,7 +51,7 @@ public final class BlockRateComponent implements InstanceAccess {
    private static int windowHead;
    private static int windowBlocked;
 
-   /** 受击记录：0 = 空，1 = 格挡中受击，2 = 未格挡受击；hitHistory[0] 为最新。 */
+  /** 受击记录：0 = 空，1 = 格挡中受击，2 = 未格挡受击；hitHistory[0] 为最新。 */
    private static final byte[] hitHistory = new byte[HIT_HISTORY];
    private static int hitsTotal;
    private static int hitsBlocked;
@@ -60,22 +60,22 @@ public final class BlockRateComponent implements InstanceAccess {
    private static int idleTicks = IDLE_RESET_TICKS;
    private static volatile long lastCombatTime;
 
-   /** 开始格挡时服务端的手持槽；手持物被换掉（C0E 换物）时置 true。两者都只在下一个 C03 才生效。 */
+  /** 开始格挡时服务端的手持槽；手持物被换掉（C0E 换物）时置 true。两者都只在下一个 C03 才生效。 */
    private static volatile int blockSlot = -1;
    private static volatile boolean heldSwapped;
 
-   /**
-    * NetworkManager.dispatchPacket 调用：只看真正写进网络的包。
-    *
-    * <p>按原版服务端时序建模：换手（C09 / C0E）本身不会取消格挡，服务端是在处理 C03
-    * （EntityPlayerMP.onUpdateEntity → itemInUse != 当前手持 → clearItemInUse）时才清掉的。
-    * 所以 AutoGapple 扣住 C03 期间、或 C08 先于 C03 把剑重新举起来时，服务端一直在格挡。</p>
-    */
+  /**
+  * NetworkManager.dispatchPacket 调用：只看真正写进网络的包。
+  *
+  * <p>按原版服务端时序建模：换手（C09 / C0E）本身不会取消格挡，服务端是在处理 C03
+  * （EntityPlayerMP.onUpdateEntity → itemInUse != 当前手持 → clearItemInUse）时才清掉的。
+  * 所以 AutoGapple 扣住 C03 期间、或 C08 先于 C03 把剑重新举起来时，服务端一直在格挡。</p>
+  */
    public static void onWire(Packet<?> packet) {
       TargetBlockRate.onWire(packet);
       if (packet instanceof ServerboundUseItemPacket use) {
          ItemStack stack = mc.player == null ? ItemStack.EMPTY : mc.player.getItemBySlot(use.getHand() == InteractionHand.MAIN_HAND ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
-         // ViaFabricPlus 在 ≤1.8 服上把剑右键翻译为旧格挡；新服则只有盾牌等真实使用物品会格挡。
+  // ViaFabricPlus 在 ≤1.8 服上把剑右键翻译为旧格挡；新服则只有盾牌等真实使用物品会格挡。
          boolean blocking = InventoryUtil.isSword(stack) && ProtocolUtil.isOlderThanOrEqual1_8()
             || stack.is(Items.SHIELD) && ProtocolUtil.isNewerThanOrEqual1_9();
          if (blocking) {
@@ -83,7 +83,7 @@ public final class BlockRateComponent implements InstanceAccess {
             blockSlot = serverSlot;
             heldSwapped = false;
          } else if (stack.getUseAnimation() != ItemUseAnimation.NONE) {
-            // 金苹果/弓/药水等开始使用：itemInUse 被替换，不再是格挡
+  // 金苹果/弓/药水等开始使用：itemInUse 被替换，不再是格挡
             serverBlocking = false;
          }
       } else if (packet instanceof ServerboundPlayerActionPacket action) {
@@ -93,7 +93,7 @@ public final class BlockRateComponent implements InstanceAccess {
       } else if (packet instanceof ServerboundSetCarriedItemPacket held) {
          serverSlot = held.getSlot();
       } else if (packet instanceof ServerboundContainerClickPacket click) {
-         // 玩家背包容器里快捷栏 n 的槽号是 36 + n；SWAP 的 button 是被交换的快捷栏下标
+  // 玩家背包容器里快捷栏 n 的槽号是 36 + n；SWAP 的 button 是被交换的快捷栏下标
          int slot = serverSlot;
          if (serverBlocking && slot >= 0 && (click.containerInput() == ContainerInput.SWAP && click.buttonNum() == slot || click.slotNum() == 36 + slot)) {
             heldSwapped = true;
@@ -109,7 +109,7 @@ public final class BlockRateComponent implements InstanceAccess {
       return serverBlocking;
    }
 
-   /** 最近窗口内的格挡覆盖率，没有样本时返回 -1。 */
+  /** 最近窗口内的格挡覆盖率，没有样本时返回 -1。 */
    public static float uptime() {
       return windowSize == 0 ? -1.0F : (float)windowBlocked / windowSize;
    }
@@ -126,7 +126,7 @@ public final class BlockRateComponent implements InstanceAccess {
       return hitHistory[index];
    }
 
-   /** 正在战斗（或刚脱战 2 秒内）：控件据此淡入淡出。 */
+  /** 正在战斗（或刚脱战 2 秒内）：控件据此淡入淡出。 */
    public static boolean inCombat() {
       return System.currentTimeMillis() - lastCombatTime < 1000L;
    }
@@ -137,8 +137,8 @@ public final class BlockRateComponent implements InstanceAccess {
          return;
       }
 
-      // 26.2 uses DamageEvent for damage; HurtAnimation only controls the camera's hurt direction.
-      // Via also translates legacy status 2 into DamageEvent. Count one authoritative signal per hit.
+  // 26.2 uses DamageEvent for damage; HurtAnimation only controls the camera's hurt direction.
+  // Via also translates legacy status 2 into DamageEvent. Count one authoritative signal per hit.
       if (event.getPacket() instanceof ClientboundDamageEventPacket hurt && hurt.entityId() == mc.player.getId()
          && (inCombat() || combatOpportunity())) {
          pendingHits.add(serverBlocking);
@@ -157,7 +157,7 @@ public final class BlockRateComponent implements InstanceAccess {
          return;
       }
 
-      // 当前手持槽与服务端同步（登录后服务端默认 0，客户端发 C09 才会变）
+  // 当前手持槽与服务端同步（登录后服务端默认 0，客户端发 C09 才会变）
       if (serverSlot < 0) {
          serverSlot = mc.player.getInventory().getSelectedSlot();
          if (blockSlot < 0) {

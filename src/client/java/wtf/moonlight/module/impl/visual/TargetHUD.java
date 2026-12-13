@@ -42,40 +42,41 @@ public class TargetHUD extends Module {
          "Type 2",
          "Type 3",
          "Type 4",
-         "Exhi",
+         "Exhibition",
          "Moon",
-         "Augustus",
-         "Rise",
+         "Nova",
+         "Prime",
          "Adjust",
          "Astolfo",
          "Akrien",
          "NeverLose",
-         "Neon (Xylitol)",
-         "Novoline (Xylitol)",
-         "Exhibition (Xylitol)",
-         "ThunderHack (Xylitol)",
-         "Raven (Xylitol)",
-         "Sils (Xylitol)",
-         "WTFNovo (Xylitol)",
-         "Exire (Xylitol)",
-         "Moon (Xylitol)",
-         "Onyx",
-         "Naven",
-         "Southside",
-         "Zen",
-         "Flux",
-         "Flux Classic",
-         "Remix"
+         "Neon (Classic)",
+         "Novoline (Classic)",
+         "Exhibition (Classic)",
+         "ThunderHack (Classic)",
+         "Brisk (Classic)",
+         "Sils (Classic)",
+         "WTFNovo (Classic)",
+         "Exire (Classic)",
+         "Moon (Classic)",
+         "Ink",
+         "Lumen",
+         "Edge",
+         "Quiet",
+         "Surge",
+         "Surge Classic",
+         "Modern",
+         "Jello"
       },
       "Duel",
       this
    );
-   // Flux：TargetHUD 的 Health bar color / Current target color（HSB 0.5, 1, 1）
-   public final wtf.moonlight.module.values.impl.ColorValue fluxHealthColor = new wtf.moonlight.module.values.impl.ColorValue(
-      "Flux Health Color", java.awt.Color.getHSBColor(0.5F, 1.0F, 1.0F), this, () -> this.targetHudMode.is("Flux")
+  // Surge：TargetHUD 的 Health bar color / Current target color（HSB 0.5, 1, 1）
+   public final wtf.moonlight.module.values.impl.ColorValue surgeHealthColor = new wtf.moonlight.module.values.impl.ColorValue(
+      "Surge Health Color", java.awt.Color.getHSBColor(0.5F, 1.0F, 1.0F), this, () -> this.targetHudMode.is("Surge")
    );
-   public final wtf.moonlight.module.values.impl.ColorValue fluxTargetColor = new wtf.moonlight.module.values.impl.ColorValue(
-      "Flux Target Color", java.awt.Color.getHSBColor(0.5F, 1.0F, 1.0F), this, () -> this.targetHudMode.is("Flux")
+   public final wtf.moonlight.module.values.impl.ColorValue surgeTargetColor = new wtf.moonlight.module.values.impl.ColorValue(
+      "Surge Target Color", java.awt.Color.getHSBColor(0.5F, 1.0F, 1.0F), this, () -> this.targetHudMode.is("Surge")
    );
    public final BoolValue fluidAnimations = new BoolValue(
       "Fluid Animations", false, this, () -> this.targetHudMode.getValue().startsWith("Type") || this.targetHudMode.is("Rhythm")
@@ -98,7 +99,7 @@ public class TargetHUD extends Module {
    public final SliderValue rhythmHealthSpeed = new SliderValue(
       "Health Speed", 30.0F, 5.0F, 100.0F, 5.0F, this, () -> this.targetHudMode.is("Rhythm")
    );
-   // ---- Duel / Armor 样式设置 ----
+  // ---- Duel / Armor 样式设置 ----
    public final BoolValue showArmor = new BoolValue("Armor Durability", true, this, () -> this.targetHudMode.is("Duel"));
    public final SliderValue armorWarn = new SliderValue("Armor Warn %", 30.0F, 5.0F, 80.0F, 5.0F, this, this::modern);
    public final BoolValue showDiff = new BoolValue("Health Diff", true, this, () -> this.targetHudMode.is("Duel"));
@@ -109,13 +110,15 @@ public class TargetHUD extends Module {
    public final SliderValue cardAlpha = new SliderValue("Card Alpha", 165.0F, 40.0F, 255.0F, 5.0F, this, this::modern);
    public final SliderValue hudScale = new SliderValue("Scale", 1.0F, 0.3F, 2.5F, 0.05F, this);
    public final BoolValue followTarget = new BoolValue("Follow Target", false, this);
+  // Jello（Sigma 5 Normal 卡片）：卡片背后的 Jello 模糊
+   public final BoolValue jelloBlur = new BoolValue("Jello Blur", true, this, () -> this.targetHudMode.is("Jello"));
    public final ListValue followPosition = new ListValue(
       "Follow Position", new String[]{"Left", "Right", "Above", "Below"}, "Right", this, () -> this.followTarget.get()
    );
-   /**
-    * Keep KillAura's insertion order.  HUD layout and script styles both use this
-    * map as their target list, so a hash based order makes cards jump between frames.
-    */
+  /**
+  * Keep KillAura's insertion order.  HUD layout and script styles both use this
+  * map as their target list, so a hash based order makes cards jump between frames.
+  */
    public static final Map<Player, DecelerateAnimation> animationEntityPlayerMap = new LinkedHashMap<>();
 
    public boolean modern() {
@@ -159,8 +162,8 @@ public class TargetHUD extends Module {
          animationEntityPlayerMap.entrySet().removeIf(entry -> entry.getValue().finished(Direction.BACKWARDS));
       }
 
-      // KillAura clears targets in onDisable, but the HUD tick can run before or
-      // after that callback.  Never re-add the old list while the aura is off.
+  // KillAura clears targets in onDisable, but the HUD tick can run before or
+  // after that callback.  Never re-add the old list while the aura is off.
       if (!aura.isEnabled() && !editing) {
          this.TargetAnim();
       }
@@ -179,8 +182,8 @@ public class TargetHUD extends Module {
       }
 
       if (editing) {
-         // The editor uses the local player as a preview target.  Close any
-         // combat targets that may still be animating behind the preview.
+  // The editor uses the local player as a preview target.  Close any
+  // combat targets that may still be animating behind the preview.
          for (Entry<Player, DecelerateAnimation> entry : animationEntityPlayerMap.entrySet()) {
             if (entry.getKey() != mc.player) {
                entry.getValue().setDirection(Direction.BACKWARDS);

@@ -14,6 +14,7 @@ import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.EffectUtil;
+import wtf.moonlight.util.render.HudIcon;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
 
@@ -79,7 +80,7 @@ final class PotionCard {
          wanted.add(row);
       }
 
-      // 按名字固定顺序，时长变化不会让行跳来跳去
+  // 按名字固定顺序，时长变化不会让行跳来跳去
       wanted.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
       for (int i = 0; i < wanted.size(); i++) {
          wanted.get(i).target = i;
@@ -106,7 +107,7 @@ final class PotionCard {
             }
          }
          this.ordered.add(row);
-         // 时长按 "00:00" 宽度留位，倒计时数字变化时宽度不抖
+  // 时长按 "00:00" 宽度留位，倒计时数字变化时宽度不抖
          maxRight = Math.max(maxRight, row.nameW + 12.0F + HudCard.chipWidth(Math.max(row.timeW, timeFont.getStringWidth("00:00"))));
       }
 
@@ -150,7 +151,7 @@ final class PotionCard {
             int tint = harmful ? SOFT_RED.getRGB() : accent;
             float lit = 1.0F;
             if (!row.effect.isInfiniteDuration() && row.effect.getDuration() < 200) {
-               // 最后 10 秒：越接近结束越红，键帽呼吸
+  // 最后 10 秒：越接近结束越红，键帽呼吸
                float urgency = 1.0F - row.effect.getDuration() / 200.0F;
                tint = ColorUtil.interpolateColor2(new Color(tint | 0xFF000000), SOFT_RED, urgency);
                lit = 0.45F + 0.55F * pulse;
@@ -163,16 +164,8 @@ final class PotionCard {
       }
    }
 
-   /** 标题图标：药瓶（瓶塞 + 瓶颈 + 圆瓶身描边 + 液面）。 */
+  /** 标题图标：药瓶（瓶塞 + 瓶颈 + 圆瓶身描边 + 液面）。 */
    private static void drawFlask(float cx, float cy, int accent) {
-      Color c = new Color(accent);
-      // 瓶身：直径 7 的圆环，中心略低
-      float by = cy + 1.0F;
-      RoundedUtil.drawRoundOutline(cx - 3.0F, by - 3.0F, 6.0F, 6.0F, 3.0F, 1.0F, new Color(0, 0, 0, 0), c);
-      // 液面：下半圆
-      RoundedUtil.drawRound(cx - 2.0F, by - 0.2F, 4.0F, 2.2F, 1.1F, c);
-      // 瓶颈 + 瓶塞
-      RoundedUtil.drawRound(cx - 1.0F, by - 5.6F, 2.0F, 2.0F, 0.4F, c);
-      RoundedUtil.drawRound(cx - 1.8F, by - 6.0F, 3.6F, 1.0F, 0.5F, c);
+      HudIcon.draw(HudIcon.Kind.FLASK, cx, cy, 11.0F, accent | 0xFF000000);
    }
 }

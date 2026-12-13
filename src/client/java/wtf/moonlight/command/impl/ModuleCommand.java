@@ -88,8 +88,8 @@ public class ModuleCommand extends Command {
       }
 
       if (args.length < 3) {
-         String options = value instanceof ListValue modeValue
-            ? String.join("|", modeValue.getModes())
+         String options = value instanceof ListValue mode
+            ? String.join("|", mode.getModes())
             : "值";
          this.usage(this.module.getName().replace(" ", "") + " " + args[1] + " <" + options + ">");
          return;
@@ -115,9 +115,9 @@ public class ModuleCommand extends Command {
             }
 
             this.error("未找到选项：" + args[2] + "。");
-         } else if (value instanceof ListValue modeValue) {
-            modeValue.setValue(args[2]);
-            this.success(this.module.getName() + " · " + args[1] + " 已设为 " + modeValue.getValue() + "。");
+         } else if (value instanceof ListValue mode) {
+            mode.setValue(args[2]);
+            this.success(this.module.getName() + " · " + args[1] + " 已设为 " + mode.getValue() + "。");
          }
       } catch (NumberFormatException exception) {
          this.error("无效的数值：" + args[2] + "。");

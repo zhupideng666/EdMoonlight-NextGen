@@ -29,7 +29,7 @@ import org.apache.logging.log4j.Logger;
 import org.lwjgl.glfw.GLFWNativeWin32;
 
 /**
- * IngameIME-PVP 1.0.1 io.live.ingameime.Internal 的移植。
+ * IngameIME-PVP 1.0.1 io.live.ingameime.Internal 的实现。
  * 差异：窗口句柄直接取 LWJGL3/GLFW 的 HWND（原版按 lwjgl3ify 反射分支）；没有 NEI，提交直接走 GuiScreen.keyTyped。
  */
 public class Internal {
@@ -145,7 +145,7 @@ public class Internal {
                   try {
                      Screen screen = Minecraft.getInstance().gui.screen();
                      if (screen != null) {
-                        // 26.2 delivers code points (1.21: char + modifiers)
+  // 26.2 delivers code points (1.21: char + modifiers)
                         arg0.codePoints().forEach(cp -> screen.charTyped(new CharacterEvent(cp)));
                      }
                   } catch (Throwable var8) {

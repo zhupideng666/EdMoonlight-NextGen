@@ -21,7 +21,7 @@ import wtf.moonlight.util.player.MovementUtil;
 )
 public class MoreKB extends Module {
    private static final Field SPRINT_TRIGGER_TIME;
-   private final ListValue mode = new ListValue("Mode", new String[]{"Legit Fast", "Packet", "Grim"}, "Legit Test", this);
+   private final ListValue mode = new ListValue("Mode", new String[]{"Legit Fast", "Packet", "Grim"}, "Legit Fast", this);
    private final BoolValue onlyGround = new BoolValue("Only Ground", true, this);
    public int ticks;
    private LivingEntity target = null;
@@ -62,7 +62,7 @@ public class MoreKB extends Module {
                   this.sendPacket(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
                   break;
                case "Grim":
-                  if (mc.player.wasSprinting && !Critical.stuckWorking && !this.isEnabled(AutoGapple.class)) {
+                  if (mc.player.wasSprinting && !Critical.stuckWorking && !this.getModule(AutoGapple.class).burstsMovePackets()) {
                      this.sendPacket(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
                      this.sendPacket(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
                   }

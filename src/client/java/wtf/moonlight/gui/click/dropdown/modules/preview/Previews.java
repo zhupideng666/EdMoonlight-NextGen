@@ -30,14 +30,14 @@ public final class Previews {
    private Previews() {
    }
 
-   /** 当前是否在画预览场景里的自己（饰品层据此区分预览与世界）。 */
+  /** 当前是否在画预览场景里的自己（饰品层据此区分预览与世界）。 */
    public static boolean rendering() {
       return ScenePose.rendering;
    }
 
    static Preview create(Module m) {
       return switch (m) {
-         // 玩家身上 / 周围
+  // 玩家身上 / 周围
          case ESP2D e -> new Esp2DPreview(e);
          case GlowESP g -> new GlowEspPreview(g);
          case NameTags n -> new NameTagsPreview(n);
@@ -51,12 +51,12 @@ public final class Previews {
          case DamageParticles d -> new DamageParticlesPreview(d);
          case DeadEffect d -> new DeadEffectPreview(d);
          case Trajectories t -> new TrajectoriesPreview(t);
-         // 方块 / 物品
+  // 方块 / 物品
          case ChestESP c -> new ChestEspPreview(c);
          case ItemESP i -> new ItemEspPreview(i);
          case EnchantGlint e -> new EnchantGlintPreview(e);
          case Animations a -> new AnimationsPreview(a);
-         // HUD
+  // HUD
          case TargetHUD t -> new TargetHudPreview(t);
          default -> null;
       };

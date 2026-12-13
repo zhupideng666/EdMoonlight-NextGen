@@ -14,12 +14,12 @@ import wtf.moonlight.Client;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.events.player.SprintEvent;
 import wtf.moonlight.module.impl.movement.InvMove;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.SliderValue;
 
 /**
- * RiseGrim 礼包 GrimInventoryMove，逻辑未改，仅适配 Moonlight API。
- * Rise 的 getStandardClickGUI() 对应 EdMoonlight 的 ClickGUI（DropdownGUI，旧 NeverLose / Arcane 已移除）。
+ * PrimeGrim 礼包 GrimInventoryMove，逻辑未改，仅适配 Moonlight API。
+ * Prime 的 getStandardClickGUI() 对应 EdMoonlight 的 ClickGUI（DropdownGUI，旧 NeverLose / Arcane 已移除）。
  */
 public final class GrimInventoryMove extends Mode<InvMove> {
    private final KeyMapping[] movementKeys = new KeyMapping[]{

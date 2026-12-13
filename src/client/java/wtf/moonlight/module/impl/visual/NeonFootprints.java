@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -109,17 +110,17 @@ public final class NeonFootprints extends Module {
          for (Print p : this.prints) {
             float t = (now - p.time) / life;
             if (t >= 1.0F) continue;
-            // 刚踩下：0.15s 内从亮白闪到主色并稍微放大
+  // 刚踩下：0.15s 内从亮白闪到主色并稍微放大
             float pop = Math.max(0.0F, 1.0F - (now - p.time) / 150.0F);
             float fade = (1.0F - t) * (1.0F - t);
             float a = fade * bright;
             int c = NeonPalette.color(pal, p.hue, 0.15F, a);
-            int core = NeonPalette.withAlpha(NeonPalette.mix(c, 0xFFFFFFFF, pop * 0.7F), a);
+            int core = ColorUtil.withAlpha(ColorUtil.mixRgb(c, 0xFFFFFFFF, pop * 0.7F), a);
             double k = s * (1.0 + pop * 0.25);
             double fx = -Math.sin(p.yaw), fz = Math.cos(p.yaw);
-            // 外光晕
-            NeonPalette.groundBlob(p.x + fx * 0.04 * k, p.y, p.z + fz * 0.04 * k, 0.32 * k, 0.17 * k, p.yaw, NeonPalette.withAlpha(c, a * 0.35F), 16);
-            // 脚掌 + 脚跟
+  // 外光晕
+            NeonPalette.groundBlob(p.x + fx * 0.04 * k, p.y, p.z + fz * 0.04 * k, 0.32 * k, 0.17 * k, p.yaw, ColorUtil.withAlpha(c, a * 0.35F), 16);
+  // 脚掌 + 脚跟
             NeonPalette.groundBlob(p.x + fx * 0.07 * k, p.y + 0.001, p.z + fz * 0.07 * k, 0.12 * k, 0.065 * k, p.yaw, core, 14);
             NeonPalette.groundBlob(p.x - fx * 0.09 * k, p.y + 0.001, p.z - fz * 0.09 * k, 0.07 * k, 0.05 * k, p.yaw, core, 12);
          }

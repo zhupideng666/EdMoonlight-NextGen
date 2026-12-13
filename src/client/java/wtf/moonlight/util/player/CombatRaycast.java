@@ -23,13 +23,16 @@ public final class CombatRaycast implements InstanceAccess {
          Mth.clamp(point.z, box.minZ + inset, box.maxZ - inset));
    }
 
-   /** The entity entry, rather than the sample inside its body, must be within reach. */
+  /** The entity entry, rather than the sample inside its body, must be within reach. */
    public static boolean canReachPoint(Entity target, Vec3 point, double range, boolean throughWalls) {
-      if (mc.player == null || mc.level == null || target == null || point == null || !(range > 0.0)) {
+      return target != null && canReachPoint(target.getBoundingBox(), point, range, throughWalls);
+   }
+
+   public static boolean canReachPoint(AABB box, Vec3 point, double range, boolean throughWalls) {
+      if (mc.player == null || mc.level == null || box == null || point == null || !(range > 0.0)) {
          return false;
       }
       Vec3 eyes = mc.player.getEyePosition(1.0F);
-      AABB box = target.getBoundingBox();
       Vec3 entry = box.contains(eyes) ? eyes : box.clip(eyes, point).orElse(null);
       return entry != null && eyes.distanceToSqr(entry) <= range * range + 1.0E-7
          && (throughWalls || clearTo(eyes, entry));
@@ -39,33 +42,36 @@ public final class CombatRaycast implements InstanceAccess {
       return findVisiblePoint(target, preferred, range, range);
    }
 
-   /** Search both reach bands in one pass; retain a farther visible point only if no in-reach sample exists. */
+  /** Search both reach bands in one pass; retain a farther visible point only if no in-reach sample exists. */
    public static Vec3 findVisiblePoint(Entity target, Vec3 preferred, double attackRange, double searchRange) {
-      if (mc.player == null || mc.level == null || target == null) {
+      return target == null ? null : findVisiblePoint(target.getBoundingBox(), preferred, attackRange, searchRange);
+   }
+
+   public static Vec3 findVisiblePoint(AABB box, Vec3 preferred, double attackRange, double searchRange) {
+      if (mc.player == null || mc.level == null || box == null) {
          return null;
       }
-      AABB box = target.getBoundingBox();
       Vec3 fallback = null;
       Vec3 nearest = RotationUtil.getNearestPointBB(mc.player.getEyePosition(1.0F), box);
       boolean canBeInAttackRange = mc.player.getEyePosition(1.0F).distanceToSqr(nearest) <= attackRange * attackRange + 1.0E-7;
       Vec3 point = clampToBox(box, preferred == null ? box.getCenter() : preferred);
-      if (canReachPoint(target, point, searchRange, false)) {
-         if (!canBeInAttackRange || entryInRange(target, point, attackRange)) return point;
+      if (canReachPoint(box, point, searchRange, false)) {
+         if (!canBeInAttackRange || entryInRange(box, point, attackRange)) return point;
          fallback = point;
       }
       point = clampToBox(box, nearest);
-      if (canReachPoint(target, point, searchRange, false)) {
-         if (!canBeInAttackRange || entryInRange(target, point, attackRange)) return point;
+      if (canReachPoint(box, point, searchRange, false)) {
+         if (!canBeInAttackRange || entryInRange(box, point, attackRange)) return point;
          if (fallback == null) fallback = point;
       }
-      // Bounded fallback only when the preferred/nearest rays are blocked. Centre rays are tried first.
+  // Bounded fallback only when the preferred/nearest rays are blocked. Centre rays are tried first.
       for (double x : HORIZONTAL) {
          for (double z : HORIZONTAL) {
             for (double y : HEIGHTS) {
                point = new Vec3(Mth.lerp(x, box.minX, box.maxX), Mth.lerp(y, box.minY, box.maxY),
                   Mth.lerp(z, box.minZ, box.maxZ));
-               if (canReachPoint(target, point, searchRange, false)) {
-                  if (!canBeInAttackRange || entryInRange(target, point, attackRange)) return point;
+               if (canReachPoint(box, point, searchRange, false)) {
+                  if (!canBeInAttackRange || entryInRange(box, point, attackRange)) return point;
                   if (fallback == null) fallback = point;
                }
             }
@@ -74,25 +80,31 @@ public final class CombatRaycast implements InstanceAccess {
       return fallback;
    }
 
-   private static boolean entryInRange(Entity target, Vec3 point, double range) {
+   private static boolean entryInRange(AABB box, Vec3 point, double range) {
       Vec3 eyes = mc.player.getEyePosition(1.0F);
-      AABB box = target.getBoundingBox();
       Vec3 entry = box.contains(eyes) ? eyes : box.clip(eyes, point).orElse(null);
       return entry != null && eyes.distanceToSqr(entry) <= range * range + 1.0E-7;
    }
 
-   /** Recheck the actual server-facing ray immediately before an attack, even if Ray Cast is disabled. */
+  /** Recheck the actual server-facing ray immediately before an attack, even if Ray Cast is disabled. */
    public static boolean hitsTarget(Entity target, float[] rotations, double range, boolean throughWalls) {
       return mc.player != null && hitsTarget(target, mc.player.getEyePosition(1.0F), rotations, range, throughWalls);
    }
 
    public static boolean hitsTarget(Entity target, Vec3 eyes, float[] rotations, double range, boolean throughWalls) {
-      if (mc.player == null || mc.level == null || target == null || rotations == null || rotations.length < 2
+      return target != null && hitsTarget(target.getBoundingBox(), eyes, rotations, range, throughWalls);
+   }
+
+   public static boolean hitsTarget(AABB box, float[] rotations, double range, boolean throughWalls) {
+      return mc.player != null && hitsTarget(box, mc.player.getEyePosition(1.0F), rotations, range, throughWalls);
+   }
+
+   public static boolean hitsTarget(AABB box, Vec3 eyes, float[] rotations, double range, boolean throughWalls) {
+      if (mc.player == null || mc.level == null || box == null || eyes == null || rotations == null || rotations.length < 2
          || !Float.isFinite(rotations[0]) || !Float.isFinite(rotations[1]) || !(range > 0.0)) {
          return false;
       }
       Vec3 end = eyes.add(mc.player.calculateViewVector(rotations[1], rotations[0]).scale(range));
-      AABB box = target.getBoundingBox();
       Vec3 entry = box.contains(eyes) ? eyes : box.clip(eyes, end).orElse(null);
       return entry != null && (throughWalls || clearTo(eyes, entry));
    }

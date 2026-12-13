@@ -10,28 +10,28 @@ import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.misc.InstanceAccess;
 
 public abstract class Check implements InstanceAccess {
-   /** 同一玩家同一检测两次提示的最短间隔（秒）。 */
+  /** 同一玩家同一检测两次提示的最短间隔（秒）。 */
    public int time = 2;
 
    public abstract String getName();
 
-   /** 每 tick，玩家采样之后调用。 */
+  /** 每 tick，玩家采样之后调用。 */
    public void onTick(PlayerData data) {
    }
 
-   /** 近战命中（已归属攻击者，延后 3 tick 评估，视角/位置都已到齐）。attacker 为 null 表示是我们自己打的。 */
+  /** 近战命中（已归属攻击者，延后 3 tick 评估，视角/位置都已到齐）。attacker 为 null 表示是我们自己打的。 */
    public void onHit(PlayerData attacker, PlayerData victim, HitInfo hit) {
    }
 
-   /** 远端玩家挥手（S0B type 0）。 */
+  /** 远端玩家挥手（S0B type 0）。 */
    public void onSwing(PlayerData data) {
    }
 
-   /** 判定为该玩家在脚下附近放了方块。 */
+  /** 判定为该玩家在脚下附近放了方块。 */
    public void onPlace(PlayerData data, BlockPos pos, int tick) {
    }
 
-   /** 世界切换/模块关闭。 */
+  /** 世界切换/模块关闭。 */
    public void reset() {
    }
 
@@ -58,7 +58,7 @@ public abstract class Check implements InstanceAccess {
 
       Player player = data.player;
       int level = data.addVL(this.getName());
-      wtf.moonlight.script.RavenHooks.antiCheatFlag(this.getName(), player);
+      wtf.moonlight.script.BriskHooks.antiCheatFlag(this.getName(), player);
       DebugUtil.sendMessage(
          player.getGameProfile().name()
             + ChatFormatting.WHITE
@@ -88,9 +88,9 @@ public abstract class Check implements InstanceAccess {
 
    public static final class HitInfo {
       public final int tick;
-      /** 攻击时受害者是否在地面（决定 1.9+ 是否有竖直击退）。 */
+  /** 攻击时受害者是否在地面（决定 1.9+ 是否有竖直击退）。 */
       public final boolean victimGround;
-      /** 同 tick 附近还有别的玩家被打（1.9+ 横扫）。 */
+  /** 同 tick 附近还有别的玩家被打（1.9+ 横扫）。 */
       public final boolean sweep;
 
       public HitInfo(int tick, boolean victimGround, boolean sweep) {

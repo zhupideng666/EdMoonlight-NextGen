@@ -26,7 +26,7 @@ public record HttpCall(String method, String url, Map<String, String> form, bool
       return new HttpCall(this.method, this.url, this.form, this.followRedirects, false, false, this.pcClient);
    }
 
-   /** 收到的 Set-Cookie 不写进 CookieJar（refreshToken 要先落盘再换内存）。 */
+  /** 收到的 Set-Cookie 不写进 CookieJar（refreshToken 要先落盘再换内存）。 */
    public HttpCall noStore() {
       return new HttpCall(this.method, this.url, this.form, this.followRedirects, this.sendCookies, false, this.pcClient);
    }

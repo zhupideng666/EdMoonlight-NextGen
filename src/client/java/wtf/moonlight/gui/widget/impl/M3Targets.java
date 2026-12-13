@@ -28,9 +28,9 @@ final class M3Targets implements InstanceAccess {
     static final float HEIGHT = 68;
     private static final float PAD = 10, RING = 44, TEXT_X = PAD + RING + 8, RIGHT_PAD = 12;
     private static final float WIDTH = 176;
-    // Vertical centre lines of the three text rows and of the bottom indicator, measured from the card top.
+  // Vertical centre lines of the three text rows and of the bottom indicator, measured from the card top.
     private static final float NAME_Y = 17, HP_Y = 29.5F, META_Y = 42, BAR_Y = 56.5F;
-    // The avatar frame is optically centred on the text block rather than on the card, which the bar shortens.
+  // The avatar frame is optically centred on the text block rather than on the card, which the bar shortens.
     private static final float CONTENT_CY = (NAME_Y + META_Y) / 2;
     private static final float HEAD = 34, FRAME = 1.5F;
     private static final String SEPARATOR = "  ·  ";
@@ -49,11 +49,11 @@ final class M3Targets implements InstanceAccess {
     }
 
     static float width(Player target) {
-        // Uniform cards keep all columns aligned, including long names and changing numeric values.
+  // Uniform cards keep all columns aligned, including long names and changing numeric values.
         return WIDTH;
     }
 
-    /** health, " / max HP", distance, block chip text (empty when the rate is still unknown). */
+  /** health, " / max HP", distance, block chip text (empty when the rate is still unknown). */
     private static String[] texts(Player target, float blocked) {
         return new String[] {
             String.format(Locale.ROOT, "%.1f", TargetHealth.health(target)),
@@ -91,7 +91,7 @@ final class M3Targets implements InstanceAccess {
         Draw2D.round(x, y, w, HEIGHT, M3Color.SHAPE_LARGE, M3Color.alpha(M3Color.SURFACE_CONTAINER_HIGH, alpha));
         if (shader) return;
         if (alpha <= 0.02F) {
-            // Hidden card: replay the indicator's appear animation next time it opens.
+  // Hidden card: replay the indicator's appear animation next time it opens.
             M3WavyLinear hidden = BARS.get(target);
             if (hidden != null) hidden.reset();
             return;
@@ -100,15 +100,15 @@ final class M3Targets implements InstanceAccess {
         float ratio = TargetHealth.ratio(target);
         boolean low = ratio <= 0.3F;
         int active = low ? M3Color.ERROR : M3Color.primary(seed);
-        // The track stays neutral even in the error state: a dark error container reads as filled health next to a
-        // short red wave, which made a 25% bar look almost full.
+  // The track stays neutral even in the error state: a dark error container reads as filled health next to a
+  // short red wave, which made a 25% bar look almost full.
         int track = M3Color.secondaryContainer(seed);
 
-        // Avatar inside a plain frame: the frame only carries the alarm state, the bar carries the amount.
+  // Avatar inside a plain frame: the frame only carries the alarm state, the bar carries the amount.
         float cx = x + PAD + RING / 2, cy = y + CONTENT_CY;
         Draw2D.circleOutline(cx, cy, RING / 2, FRAME,
             M3Color.alpha(low ? M3Color.ERROR : M3Color.OUTLINE_VARIANT, alpha));
-        // Hurt feedback as an error-tinted state layer on the avatar.
+  // Hurt feedback as an error-tinted state layer on the avatar.
         float hurt = target.hurtTime / 10.0F;
         int tint = M3Color.overlay(0xFFFFFFFF, M3Color.ERROR, hurt * 0.6F);
         RenderUtil.renderPlayer2D(target, cx - HEAD / 2, cy - HEAD / 2, HEAD, HEAD / 2, M3Color.alpha(tint, alpha));
@@ -120,7 +120,7 @@ final class M3Targets implements InstanceAccess {
         float contentWidth = w - TEXT_X - RIGHT_PAD;
         name.drawString(fit(name, target.getName().getString(), contentWidth), tx,
             M3Type.centered(name, M3Type.TITLE, y + NAME_Y), M3Color.alpha(M3Color.ON_SURFACE, alpha));
-        // Different type sizes share one baseline on the health row.
+  // Different type sizes share one baseline on the health row.
         float hpY = M3Type.centered(hpStrong, M3Type.TITLE, y + HP_Y);
         hpStrong.drawString(fit(hpStrong, t[0], contentWidth), tx, hpY, M3Color.alpha(active, alpha));
         float currentWidth = hpStrong.getStringWidth(t[0]);

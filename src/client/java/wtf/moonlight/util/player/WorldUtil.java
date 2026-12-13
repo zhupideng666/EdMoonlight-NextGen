@@ -21,7 +21,7 @@ public final class WorldUtil {
     private WorldUtil() {
     }
 
-    /** 1.8 World.getCollidingBoundingBoxes(entity, box): block collision boxes intersecting the box. */
+  /** 1.8 World.getCollidingBoundingBoxes(entity, box): block collision boxes intersecting the box. */
     public static List<AABB> getCollidingBoundingBoxes(Level level, @Nullable Entity entity, AABB box) {
         List<AABB> boxes = new ArrayList<>();
         for (VoxelShape shape : level.getBlockCollisions(entity, box)) {
@@ -34,10 +34,10 @@ public final class WorldUtil {
         return boxes;
     }
 
-    /**
-     * 1.8 World.rayTraceBlocks(start, end, stopOnLiquid, ignoreBlockWithoutBoundingBox, returnLastUncollidableBlock).
-     * Returns null on a miss unless returnLast is set (same as 1.8).
-     */
+  /**
+  * 1.8 World.rayTraceBlocks(start, end, stopOnLiquid, ignoreBlockWithoutBoundingBox, returnLastUncollidableBlock).
+  * Returns null on a miss unless returnLast is set (same as 1.8).
+  */
     public static @Nullable BlockHitResult rayTraceBlocks(Level level, Vec3 start, Vec3 end, boolean stopOnLiquid, boolean ignoreNoBox, boolean returnLast) {
         BlockHitResult hit = level.clip(new ClipContext(start, end,
             ignoreNoBox ? ClipContext.Block.COLLIDER : ClipContext.Block.OUTLINE,

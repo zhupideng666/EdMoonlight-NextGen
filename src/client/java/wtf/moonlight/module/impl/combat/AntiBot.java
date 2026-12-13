@@ -49,7 +49,7 @@ public class AntiBot extends Module {
       this
    );
    private final ListValue hytGetNameModes = new ListValue(
-      "GetName Mode", new String[]{"Bw4v4", "Bw1v1", "Bw32", "Bw16"}, "Bw4v4", this, () -> this.options.isEnabled("HYT Get Name")
+      "Get Name Mode", new String[]{"BW 4v4", "BW 1v1", "BW 32", "BW 16"}, "BW 4v4", this, () -> this.options.isEnabled("HYT Get Name")
    );
    public final Set<Player> bots = new HashSet<>();
    private final Set<String> playerName = ConcurrentHashMap.newKeySet();
@@ -80,15 +80,15 @@ public class AntiBot extends Module {
 
             String var4 = this.hytGetNameModes.getValue();
             switch (var4) {
-               case "Bw4v4":
-               case "Bw1v1":
-               case "Bw32":
+               case "BW 4v4":
+               case "BW 1v1":
+               case "BW 32":
                   if (!text.contains(": 起床战争>>") && !text.contains(": 杀死了")) {
                      this.rememberName(BW4_KILL_PATTERN.matcher(text), 6000L);
                      this.rememberName(BW4_DEATH_PATTERN.matcher(text), 6000L);
                   }
                   break;
-               case "Bw16":
+               case "BW 16":
                   if (!text.contains(": 击败了")) {
                      this.rememberName(BW16_KILL_PATTERN.matcher(text), 10000L);
                   }

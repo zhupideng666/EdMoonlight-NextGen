@@ -18,14 +18,14 @@ import wtf.moonlight.util.render.legacy.GlStateManager;
 
 /**
  * 药水效果（原 Interface → Elements → Potion HUD）。Default / Exhi / Moon 画在固定位置（这里），
- * 其余样式（含 Xylitol，PotionHUDWidget 构造时追加到 Mode 末尾）由 PotionHUDWidget 绘制、可拖动。
+ * 其余样式（含 Classic，PotionHUDWidget 构造时追加到 Mode 末尾）由 PotionHUDWidget 绘制、可拖动。
  */
 @ModuleInfo(
    name = "Potion HUD",
    category = Categor.Display
 )
 public class PotionHud extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Default", "Exhi", "Moon", "Sexy", "Type 1", "Type 2", "NeverLose", "Flux"}, "NeverLose", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Default", "Exhibition", "Moon", "Sexy", "Type 1", "Type 2", "NeverLose", "Surge", "Jello"}, "NeverLose", this);
 
    public PotionHud() {
       this.setEnabled(true);
@@ -37,10 +37,11 @@ public class PotionHud extends Module {
          return;
       }
 
-      if (this.mode.is("Flux")) {
-         this.drawFlux(event.scaledResolution());
+  // Jello（Sigma 5）：由 PotionHUDWidget 画，位置 / 缩放归 HUD 编辑器
+      if (this.mode.is("Surge")) {
+         this.drawSurge(event.scaledResolution());
       } else {
-         FluxHud.potionHeight = 0.0F;
+         SurgeHud.potionHeight = 0.0F;
       }
 
       if (this.mode.is("Default")) {
@@ -60,7 +61,7 @@ public class PotionHud extends Module {
 
             RenderUtil.drawVanillaString(mc.font, name, 2.0F, yPos - 7.0F, Color.white.getRGB(), true);
             RenderUtil.drawVanillaShadow(mc.font, "§f" + EffectUtil.duration(effect), 2.0F, yPos + 4.0F, -1);
-            // EdMoonlight: 1.21 效果图标是 GUI 图集里的精灵
+  // EdMoonlight: 1.21 效果图标是 GUI 图集里的精灵
             EffectUtil.drawIcon(effect, -20.0F, yPos - 5.0F, 18);
 
             yPos += mc.font.lineHeight + 15;
@@ -69,7 +70,7 @@ public class PotionHud extends Module {
          GlStateManager.popMatrix();
       }
 
-      if (this.mode.is("Exhi")) {
+      if (this.mode.is("Exhibition")) {
          ArrayList<MobEffectInstance> potions = new ArrayList<>(mc.player.getActiveEffects());
          potions.sort(
             Comparator.comparingDouble(effect -> -mc.font.width(EffectUtil.name(effect)))
@@ -144,7 +145,7 @@ public class PotionHud extends Module {
                .get(17.0F)
                .drawStringWithShadow(
                   potionNamex,
-                  (float)event.scaledResolution().getScaledWidth() - Fonts.interSemiBold.get(17.0F).getStringWidth(typex + potionNamex) - 2.0F,
+                  (float)event.scaledResolution().getScaledWidth() - Fonts.interMedium.get(17.0F).getStringWidth(typex + potionNamex) - 2.0F,
                   event.scaledResolution().getScaledHeight() - 9 + y,
                   EffectUtil.color(potionTypex)
                );
@@ -177,10 +178,10 @@ public class PotionHud extends Module {
       return stringBuilder.toString();
    }
 
-   /** Flux-NG HudRenderer.drawPotionEffect：右下角从下往上，"名字 等级 - 时间"，药水色带阴影；高度给 Flux 通知让位。 */
-   private void drawFlux(wtf.moonlight.util.render.ScaledResolution sr) {
-      FluxHud.Font font = FluxHud.font();
-      boolean ttf = FluxHud.smooth();
+  /** Surge-NG HudRenderer.drawPotionEffect：右下角从下往上，"名字 等级 - 时间"，药水色带阴影；高度给 Surge 通知让位。 */
+   private void drawSurge(wtf.moonlight.util.render.ScaledResolution sr) {
+      SurgeHud.Font font = SurgeHud.font();
+      boolean ttf = SurgeHud.smooth();
       float x = sr.getScaledWidth() - (ttf ? 2 : 0);
       float y = sr.getScaledHeight() - font.height();
       float height = 0.0F;
@@ -191,7 +192,7 @@ public class PotionHud extends Module {
             case 1 -> " II";
             case 2 -> " III";
             case 3 -> " IV";
-            default -> " " + amp;
+            default -> " " + (amp + 1); // amplifier 4 is level V
          };
          String text = EffectUtil.name(effect) + "§f" + amplifierName + "§7 - " + EffectUtil.duration(effect);
          font.draw(text, x - font.width(text.replaceAll("§.", "")), y - (ttf ? 2 : 0), EffectUtil.color(effect) | 0xFF000000, true);
@@ -199,6 +200,6 @@ public class PotionHud extends Module {
          y -= font.height() + 1;
       }
 
-      FluxHud.potionHeight = height;
+      SurgeHud.potionHeight = height;
    }
 }

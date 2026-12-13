@@ -14,10 +14,10 @@ public class RoundedUtil implements InstanceAccess {
       drawGradientRound(x, y, width, height, radius, left, left, right, right);
    }
 
-   /**
-    * Progress ring as in the 1.8 circle-arc shader: the ring sits inside a (radius + 10) box at (x, y),
-    * {@code progress} 0..1 of a full turn, {@code change} flips the direction.
-    */
+  /**
+  * Progress ring as in the 1.8 circle-arc shader: the ring sits inside a (radius + 10) box at (x, y),
+  * {@code progress} 0..1 of a full turn, {@code change} flips the direction.
+  */
    public static void drawCircle(float x, float y, float radius, float progress, int change, Color color, float smoothness) {
       float wh = radius + 10.0F;
       float cx = x + wh / 2.0F;
@@ -65,7 +65,7 @@ public class RoundedUtil implements InstanceAccess {
 
    public static void drawRound(float x, float y, float width, float height, float radius, boolean blur, Color color) {
       if (blur) {
-         // 1.8 的 blur 参数只是把边缘柔化
+  // 1.8 的 blur 参数只是把边缘柔化
          Draw2D.shadow(x, y, width, height, radius, 2.0F, color.getRGB());
       } else {
          Draw2D.round(x, y, width, height, radius, color.getRGB());
@@ -78,13 +78,13 @@ public class RoundedUtil implements InstanceAccess {
       }
 
       if (outlineThickness > 0.0F && outlineColor.getAlpha() > 0) {
-         // 1.8 的描边画在矩形外侧
+  // 1.8 的描边画在矩形外侧
          Draw2D.roundOutline(x - outlineThickness, y - outlineThickness, width + outlineThickness * 2.0F, height + outlineThickness * 2.0F,
             radius + outlineThickness, outlineThickness, outlineColor.getRGB());
       }
    }
 
-   /** 用 RenderUtil.bindTexture 绑定的贴图画圆角图片（1.8 用当前 GL 绑定的贴图）。 */
+  /** 用 RenderUtil.bindTexture 绑定的贴图画圆角图片（1.8 用当前 GL 绑定的贴图）。 */
    public static void drawRoundTextured(float x, float y, float width, float height, float radius, float alpha) {
       RenderUtil.drawBoundTexture(x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F, radius, ColorUtil.applyOpacity(-1, alpha));
    }

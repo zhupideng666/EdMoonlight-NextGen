@@ -7,7 +7,7 @@ import wtf.moonlight.module.impl.misc.hackerdetector.PlayerUtil;
 /**
  * 1. pitch 超出 ±90：服务端任何版本都会夹住，只有直接发包的挂才会出现。
  * 2. 静默转头：挥手/放方块前后视角大幅甩过去又立刻甩回来（Aura/Scaffold 的转头）。
- *    原版"转速 > 50° 且在挥手"会误判正常甩枪，已去掉。
+ *  原版"转速 > 50° 且在挥手"会误判正常甩枪，已去掉。
  */
 public class AngleCheck extends Check {
    @Override

@@ -40,7 +40,7 @@ public class IslandHud extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      // JS 脚本样式（hud.style("island", ...)）；ClickGUI 打开时岛要显示设置卡片，照常用内置画法
+  // JS 脚本样式（hud.style("island", ...)）；ClickGUI 打开时岛要显示设置卡片，照常用内置画法
       if (!IslandRenderer.INSTANCE.inDropdown() && wtf.moonlight.script.HudStyles.draw("island", IslandRenderer.INSTANCE::scriptContext)) {
          return;
       }

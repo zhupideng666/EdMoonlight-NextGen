@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** 1.8 PlayerControllerMP API on {@link MultiPlayerGameMode}. */
 public interface MultiPlayerGameModeExt {
-    /** 1.8 onPlayerRightClick (place/use against a block face); true if it did something. */
+  /** 1.8 onPlayerRightClick (place/use against a block face); true if it did something. */
     default boolean onPlayerRightClick(LocalPlayer player, ClientLevel level, ItemStack stack, BlockPos pos, Direction side, Vec3 hit) {
         return ((MultiPlayerGameMode) this).useItemOn(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, side, pos, false)).consumesAction();
     }

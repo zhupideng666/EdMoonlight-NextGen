@@ -23,7 +23,7 @@ import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.movement.invmove.Grim2Bypass;
 import wtf.moonlight.module.impl.movement.invmove.GrimInventoryMove;
-import wtf.moonlight.module.rise.ModeHost;
+import wtf.moonlight.module.submode.ModeHost;
 import wtf.moonlight.module.impl.player.InvManager;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ListValue;
@@ -35,16 +35,18 @@ import wtf.moonlight.util.ServerUtil;
    category = Categor.Movement
 )
 public class InvMove extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Basic", "Hypixel", "LastPacket", "Grim", "Grim 2"}, "Basic", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Basic", "Hypixel", "Last Packet", "Grim", "Grim 2", "Edge"}, "Basic", this);
    public final BoolValue noChestValue = new BoolValue("Chest", false, this);
    public final BoolValue noInventoryValue = new BoolValue("Inventory", false, this);
-   /** 打开容器时保持疾跑（同 Southside InvMove 的 Sprint）；关掉则 Grim / Grim 2 模式在背包、箱子里停疾跑。 */
+  /** 打开容器时保持疾跑（同 Edge InvMove 的 Sprint）；关掉则 Grim / Grim 2 模式在背包、箱子里停疾跑。 */
    public final BoolValue sprintValue = new BoolValue("Sprint", true, this);
-   // RiseGrim 子模式（须声明在所有自有设置之后）
+  // PrimeGrim 子模式（须声明在所有自有设置之后）
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new GrimInventoryMove("Grim", this));
       this.riseModes.add(new Grim2Bypass("Grim 2", this));
+  // Edge 3.0.0 ShiftRecode: movement keys off in the PlayerInput packet while a container is open
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.invmove.EdgeInventoryMove("Edge", this));
    }
    int tick = 0;
    double dist = 0.0;
@@ -57,12 +59,12 @@ public class InvMove extends Module {
 
    @EventTarget
    private void onPacket(PacketEvent event) {
-      if (this.mode.is("LastPacket")) {
+      if (this.mode.is("Last Packet")) {
          if (ServerUtil.isHypixelLobby()) {
             return;
          }
 
-         // EdMoonlight: 1.9+ 客户端不再发送 C16 OPEN_INVENTORY_ACHIEVEMENT，无需截获（c16C 保持 null）
+  // EdMoonlight: 1.9+ 客户端不再发送 C16 OPEN_INVENTORY_ACHIEVEMENT，无需截获（c16C 保持 null）
 
          if (event.getPacket() instanceof ServerboundContainerClickPacket p && this.pc == null) {
             InvPacketList.add(p);
@@ -82,7 +84,7 @@ public class InvMove extends Module {
          }
 
          if (event.getPacket() instanceof ServerboundClientCommandPacket) {
-            // EdMoonlight: 1.8 在这里取消重复的 C16 打开背包包；1.9+ 客户端不会发它
+  // EdMoonlight: 1.8 在这里取消重复的 C16 打开背包包；1.9+ 客户端不会发它
             this.c16 = true;
          }
 
@@ -113,7 +115,7 @@ public class InvMove extends Module {
    @EventTarget
    public void onUpdate(MotionEvent e) {
       this.setTag(this.mode.getValue());
-      if (this.mode.is("LastPacket") && e.isPre()) {
+      if (this.mode.is("Last Packet") && e.isPre()) {
          if (ServerUtil.isHypixelLobby()) {
             return;
          }
@@ -145,8 +147,8 @@ public class InvMove extends Module {
          this.c16 = false;
          this.c0d = false;
          this.OpenInventory = false;
-         // 箱子等外部容器已打开时不能走背包分支：该分支会发 C0D，原版服务端忽略 windowId 直接关掉箱子，
-         // ChestStealer 之后的点击全部被丢弃并一直等确认（InvManager.isOpen 可能在箱子打开的同一 tick 还没复位）。
+  // 箱子等外部容器已打开时不能走背包分支：该分支会发 C0D，原版服务端忽略 windowId 直接关掉箱子，
+  // ChestStealer 之后的点击全部被丢弃并一直等确认（InvManager.isOpen 可能在箱子打开的同一 tick 还没复位）。
          if (mc.gui.screen() instanceof InventoryScreen
             || this.isEnabled(InvManager.class) && this.getModule(InvManager.class).isOpen() && mc.player.containerMenu == mc.player.inventoryMenu) {
             double xDist = mc.player.getX() - mc.player.xo;
@@ -154,7 +156,7 @@ public class InvMove extends Module {
             double lastDist = Math.sqrt(xDist * xDist + zDist * zDist);
             this.OpenInventory = true;
             if (this.tick == 1) {
-               // EdMoonlight: 只有 1.8 服务器认识这个包，按 1.8 协议原样发出
+  // EdMoonlight: 只有 1.8 服务器认识这个包，按 1.8 协议原样发出
                ProtocolUtil.sendLegacyOpenInventory();
             }
 
@@ -200,10 +202,10 @@ public class InvMove extends Module {
       }
    }
 
-   /**
-    * 1.8 GuiScreen.GuiInvMove()：true = 这个界面不允许边开边走。
-    * 背包/创造背包看 Inventory 选项，箱子看 Chest 选项，ClickGUI 在输入时禁止，其它界面一律禁止。
-    */
+  /**
+  * 1.8 GuiScreen.GuiInvMove()：true = 这个界面不允许边开边走。
+  * 背包/创造背包看 Inventory 选项，箱子看 Chest 选项，ClickGUI 在输入时禁止，其它界面一律禁止。
+  */
    public static boolean screenBlocksMovement(net.minecraft.client.gui.screens.Screen screen) {
       InvMove module = wtf.moonlight.Client.INSTANCE.getModuleManager().getModule(InvMove.class);
       if (screen instanceof ContainerScreen) {
@@ -229,17 +231,17 @@ public class InvMove extends Module {
             Keys.setState(Keys.code(bind), Keyboard.isKeyDown(Keys.code(bind)));
          }
 
-         // 疾跑键：物理按着就按；开了 Sprint 时，进容器前已经在疾跑的话也保持按住（开界面时 unPressAllKeys 会把它松开）
+  // 疾跑键：物理按着就按；开了 Sprint 时，进容器前已经在疾跑的话也保持按住（开界面时 unPressAllKeys 会把它松开）
          int sprintKey = Keys.code(mc.options.keySprint);
-         // 开着 Sprint 模块时也要按住：Chest Aura 开箱前的静默转头会让 fixMovement 把前进量改小，原版因此先取消疾跑；
-         // 若只看 isSprinting()，这里每 tick 都会把 Sprint 模块刚按下的疾跑键改回松开，整个开箱期间都无法重新疾跑。
+  // 开着 Sprint 模块时也要按住：Chest Aura 开箱前的静默转头会让 fixMovement 把前进量改小，原版因此先取消疾跑；
+  // 若只看 isSprinting()，这里每 tick 都会把 Sprint 模块刚按下的疾跑键改回松开，整个开箱期间都无法重新疾跑。
          boolean sprintModule = this.isEnabled(Sprint.class);
          Keys.setState(sprintKey, Keyboard.isKeyDown(sprintKey) || this.sprintValue.get() && (mc.player.isSprinting() || sprintModule));
       }
    }
 
    @EventTarget
-   // 先于 RotationUtil 的静默转头移动修正执行，避免开着界面时覆盖掉移动修正
+  // 先于 RotationUtil 的静默转头移动修正执行，避免开着界面时覆盖掉移动修正
    @com.cubk.EventPriority(5)
    public final void onMoveInput(MoveInputEvent event) {
       if (mc.gui.screen() != null && !screenBlocksMovement(mc.gui.screen())) {

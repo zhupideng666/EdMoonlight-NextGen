@@ -15,7 +15,7 @@ public interface KeyBindsExt {
       return (KeyBindsExt)screen;
    }
 
-   /** KeyBindsList.CategoryEntry. */
+  /** KeyBindsList.CategoryEntry. */
    interface Category {
       Component ed$label();
 
@@ -24,7 +24,7 @@ public interface KeyBindsExt {
       }
    }
 
-   /** KeyBindsList.KeyEntry. */
+  /** KeyBindsList.KeyEntry. */
    interface Key {
       KeyMapping ed$key();
 

@@ -44,7 +44,7 @@ public final class M3WavyProgress implements AutoCloseable {
         if (!Float.isFinite(value)) throw new IllegalArgumentException("Progress must be finite");
         target = M3WavyShape.clamp(value);
         if (!initialized) {
-            // Appearing rings grow from 0 to the value through the spring below.
+  // Appearing rings grow from 0 to the value through the spring below.
             progress = 0;
             velocity = 0;
             amplitudePlayhead = 0;
@@ -55,7 +55,7 @@ public final class M3WavyProgress implements AutoCloseable {
         }
     }
 
-    /** The next {@link #setProgress} starts the appear animation again from 0. */
+  /** The next {@link #setProgress} starts the appear animation again from 0. */
     public void reset() {
         initialized = false;
         progress = velocity = amplitudePlayhead = 0;
@@ -83,14 +83,14 @@ public final class M3WavyProgress implements AutoCloseable {
             track = trackColor;
             dirty = true;
         }
-        // Reuse the image and GPU texture. Animated uploads are capped at 60 Hz.
+  // Reuse the image and GPU texture. Animated uploads are capped at 60 Hz.
         if ((dirty || indeterminate) && (lastUpload == 0 || now - lastUpload >= 16_666_667L)) {
             raster(now);
             lastUpload = now;
             dirty = false;
         }
         int a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
-        // Premultiplied source: opacity scales RGB as well as alpha.
+  // Premultiplied source: opacity scales RGB as well as alpha.
         int tint = a << 24 | a << 16 | a << 8 | a;
         TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(),
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
@@ -147,7 +147,7 @@ public final class M3WavyProgress implements AutoCloseable {
         texture.upload();
     }
 
-    /** World changes and shutdown release all GPU resources; a subsequent draw may allocate again. */
+  /** World changes and shutdown release all GPU resources; a subsequent draw may allocate again. */
     public static void closeAll() {
         for (M3WavyProgress indicator : LIVE) indicator.close();
         M3WavyLinear.closeAll();
@@ -159,7 +159,7 @@ public final class M3WavyProgress implements AutoCloseable {
         reset();
     }
 
-    /** Frees the GPU texture and raster; animation state is kept. */
+  /** Frees the GPU texture and raster; animation state is kept. */
     private void release() {
         if (texture != null) texture.close();
         if (graphics != null) graphics.dispose();

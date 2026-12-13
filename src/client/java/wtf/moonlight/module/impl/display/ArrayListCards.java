@@ -18,6 +18,8 @@ import wtf.moonlight.module.Module;
 import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.MoonDraw;
+import static wtf.moonlight.util.MathUtil.clamp01;
+import static wtf.moonlight.util.render.animations.Ease.smoothstep;
 
 /**
  * ArrayList 的两种卡片样式：
@@ -72,7 +74,7 @@ final class ArrayListCards implements InstanceAccess {
                continue;
             }
 
-            // 进游戏第一帧已开的模块直接到位
+  // 进游戏第一帧已开的模块直接到位
             it = new Item(m);
             it.p = first ? 1.0F : 0.0F;
             this.items.put(m, it);
@@ -91,7 +93,7 @@ final class ArrayListCards implements InstanceAccess {
          && (!this.mod.importantModules.get() || m.getCategory() != Categor.Visual && m.getCategory() != Categor.Display);
    }
 
-   // ---------------------------------------------------------------- Grouped
+  // ---------------------------------------------------------------- Grouped
 
    private void grouped(boolean shadow, ScaledResolution sr, float k) {
       Interface ui = this.mod.getModule(Interface.class);
@@ -125,7 +127,7 @@ final class ArrayListCards implements InstanceAccess {
          float widest = 0.0F;
          int live = 0;
          for (Item it : rows) {
-            sum += smooth(it.p);
+            sum += smoothstep(it.p);
             widest = Math.max(widest, it.w + (headers || !this.mod.categoryDots.get() ? 0.0F : DOT_W));
             if (it.on) {
                live++;
@@ -165,7 +167,7 @@ final class ArrayListCards implements InstanceAccess {
 
          float ry = y + headH * appear;
          for (Item it : rows) {
-            float e = smooth(it.p);
+            float e = smoothstep(it.p);
             float cy = ry + rowH * e / 2.0F;
             float ta = clamp01((e - 0.5F) / 0.5F);
             if (!shadow && ta > 0.08F) {
@@ -188,7 +190,7 @@ final class ArrayListCards implements InstanceAccess {
       this.mod.lastListWidth = maxW + 3.0F;
    }
 
-   // ---------------------------------------------------------------- Flow
+  // ---------------------------------------------------------------- Flow
 
    private void flow(boolean shadow, ScaledResolution sr, float k) {
       Interface ui = this.mod.getModule(Interface.class);
@@ -207,7 +209,7 @@ final class ArrayListCards implements InstanceAccess {
          }
       }
 
-      // 同一分类排在一起，颜色成片；分类内按名字
+  // 同一分类排在一起，颜色成片；分类内按名字
       live.sort((a, b) -> {
          int c = Integer.compare(a.module.getCategory().ordinal(), b.module.getCategory().ordinal());
          return c != 0 ? c : a.module.getName().compareToIgnoreCase(b.module.getName());
@@ -244,7 +246,7 @@ final class ArrayListCards implements InstanceAccess {
             continue;
          }
 
-         float a = smooth(it.p);
+         float a = smoothstep(it.p);
          this.glass(it.x, it.y, it.cw, h, Math.min(this.mod.cardRadius.getValue(), h / 2.0F), a, shadow);
          if (!shadow && a > 0.1F) {
             float cy = it.y + h / 2.0F;
@@ -266,7 +268,7 @@ final class ArrayListCards implements InstanceAccess {
       this.mod.lastListWidth = Math.max(used, 0.0F) + 3.0F;
    }
 
-   // ---------------------------------------------------------------- 公共
+  // ---------------------------------------------------------------- 公共
 
    private void glass(float x, float y, float w, float h, float r, float a, boolean shadow) {
       if (!this.mod.backgroundValue.get() || a < 0.03F || w <= 0.5F || h <= 0.5F) {
@@ -336,22 +338,13 @@ final class ArrayListCards implements InstanceAccess {
       return Math.max(0.0F, w - TRACK);
    }
 
-   /** 字距加宽的大写标题，逐字绘制。 */
+  /** 字距加宽的大写标题，逐字绘制。 */
    private static void drawCaps(FontRenderer f, String s, float x, float y, int color) {
       for (int i = 0; i < s.length(); i++) {
          String ch = String.valueOf(s.charAt(i));
          f.drawString(ch, x, y, color);
          x += f.getStringWidth(ch) + TRACK;
       }
-   }
-
-   private static float smooth(float t) {
-      t = clamp01(t);
-      return t * t * (3.0F - 2.0F * t);
-   }
-
-   private static float clamp01(float v) {
-      return Math.max(0.0F, Math.min(1.0F, v));
    }
 
    private static float approach(float cur, float target, float k) {
@@ -379,7 +372,7 @@ final class ArrayListCards implements InstanceAccess {
       private Object measuredFont = this;
 
       void measure(ArrayListCards owner) {
-         // 每帧三个 pass 都会调用：标签和字体都没变就沿用上次的结果（原先每次都 replaceAll 编译正则 + 测两次宽）
+  // 每帧三个 pass 都会调用：标签和字体都没变就沿用上次的结果（原先每次都 replaceAll 编译正则 + 测两次宽）
          String raw = this.module.getTag();
          Object font = owner.font == null ? (Object)mc.font : owner.font;
          if (raw != null && raw.equals(this.rawTag) && font == this.measuredFont) {

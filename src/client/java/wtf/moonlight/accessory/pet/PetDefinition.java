@@ -15,7 +15,7 @@ import wtf.moonlight.accessory.pet.Molang.Scope;
  * 运行时状态在 {@link PetInstance}。
  */
 public final class PetDefinition {
-   /** 宿主每帧写入的查询槽位（先于脚本编译注册，见 {@link #HOST}）。 */
+  /** 宿主每帧写入的查询槽位（先于脚本编译注册，见 {@link #HOST}）。 */
    static final String[] HOST = {
       "q.life_time", "q.anim_time", "q.is_in_gui", "q.is_in_preview_model", "q.is_swimming", "q.is_elytra_flying", "q.is_in_water", "q.is_flying",
       "q.is_crouching", "q.is_sneaking", "q.is_running", "q.is_sprinting", "q.is_moving", "q.is_raining", "q.is_on_ground", "q.distance_from_surface",
@@ -47,7 +47,7 @@ public final class PetDefinition {
    final int[] host;
    final List<PetAnimation> animations = new ArrayList<>();
    final List<State[]> controllers = new ArrayList<>();
-   /** 纹理路径（相对 ROOT），由调用方用 TextureCache 加载。 */
+  /** 纹理路径（相对 ROOT），由调用方用 TextureCache 加载。 */
    public final String texture;
    public final boolean head;
 
@@ -63,7 +63,7 @@ public final class PetDefinition {
       }
    }
 
-   /** gek 路径相对 pets/。 */
+  /** gek 路径相对 pets/。 */
    public static PetDefinition load(String id, String gekPath) {
       JsonObject gek = AccessoryAssets.json("pets/" + gekPath);
       if (gek == null) {
@@ -145,7 +145,7 @@ public final class PetDefinition {
       }
    }
 
-   /** "lunar:cosmetics/models/gek/pets/x/y.json" → "pets/x/y.json"。 */
+  /** "lunar:cosmetics/models/gek/pets/x/y.json" → "pets/x/y.json"。 */
    private static String lunarPath(JsonObject gek, String key) {
       if (!gek.has(key)) {
          return null;

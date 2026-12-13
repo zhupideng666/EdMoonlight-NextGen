@@ -16,7 +16,7 @@ import wtf.moonlight.util.render.RoundedUtil;
  * 所有尺寸都是 Dropdown 自己的虚拟单位（1 单位 = GUI 缩放 2 时的 1 个 GUI 像素），见 {@link DropdownGUI#getPixelScale()}。
  */
 public final class DropdownStyle {
-   // 面板
+  // 面板
    public static final float PANEL_W = 118.0F;
    public static final float PANEL_GAP = 8.0F;
    public static final float MARGIN = 12.0F;
@@ -27,10 +27,10 @@ public final class DropdownStyle {
    public static final float ROW_GAP = 1.0F;
    public static final float SEARCH_W = 150.0F;
    public static final float SEARCH_H = 18.0F;
-   // 模块行
+  // 模块行
    public static final float ROW_H = 18.0F;
    public static final float ROW_PAD = 7.0F;
-   // 设置区
+  // 设置区
    public static final float SET_INSET = 3.0F;
    public static final float SET_PAD = 6.0F;
    public static final float SET_V_PAD = 3.0F;
@@ -40,13 +40,13 @@ public final class DropdownStyle {
    public static final Color TEXT_DIM = new Color(150, 150, 158);
    public static final Color TEXT_FAINT = new Color(105, 105, 112);
 
-   /** 当前帧鼠标所在面板的可见区域；不在最上层面板里的组件拿到的是空区域，不显示悬停反馈。 */
+  /** 当前帧鼠标所在面板的可见区域；不在最上层面板里的组件拿到的是空区域，不显示悬停反馈。 */
    private static float clipX;
    private static float clipY;
    private static float clipW;
    private static float clipH;
 
-   /** 开关动画用的整体透明度，乘到 Dropdown 里的每次绘制上（只在 DropdownGUI 绘制期间不为 1）。 */
+  /** 开关动画用的整体透明度，乘到 Dropdown 里的每次绘制上（只在 DropdownGUI 绘制期间不为 1）。 */
    private static float alpha = 1.0F;
 
    private DropdownStyle() {
@@ -64,7 +64,7 @@ public final class DropdownStyle {
       return alpha >= 0.999F ? c : new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.round(c.getAlpha() * alpha));
    }
 
-   /** int 颜色乘透明度；alpha 字节为 0 的按不透明处理（与 FontRenderer 的约定一致）。 */
+  /** int 颜色乘透明度；alpha 字节为 0 的按不透明处理（与 FontRenderer 的约定一致）。 */
    public static int fade(int argb) {
       if (alpha >= 0.999F) {
          return argb;
@@ -98,7 +98,7 @@ public final class DropdownStyle {
 
    public static void gradientRect(double x, double y, double w, double h, boolean sideways, int start, int end) {
       if (alpha > 0.01F) {
-         // 渐变从几乎透明开始：alpha 测试开着时（取决于之前画过什么）低于 0.1 的那段会被整块丢掉，渐暗变成一条硬边
+  // 渐变从几乎透明开始：alpha 测试开着时（取决于之前画过什么）低于 0.1 的那段会被整块丢掉，渐暗变成一条硬边
          GlStateManager.disableAlpha();
          GL11.glDisable(GL11.GL_ALPHA_TEST);
          RenderUtil.drawGradientRect(x, y, w, h, sideways, fade(start), fade(end));
@@ -131,7 +131,7 @@ public final class DropdownStyle {
       return SMALL;
    }
 
-   /** 让 Inter 字形的大写字母在 cy 处垂直居中时 drawString 需要的 y（实测：capTop = -3.01 + 0.131s，baseline = -3.02 + 0.507s）。 */
+  /** 让 Inter 字形的大写字母在 cy 处垂直居中时 drawString 需要的 y（实测：capTop = -3.01 + 0.131s，baseline = -3.02 + 0.507s）。 */
    public static float textY(DropdownFont font, float centerY) {
       return centerY + 3.015F - 0.319F * font.getSize();
    }
@@ -149,7 +149,7 @@ public final class DropdownStyle {
       return cut + "..";
    }
 
-   /** 主题色；过暗时提亮，保证在深色面板上作为文字也能看清。 */
+  /** 主题色；过暗时提亮，保证在深色面板上作为文字也能看清。 */
    public static Color accent() {
       Color c = setting().color.getValue();
       float[] hsb = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
@@ -160,14 +160,14 @@ public final class DropdownStyle {
       return Color.getHSBColor(hsb[0], hsb[1], 0.72F);
    }
 
-   /** 面板底色：近黑色里带一点主题色，透明度由 Panel Alpha 控制。 */
+  /** 面板底色：近黑色里带一点主题色，透明度由 Panel Alpha 控制。 */
    public static Color panel() {
       Color a = accent();
       int alpha = (int)setting().dropdownAlpha.getValue().floatValue();
       return new Color(mix(17, a.getRed(), 0.07F), mix(17, a.getGreen(), 0.07F), mix(21, a.getBlue(), 0.07F), alpha);
    }
 
-   /** 选中芯片上的文字颜色：主题色很亮时用深色字。 */
+  /** 选中芯片上的文字颜色：主题色很亮时用深色字。 */
    public static Color onAccent() {
       Color a = accent();
       double lum = 0.2126 * a.getRed() + 0.7152 * a.getGreen() + 0.0722 * a.getBlue();
@@ -205,13 +205,13 @@ public final class DropdownStyle {
       clipH = 0.0F;
    }
 
-   /** 鼠标在矩形内且位于最上层面板的可见区域内。 */
+  /** 鼠标在矩形内且位于最上层面板的可见区域内。 */
    public static boolean hovered(float x, float y, float w, float h, int mouseX, int mouseY) {
       return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h
          && mouseX >= clipX && mouseX <= clipX + clipW && mouseY >= clipY && mouseY <= clipY + clipH;
    }
 
-   /** 数值显示：按步长决定小数位，避免出现 0.30000001 这类浮点尾巴。 */
+  /** 数值显示：按步长决定小数位，避免出现 0.30000001 这类浮点尾巴。 */
    public static String format(float value, float increment) {
       int decimals = 0;
       float step = Math.abs(increment);
@@ -227,7 +227,7 @@ public final class DropdownStyle {
       return String.format(java.util.Locale.ROOT, "%." + decimals + "f", value);
    }
 
-   /** 展开指示箭头（›，圆头圆角描边）：rotation=0 指向右（收起），1 指向下（展开），中间值为旋转过渡。size 为箭头高度。 */
+  /** 展开指示箭头（›，圆头圆角描边）：rotation=0 指向右（收起），1 指向下（展开），中间值为旋转过渡。size 为箭头高度。 */
    public static void drawChevron(float cx, float cy, float size, float rotation, Color color) {
       ChevronIcon.draw(
          cx, cy, size, Math.max(0.0F, Math.min(1.0F, rotation)), color, alpha,
@@ -235,12 +235,12 @@ public final class DropdownStyle {
       );
    }
 
-   // 开关与小胶囊：模块页三栏与 HUD 编辑页共用，保证两页控件一模一样
+  // 开关与小胶囊：模块页三栏与 HUD 编辑页共用，保证两页控件一模一样
    public static final float SWITCH_W = 18.0F;
    public static final float SWITCH_H = 10.0F;
    public static final float CHIP_H = 11.0F;
 
-   /** 主题色开关；t 为开启程度 0..1。 */
+  /** 主题色开关；t 为开启程度 0..1。 */
    public static void drawSwitch(float x, float y, float t, boolean hover) {
       Color off = white(hover ? 52 : 36);
       round(x, y, SWITCH_W, SWITCH_H, SWITCH_H / 2.0F, lerp(off, accent(), t));
@@ -253,9 +253,9 @@ public final class DropdownStyle {
       return small().getStringWidth(text) + 8.0F;
    }
 
-   /**
-    * 小胶囊按钮（快捷键 / 操作）。active = 主题色呼吸（等待输入）；danger = 红色（删除等）。从 rightX 往左画，返回宽度。
-    */
+  /**
+  * 小胶囊按钮（快捷键 / 操作）。active = 主题色呼吸（等待输入）；danger = 红色（删除等）。从 rightX 往左画，返回宽度。
+  */
    public static float drawChip(float rightX, float cy, String text, boolean active, boolean danger, boolean hover) {
       DropdownFont font = small();
       float w = chipWidth(text);
@@ -281,7 +281,7 @@ public final class DropdownStyle {
       return w;
    }
 
-   /** 选中行的标记：浅色底 + 左侧主题色短条（中栏模块、右键菜单等共用）。 */
+  /** 选中行的标记：浅色底 + 左侧主题色短条（中栏模块、右键菜单等共用）。 */
    public static void drawSelection(float x, float y, float w, float h, float strength) {
       round(x, y, w, h, 5.0F, white(Math.round(16 * strength)));
       round(x + 1.5F, y + h * 0.3F, 2.0F, h * 0.4F, 1.0F, fade(accent(), strength));
@@ -291,12 +291,12 @@ public final class DropdownStyle {
       return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, Math.round(c.getAlpha() * k))));
    }
 
-   /** 搜索图标（放大镜）。 */
+  /** 搜索图标（放大镜）。 */
    public static void drawMagnifier(float cx, float cy, float size, Color color) {
       drawMagnifier(cx, cy, size, color, DropdownGUI.currentPixelScale());
    }
 
-   /** px：当前坐标系 1 单位对应的物理像素数（决定线宽）。 */
+  /** px：当前坐标系 1 单位对应的物理像素数（决定线宽）。 */
    public static void drawMagnifier(float cx, float cy, float size, Color color, float px) {
       float r = size * 0.36F;
       float ox = cx - size * 0.1F;

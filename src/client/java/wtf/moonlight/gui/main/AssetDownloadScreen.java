@@ -15,7 +15,7 @@ import wtf.moonlight.util.render.legacy.LegacyScreen;
  * 右下角"跳过"：剩下的在后台接着下（字体下好后自动换上）。下载失败时显示原因和"重试 / 继续"。
  */
 public class AssetDownloadScreen extends LegacyScreen {
-   /** 进度满了以后停一下再进主菜单，让轨道和月亮走完 */
+  /** 进度满了以后停一下再进主菜单，让轨道和月亮走完 */
    private static final long FINISH_HOLD_MS = 500L;
    private MenuStyle.OrbitAction skip;
    private MenuStyle.OrbitAction retry;
@@ -46,15 +46,15 @@ public class AssetDownloadScreen extends LegacyScreen {
       float y = this.height - 24.0F;
       float rx = this.width - 16.0F;
       for (MenuStyle.OrbitAction b : new MenuStyle.OrbitAction[]{this.skip, this.cont, this.retry}) {
-         b.setWidth(b.naturalWidth(14.0F));
-         b.setHeight(16.0F);
+         b.setWidth(b.naturalWidth(15.0F));
+         b.setHeight(18.0F);
          b.yPosition = y;
          if (b == this.skip) {
             b.xPosition = rx - b.getButtonWidth();
          }
       }
 
-      // 出错时"继续"在最右，"重试"在它左边
+  // 出错时"继续"在最右，"重试"在它左边
       this.cont.xPosition = rx - this.cont.getButtonWidth();
       this.retry.xPosition = this.cont.xPosition - 18.0F - this.retry.getButtonWidth();
    }
@@ -88,7 +88,7 @@ public class AssetDownloadScreen extends LegacyScreen {
 
          progress = total <= 0L ? 0.0F : Math.min(1.0F, done / (float)total);
          if (items.size() > 1 && total > 0L) {
-            // 各文件的分界，画成轨道上的刻度
+  // 各文件的分界，画成轨道上的刻度
             float[] seg = new float[items.size() - 1];
             long acc = 0L;
             for (int i = 0; i < seg.length; i++) {
@@ -124,7 +124,7 @@ public class AssetDownloadScreen extends LegacyScreen {
          this.finishedAt = System.currentTimeMillis();
       }
 
-      // 月亮跟着进度从月牙盈到满月（主菜单回来时再从满月转回静止相位）
+  // 月亮跟着进度从月牙盈到满月（主菜单回来时再从满月转回静止相位）
       float targetPhase = MainMenu.REST_PHASE * (1.0F - progress);
       this.phase += (targetPhase - this.phase) * (1.0F - (float)Math.exp(-4.0F * dt));
       MenuSky.setSun(MainMenu.REST_DIR, this.phase);
@@ -142,7 +142,10 @@ public class AssetDownloadScreen extends LegacyScreen {
    private void toMainMenu() {
       AssetDownloads.dismiss();
       MenuSky.setSun(MainMenu.REST_DIR, MainMenu.REST_PHASE);
-      this.mc.gui.setScreen(new MainMenu());
+  // 下载完成后同样经过启动登录：未登录时先到登录界面
+      wtf.moonlight.auth.AuthState auth = wtf.moonlight.auth.AuthService.get().state();
+      boolean needLogin = auth == wtf.moonlight.auth.AuthState.UNKNOWN || auth == wtf.moonlight.auth.AuthState.SIGNED_OUT;
+      this.mc.gui.setScreen(needLogin ? new wtf.moonlight.auth.ui.LoginScreen(null, true) : new MainMenu());
    }
 
    @Override
@@ -165,7 +168,7 @@ public class AssetDownloadScreen extends LegacyScreen {
 
    @Override
    protected void keyTyped(char typedChar, int keyCode) {
-      // Esc 不关掉（会回到这里）；回车 = 跳过 / 继续
+  // Esc 不关掉（会回到这里）；回车 = 跳过 / 继续
       if (keyCode == Keyboard.KEY_RETURN) {
          this.toMainMenu();
       }
@@ -176,7 +179,7 @@ public class AssetDownloadScreen extends LegacyScreen {
       return false;
    }
 
-   /** 左上角副标题：只写总大小。轨道上端会伸到这一行的右边，长了会压字。 */
+  /** 左上角副标题：只写总大小。轨道上端会伸到这一行的右边，长了会压字。 */
    private static String subtitle(List<AssetDownloads.Item> items) {
       if (items == null || items.isEmpty()) {
          return "";

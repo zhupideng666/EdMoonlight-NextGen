@@ -19,7 +19,7 @@ public record QrImage(int size, int[] argb) {
       int[] pixels = new int[size * size];
       for (int y = 0; y < size; y++) {
          for (int x = 0; x < size; x++) {
-            // getModule 越界返回 false，留白自然是白色
+  // getModule 越界返回 false，留白自然是白色
             pixels[y * size + x] = qr.getModule(x - border, y - border) ? DARK : LIGHT;
          }
       }

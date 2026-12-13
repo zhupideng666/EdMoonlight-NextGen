@@ -12,10 +12,10 @@ public class ContinualAnimation {
          destination = 0.0F;
       }
 
-      // Keep the current point, and only restart when the destination changes.
-      // Comparing output to (endpoint - destination) used to be true on every
-      // frame, so the reverse animation was reset forever and the bar stayed
-      // at its first-frame width.
+  // Keep the current point, and only restart when the destination changes.
+  // Comparing output to (endpoint - destination) used to be true on every
+  // frame, so the reverse animation was reset forever and the bar stayed
+  // at its first-frame width.
       float current = this.getOutput();
       if (Float.compare(this.endpoint, destination) != 0) {
          this.output = current;

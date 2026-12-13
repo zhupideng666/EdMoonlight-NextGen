@@ -3,6 +3,7 @@ package wtf.moonlight.music.core.api;
 
 
 
+import wtf.moonlight.util.JsonUtil;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -36,7 +37,7 @@ import wtf.moonlight.music.core.api.model.StreamUrl;
  */
 public final class DirectNeteaseApi implements NeteaseApi {
    static final String BASE = "https://music.163.com";
-   /** PC 客户端的明文接口域名（扫码登录用）。 */
+  /** PC 客户端的明文接口域名（扫码登录用）。 */
    static final String PC_BASE = "https://interface.music.163.com";
    private static final Gson GSON = new Gson();
    private final HttpTransport http;
@@ -48,14 +49,14 @@ public final class DirectNeteaseApi implements NeteaseApi {
       this.http = http;
    }
 
-   /** 任何接口返回 code 301 时回调（LoginManager 用它触发续期）。 */
+  /** 任何接口返回 code 301 时回调（LoginManager 用它触发续期）。 */
    public void setUnauthorizedListener(Runnable listener) {
       this.onUnauthorized = listener;
    }
 
-   // ---------------------------------------------------------------- 降级链
+  // ---------------------------------------------------------------- 降级链
 
-   /** 降级链上的一级：名字用于错误描述。 */
+  /** 降级链上的一级：名字用于错误描述。 */
    private record Attempt<T>(String name, Supplier<CompletableFuture<T>> run) {
    }
 
@@ -100,7 +101,7 @@ public final class DirectNeteaseApi implements NeteaseApi {
       return HttpCall.post(BASE + "/weapi" + path + "?csrf_token=" + csrf, NeteaseCrypto.weapi(GSON.toJson(body)));
    }
 
-   /** requireOk=false 时不检查 code（二维码状态 800–803 不是 200）。 */
+  /** requireOk=false 时不检查 code（二维码状态 800–803 不是 200）。 */
    private JsonObject parse(HttpResult result, boolean requireOk) {
       if (result.status() < 200 || result.status() >= 300) {
          throw new ApiException(ApiException.Kind.BLOCKED, "HTTP " + result.status());
@@ -143,13 +144,13 @@ public final class DirectNeteaseApi implements NeteaseApi {
       return URLEncoder.encode(s, StandardCharsets.UTF_8);
    }
 
-   // ---------------------------------------------------------------- 登录（weapi）
+  // ---------------------------------------------------------------- 登录（weapi）
 
    @Override
    public CompletableFuture<QrKey> qrKey() {
-      // PC 客户端扫码（type=3）：网页扫码（type=1）在手机确认后会被风控以 8821 拒绝
+  // PC 客户端扫码（type=3）：网页扫码（type=1）在手机确认后会被风控以 8821 拒绝
       return this.http.send(HttpCall.post(PC_BASE + "/api/login/qrcode/unikey", Map.of("type", "3")).asPcClient()).thenApply(r -> {
-         String key = NeteaseJson.str(this.parse(r, true), "unikey");
+         String key = JsonUtil.str(this.parse(r, true), "unikey");
          if (key.isEmpty()) {
             throw new ApiException(ApiException.Kind.MALFORMED, "missing unikey");
          }
@@ -162,7 +163,7 @@ public final class DirectNeteaseApi implements NeteaseApi {
    public CompletableFuture<QrStatus> qrCheck(String key) {
       return this.http.send(HttpCall.post(PC_BASE + "/api/login/qrcode/client/login", Map.of("key", key, "type", "3")).asPcClient()).thenApply(r -> {
          JsonObject json = this.parse(r, false);
-         return new QrStatus((int)NeteaseJson.num(json, "code"), NeteaseJson.str(json, "message"));
+         return new QrStatus((int)NeteaseJson.num(json, "code"), JsonUtil.str(json, "message"));
       });
    }
 
@@ -186,7 +187,7 @@ public final class DirectNeteaseApi implements NeteaseApi {
          }
 
          return new Account(
-            NeteaseJson.num(profile, "userId"), NeteaseJson.str(profile, "nickname"), NeteaseJson.str(profile, "avatarUrl"), (int)NeteaseJson.num(profile, "vipType")
+            NeteaseJson.num(profile, "userId"), JsonUtil.str(profile, "nickname"), JsonUtil.str(profile, "avatarUrl"), (int)NeteaseJson.num(profile, "vipType")
          );
       });
    }
@@ -199,7 +200,7 @@ public final class DirectNeteaseApi implements NeteaseApi {
       });
    }
 
-   // ---------------------------------------------------------------- 内容
+  // ---------------------------------------------------------------- 内容
 
    @Override
    public CompletableFuture<List<Playlist>> userPlaylists(long uid) {
@@ -279,8 +280,8 @@ public final class DirectNeteaseApi implements NeteaseApi {
    @Override
    public CompletableFuture<Lyric> lyric(long id) {
       Function<JsonObject, Lyric> extract = json -> new Lyric(
-         NeteaseJson.str(NeteaseJson.obj(json, "lrc"), "lyric"), NeteaseJson.str(NeteaseJson.obj(json, "yrc"), "lyric"),
-         NeteaseJson.str(NeteaseJson.obj(json, "tlyric"), "lyric")
+         JsonUtil.str(NeteaseJson.obj(json, "lrc"), "lyric"), JsonUtil.str(NeteaseJson.obj(json, "yrc"), "lyric"),
+         JsonUtil.str(NeteaseJson.obj(json, "tlyric"), "lyric")
       );
       return this.chain(new ArrayList<>(), List.of(
          this.plain("song/lyric GET", "/api/song/lyric/v1?id=" + id + "&lv=-1&yv=-1&tv=-1", extract),
@@ -288,7 +289,7 @@ public final class DirectNeteaseApi implements NeteaseApi {
       ));
    }
 
-   // ---------------------------------------------------------------- 播放地址
+  // ---------------------------------------------------------------- 播放地址
 
    static final String OUTER_URL = BASE + "/song/media/outer/url?id=%d.mp3";
 
@@ -301,12 +302,12 @@ public final class DirectNeteaseApi implements NeteaseApi {
          }
 
          JsonObject item = data.get(0).getAsJsonObject();
-         String url = NeteaseJson.str(item, "url");
+         String url = JsonUtil.str(item, "url");
          if (url.isEmpty() || NeteaseJson.num(item, "code") != 200L) {
             throw new ApiException(ApiException.Kind.UNAVAILABLE, "no url (code " + NeteaseJson.num(item, "code") + ")");
          }
 
-         return new StreamUrl(id, url, Quality.fromLevel(NeteaseJson.str(item, "level"), (int)NeteaseJson.num(item, "br")), StreamUrl.Source.OFFICIAL);
+         return new StreamUrl(id, url, Quality.fromLevel(JsonUtil.str(item, "level"), (int)NeteaseJson.num(item, "br")), StreamUrl.Source.OFFICIAL);
       };
       return this.chain(new ArrayList<>(), List.of(
          this.plain("player/url GET", "/api/song/enhance/player/url?ids=" + enc("[" + id + "]") + "&br=" + wanted.br, extract),
@@ -315,7 +316,7 @@ public final class DirectNeteaseApi implements NeteaseApi {
       ));
    }
 
-   /** 免登录外链：免费歌 302 到 CDN，付费/下架 302 到 /404。不带 cookie，自己看跳转。 */
+  /** 免登录外链：免费歌 302 到 CDN，付费/下架 302 到 /404。不带 cookie，自己看跳转。 */
    private CompletableFuture<StreamUrl> outer(long id) {
       String url = String.format(OUTER_URL, id);
       return this.http.send(HttpCall.get(url).noCookies().noRedirects()).thenApply(r -> {
@@ -336,7 +337,7 @@ public final class DirectNeteaseApi implements NeteaseApi {
       });
    }
 
-   // ---------------------------------------------------------------- 搜索
+  // ---------------------------------------------------------------- 搜索
 
    @Override
    public CompletableFuture<SearchResult> search(String keyword, int offset, int limit) {
@@ -353,7 +354,7 @@ public final class DirectNeteaseApi implements NeteaseApi {
       )).whenComplete((result, error) -> this.lastSearchError = error == null ? null : String.join("; ", errors));
    }
 
-   /** 老搜索接口没有封面和时长：拿 id 列表再查 song/detail 补全；补全失败就用缺字段的结果。 */
+  /** 老搜索接口没有封面和时长：拿 id 列表再查 song/detail 补全；补全失败就用缺字段的结果。 */
    private CompletableFuture<SearchResult> legacySearch(String query) {
       return this.http.send(HttpCall.get(BASE + "/api/search/get/web?" + query)).thenCompose(r -> {
          JsonObject result = require(NeteaseJson.obj(this.parse(r, true), "result"), "result");

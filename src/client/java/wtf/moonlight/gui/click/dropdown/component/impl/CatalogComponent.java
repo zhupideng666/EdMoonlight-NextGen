@@ -28,9 +28,9 @@ public class CatalogComponent extends Component {
    private static final float NAME_H = 10.0F;
    private static final float STATUS_H = 13.0F;
    private static final int VISIBLE_ROWS = 3;
-   /** 正在输入搜索的选择器（同时只有一个）。 */
+  /** 正在输入搜索的选择器（同时只有一个）。 */
    private static CatalogComponent typing;
-   /** 鼠标在其网格上的选择器：设置栏滚轮先交给它。 */
+  /** 鼠标在其网格上的选择器：设置栏滚轮先交给它。 */
    private static CatalogComponent hoveredGrid;
    private static long hoveredAt;
    private final CatalogValue setting;
@@ -55,15 +55,41 @@ public class CatalogComponent extends Component {
       typing = null;
    }
 
-   /** 鼠标在某个选择器的网格上时消费滚轮，返回是否已处理。 */
+  /** 鼠标在某个选择器的网格上时消费滚轮，返回是否已处理。 */
    public static boolean scrollHovered(int direction) {
-      // 只认最近一帧画过的选择器（切换模块后旧的不再接收滚轮）
+  // 只认最近一帧画过的选择器（切换模块后旧的不再接收滚轮）
       if (hoveredGrid == null || System.currentTimeMillis() - hoveredAt > 200L) {
          return false;
       }
 
       hoveredGrid.scrollTarget -= direction * 36.0F;
       return true;
+   }
+
+  /** gametest：缩略图网格中心（虚拟坐标）。 */
+   public float[] testGridCenter() {
+      return new float[]{this.innerX() + this.innerW() / 2.0F, this.gridY() + this.gridH() / 2.0F};
+   }
+
+  /** gametest：网格矩形 {x, y, w, h}。 */
+   public float[] testGridRect() {
+      return new float[]{this.innerX(), this.gridY(), this.innerW(), this.gridH()};
+   }
+
+  /** gametest：强制登记悬停（窗口没有焦点时 GLFW 不派发光标移动，真实悬停测不到）。 */
+   public void testForceHover() {
+      hoveredGrid = this;
+      hoveredAt = System.currentTimeMillis();
+   }
+
+  /** gametest：当前是否有网格处于悬停。 */
+   public static boolean testHovered() {
+      return hoveredGrid != null;
+   }
+
+  /** gametest：最近一帧悬停网格的滚动目标；没有悬停网格时为 NaN。 */
+   public static float testHoveredScrollTarget() {
+      return hoveredGrid == null ? Float.NaN : hoveredGrid.scrollTarget;
    }
 
    public void blur() {
@@ -91,7 +117,7 @@ public class CatalogComponent extends Component {
       return this.filtered;
    }
 
-   // ---------------------------------------------------------------- 布局
+  // ---------------------------------------------------------------- 布局
 
    private float innerX() {
       return this.getX() + DropdownStyle.SET_PAD - 2.0F;
@@ -139,7 +165,7 @@ public class CatalogComponent extends Component {
       return LABEL_H + SEARCH_H + GAP + this.gridH() + GAP + STATUS_H;
    }
 
-   /** 第 i 格（0 = None）的左上角。 */
+  /** 第 i 格（0 = None）的左上角。 */
    private float[] tile(int i) {
       int c = this.columns();
       float x = this.innerX() + i % c * (this.tileW() + GAP);
@@ -167,7 +193,7 @@ public class CatalogComponent extends Component {
       return i <= this.entries().size() ? i : -2;
    }
 
-   // ---------------------------------------------------------------- 绘制
+  // ---------------------------------------------------------------- 绘制
 
    @Override
    public void drawScreen(int mouseX, int mouseY) {
@@ -212,7 +238,7 @@ public class CatalogComponent extends Component {
       }
 
       try {
-         // 3D 缩略图要深度测试：先清掉网格区域的深度（裁剪已限定范围）
+  // 3D 缩略图要深度测试：先清掉网格区域的深度（裁剪已限定范围）
          GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
          String selected = this.setting.getValue();
          int first = Math.max(0, (int)(this.scroll / (this.tileH() + GAP)) * this.columns());
@@ -297,7 +323,7 @@ public class CatalogComponent extends Component {
          float yaw = hover || active ? 205.0F + this.spin : 205.0F;
          boolean drawn = this.catalog().drawThumbnail(e, p[0] + pad, p[1] + pad, w - pad * 2.0F, th - pad * 2.0F, DropdownStyle.alpha(), yaw);
          if (!drawn) {
-            // 加载中：一个淡淡的呼吸方块
+  // 加载中：一个淡淡的呼吸方块
             float pulse = 0.5F + 0.5F * (float)Math.sin(System.currentTimeMillis() / 240.0 + i);
             DropdownStyle.round(p[0] + w / 2.0F - 5.0F, p[1] + th / 2.0F - 5.0F, 10.0F, 10.0F, 3.0F, DropdownStyle.white(10 + Math.round(14 * pulse)));
          }
@@ -322,12 +348,12 @@ public class CatalogComponent extends Component {
       small.drawString(DropdownStyle.trim(small, text, this.innerW()), this.innerX() + 1.0F, DropdownStyle.textY(small, y), c.getRGB());
    }
 
-   // ---------------------------------------------------------------- 输入
+  // ---------------------------------------------------------------- 输入
 
    @Override
    public void mouseClicked(int mouseX, int mouseY, int button) {
       float sy = this.getY() + LABEL_H;
-      // 点击时不能用 DropdownStyle.hovered：它的悬停裁剪区只在绘制期间有效，画完就清空了
+  // 点击时不能用 DropdownStyle.hovered：它的悬停裁剪区只在绘制期间有效，画完就清空了
       boolean inSearch = MouseUtil.isHovered2(this.innerX(), sy, this.innerW(), SEARCH_H, mouseX, mouseY);
       if (button == 0 && inSearch) {
          typing = this;

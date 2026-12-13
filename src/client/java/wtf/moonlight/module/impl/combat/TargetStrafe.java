@@ -94,6 +94,8 @@ public class TargetStrafe extends Module {
             double posZ = Mth.cos((float)Math.toRadians(yaw)) * range + this.target.getZ();
             yaw = getYaw(mc.player, new Vec3(posX, this.target.getY(), posZ));
             this.yaw = yaw;
+         } else {
+            this.active = false;
          }
       } else {
          this.active = false;

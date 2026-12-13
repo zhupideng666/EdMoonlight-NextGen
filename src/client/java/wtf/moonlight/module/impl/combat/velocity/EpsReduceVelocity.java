@@ -32,7 +32,7 @@ import wtf.moonlight.module.impl.combat.AntiBot;
 import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.impl.combat.Velocity;
 import wtf.moonlight.module.impl.movement.Scaffold;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.MovementCorrection;
@@ -41,7 +41,7 @@ import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.RotationUtil;
 
 /**
- * eps-plus（Epsilon）Velocity Reduce：击退包压住到落地（或距上次回弹 &lt;100ms / 超过 Max Delay）再放，
+ * （Epsilon）Velocity Reduce：击退包压住到落地（或距上次回弹 &lt;100ms / 超过 Max Delay）再放，
  * 放出后起跳，按服务端视角补 Attack Counts 刀，并朝攻击者方向疾跑 Sprint Ticks tick（击退速度方向的反向）。
  * 压包期间准星（服务端视角）对着玩家时强制前进。
  * <p>
@@ -134,13 +134,13 @@ public class EpsReduceVelocity extends Mode<Velocity> {
                this.startDelay = System.currentTimeMillis();
             }
 
-            // 击退方向 + 180°：面向攻击者
+  // 击退方向 + 180°：面向攻击者
             this.yaw = Mth.wrapDegrees((float)(Math.toDegrees(Math.atan2(movement.z, movement.x)) + 90.0));
          }
       }
    }
 
-   /** eps ClientTickEvent.Pre。 */
+  /** eps ClientTickEvent.Pre。 */
    @EventTarget
    public void onTick(TickEvent event) {
       if (mc.player == null || mc.level == null) {
@@ -236,7 +236,7 @@ public class EpsReduceVelocity extends Mode<Velocity> {
       return true;
    }
 
-   /** eps RotationManager.getHitResult()：按服务端视角射线，3 格内第一个命中的玩家（被方块挡住不算）。 */
+  /** eps RotationManager.getHitResult()：按服务端视角射线，3 格内第一个命中的玩家（被方块挡住不算）。 */
    private Player serverRotationTarget() {
       if (mc.player == null || mc.level == null) {
          return null;

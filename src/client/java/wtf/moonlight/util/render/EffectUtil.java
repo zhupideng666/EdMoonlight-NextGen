@@ -13,12 +13,12 @@ public final class EffectUtil {
     private EffectUtil() {
     }
 
-    /** Translated effect name, as 1.8 {@code I18n.format(potion.getName())}. */
+  /** Translated effect name, as 1.8 {@code I18n.format(potion.getName())}. */
     public static String name(MobEffectInstance effect) {
         return effect.getEffect().value().getDisplayName().getString();
     }
 
-    /** 1.8 {@code Potion.getDurationString}: m:ss, or "**:**" for infinite effects. */
+  /** 1.8 {@code Potion.getDurationString}: m:ss, or "**:**" for infinite effects. */
     public static String duration(MobEffectInstance effect) {
         if (effect.isInfiniteDuration()) {
             return "**:**";
@@ -32,7 +32,7 @@ public final class EffectUtil {
         return effect.getEffect().value().getColor() | 0xFF000000;
     }
 
-    /** Status icon at (x, y) in the current GUI pose, 1.8 drew 18×18 from the inventory texture. */
+  /** Status icon at (x, y) in the current GUI pose, 1.8 drew 18×18 from the inventory texture. */
     public static void drawIcon(MobEffectInstance effect, float x, float y, int size) {
         GuiGraphicsExtractor g = RenderContext.graphics();
         if (g == null) {
@@ -44,7 +44,7 @@ public final class EffectUtil {
         g.pose().popMatrix();
     }
 
-    /** 带透明度的状态图标（ARGB 颜色乘到贴图上）。 */
+  /** 带透明度的状态图标（ARGB 颜色乘到贴图上）。 */
     public static void drawIcon(MobEffectInstance effect, float x, float y, int size, float alpha) {
         GuiGraphicsExtractor g = RenderContext.graphics();
         if (g == null || alpha <= 0.0F) {

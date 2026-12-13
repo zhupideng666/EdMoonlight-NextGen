@@ -24,7 +24,7 @@ final class ScriptIpc {
 
    private static final Map<String, Object> SHARED = new ConcurrentHashMap<>();
    private static final List<Listener> LISTENERS = new CopyOnWriteArrayList<>();
-   /** 脚本名（小写）→ 名字 → 导出函数。 */
+  /** 脚本名（小写）→ 名字 → 导出函数。 */
    private static final Map<String, Map<String, Export>> EXPORTS = new ConcurrentHashMap<>();
    private static int depth;
 
@@ -40,7 +40,7 @@ final class ScriptIpc {
       EXPORTS.remove(ScriptManager.key(s.name));
    }
 
-   /** JS 值 → 与作用域无关的 Java 数据（Map / List / 原始值；Java 对象原样）。 */
+  /** JS 值 → 与作用域无关的 Java 数据（Map / List / 原始值；Java 对象原样）。 */
    static Object detach(Object v) {
       return detach(v, 0);
    }
@@ -88,7 +88,7 @@ final class ScriptIpc {
       return Js.java(v);
    }
 
-   /** 在 target 脚本里调用 fn（target 自己的锁和看门狗），参数先复制。 */
+  /** 在 target 脚本里调用 fn（target 自己的锁和看门狗），参数先复制。 */
    private static Object deliver(Script target, Function fn, String where, Object[] args) {
       if (!target.active()) {
          return Script.FAILED;
@@ -100,7 +100,7 @@ final class ScriptIpc {
 
       depth++;
       try {
-         // Map / List 在目标脚本的作用域里转成 JS 对象 / 数组（Js.of 用当前脚本的作用域）
+  // Map / List 在目标脚本的作用域里转成 JS 对象 / 数组（Js.of 用当前脚本的作用域）
          return target.guarded(where, () -> {
             Object[] in = new Object[args.length];
             for (int i = 0; i < in.length; i++) {
@@ -131,7 +131,7 @@ final class ScriptIpc {
       Js.def(t, "has", a -> SHARED.containsKey(a.str(1)));
       Js.defProc(t, "remove", a -> SHARED.remove(a.str(1)));
       Js.def(t, "keys", a -> Js.strings(new ArrayList<>(SHARED.keySet())));
-      // on(channel, fn(data, fromScript)) -> 取消函数
+  // on(channel, fn(data, fromScript)) -> 取消函数
       Js.def(t, "on", a -> {
          Listener l = new Listener(script, a.str(1), a.fn(2));
          LISTENERS.add(l);
@@ -141,7 +141,7 @@ final class ScriptIpc {
          String ch = a.str(1);
          LISTENERS.removeIf(l -> l.script == script && l.channel.equals(ch) && (a.nil(2) || l.fn == a.arg(2)));
       });
-      // emit(channel, data) -> 收到的脚本数
+  // emit(channel, data) -> 收到的脚本数
       Js.def(t, "emit", a -> {
          String ch = a.str(1);
          Object data = detach(a.arg(2));
@@ -157,7 +157,7 @@ final class ScriptIpc {
             }
          }
 
-         // 也作为 message 事件发给所有脚本（script.on("message", fn(channel, data, from))）
+  // 也作为 message 事件发给所有脚本（script.on("message", fn(channel, data, from))）
          for (Script s : ScriptManager.activeScripts()) {
             if (s != script && s.listens("message")) {
                s.dispatch("message", ch, data, script.name);
@@ -166,7 +166,7 @@ final class ScriptIpc {
 
          return n;
       });
-      // export(name, fn)：别的脚本用 ipc.call(本脚本名, name, ...) 调用
+  // export(name, fn)：别的脚本用 ipc.call(本脚本名, name, ...) 调用
       Js.defProc(t, "export", a -> EXPORTS.computeIfAbsent(ScriptManager.key(script.name), k -> new ConcurrentHashMap<>())
          .put(a.str(1), new Export(script, a.fn(2))));
       Js.def(t, "call", a -> {
@@ -193,7 +193,7 @@ final class ScriptIpc {
             throw Js.error("ipc.call " + target + "." + name + " failed (see the other script's error)");
          }
 
-         // 返回值从对方作用域复制回来
+  // 返回值从对方作用域复制回来
          Object back = detach(r);
          return Js.of(back);
       });
@@ -201,7 +201,7 @@ final class ScriptIpc {
          Map<String, Export> m = EXPORTS.get(ScriptManager.key(a.str(1)));
          return Js.strings(m == null ? List.of() : new ArrayList<>(m.keySet()));
       });
-      // scripts() -> 已加载的脚本名
+  // scripts() -> 已加载的脚本名
       Js.def(t, "scripts", a -> {
          List<String> out = new ArrayList<>();
          for (Script s : ScriptManager.activeScripts()) {

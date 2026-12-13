@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import wtf.moonlight.util.misc.MessageFile;
 import wtf.moonlight.Client;
 import wtf.moonlight.command.Command;
 import wtf.moonlight.module.impl.misc.KillSay;
@@ -30,7 +31,7 @@ public class KillSayCommand extends Command {
 
    @Override
    public List<String> getCompletions(String[] args) {
-      // 只补全子命令和模式名：消息文本和序号不能参与前缀展开，否则 "2" 会被展开成 "12"
+  // 只补全子命令和模式名：消息文本和序号不能参与前缀展开，否则 "2" 会被展开成 "12"
       if (args.length == 1) {
          return SUB_COMMANDS;
       }
@@ -77,7 +78,7 @@ public class KillSayCommand extends Command {
       this.info("§f.killsay preview [连杀数] [玩家名]");
    }
 
-   // ───────────── 布局调整（只改 Custom 列表，即 killsay.txt） ─────────────
+  // ───────────── 布局调整（只改 Custom 列表，即 killsay.txt） ─────────────
 
    private TreeMap<Integer, String> entries() {
       KillSay killSay = this.getKillSay();
@@ -106,7 +107,7 @@ public class KillSayCommand extends Command {
    }
 
    private static String joinFrom(String[] args, int start) {
-      return KillSay.sanitize(String.join(" ", Arrays.copyOfRange(args, start, args.length)));
+      return MessageFile.sanitize(String.join(" ", Arrays.copyOfRange(args, start, args.length)));
    }
 
    private void handleAdd(String[] args) {
@@ -135,7 +136,7 @@ public class KillSayCommand extends Command {
       this.commit(entries, "已设置第 " + index + " 条：" + text);
    }
 
-   /** 在 index 处插入，原来 >= index 的条目序号整体 +1 */
+  /** 在 index 处插入，原来 >= index 的条目序号整体 +1 */
    private void handleInsert(String[] args) {
       Integer index = args.length > 3 ? parseIndex(args[2]) : null;
       String text = args.length > 3 ? joinFrom(args, 3) : "";
@@ -167,10 +168,10 @@ public class KillSayCommand extends Command {
       this.commit(entries, "已删除第 " + index + " 条：" + removed);
    }
 
-   /**
-    * 把一条移到另一个位置。目标序号已存在时按列表顺序挪动（序号集合不变，中间的条目顺移）；
-    * 目标序号空着时直接改成那个序号。
-    */
+  /**
+  * 把一条移到另一个位置。目标序号已存在时按列表顺序挪动（序号集合不变，中间的条目顺移）；
+  * 目标序号空着时直接改成那个序号。
+  */
    private void handleMove(String[] args) {
       Integer from = args.length > 3 ? parseIndex(args[2]) : null;
       Integer to = args.length > 3 ? parseIndex(args[3]) : null;
@@ -251,7 +252,7 @@ public class KillSayCommand extends Command {
 
    private void handleMode(String[] args) {
       if (args.length < 3) {
-         this.usage("killsay mode <Southside|EdMoonlight|Custom>");
+         this.usage("killsay mode <Edge|EdMoonlight|Custom>");
          return;
       }
 
@@ -267,7 +268,7 @@ public class KillSayCommand extends Command {
 
       if (matchedMode == null) {
          this.error("未知模式：" + args[2] + "。");
-         this.usage("killsay mode <Southside|EdMoonlight|Custom>");
+         this.usage("killsay mode <Edge|EdMoonlight|Custom>");
          return;
       }
 

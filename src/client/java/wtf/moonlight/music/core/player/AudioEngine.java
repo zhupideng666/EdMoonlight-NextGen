@@ -59,7 +59,7 @@ public final class AudioEngine implements Engine, Runnable {
    private volatile Listener listener = NO_LISTENER;
    private Thread thread;
 
-   // ---- 以下字段只在音频线程访问
+  // ---- 以下字段只在音频线程访问
    private final short[] chunk = new short[AudioOutput.BUFFER_FRAMES * AudioOutput.CHANNELS];
    private AudioOutput out;
    private Throwable ffmpegError;
@@ -67,7 +67,7 @@ public final class AudioEngine implements Engine, Runnable {
    private FFmpegFrameGrabber grabber;
    private long token;
    private String url;
-   /** 当前曲目已打开、还没播完/停止。 */
+  /** 当前曲目已打开、还没播完/停止。 */
    private boolean loaded;
    private boolean playing;
    private boolean eof;
@@ -284,9 +284,9 @@ public final class AudioEngine implements Engine, Runnable {
       }
    }
 
-   /** FFmpeg 本地库按平台按需下载（第一次放歌时，约 20-25 MB），必须在碰 avutil / FFmpegFrameGrabber 之前。 */
+  /** FFmpeg 本地库按平台按需下载（第一次放歌时，约 20-25 MB），必须在碰 avutil / FFmpegFrameGrabber 之前。 */
    private void loadFFmpeg() {
-      // 下载失败（断网等）下一首再试；本地库本身加载不了才永久禁用
+  // 下载失败（断网等）下一首再试；本地库本身加载不了才永久禁用
       if (this.ffmpegReady || this.ffmpegError != null && !(this.ffmpegError instanceof java.io.IOException)) {
          return;
       }
@@ -377,7 +377,7 @@ public final class AudioEngine implements Engine, Runnable {
 
       if (this.clock.queuedCount() > 0) {
          if (this.out.idle()) {
-            // 刚开始或断供停住：设备真正出声前时钟不走
+  // 刚开始或断供停住：设备真正出声前时钟不走
             this.clock.setPlaying(false);
             this.out.play();
          }
@@ -396,7 +396,7 @@ public final class AudioEngine implements Engine, Runnable {
       }
    }
 
-   /** 攒满一个 buffer（或到流尾），返回帧数；chunkStartUs 为第一帧的解码时间戳。 */
+  /** 攒满一个 buffer（或到流尾），返回帧数；chunkStartUs 为第一帧的解码时间戳。 */
    private int fill() {
       int filled = 0;
       long startUs = -1L;
@@ -420,7 +420,7 @@ public final class AudioEngine implements Engine, Runnable {
       return filled;
    }
 
-   /** 解一帧到 pending；流结束或彻底失败时置 eof 返回 false。 */
+  /** 解一帧到 pending；流结束或彻底失败时置 eof 返回 false。 */
    private boolean decodeNext() {
       while (true) {
          if (this.grabber == null) {
@@ -468,7 +468,7 @@ public final class AudioEngine implements Engine, Runnable {
       }
    }
 
-   /** 拉流断开：从已解码的位置重新打开，最多 2 次。 */
+  /** 拉流断开：从已解码的位置重新打开，最多 2 次。 */
    private boolean reconnect() {
       if (this.reconnects >= MAX_RECONNECTS || this.url == null || !this.url.startsWith("http")) {
          return false;

@@ -27,10 +27,11 @@ import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.movement.speed.Grim2Speed;
 import wtf.moonlight.module.impl.movement.speed.GrimSpeed;
-import wtf.moonlight.module.rise.ModeHost;
+import wtf.moonlight.module.submode.ModeHost;
 import wtf.moonlight.module.impl.combat.AutoGapple;
 import wtf.moonlight.module.impl.combat.Critical;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.DebugUtil;
@@ -45,26 +46,60 @@ import wtf.moonlight.util.player.RotationUtil;
    key = 47
 )
 public class Speed extends Module {
+  // ---- General ----
+   private final LabelValue groupGeneral = this.group("General");
+  /**
+  * 所有加速实现共用一个下拉框：Watchdog 的三种子模式直接展开成独立条目，
+  * 不再有单独的 Watchdog Mode 选择器。
+  */
    public final ListValue mode = new ListValue(
-      "Mode", new String[]{"Vanilla", "Watchdog", "EntityCollide", "BlocksMC", "Intave", "NCP", "Miniblox", "Grim", "Grim 2", "Vulcan", "NCP (NightX)", "Vulcan 2.8.6", "Vulcan 2.8.8", "Vulcan Ground 2.8.6", "Cryptix"}, "Watchdog", this
+      "Mode",
+      new String[]{
+         "Vanilla",
+         "Watchdog Fast",
+         "Watchdog Glide",
+         "Watchdog Ground Test",
+         "Entity Collide",
+         "BlocksMC",
+         "Intave",
+         "NCP",
+         "Miniblox",
+         "Grim",
+         "Grim 2",
+         "Grim Hop",
+         "Grim Hop (Legacy)",
+         "Vulcan",
+         "NCP (Legacy)",
+         "Vulcan 2.8.6",
+         "Vulcan 2.8.8",
+         "Vulcan Ground 2.8.6",
+         "Retro"
+      },
+      "Watchdog Fast",
+      this
    );
-   private final ListValue wdMode = new ListValue("Watchdog Mode", new String[]{"Fast", "Glide", "Ground Test"}, "Basic", this, () -> this.mode.is("Watchdog"));
-   private final BoolValue fastFall = new BoolValue("Fast Fall", true, this, () -> this.mode.is("Watchdog") && this.wdMode.is("Fast"));
+   public final BoolValue noBob = new BoolValue("No Bob", true, this);
+   private final BoolValue forceStop = new BoolValue("Force Stop", true, this);
+
+  // ---- Timing ----
+   private final LabelValue groupTiming = this.group("Timing");
+   private final BoolValue fastFall = new BoolValue("Fast Fall", true, this, () -> this.watchdog() && this.watchdogFast());
    private final BoolValue hurtTimeCheck = new BoolValue(
-      "Hurt Time Check", false, this, () -> this.mode.is("Watchdog") && (this.wdMode.is("Fast") || this.fastFall.canDisplay() && this.fastFall.get())
+      "Hurt Time Check", false, this, () -> this.watchdog() && (this.watchdogFast() || this.fastFall.canDisplay() && this.fastFall.get())
    );
+   private final BoolValue disableWhileScaffold = new BoolValue("Disable While Scaffold", true, this, () -> this.watchdog() && this.watchdogFast());
+   private final BoolValue frictionOverride = new BoolValue("Friction Override", true, this, () -> this.watchdog() && this.watchdogFast());
+   private final BoolValue extraStrafe = new BoolValue("Extra Strafe", true, this, () -> this.watchdog() && this.watchdogFast());
    private final ListValue wdFastFallMode = new ListValue(
       "Fast Fall Mode",
       new String[]{"7 Tick", "8 Tick Strafe", "8 Tick Fast", "9 Tick"},
-      "8 Tick",
+      "7 Tick",
       this,
-      () -> this.mode.is("Watchdog") && this.fastFall.canDisplay() && this.fastFall.get()
+      () -> this.watchdog() && this.fastFall.canDisplay() && this.fastFall.get()
    );
-   private final BoolValue disableWhileScaffold = new BoolValue("Disable While Scaffold", true, this, () -> this.mode.is("Watchdog") && this.wdMode.is("Fast"));
-   private final BoolValue frictionOverride = new BoolValue("Friction Override", true, this, () -> this.mode.is("Watchdog") && this.wdMode.is("Fast"));
-   private final BoolValue extraStrafe = new BoolValue("Extra Strafe", true, this, () -> this.mode.is("Watchdog") && this.wdMode.is("Fast"));
-   private final BoolValue expand = new BoolValue("More Expand", false, this, () -> Objects.equals(this.mode.getValue(), "EntityCollide"));
-   private final BoolValue ignoreDamage = new BoolValue("Ignore Damage", true, this, () -> Objects.equals(this.mode.getValue(), "EntityCollide"));
+
+  // ---- Modes ----
+   private final LabelValue groupModes = this.group("Modes");
    private final BoolValue pullDown = new BoolValue("Pull Down", true, this, () -> Objects.equals(this.mode.getValue(), "NCP"));
    private final SliderValue onTick = new SliderValue(
       "On Tick", 5.0F, 1.0F, 10.0F, 1.0F, this, () -> Objects.equals(this.mode.getValue(), "NCP") && this.pullDown.get()
@@ -72,32 +107,39 @@ public class Speed extends Module {
    private final BoolValue onHurt = new BoolValue("On Hurt", true, this, () -> Objects.equals(this.mode.getValue(), "NCP") && this.pullDown.get());
    private final BoolValue airBoost = new BoolValue("Air Boost", true, this, () -> Objects.equals(this.mode.getValue(), "NCP"));
    private final BoolValue damageBoost = new BoolValue("Damage Boost", false, this, () -> Objects.equals(this.mode.getValue(), "NCP"));
+   private final BoolValue expand = new BoolValue("More Expand", false, this, () -> Objects.equals(this.mode.getValue(), "Entity Collide"));
+   private final BoolValue ignoreDamage = new BoolValue("Ignore Damage", true, this, () -> Objects.equals(this.mode.getValue(), "Entity Collide"));
    private final SliderValue mTicks = new SliderValue("Ticks", 5.0F, 1.0F, 6.0F, 1.0F, this, () -> Objects.equals(this.mode.getValue(), "Miniblox"));
-   public final BoolValue noBob = new BoolValue("No Bob", true, this);
-   private final BoolValue forceStop = new BoolValue("Force Stop", true, this);
-   private final BoolValue lagBackCheck = new BoolValue("Lag Back Check", true, this);
-   private final BoolValue liquidCheck = new BoolValue("Liquid Check", true, this);
-   private final BoolValue guiCheck = new BoolValue("Gui Check", true, this);
-   private final BoolValue printOffGroundTicks = new BoolValue("Print Off Ground Ticks", true, this);
-   private final SliderValue vanilla = new SliderValue("Vanilla Speed", 0.5F, 0.05F, 2.0F, 0.05F, this, () -> Objects.equals(this.mode.getValue(), "Vanilla"));
    private final BoolValue vanillaPullDown = new BoolValue("Pull Down", true, this, () -> this.mode.is("Vanilla"));
+   private final SliderValue vanilla = new SliderValue("Vanilla Speed", 0.5F, 0.05F, 2.0F, 0.05F, this, () -> Objects.equals(this.mode.getValue(), "Vanilla"));
    private final SliderValue vanillaPullDownAmount = new SliderValue(
       "Vanilla Pull Down", 0.5F, 0.05F, 2.0F, 0.05F, this, () -> Objects.equals(this.mode.getValue(), "Vanilla") && this.vanillaPullDown.get()
    );
-   // RiseGrim 子模式（须声明在所有自有设置之后）
+
+  // ---- Advanced ----
+   private final LabelValue groupAdvanced = this.group("Advanced");
+   private final BoolValue lagBackCheck = new BoolValue("Lag Back Check", true, this);
+   private final BoolValue liquidCheck = new BoolValue("Liquid Check", true, this);
+   private final BoolValue guiCheck = new BoolValue("Gui Check", true, this);
+
+  // PrimeGrim 子模式（须声明在所有自有设置之后）
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new GrimSpeed("Grim", this));
       this.riseModes.add(new Grim2Speed("Grim 2", this));
+  // Moonlight 1.8 Speed 的 GrimHop：旧版 Grim 的空位置包 + 击退加成（old grim 绕过）
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.OldGrimSpeed("Grim Hop", this));
+  // Moonlight 1.8.9 Speed 的 GrimHop 原样移植：每 tick 多发空 C03 + 击退加成
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.GrimHopSpeed("Grim Hop (Legacy)", this));
       this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.VulcanSpeed("Vulcan", this));
-      // NightX Client Speed NCP 类型（10 个子模式）
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.NightXNCPSpeed("NCP (NightX)", this));
-      // LiquidBounce (CCBlueX) Vulcan 模式
+  // Legacy Client Speed NCP 类型（10 个子模式）
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.LegacyNCPSpeed("NCP (Legacy)", this));
+  //  (CCBlueX) Vulcan 模式
       this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.Vulcan286Speed("Vulcan 2.8.6", this));
       this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.Vulcan288Speed("Vulcan 2.8.8", this));
       this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.VulcanGround286Speed("Vulcan Ground 2.8.6", this));
-      // Cryptix 2.7 Speed 低跳 + GroundSpeed
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.CryptixSpeed("Cryptix", this));
+  // Retro 2.7 Speed 低跳 + GroundSpeed
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.speed.RetroSpeed("Retro", this));
    }
    private boolean disable;
    private boolean disable3;
@@ -112,8 +154,8 @@ public class Speed extends Module {
 
    @Override
    public void onEnable() {
-      if (this.mode.is("Watchdog")) {
-         if (this.wdMode.is("Glide")) {
+      if (this.watchdog()) {
+         if (this.watchdogGlide()) {
             this.speed = 0.28;
          }
 
@@ -131,12 +173,12 @@ public class Speed extends Module {
    public void onDisable() {
       this.disable = false;
       this.couldStrafe = false;
-      // Rise Speed.onDisable 会重置 timer；仅对 Rise 子模式重置
+  // Prime Speed.onDisable 会重置 timer；仅对 Prime 子模式重置
       if (this.riseModes.isAnySelected()) {
          GameTimer.setSpeed(1.0F);
       }
 
-      // Rise 的 "Stop on Disable" 默认关闭；关模块瞬间清零水平速度会被 Grim Simulation 判定，Rise 子模式下不执行
+  // Prime 的 "Stop on Disable" 默认关闭；关模块瞬间清零水平速度会被 Grim Simulation 判定，Prime 子模式下不执行
       if (this.forceStop.get() && !this.riseModes.isAnySelected()) {
          MovementUtil.stopXZ();
       }
@@ -144,7 +186,7 @@ public class Speed extends Module {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      if (this.ravenScaffolding()) {
+      if (this.scaffoldOwnsMotion()) {
          return;
       }
       this.setTag(this.mode.getValue());
@@ -152,7 +194,7 @@ public class Speed extends Module {
       if ((!this.liquidCheck.get() || !mc.player.isInWater() && !mc.player.isInLava())
          && (!this.guiCheck.get() || !(mc.gui.screen() instanceof AbstractContainerScreen))
          && (!this.isEnabled(Scaffold.class) || !this.getModule(Scaffold.class).towerMoveNoSpeed.get() || !this.getModule(Scaffold.class).towerMoving())) {
-         if (this.printOffGroundTicks.get()) {
+         if (wtf.moonlight.module.impl.misc.Debug.on(wtf.moonlight.module.impl.misc.Debug.Channel.SPEED)) {
             DebugUtil.sendMessage(mc.player.ed().offGroundTicks + "Tick");
          }
 
@@ -230,7 +272,7 @@ public class Speed extends Module {
                   mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z * (1.003));
                }
                break;
-            case "EntityCollide":
+            case "Entity Collide":
                this.couldStrafe = false;
                if (mc.player.hurtTime <= 1) {
                   this.stopVelocity = false;
@@ -268,8 +310,10 @@ public class Speed extends Module {
                double boost = 0.078 * collisions;
                mc.player.push(-Math.sin(yaw) * boost, 0.0, Math.cos(yaw) * boost);
                break;
-            case "Watchdog":
-               if (this.wdMode.is("Fast") && mc.player.onGround() && MovementUtil.isMoving()) {
+            case "Watchdog Fast":
+                case "Watchdog Glide":
+                case "Watchdog Ground Test":
+               if (this.watchdogFast() && mc.player.onGround() && MovementUtil.isMoving()) {
                   mc.player.jumpFromGround();
                   if (!this.isEnabled(Scaffold.class)) {
                      MovementUtil.strafe(0.47 + MovementUtil.getSpeedEffect() * 0.042);
@@ -283,7 +327,7 @@ public class Speed extends Module {
 
    @EventTarget
    public void onMotion(MotionEvent event) {
-      if (this.ravenScaffolding()) {
+      if (this.scaffoldOwnsMotion()) {
          return;
       }
       if ((!this.liquidCheck.get() || !mc.player.isInWater() && !mc.player.isInLava())
@@ -337,7 +381,9 @@ public class Speed extends Module {
                      }
                   }
                   break;
-               case "Watchdog":
+               case "Watchdog Fast":
+                case "Watchdog Glide":
+                case "Watchdog Ground Test":
                   if (event.isPre()) {
                      if (this.fastFall.get()) {
                         if (mc.player.horizontalCollision || this.ticksSinceTeleport < 2) {
@@ -387,7 +433,7 @@ public class Speed extends Module {
                         }
                      }
 
-                     if (this.wdMode.is("Ground Test") && this.valued && mc.player.onGround()) {
+                     if (this.watchdogGroundTest() && this.valued && mc.player.onGround()) {
                         event.setY(event.getY() + 1.0E-13F);
                         mc.player.setDeltaMovement(mc.player.getDeltaMovement().x * (1.14 - MovementUtil.getSpeedEffect() * 0.01), mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z);
                         mc.player.setDeltaMovement(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z * (1.14 - MovementUtil.getSpeedEffect() * 0.01));
@@ -402,16 +448,15 @@ public class Speed extends Module {
 
    @EventTarget
    public void onStrafe(StrafeEvent event) {
-      if (this.ravenScaffolding()) {
+      if (this.scaffoldOwnsMotion()) {
          return;
       }
       if ((!this.liquidCheck.get() || !mc.player.isInWater() && !mc.player.isInLava())
          && (!this.guiCheck.get() || !(mc.gui.screen() instanceof AbstractContainerScreen))) {
-         if (!this.mode.getValue().equals("Watchdog")
-            || !this.wdMode.getValue().equals("Fast")
+         if (!this.watchdogFast()
             || !mc.player.isInWater() && !mc.player.isInWeb() && !mc.player.isInLava()) {
-            if (this.mode.getValue().equals("Watchdog")) {
-               String var2 = this.wdMode.getValue();
+            if (this.watchdog()) {
+               String var2 = this.watchdogGlide() ? "Glide" : this.watchdogFast() ? "Fast" : "Ground Test";
                switch (var2) {
                   case "Glide":
                      if (MovementUtil.isMoving() && mc.player.onGround()) {
@@ -562,10 +607,10 @@ public class Speed extends Module {
 
    @EventTarget
    public void onPostStrafe(PostStrafeEvent event) {
-      if (this.ravenScaffolding()) {
+      if (this.scaffoldOwnsMotion()) {
          return;
       }
-      if (this.mode.is("Watchdog") && this.wdMode.is("Fast") && this.extraStrafe.get()) {
+      if (this.watchdog() && this.watchdogFast() && this.extraStrafe.get()) {
          double attempt_angle = Mth.wrapDegrees(Math.toDegrees(MovementUtil.getDirection()));
          double movement_angle = Mth.wrapDegrees(Math.toDegrees(Math.atan2(mc.player.getDeltaMovement().z, mc.player.getDeltaMovement().x)) - 90.0);
          if (MathUtil.wrappedDifference(attempt_angle, movement_angle) > 90.0) {
@@ -585,7 +630,7 @@ public class Speed extends Module {
    public void onPacket(PacketEvent event) {
       if (event.getPacket() instanceof ClientboundPlayerPositionPacket) {
          this.ticksSinceTeleport = 0;
-         // Rise 的 "Disable on Teleport" 默认关闭，Grim 2 Speed 会自行处理拉回
+  // Prime 的 "Disable on Teleport" 默认关闭，Grim 2 Speed 会自行处理拉回
          if (this.lagBackCheck.get() && !this.riseModes.isAnySelected()) {
             this.toggle();
          }
@@ -594,29 +639,52 @@ public class Speed extends Module {
 
    @EventTarget
    public void onMoveInput(MoveInputEvent event) {
-      if (this.ravenScaffolding()) {
+      if (this.scaffoldOwnsMotion()) {
          return;
       }
-      // Rise Speed 父模块没有“地面禁跳”，Rise 子模式按原版跳跃输入工作
-      if (!this.mode.is("EntityCollide") && !this.riseModes.isAnySelected() && mc.player.onGround() && MovementUtil.isMoving()) {
+  // Prime Speed 父模块没有“地面禁跳”，Prime 子模式按原版跳跃输入工作
+      if (!this.mode.is("Entity Collide") && !this.riseModes.isAnySelected() && mc.player.onGround() && MovementUtil.isMoving()) {
          event.setJumping(false);
       }
    }
 
-   /** 对应 Rise {@code speed.getMode().getValue()}：当前选中的 Rise 子模式（非 Rise 模式时为 null）。 */
-   public wtf.moonlight.module.rise.Mode<?> getRiseMode() {
+  /** 对应 Prime {@code speed.getMode().getValue()}：当前选中的 Prime 子模式（非 Prime 模式时为 null）。 */
+   public wtf.moonlight.module.submode.Mode<?> getRiseMode() {
       return this.riseModes.getSelected();
    }
 
-   /**
-    * NeoRaven: Bhop/Speed stand down while Scaffold is active, and Raven's Fast Scaffold (Keep Y / Jump) does the jumping
-    * and strafing itself. Speed's own jumps and strafes on top of it fought Raven's state machine (Watchdog Speed left on
-    * = the bridge barely moves forward after tapping space).
-    */
-   private boolean ravenScaffolding() {
+  /**
+  * NeoBrisk: Bhop/Speed stand down while Scaffold is active, and Brisk's Fast Scaffold (Keep Y / Jump) does the jumping
+  * and strafing itself. Speed's own jumps and strafes on top of it fought Brisk's state machine (Watchdog Speed left on
+  * = the bridge barely moves forward after tapping space).
+  */
+  /** Watchdog 的三种子模式在 Mode 里是三个独立条目。 */
+   private boolean watchdog() {
+      return this.watchdogFast() || this.watchdogGlide() || this.watchdogGroundTest();
+   }
+
+   private boolean watchdogFast() {
+      return this.mode.is("Watchdog Fast");
+   }
+
+   private boolean watchdogGlide() {
+      return this.mode.is("Watchdog Glide");
+   }
+
+   private boolean watchdogGroundTest() {
+      return this.mode.is("Watchdog Ground Test");
+   }
+
+  /** Scaffold 的塔（2 Tick / 3 Tick / 4 Tick / Hypixel）正在接管上升和水平速度时 Speed 暂停，两边不叠加。 */
+  /** 原版 Speed 的 Liquid Check / Gui Check：水里或开着容器界面时整个模式停手（子模式自己判断）。 */
+   public boolean blockedByChecks() {
+      return this.liquidCheck.get() && (mc.player.isInWater() || mc.player.isInLava())
+         || this.guiCheck.get() && mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+   }
+
+   private boolean scaffoldOwnsMotion() {
       Scaffold scaffold = this.getModule(Scaffold.class);
-      return scaffold != null && scaffold.isEnabled() && scaffold.engine.is("Raven B4")
-         && wtf.moonlight.module.impl.movement.scaffold.eps.raven.RavenB4Scaffold.active;
+      return scaffold != null && scaffold.isEnabled() && scaffold.ownsMotion();
    }
 
    private boolean canCauseSpeed(Entity entity) {

@@ -7,13 +7,13 @@ import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.LongJump;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.MovementUtil;
 
 /**
- * LiquidBounce VulcanLongJump（Vulcan 2.8.9）：站在地上时把一次完整跳跃的 12 个高度点连发 3 遍（全部不在地面），
+ *  VulcanLongJump（Vulcan 2.8.9）：站在地上时把一次完整跳跃的 12 个高度点连发 3 遍（全部不在地面），
  * 服务端判摔伤；hurtTime 10 时下沉 0.5，hurtTime 5 时上移 8 格并 strafe 0.3；
  * 中途被拉回则 Y 速度 1、上移 8 格、strafe 4.2。开启期间 Y 速度在 -0.0971 / -0.148 间交替（缓降）。
  * Auto Disable：完成一次后落地自动关闭（LB 里是不再重复触发）。

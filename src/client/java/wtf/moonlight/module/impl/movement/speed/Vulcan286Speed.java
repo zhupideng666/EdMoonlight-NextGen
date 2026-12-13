@@ -8,11 +8,11 @@ import wtf.moonlight.events.player.AfterJumpEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Speed;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.player.MovementUtil;
 
 /**
- * LiquidBounce SpeedVulcan286（Vulcan 2.8.6）：自动跳；起跳后第 1 tick strafe 0.3355（侧移 0.3345），
+ *  SpeedVulcan286（Vulcan 2.8.6）：自动跳；起跳后第 1 tick strafe 0.3355（侧移 0.3345），
  * 第 2 tick 疾跑时 strafe 0.3284（侧移 0.3235），第 4 tick Y 速度 -0.376 快速落地，
  * 第 6 tick 空中累计距离超过 0.298 时把速度压回 0.298。速度药水按 LB 的系数放大。
  */

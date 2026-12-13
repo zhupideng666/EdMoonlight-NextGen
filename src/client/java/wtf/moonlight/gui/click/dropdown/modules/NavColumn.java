@@ -28,7 +28,7 @@ final class NavColumn {
       this.hover = new float[page.categories.size()];
    }
 
-   /** 分类多到放不下时压缩行高，不溢出卡片。 */
+  /** 分类多到放不下时压缩行高，不溢出卡片。 */
    private float itemH(float[] r) {
       int n = this.page.categories.size();
       float avail = r[3] - BRAND_H - 26.0F;
@@ -54,7 +54,7 @@ final class NavColumn {
       float x = r[0] + INSET;
       float w = r[2] - INSET * 2.0F;
       if (index >= 0) {
-         // 搜索时分类不再是“当前视图”，选中块淡一些
+  // 搜索时分类不再是“当前视图”，选中块淡一些
          int a = filtering ? 18 : 34;
          DropdownStyle.round(x, this.highlightY, w, itemH, 5.0F, Widgets.accent(a));
          DropdownStyle.round(x + 1.5F, this.highlightY + itemH * 0.28F, 2.0F, itemH * 0.44F, 1.0F, DropdownStyle.accent());
@@ -88,19 +88,19 @@ final class NavColumn {
          }
       }
 
-      // 底部：搜索提示（岛关闭且没开搜索栏时不提示）
+  // 底部：搜索提示（岛关闭且没开搜索栏时不提示）
       if (DropdownStyle.setting().dropdownSearch.get()) {
          String hint = filtering ? "Esc  clear search" : "Ctrl+F  search";
          small.drawString(DropdownStyle.trim(small, hint, w - 4.0F), x + 4.0F, DropdownStyle.textY(small, r[1] + r[3] - 12.0F), DropdownStyle.TEXT_FAINT.getRGB());
       }
    }
 
-   /** 月牙 + 柔光 + 客户端名。光晕克制：只在月牙背后，很淡。 */
+  /** 月牙 + 柔光 + 客户端名。光晕克制：只在月牙背后，很淡。 */
    private void drawBrand(float[] r) {
       float cx = r[0] + 17.0F;
       float cy = r[1] + BRAND_H / 2.0F;
       if (DropdownStyle.setting().dropdownGlow.get()) {
-         // 光晕限制在卡片内，不溢出到卡片外
+  // 光晕限制在卡片内，不溢出到卡片外
          this.page.gui.scissor(r[0], r[1], r[2], r[3]);
          MoonIcon.drawGlow(cx, cy, 46.0F, Widgets.accent(70));
          wtf.moonlight.util.render.RenderUtil.stopGlScissor();

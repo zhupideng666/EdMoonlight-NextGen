@@ -77,9 +77,9 @@ public final class LanguagePage extends OrbitWidgetPage {
 
    @Override
    protected void drawOrbit(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-      MenuStyle.text(WARNING, 16.0F, 37.0F, 11.0F, false, 0.45F);
+      MenuStyle.text(WARNING, MenuStyle.columnX(this.screen.width), MenuStyle.headerCy() + 16.0F * MenuStyle.scale(), MenuStyle.metaSize(), false, 0.45F);
       if (!this.scrolledToCurrent) {
-         // first frame: turn the current language into view
+  // first frame: turn the current language into view
          this.scrolledToCurrent = true;
          this.orbit.ensureVisible(this.selectedRow());
       }
@@ -98,11 +98,11 @@ public final class LanguagePage extends OrbitWidgetPage {
       String name = info == null ? wtf.moonlight.gui.ext.LanguageScreenExt.code(entries.get(i)) : info.name();
       String region = info == null ? "" : info.region();
       float a = (0.55F + 0.45F * emph) * alpha;
-      // one line: language name on the left, region on the right (a column like the options' values)
+  // one line: language name on the left, region on the right (a column like the options' values)
       float right = x + maxW - 2.0F;
-      float rw = MenuStyle.textWidth(region, 13.0F, false);
-      MenuStyle.text(region, right - rw, cy, 13.0F, false, (0.35F + 0.3F * emph) * alpha);
-      MenuStyle.text(MenuStyle.trim(name, 14.0F, true, Math.max(20.0F, maxW - rw - 14.0F)), x, cy, 14.0F, true, a);
+      float rw = MenuStyle.textWidth(region, MenuStyle.metaSize(), false);
+      MenuStyle.text(region, right - rw, cy, MenuStyle.metaSize(), false, (0.35F + 0.3F * emph) * alpha);
+      MenuStyle.text(MenuStyle.trim(name, MenuStyle.valueSize(), true, Math.max(20.0F, maxW - rw - 14.0F)), x, cy, MenuStyle.valueSize(), true, a);
    }
 
    @Override
@@ -111,9 +111,13 @@ public final class LanguagePage extends OrbitWidgetPage {
          return;
       }
 
+      if (this.search.getValue().isEmpty()) {
+         this.search.setHint(Component.translatable("gui.language.search"));
+      }
+
       float x = this.screen.width - 16.0F - 130.0F;
-      this.place(this.search, x, 14.0F, 130.0F, 16.0F, 1.0F);
-      this.drawWidget(g, this.search, x, 14.0F, 130.0F, 16.0F, MenuStyle.STYLE_NORMAL, 1.0F, mouseX, mouseY, partialTick);
+      this.place(this.search, x, MenuStyle.cornerY(), 130.0F, 16.0F, 1.0F);
+      this.drawWidget(g, this.search, x, MenuStyle.cornerY(), 130.0F, 16.0F, MenuStyle.STYLE_NORMAL, 1.0F, mouseX, mouseY, partialTick);
    }
 
    @Override

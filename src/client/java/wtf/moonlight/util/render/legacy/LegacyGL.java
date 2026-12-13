@@ -25,7 +25,7 @@ import wtf.moonlight.util.render.engine.RenderContext;
  * toggles are tracked but have no effect, shaders and framebuffers are not emulated (use the engine).
  */
 public final class LegacyGL {
-    // GL primitive modes (same numeric values as OpenGL)
+  // GL primitive modes (same numeric values as OpenGL)
     public static final int POINTS = 0, LINES = 1, LINE_LOOP = 2, LINE_STRIP = 3, TRIANGLES = 4, TRIANGLE_STRIP = 5,
             TRIANGLE_FAN = 6, QUADS = 7, QUAD_STRIP = 8, POLYGON = 9;
 
@@ -39,12 +39,12 @@ public final class LegacyGL {
     private static @Nullable TextureSetup texture;
     private static boolean world;
     private static final Matrix4fStack worldMatrix = new Matrix4fStack(64);
-    // primitive int keys: isEnabled runs for every legacy primitive (boxed HashMap lookups showed up in profiles)
+  // primitive int keys: isEnabled runs for every legacy primitive (boxed HashMap lookups showed up in profiles)
     private static final it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap enabled = new it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap();
     private static boolean scissorActive;
     private static int scissorDepth;
 
-    // display lists: recorded primitives replayed with the current matrix
+  // display lists: recorded primitives replayed with the current matrix
     private static final Map<Integer, List<Recorded>> lists = new HashMap<>();
     private static @Nullable List<Recorded> recording;
     private static int nextList = 1;
@@ -55,13 +55,13 @@ public final class LegacyGL {
     private LegacyGL() {
     }
 
-    // ---------------------------------------------------------------- context
+  // ---------------------------------------------------------------- context
 
-    /** Called by the Render3D hook: legacy draws go to the world until {@link #endWorld()}. */
+  /** Called by the Render3D hook: legacy draws go to the world until {@link #endWorld()}. */
     private static @Nullable Boolean depthBeforeWorld;
 
     public static void beginWorld() {
-        // 1.8 world rendering ran with GL_DEPTH_TEST enabled; modules disable it themselves for through-wall drawing
+  // 1.8 world rendering ran with GL_DEPTH_TEST enabled; modules disable it themselves for through-wall drawing
         depthBeforeWorld = isEnabled(0x0B71);
         enabled.put(0x0B71, true);
         world = true;
@@ -81,7 +81,7 @@ public final class LegacyGL {
         return world;
     }
 
-    // ---------------------------------------------------------------- offscreen (Offscreen.begin/end)
+  // ---------------------------------------------------------------- offscreen (Offscreen.begin/end)
 
     private static boolean offscreen;
     private static boolean savedWorld;
@@ -89,7 +89,7 @@ public final class LegacyGL {
     private static int blendSrc = 0x0302, blendDst = 0x0303, blendSrcA = 1, blendDstA = 0x0303;
     private static boolean depthMask = true;
 
-    /** Legacy draws go straight into the bound offscreen target, with the 1.8 GUI model view (z = -2000). */
+  /** Legacy draws go straight into the bound offscreen target, with the 1.8 GUI model view (z = -2000). */
     public static void beginOffscreen() {
         if (!offscreen) {
             savedWorld = world;
@@ -99,7 +99,7 @@ public final class LegacyGL {
         offscreenMatrix.clear();
         offscreenMatrix.identity();
         offscreenMatrix.translate(0.0F, 0.0F, -2000.0F);
-        // 1.8 kept the GL model view (GUI scale / translate of the caller) across bindFramebuffer: carry the 2D pose over
+  // 1.8 kept the GL model view (GUI scale / translate of the caller) across bindFramebuffer: carry the 2D pose over
         var g = RenderContext.graphics();
         if (g != null) {
             org.joml.Matrix3x2f p = new org.joml.Matrix3x2f(g.pose());
@@ -120,7 +120,7 @@ public final class LegacyGL {
         return offscreen;
     }
 
-    /** Current model-view matrix of the offscreen mode (for entity / model renders into the target). */
+  /** Current model-view matrix of the offscreen mode (for entity / model renders into the target). */
     public static Matrix4f offscreenMatrix() {
         return offscreenMatrix;
     }
@@ -132,7 +132,7 @@ public final class LegacyGL {
         blendDstA = dstA;
     }
 
-    /** glColorMask as a ColorTargetState write mask (offscreen draws only; GUI / world draws ignore it like before). */
+  /** glColorMask as a ColorTargetState write mask (offscreen draws only; GUI / world draws ignore it like before). */
     private static int colorWriteMask = com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_ALL;
 
     public static void colorMask(boolean r, boolean g, boolean b, boolean a) {
@@ -150,7 +150,7 @@ public final class LegacyGL {
         depthMask = flag;
     }
 
-    // ---------------------------------------------------------------- state
+  // ---------------------------------------------------------------- state
 
     public static void color(float r, float g, float b, float a) {
         color = clamp(a) << 24 | clamp(r) << 16 | clamp(g) << 8 | clamp(b);
@@ -202,7 +202,7 @@ public final class LegacyGL {
         return enabled.getOrDefault(cap, cap == 0x0BE2 /* GL_BLEND */);
     }
 
-    /** glScissor in window pixels (origin bottom-left) while GL_SCISSOR_TEST is enabled. */
+  /** glScissor in window pixels (origin bottom-left) while GL_SCISSOR_TEST is enabled. */
     public static void scissor(int x, int y, int w, int h) {
         endScissor();
         if (!isEnabled(0x0C11)) {
@@ -230,7 +230,7 @@ public final class LegacyGL {
         scissorActive = false;
     }
 
-    // ---------------------------------------------------------------- matrices
+  // ---------------------------------------------------------------- matrices
 
     public static void pushMatrix() {
         if (offscreen) {
@@ -272,7 +272,7 @@ public final class LegacyGL {
         }
     }
 
-    /** glRotate: degrees around an axis. In the GUI only Z rotations exist. */
+  /** glRotate: degrees around an axis. In the GUI only Z rotations exist. */
     public static void rotate(float angle, float x, float y, float z) {
         if (offscreen) {
             Vector3f axis = new Vector3f(x, y, z);
@@ -296,7 +296,7 @@ public final class LegacyGL {
         }
     }
 
-    // ---------------------------------------------------------------- immediate mode
+  // ---------------------------------------------------------------- immediate mode
 
     public static void begin(int primitive) {
         mode = primitive;
@@ -308,7 +308,7 @@ public final class LegacyGL {
         v = tv;
     }
 
-    /** Reused vertex arrays of glVertex (render thread only; emit consumes them before the next glBegin). */
+  /** Reused vertex arrays of glVertex (render thread only; emit consumes them before the next glBegin). */
     private static float[][] vertexPool = new float[256][];
 
     public static void vertex(double x, double y, double z) {
@@ -333,7 +333,7 @@ public final class LegacyGL {
         boolean textured = texture2D && texture != null && hasUv(vertices);
         try {
             if (recording != null) {
-                // display lists keep the vertices: copy them out of the pool
+  // display lists keep the vertices: copy them out of the pool
                 List<float[]> copy = new ArrayList<>(vertices.size());
                 for (float[] p : vertices) copy.add(p.clone());
                 recording.add(new Recorded(m, copy, lineWidth, texture, textured));
@@ -345,7 +345,7 @@ public final class LegacyGL {
         }
     }
 
-    /** Draws a primitive built elsewhere (Tessellator emulation). */
+  /** Draws a primitive built elsewhere (Tessellator emulation). */
     public static void draw(int primitive, List<float[]> verts, boolean hasTexture) {
         boolean textured = hasTexture && texture != null;
         if (recording != null) {
@@ -362,7 +362,7 @@ public final class LegacyGL {
         return false;
     }
 
-    // ---------------------------------------------------------------- display lists
+  // ---------------------------------------------------------------- display lists
 
     public static int genLists(int range) {
         int first = nextList;
@@ -391,7 +391,7 @@ public final class LegacyGL {
         for (int i = 0; i < range; i++) lists.remove(list + i);
     }
 
-    // ---------------------------------------------------------------- conversion
+  // ---------------------------------------------------------------- conversion
 
     private static int col(float[] p) {
         return Float.floatToRawIntBits(p[5]);
@@ -421,13 +421,13 @@ public final class LegacyGL {
                 for (int i = 0; i + 1 < n; i++) line2(v.get(i), v.get(i + 1), width);
                 if (m == LINE_LOOP && n > 2) line2(v.get(n - 1), v.get(0), width);
             }
-            // one GUI element per glBegin/glEnd (see Draw2D.quads); a triangle is a quad with the last corner repeated
+  // one GUI element per glBegin/glEnd (see Draw2D.quads); a triangle is a quad with the last corner repeated
             case TRIANGLES -> {
                 GuiBatch b = GuiBatch.begin(n / 3);
                 for (int i = 0; i + 2 < n; i += 3) b.add(v.get(i), v.get(i + 1), v.get(i + 2), v.get(i + 2));
                 b.submit(tex);
             }
-            // two strip / fan triangles per quad, same coverage (quads are drawn as (0,1,2) + (0,2,3)), see emitWorldPlain
+  // two strip / fan triangles per quad, same coverage (quads are drawn as (0,1,2) + (0,2,3)), see emitWorldPlain
             case TRIANGLE_STRIP -> {
                 GuiBatch b = GuiBatch.begin(n);
                 int i = 0;
@@ -457,7 +457,7 @@ public final class LegacyGL {
         }
     }
 
-    /** Reused per-primitive buffer for {@link Draw2D#quads} (render thread only). */
+  /** Reused per-primitive buffer for {@link Draw2D#quads} (render thread only). */
     private static final class GuiBatch {
         private static final GuiBatch INSTANCE = new GuiBatch();
         private float[] xy = new float[64];
@@ -504,13 +504,13 @@ public final class LegacyGL {
         return Minecraft.getInstance().getWindow().getGuiScale();
     }
 
-    /** glLineWidth is in pixels; GUI coordinates are scaled. */
+  /** glLineWidth is in pixels; GUI coordinates are scaled. */
     private static void line2(float[] a, float[] b, float width) {
         Draw2D.line(a[0], a[1], b[0], b[1], Math.max(0.5F, width) / guiScale(), col(a), col(b));
     }
 
     private static void emitWorld(int m, List<float[]> v, float width, @Nullable TextureSetup tex) {
-        // legacy GL state for this primitive (1.8 glBlendFunc(SRC_ALPHA, ONE) = additive), restored afterwards for Draw3D users
+  // legacy GL state for this primitive (1.8 glBlendFunc(SRC_ALPHA, ONE) = additive), restored afterwards for Draw3D users
         boolean depth = Draw3D.isDepthTest();
         boolean add = Draw3D.isAdditive();
         Draw3D.additive(isEnabled(0x0BE2) && blendDst == 1);
@@ -527,7 +527,7 @@ public final class LegacyGL {
         }
     }
 
-    /** World positions of the primitive being emitted (reused, render thread only). */
+  /** World positions of the primitive being emitted (reused, render thread only). */
     private static double[] wx = new double[256], wy = new double[256], wz = new double[256];
     private static final Vector3f TMP = new Vector3f();
 
@@ -545,7 +545,7 @@ public final class LegacyGL {
         for (int i = 0; i < n; i++) {
             float[] p = v.get(i);
             mat.transformPosition(p[0], p[1], p[2], t);
-            // 1.8 world drawing was camera-relative (x - renderPosX); Draw3D takes world coordinates
+  // 1.8 world drawing was camera-relative (x - renderPosX); Draw3D takes world coordinates
             wx[i] = t.x + cam.x;
             wy[i] = t.y + cam.y;
             wz[i] = t.z + cam.z;
@@ -561,21 +561,21 @@ public final class LegacyGL {
             case POINTS -> {
                 points3(n, v);
             }
-            // per-vertex colours like the GUI path (smooth shading). A quad is drawn as triangles (0,1,2) + (0,2,3), so
-            // two strip / fan triangles fit in one quad with exactly the same coverage: half the vertices of one quad
-            // per triangle
+  // per-vertex colours like the GUI path (smooth shading). A quad is drawn as triangles (0,1,2) + (0,2,3), so
+  // two strip / fan triangles fit in one quad with exactly the same coverage: half the vertices of one quad
+  // per triangle
             case TRIANGLES -> {
                 for (int i = 0; i + 2 < n; i += 3) quad3(v, i, i + 1, i + 2, i + 2);
             }
             case TRIANGLE_STRIP -> {
                 int i = 0;
-                // triangles (i, i+1, i+2) and (i+1, i+3, i+2) = quad (i+1, i+3, i+2, i)
+  // triangles (i, i+1, i+2) and (i+1, i+3, i+2) = quad (i+1, i+3, i+2, i)
                 for (; i + 3 < n; i += 2) quad3(v, i + 1, i + 3, i + 2, i);
                 if (i + 2 < n) quad3(v, i, i + 1, i + 2, i + 2);
             }
             case TRIANGLE_FAN, POLYGON -> {
                 int i = 1;
-                // triangles (0, i, i+1) and (0, i+1, i+2) = quad (0, i, i+1, i+2)
+  // triangles (0, i, i+1) and (0, i+1, i+2) = quad (0, i, i+1, i+2)
                 for (; i + 2 < n; i += 2) quad3(v, 0, i, i + 1, i + 2);
                 if (i + 1 < n) quad3(v, 0, i, i + 1, i + 1);
             }
@@ -646,7 +646,7 @@ public final class LegacyGL {
         out.add(d);
     }
 
-    /** A line of {@code width} window pixels in the screen plane (the offscreen projection is orthographic in GUI units). */
+  /** A line of {@code width} window pixels in the screen plane (the offscreen projection is orthographic in GUI units). */
     private static void lineQuad(List<float[]> out, float[] a, float[] b, float width) {
         float dx = b[0] - a[0], dy = b[1] - a[1];
         float len = (float) Math.sqrt(dx * dx + dy * dy);
@@ -658,7 +658,7 @@ public final class LegacyGL {
         out.add(new float[]{b[0] + nx, b[1] + ny, b[2], b[3], b[4], b[5]});
     }
 
-    /** Textured world primitives as quads (each quad keeps its own vertex uvs; colour of the first vertex). */
+  /** Textured world primitives as quads (each quad keeps its own vertex uvs; colour of the first vertex). */
     private static void emitWorldTextured(int m, List<float[]> v, TextureSetup tex) {
         Vec3 cam = Draw3D.cameraPos();
         List<Vec3> w = new ArrayList<>(v.size());
@@ -694,7 +694,7 @@ public final class LegacyGL {
         Draw3D.texturedQuad(tex, w.get(a), w.get(b), w.get(c), w.get(d), uv, col(v.get(a)));
     }
 
-    /** GL_POINTS in the world: a camera-facing square of {@code pointSize} window pixels (glPointSize). */
+  /** GL_POINTS in the world: a camera-facing square of {@code pointSize} window pixels (glPointSize). */
     private static final int POINT_SEG = 12;
     private static final double[] POINT_COS = new double[POINT_SEG + 1], POINT_SIN = new double[POINT_SEG + 1];
 
@@ -705,14 +705,14 @@ public final class LegacyGL {
         }
     }
 
-    /** GL_POINTS in the world: a camera-facing square / disc of {@code pointSize} window pixels (glPointSize). */
+  /** GL_POINTS in the world: a camera-facing square / disc of {@code pointSize} window pixels (glPointSize). */
     private static void points3(int n, List<float[]> v) {
         net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
         Vec3 cam = camera.position();
         org.joml.Vector3fc l = camera.leftVector(), u = camera.upVector();
         float px = Math.max(0.5F, pointSize);
         double perPixel = Draw3D.pixelSize(1.0F) * px / 2.0;
-        // GL_POINT_SMOOTH: round; a disc only reads as round above a few pixels, smaller ones are drawn as squares
+  // GL_POINT_SMOOTH: round; a disc only reads as round above a few pixels, smaller ones are drawn as squares
         boolean round = isEnabled(0x0B10) && px > 2.5F;
         int step = px > 6.0F ? 1 : px > 4.0F ? 2 : 3; // 12 / 6 / 4 segments, two per quad
         for (int k = 0; k < n; k++) {
@@ -729,7 +729,7 @@ public final class LegacyGL {
                 Draw3D.vertex(px0 - lx + ux, py0 - ly + uy, pz0 - lz + uz, color);
                 continue;
             }
-            // fan quads (centre, a, b, c) = triangles (centre, a, b) + (centre, b, c)
+  // fan quads (centre, a, b, c) = triangles (centre, a, b) + (centre, b, c)
             double ax = px0 + lx, ay = py0 + ly, az = pz0 + lz;
             for (int i = step; i <= POINT_SEG; i += step * 2) {
                 double c = POINT_COS[i], s = POINT_SIN[i];

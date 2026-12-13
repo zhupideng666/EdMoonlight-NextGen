@@ -38,7 +38,7 @@ public final class TextureBridge {
    private TextureBridge() {
    }
 
-   /** 已就绪返回 GL 纹理 id；否则发起加载（只发一次）并返回 -1。 */
+  /** 已就绪返回 GL 纹理 id；否则发起加载（只发一次）并返回 -1。 */
    public int get(String key, Supplier<CompletableFuture<ImageCache.Pixels>> loader, boolean linear) {
       this.pump();
       Integer id = this.textures.get(key);
@@ -49,7 +49,7 @@ public final class TextureBridge {
       if (this.requested.add(key)) {
          loader.get().whenComplete((pixels, error) -> {
             if (error != null) {
-               // 失败后允许下次重试
+  // 失败后允许下次重试
                this.requested.remove(key);
             } else {
                this.ready.add(new Ready(key, pixels, linear));
@@ -60,7 +60,7 @@ public final class TextureBridge {
       return -1;
    }
 
-   /** 立即上传（小图，例如二维码）；同 key 会替换旧纹理。 */
+  /** 立即上传（小图，例如二维码）；同 key 会替换旧纹理。 */
    public int put(String key, ImageCache.Pixels pixels, boolean linear) {
       Integer old = this.textures.remove(key);
       if (old != null) {

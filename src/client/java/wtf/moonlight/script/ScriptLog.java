@@ -16,7 +16,7 @@ final class ScriptLog {
    private ScriptLog() {
    }
 
-   /** 在聊天栏显示一行（任意线程都可以调用，最终在主线程上加到聊天栏）。 */
+  /** 在聊天栏显示一行（任意线程都可以调用，最终在主线程上加到聊天栏）。 */
    static void chat(String text) {
       Minecraft mc = Minecraft.getInstance();
       Runnable r = () -> {
@@ -33,7 +33,7 @@ final class ScriptLog {
       }
    }
 
-   /** 脚本 print：每秒最多 40 行进聊天栏，其余只进日志（防止每帧 print 刷屏）。 */
+  /** 脚本 print：每秒最多 40 行进聊天栏，其余只进日志（防止每帧 print 刷屏）。 */
    static synchronized void print(Script script, String text) {
       Client.LOGGER.info("[JS:{}] {}", script.name, text);
       long now = System.currentTimeMillis();
@@ -49,7 +49,7 @@ final class ScriptLog {
       }
    }
 
-   /** 脚本的 io.write / STDOUT：按行转给 print。 */
+  /** 脚本的 io.write / STDOUT：按行转给 print。 */
    static final class Stream extends OutputStream {
       private final Script script;
       private final ByteArrayOutputStream line = new ByteArrayOutputStream();

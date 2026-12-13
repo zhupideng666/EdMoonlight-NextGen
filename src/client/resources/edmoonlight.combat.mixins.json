@@ -12,6 +12,8 @@
 		"CrystalGameModeMixin",
 		"CrystalLevelMixin",
 		"CrystalMinecraftMixin",
+		"HitFlickMinecraftMixin",
+		"ItemRaycastRotationMixin",
 		"DeltaTrackerTimerMixin",
 		"MinecraftPickMixin"
 	],

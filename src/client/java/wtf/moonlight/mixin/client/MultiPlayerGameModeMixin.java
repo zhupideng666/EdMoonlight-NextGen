@@ -16,7 +16,7 @@ import wtf.moonlight.hook.Hooks;
 
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeMixin implements MultiPlayerGameModeExt {
-    /** VFP writes old-protocol clicks without passing through Connection.send. */
+  /** VFP writes old-protocol clicks without passing through Connection.send. */
     @Inject(method = "handleContainerInput", at = @At("RETURN"))
     private void ed$translatedInventoryClick(int containerId, int slot, int button, ContainerInput input, Player player, CallbackInfo ci) {
         var modules = wtf.moonlight.Client.INSTANCE.getModuleManager();
@@ -26,7 +26,7 @@ public abstract class MultiPlayerGameModeMixin implements MultiPlayerGameModeExt
         }
     }
 
-    // Vanilla includes the current view in use-item packets; silent aim must use that same effective view.
+  // Vanilla includes the current view in use-item packets; silent aim must use that same effective view.
     @ModifyArgs(method = "*", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/network/protocol/game/ServerboundUseItemPacket;<init>(Lnet/minecraft/world/InteractionHand;IFF)V"))
     private void ed$useRotation(Args args) {
@@ -37,26 +37,32 @@ public abstract class MultiPlayerGameModeMixin implements MultiPlayerGameModeExt
         }
     }
 
-    /** AttackEvent: cancel = no attack packet and no local attack. */
+  /** AttackEvent: cancel = no attack packet and no local attack. */
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     private void ed$attack(Player player, Entity entity, CallbackInfo ci) {
         if (wtf.moonlight.util.ClientVisualEntities.isVisual(entity)) {
             ci.cancel();
             return;
         }
-        // IRC Friend: never hit another EdMoonlight IRC user (manual clicks included)
+  // IRC Friend: never hit another EdMoonlight IRC user (manual clicks included)
         if (wtf.moonlight.module.impl.misc.IRC.blocksAttack(entity)) {
             ci.cancel();
             return;
         }
 
-        if (Hooks.call(new AttackEvent(entity)).isCancelled()) {
-            ci.cancel();
-            return;
-        }
         var aura = wtf.moonlight.Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
         if (aura.isEnabled() && wtf.moonlight.util.player.AuraAttackGuard.isAuraAttack(entity) && entity instanceof net.minecraft.world.entity.LivingEntity living
             && !aura.canAttackTarget(living)) {
+            ci.cancel();
+            return;
+        }
+  // HitFlick, manual clicks only (startAttack): turn this tick, attack next tick (it fires AttackEvent then)
+        if (wtf.moonlight.module.impl.combat.HitFlick.manualAttack > 0
+            && wtf.moonlight.module.impl.combat.HitFlick.deferAttack(entity)) {
+            ci.cancel();
+            return;
+        }
+        if (Hooks.call(new AttackEvent(entity)).isCancelled()) {
             ci.cancel();
         }
     }

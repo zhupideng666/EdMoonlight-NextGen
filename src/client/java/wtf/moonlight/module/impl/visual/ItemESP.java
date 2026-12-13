@@ -40,18 +40,23 @@ import wtf.moonlight.util.MathUtil;
 import wtf.moonlight.util.render.GLUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.RoundedUtil;
+import static wtf.moonlight.util.MathUtil.clamp01;
+import static wtf.moonlight.util.render.animations.Ease.easeOutCubic;
+import static wtf.moonlight.util.render.animations.Ease.smoothstep;
+import static wtf.moonlight.util.render.MoonDraw.capTop;
+import static wtf.moonlight.util.render.MoonDraw.capBottom;
 
 /**
  * 掉落物标签，与 NameTags（Apple）同一套视觉：黑色全圆角胶囊 + 左侧稀有度色圆盘里的物品图标 + Inter 字体。
  * <ul>
- *    <li>稀有度色：附魔金苹果/金头 金色、附魔物品与附魔书 紫色、钻石装备与珍珠 青色、金苹果/锭 绿色，药水取药水本身的颜色。</li>
- *    <li>附魔写成缩写（Sharp II · Prot III），最多 3 条；附近同种物品合并为一个标签并累加数量。</li>
- *    <li>标签在屏幕空间排版：重叠时往上推（近处优先），出现时缩放淡入，接近范围边缘时淡出。</li>
- *    <li>地面柔光：物品脚下一摊稀有度色的径向渐变光（无边线、无波纹），带深度测试，只当地面装饰。</li>
- *    <li>防拥挤：世界里挤在一起的多种掉落物（如死亡掉落）收成一个“堆”（一排圆环 + 数量角标 + 剩余 +N）；
- *    同一列被往上推超过 Max Stack 层的远处标签直接隐藏。</li>
- *    <li>Expand On Aim：平时每组物品只是一个圆环（图标 + 数量角标，外圈是耐久弧），没有文字；
- *    准星注视的那一个（单组或整堆）才展开成完整标签。</li>
+ *  <li>稀有度色：附魔金苹果/金头 金色、附魔物品与附魔书 紫色、钻石装备与珍珠 青色、金苹果/锭 绿色，药水取药水本身的颜色。</li>
+ *  <li>附魔写成缩写（Sharp II · Prot III），最多 3 条；附近同种物品合并为一个标签并累加数量。</li>
+ *  <li>标签在屏幕空间排版：重叠时往上推（近处优先），出现时缩放淡入，接近范围边缘时淡出。</li>
+ *  <li>地面柔光：物品脚下一摊稀有度色的径向渐变光（无边线、无波纹），带深度测试，只当地面装饰。</li>
+ *  <li>防拥挤：世界里挤在一起的多种掉落物（如死亡掉落）收成一个“堆”（一排圆环 + 数量角标 + 剩余 +N）；
+ *  同一列被往上推超过 Max Stack 层的远处标签直接隐藏。</li>
+ *  <li>Expand On Aim：平时每组物品只是一个圆环（图标 + 数量角标，外圈是耐久弧），没有文字；
+ *  准星注视的那一个（单组或整堆）才展开成完整标签。</li>
  * </ul>
  */
 @ModuleInfo(
@@ -74,7 +79,7 @@ public class ItemESP extends Module {
    public final BoolValue expandOnAim = new BoolValue("Expand On Aim", true, this);
    public final SliderValue maxStack = new SliderValue("Max Stack", 5.0F, 1.0F, 20.0F, 1.0F, this);
 
-   // 稀有度色：与 NameTags / 灵动岛同一套 iOS 系统色
+  // 稀有度色：与 NameTags / 灵动岛同一套 iOS 系统色
    private static final Color GOLD = new Color(255, 196, 0);
    private static final Color PURPLE = new Color(191, 90, 242);
    private static final Color CYAN = new Color(100, 210, 255);
@@ -85,10 +90,10 @@ public class ItemESP extends Module {
    private static final int TEXT_PRIMARY = 0xFFFFFF;
    private static final float MERGE_RADIUS = 1.25F;
    private static final float MAX_NAME_WIDTH = 120.0F;
-   /** 堆标签最多画几个图标，其余记 +N */
+  /** 堆标签最多画几个图标，其余记 +N */
    private static final int MAX_PILE_ICONS = 6;
    private static final float PILE_GAP = 2.5F;
-   /** 附魔显示顺序：越靠前越重要 */
+  /** 附魔显示顺序：越靠前越重要 */
    private static final int[] ENCHANT_ORDER = {16, 0, 48, 20, 19, 49, 50, 51, 4, 3, 1, 2, 7, 34, 32, 8, 5, 6, 17, 18, 21, 33, 35, 61, 62};
 
    private record Cell(int x, int y, int z) {
@@ -104,7 +109,7 @@ public class ItemESP extends Module {
    private float pixel = 0.5F;
    private int frame;
 
-   /** 一个标签：附近同种物品合并后的一组 */
+  /** 一个标签：附近同种物品合并后的一组 */
    private static final class Group {
       final ItemStack stack;
       final List<ItemEntity> members = new ArrayList<>();
@@ -120,7 +125,7 @@ public class ItemESP extends Module {
       boolean visible;
       ItemESP.State state;
       Color tier;
-      // ---- 排版结果 ----
+  // ---- 排版结果 ----
       float s;
       float alpha;
       FontRenderer nameFont;
@@ -138,18 +143,18 @@ public class ItemESP extends Module {
       float disk;
       float left;
       float naturalTop;
-      // ---- 堆标签 ----
-      /** 非空即为堆标签：按重要程度排好的子标签 */
+  // ---- 堆标签 ----
+  /** 非空即为堆标签：按重要程度排好的子标签 */
       List<ItemESP.Group> children;
-      /** 所属的堆（没有则为 null） */
+  /** 所属的堆（没有则为 null） */
       ItemESP.Group parent;
       int shown;
       int hidden;
-      /** 堆未被注视：只画一排圆环，不画距离 */
+  /** 堆未被注视：只画一排圆环，不画距离 */
       boolean token;
-      /** 圆盘以锚点居中、卡片往右长（Expand On Aim）；否则整张标签以锚点居中 */
+  /** 圆盘以锚点居中、卡片往右长（Expand On Aim）；否则整张标签以锚点居中 */
       boolean leftAnchored;
-      /** 完整卡片宽度；width 是按展开进度从圆（= height）插值出来的当前宽度 */
+  /** 完整卡片宽度；width 是按展开进度从圆（= height）插值出来的当前宽度 */
       float fullWidth;
       float expand;
       FontRenderer badgeFont;
@@ -159,7 +164,7 @@ public class ItemESP extends Module {
          this.key = first.getId();
       }
 
-      /** ClickGUI 预览用：没有实体的假标签。 */
+  /** ClickGUI 预览用：没有实体的假标签。 */
       Group(ItemStack stack, int key) {
          this.stack = stack;
          this.key = key;
@@ -174,15 +179,15 @@ public class ItemESP extends Module {
       }
    }
 
-   /** 跨帧状态（按组内最小实体 id 记）：淡入进度、推开偏移 */
+  /** 跨帧状态（按组内最小实体 id 记）：淡入进度、推开偏移 */
    private static final class State {
       float alpha;
       float offset;
       boolean placed;
       int seen;
-      /** 卡片展开进度：0 = 只有圆环，1 = 完整卡片 */
+  /** 卡片展开进度：0 = 只有圆环，1 = 完整卡片 */
       float expand;
-      // ---- 堆：是否展开，以及上一帧的准星判定区域 ----
+  // ---- 堆：是否展开，以及上一帧的准星判定区域 ----
       boolean expanded;
       boolean hasBounds;
       float bx0;
@@ -295,7 +300,7 @@ public class ItemESP extends Module {
       }
 
       boolean ring = this.groundRing.get();
-      // 标签锚点都按相机矩阵投影，整帧共用一份矩阵（不再每个组 3 次同步 glGet）
+  // 标签锚点都按相机矩阵投影，整帧共用一份矩阵（不再每个组 3 次同步 glGet）
       GLUtil.beginProjectionBatch();
       try {
          this.projectGroups(ring, vx, vy, vz, scaleFactor);
@@ -323,7 +328,7 @@ public class ItemESP extends Module {
          g.tier = tierColor(g.stack);
          g.state = this.states.computeIfAbsent(g.key, k -> new ItemESP.State());
          g.state.seen = this.frame;
-         // 锚点在物品上方 0.55 格（不跟随浮动动画，标签稳定）；project2D 共用缓冲区，立即取出
+  // 锚点在物品上方 0.55 格（不跟随浮动动画，标签稳定）；project2D 共用缓冲区，立即取出
          float[] p = GLUtil.project2D((float)rx, (float)(ry + 0.55), (float)rz, scaleFactor);
          if (p != null && p[2] >= 0.0F && p[2] < 1.0F) {
             g.screenX = p[0];
@@ -341,7 +346,7 @@ public class ItemESP extends Module {
       }
    }
 
-   /** 世界里互相挨着（单链，Pile Radius 内）的组聚成堆；够 Pile Min 个才收成一个堆标签。 */
+  /** 世界里互相挨着（单链，Pile Radius 内）的组聚成堆；够 Pile Min 个才收成一个堆标签。 */
    private void buildPiles(double vx, double vy, double vz, int scaleFactor) {
       int n = this.groups.size();
       int min = Math.round(this.pileMin.getValue());
@@ -421,7 +426,7 @@ public class ItemESP extends Module {
          pile.x /= cluster.size();
          pile.z /= cluster.size();
          pile.y = top;
-         // 堆和普通组共用 states：实体 id 非负，取反后落在负数区，互不冲突
+  // 堆和普通组共用 states：实体 id 非负，取反后落在负数区，互不冲突
          pile.key = ~key;
          pile.state = this.states.computeIfAbsent(pile.key, k -> new ItemESP.State());
          pile.state.seen = this.frame;
@@ -436,7 +441,7 @@ public class ItemESP extends Module {
       }
    }
 
-   /** 堆内排序：稀有度高的在前，同稀有度数量多的在前。 */
+  /** 堆内排序：稀有度高的在前，同稀有度数量多的在前。 */
    private static int compareImportance(ItemESP.Group a, ItemESP.Group b) {
       int r = Integer.compare(tierRank(a.tier), tierRank(b.tier));
       if (r != 0) {
@@ -457,7 +462,7 @@ public class ItemESP extends Module {
       } else if (c == GREEN) {
          return 3;
       } else {
-         // 药水色（新建的 Color）排在白色前
+  // 药水色（新建的 Color）排在白色前
          return c == WHITE ? 5 : 4;
       }
    }
@@ -465,8 +470,8 @@ public class ItemESP extends Module {
    @EventTarget
    public void onRender2D(Render2DEvent event) {
       this.ensureLayout();
-      // 列表近 → 远，倒序画让近处的压在上面
-      // 注视模式下正在展开 / 收起的卡片最后画，盖在旁边的圆环上面
+  // 列表近 → 远，倒序画让近处的压在上面
+  // 注视模式下正在展开 / 收起的卡片最后画，盖在旁边的圆环上面
       boolean aim = this.expandOnAim.get();
       for (int pass = 0; pass < (aim ? 2 : 1); pass++) {
          for (int i = this.layout.size() - 1; i >= 0; i--) {
@@ -489,7 +494,7 @@ public class ItemESP extends Module {
       }
 
       this.ensureLayout();
-      // 模糊/阴影遮罩必须不透明；还在淡入的标签先不画遮罩，避免半透明标签下面压着一块实心阴影
+  // 模糊/阴影遮罩必须不透明；还在淡入的标签先不画遮罩，避免半透明标签下面压着一块实心阴影
       for (ItemESP.Group g : this.layout) {
          if (g.alpha > 0.6F) {
             RoundedUtil.drawRound(g.drawX(), g.drawY(), g.width, g.height, g.height / 2.0F, Color.BLACK);
@@ -497,7 +502,7 @@ public class ItemESP extends Module {
       }
    }
 
-   /** 每帧只排版一次（Shader2D 的两遍和 Render2D 共用），淡入/推开的缓动也只推进一次。 */
+  /** 每帧只排版一次（Shader2D 的两遍和 Render2D 共用），淡入/推开的缓动也只推进一次。 */
    private void ensureLayout() {
       if (!this.layoutDirty) {
          return;
@@ -505,8 +510,8 @@ public class ItemESP extends Module {
 
       this.layoutDirty = false;
       this.layout.clear();
-      // 准星注视：只有一个目标（单个组或整个堆）展开成完整卡片，其余都是圆环；
-      // 卡片从圆环里往右延展出来 / 缩回去；堆切换时堆标签重新淡入
+  // 准星注视：只有一个目标（单个组或整个堆）展开成完整卡片，其余都是圆环；
+  // 卡片从圆环里往右延展出来 / 缩回去；堆切换时堆标签重新淡入
       boolean aim = this.expandOnAim.get();
       List<ItemESP.Group> tops = new ArrayList<>();
       for (ItemESP.Group g : this.groups) {
@@ -518,7 +523,7 @@ public class ItemESP extends Module {
       tops.addAll(this.piles);
       ItemESP.Group focus = aim ? this.pickFocus(tops) : null;
       for (ItemESP.Group t : tops) {
-         // 不开 Expand On Aim：单个组一直是完整标签，堆一直是收起的堆标签
+  // 不开 Expand On Aim：单个组一直是完整标签，堆一直是收起的堆标签
          boolean expanded = aim ? t == focus : t.children == null;
          ItemESP.State st = t.state;
          if (expanded != st.expanded) {
@@ -540,7 +545,7 @@ public class ItemESP extends Module {
          t.token = aim && !expanded;
       }
 
-      // 卡片展开进度：不开 Expand On Aim 时恒为 1；否则注视目标（或被注视的堆的子项）趋向 1，其余趋向 0
+  // 卡片展开进度：不开 Expand On Aim 时恒为 1；否则注视目标（或被注视的堆的子项）趋向 1，其余趋向 0
       for (ItemESP.Group g : this.groups) {
          g.leftAnchored = aim;
          ItemESP.State st = g.state;
@@ -557,7 +562,7 @@ public class ItemESP extends Module {
 
       List<ItemESP.Group> visible = new ArrayList<>();
       for (ItemESP.Group g : this.groups) {
-         // 收起的堆里，子卡片缩回圆环之前继续画
+  // 收起的堆里，子卡片缩回圆环之前继续画
          if (g.visible && (g.parent == null || g.parent.state.expanded || g.state.expand > 0.0F)) {
             this.prepare(g, visible);
          }
@@ -574,14 +579,14 @@ public class ItemESP extends Module {
          }
 
          if (p.state.expanded || shrinking) {
-            // 展开时（或子卡片还在缩回）不画堆标签，但仍按它的尺寸算判定区域
+  // 展开时（或子卡片还在缩回）不画堆标签，但仍按它的尺寸算判定区域
             this.buildLabel(p);
          } else {
             this.prepare(p, visible);
          }
       }
 
-      // 近处优先占位；距离按 1 格分桶再按 id，避免两个差不多远的标签每帧互换
+  // 近处优先占位；距离按 1 格分桶再按 id，避免两个差不多远的标签每帧互换
       visible.sort((a, b) -> {
          int bucket = Integer.compare((int)a.distance, (int)b.distance);
          return bucket != 0 ? bucket : Integer.compare(a.key, b.key);
@@ -591,7 +596,7 @@ public class ItemESP extends Module {
       int maxStack = Math.round(this.maxStack.getValue());
 
       for (ItemESP.Group g : visible) {
-         // 单个组按圆环占位：注视时卡片往右长出来直接盖在旁边的圆环上，不把它们推开；堆和展开的堆子项仍按整张卡片占位
+  // 单个组按圆环占位：注视时卡片往右长出来直接盖在旁边的圆环上，不把它们推开；堆和展开的堆子项仍按整张卡片占位
          float w = aim && g.parent == null && g.children == null ? g.height : g.width;
          float x = g.drawX();
          float top = g.naturalTop;
@@ -610,7 +615,7 @@ public class ItemESP extends Module {
             }
          }
 
-         // 被往上推太多层的（更远的）标签不画，也不占位；正在注视的目标是主动要看的，不受限制
+  // 被往上推太多层的（更远的）标签不画，也不占位；正在注视的目标是主动要看的，不受限制
          boolean focused = focus != null && (g == focus || g.parent == focus);
          if (pushes >= maxStack && !focused) {
             g.state.alpha = 0.0F;
@@ -641,7 +646,7 @@ public class ItemESP extends Module {
          return;
       }
 
-      // 判定区域：圆环 / 标签本身（展开的堆再并上所有子标签），外扩一圈；展开后留更大余量，准星往上移也不会立刻收起
+  // 判定区域：圆环 / 标签本身（展开的堆再并上所有子标签），外扩一圈；展开后留更大余量，准星往上移也不会立刻收起
       for (ItemESP.Group t : tops) {
          if (!t.visible) {
             continue;
@@ -672,7 +677,7 @@ public class ItemESP extends Module {
       }
    }
 
-   /** 准星落在谁的判定区域（上一帧）里就选谁；已展开的优先保持，否则取区域中心离准星最近的。 */
+  /** 准星落在谁的判定区域（上一帧）里就选谁；已展开的优先保持，否则取区域中心离准星最近的。 */
    private ItemESP.Group pickFocus(List<ItemESP.Group> tops) {
       float ax = this.screenWidth / 2.0F;
       float ay = this.screenHeight / 2.0F;
@@ -700,7 +705,7 @@ public class ItemESP extends Module {
       return best;
    }
 
-   /** 推进淡入并排版；还看得见的放进候选列表。 */
+  /** 推进淡入并排版；还看得见的放进候选列表。 */
    private void prepare(ItemESP.Group g, List<ItemESP.Group> out) {
       ItemESP.State st = g.state;
       st.alpha = RenderUtil.animate(st.alpha, 1.0F, 10.0F);
@@ -714,10 +719,10 @@ public class ItemESP extends Module {
       }
    }
 
-   /**
-    * 胶囊：[稀有度圆盘 + 图标] 名字  x数量  附魔/距离。
-    * 远处整体缩小到 0.75，出现时从 0.85 放大到 1；字体按目标像素尺寸取（GL_NEAREST，不能 glScale）。
-    */
+  /**
+  * 胶囊：[稀有度圆盘 + 图标] 名字  x数量  附魔/距离。
+  * 远处整体缩小到 0.75，出现时从 0.85 放大到 1；字体按目标像素尺寸取（GL_NEAREST，不能 glScale）。
+  */
    private void buildLabel(ItemESP.Group g) {
       float s = this.fit(g);
       if (g.children != null) {
@@ -755,17 +760,17 @@ public class ItemESP extends Module {
       }
 
       g.fullWidth = g.left + content + 7.5F * s;
-      // 展开进度 0 时就是一个圆（宽 = 高），卡片从圆里往右长出来
+  // 展开进度 0 时就是一个圆（宽 = 高），卡片从圆里往右长出来
       g.expand = g.state.expand;
-      g.width = g.height + (g.fullWidth - g.height) * easeInOut(g.expand);
+      g.width = g.height + (g.fullWidth - g.height) * smoothstep(g.expand);
       g.naturalTop = g.screenY - g.height;
    }
 
-   /** 远处整体缩小到 0.75，出现时从 0.85 放大到 1，范围最后 15% 淡出；写入 g.s / g.alpha 并返回 s。 */
+  /** 远处整体缩小到 0.75，出现时从 0.85 放大到 1，范围最后 15% 淡出；写入 g.s / g.alpha 并返回 s。 */
    private float fit(ItemESP.Group g) {
       float range = this.range.getValue();
       float far = 1.0F - 0.25F * clamp01((g.distance - 6.0F) / Math.max(1.0F, range * 0.6F));
-      float pop = 0.85F + 0.15F * easeOut(g.state.alpha);
+      float pop = 0.85F + 0.15F * easeOutCubic(g.state.alpha);
       float s = this.scale.getValue() * far * pop;
       g.s = s;
       float edge = clamp01((range - g.distance) / Math.max(1.0F, range * 0.15F));
@@ -773,7 +778,7 @@ public class ItemESP extends Module {
       return s;
    }
 
-   /** 堆标签：[圆盘 圆盘 圆盘 …] +N  距离。每个圆盘右下角是该种物品的数量。 */
+  /** 堆标签：[圆盘 圆盘 圆盘 …] +N  距离。每个圆盘右下角是该种物品的数量。 */
    private void buildPile(ItemESP.Group p, float s) {
       p.height = 21.0F * s;
       p.inset = 2.0F * s;
@@ -815,14 +820,14 @@ public class ItemESP extends Module {
       Color t = g.tier;
       float e = g.expand;
       this.drawDisk(g.stack, t, x + g.inset, y + g.inset, g.disk, s, a, g.state.alpha);
-      // 圆环状态的数量角标，卡片展开时淡出（卡片里有 x 数量）
+  // 圆环状态的数量角标，卡片展开时淡出（卡片里有 x 数量）
       float badge = a * (1.0F - clamp01(e * 2.5F));
       if (badge > 0.02F) {
          this.drawCount(g.badgeFont, g.count, x + g.inset, y + g.inset, g.disk, s, badge);
       }
 
-      // ---- 文字：名字白色带阴影；数量粗体略灰；附魔 / 距离用稀有度色小字 ----
-      // 展开中：文字裁剪在圆盘右侧到卡片当前右端之间，并从左边稍微滑入，像从圆环里抽出来
+  // ---- 文字：名字白色带阴影；数量粗体略灰；附魔 / 距离用稀有度色小字 ----
+  // 展开中：文字裁剪在圆盘右侧到卡片当前右端之间，并从左边稍微滑入，像从圆环里抽出来
       float ta = a * clamp01((e - 0.1F) / 0.6F);
       if (ta <= 0.02F) {
          return;
@@ -836,7 +841,7 @@ public class ItemESP extends Module {
       float capH = capBottom(g.nameFont) - capTop(g.nameFont);
       float textY = y + (g.height - capH) / 2.0F - capTop(g.nameFont);
       float baseline = textY + capBottom(g.nameFont);
-      float tx = x + g.left - (1.0F - easeOut(e)) * 8.0F * s;
+      float tx = x + g.left - (1.0F - easeOutCubic(e)) * 8.0F * s;
       g.nameFont.drawStringWithShadow(g.name, tx, textY, argb(TEXT_PRIMARY, ta));
       tx += g.nameWidth;
       if (g.countText != null) {
@@ -856,7 +861,7 @@ public class ItemESP extends Module {
       }
    }
 
-   /** HUD 坐标的矩形裁剪（换算成物理像素，Y 轴翻转）。 */
+  /** HUD 坐标的矩形裁剪（换算成物理像素，Y 轴翻转）。 */
    private void startClip(float x, float y, float w, float h) {
       float sf = 1.0F / this.pixel;
       int px = (int)Math.floor(x * sf);
@@ -891,7 +896,7 @@ public class ItemESP extends Module {
       }
    }
 
-   /** 数量角标：圆盘右下角，压在图标上面。 */
+  /** 数量角标：圆盘右下角，压在图标上面。 */
    private void drawCount(FontRenderer font, int count, float dx, float dy, float disk, float s, float a) {
       if (count > 1 && a > 0.2F) {
          String n = count > 99 ? "99+" : String.valueOf(count);
@@ -900,10 +905,10 @@ public class ItemESP extends Module {
       }
    }
 
-   /**
-    * 稀有度圆盘：淡色底 + 外圈，物品图标居中。
-    * 外圈：有耐久的物品是从 12 点顺时针的耐久弧（绿 / 橙 / 红），其余是整圈稀有度色细环。
-    */
+  /**
+  * 稀有度圆盘：淡色底 + 外圈，物品图标居中。
+  * 外圈：有耐久的物品是从 12 点顺时针的耐久弧（绿 / 橙 / 红），其余是整圈稀有度色细环。
+  */
    private void drawDisk(ItemStack stack, Color t, float x, float y, float disk, float s, float a, float appear) {
       float cx = x + disk / 2.0F;
       float cy = y + disk / 2.0F;
@@ -920,9 +925,9 @@ public class ItemESP extends Module {
          this.drawArc(cx, cy, r, stroke, durability * clamp01(appear), durabilityColor(durability), 0.95F * a);
       }
 
-      // 物品图标不吃透明度：淡入时改为跟着放大，几乎透明时不画
+  // 物品图标不吃透明度：淡入时改为跟着放大，几乎透明时不画
       if (a > 0.2F) {
-         // 图标是正方形，要整个落在环内圆里：边长取内径的 0.7（内接正方形 ≈ 0.707）
+  // 图标是正方形，要整个落在环内圆里：边长取内径的 0.7（内接正方形 ≈ 0.707）
          float inner = disk - stroke * 2.0F;
          float icon = inner * 0.7F * (0.6F + 0.4F * a);
          RenderUtil.renderItemStack(stack, cx - icon / 2.0F, cy - icon / 2.0F, icon / 16.0F);
@@ -932,18 +937,18 @@ public class ItemESP extends Module {
       }
    }
 
-   // ---------------------------------------------------------------- ClickGUI 预览
+  // ---------------------------------------------------------------- ClickGUI 预览
 
-   /** 稀有度色（预览画地面光圈用）。 */
+  /** 稀有度色（预览画地面光圈用）。 */
    public static Color previewTier(ItemStack stack) {
       return tierColor(stack);
    }
 
-   /**
-    * ClickGUI 预览：用与游戏内相同的排版（buildLabel、近处优先往上推开）和绘制（renderLabel）画几张假标签。
-    * 坐标为 HUD 坐标；anchors[i] = 第 i 个物品上方 0.55 格处的屏幕点，distances 为假的距离（排序、远处缩小、Distance 文字用）。
-    * 整组超出 maxW × maxH 时绕 (pivotX, pivotY) 等比缩小。不碰 groups / layout / states，模块的真实标签不受影响。
-    */
+  /**
+  * ClickGUI 预览：用与游戏内相同的排版（buildLabel、近处优先往上推开）和绘制（renderLabel）画几张假标签。
+  * 坐标为 HUD 坐标；anchors[i] = 第 i 个物品上方 0.55 格处的屏幕点，distances 为假的距离（排序、远处缩小、Distance 文字用）。
+  * 整组超出 maxW × maxH 时绕 (pivotX, pivotY) 等比缩小。不碰 groups / layout / states，模块的真实标签不受影响。
+  */
    public void drawPreview(ItemStack[] stacks, int[] counts, float[] distances, float[][] anchors, float pixel, float maxW, float maxH, float pivotX, float pivotY) {
       float oldPixel = this.pixel;
       this.pixel = pixel;
@@ -998,7 +1003,7 @@ public class ItemESP extends Module {
          GlStateManager.scale(k, k, 1.0F);
          GlStateManager.translate(-pivotX, -pivotY, 0.0F);
          try {
-            // 近 → 远排好，倒序画让近处的压在上面（同 onRender2D）
+  // 近 → 远排好，倒序画让近处的压在上面（同 onRender2D）
             for (int i = list.size() - 1; i >= 0; i--) {
                this.renderLabel(list.get(i));
             }
@@ -1013,12 +1018,12 @@ public class ItemESP extends Module {
       }
    }
 
-   // ---------------------------------------------------------------- 地面光圈
+  // ---------------------------------------------------------------- 地面光圈
 
-   /** 贴地柔光每圈的半径（相对 r）与 alpha（相对峰值）：中心最亮，按 (1 - t)² 平滑衰减到 0，没有边线。 */
+  /** 贴地柔光每圈的半径（相对 r）与 alpha（相对峰值）：中心最亮，按 (1 - t)² 平滑衰减到 0，没有边线。 */
    private static final float[] GLOW_STOPS = {0.0F, 0.2F, 0.4F, 0.6F, 0.8F, 1.0F};
 
-   /** 物品脚下贴地的一摊稀有度色柔光：像物品自己照在地上的光，无亮边、无波纹。 */
+  /** 物品脚下贴地的一摊稀有度色柔光：像物品自己照在地上的光，无亮边、无波纹。 */
    private void drawGroundRing(ItemESP.Group g, double rx, double ry, double rz) {
       float range = this.range.getValue();
       float fade = clamp01((range - g.distance) / Math.max(1.0F, range * 0.15F)) * Math.max(0.15F, g.state.alpha);
@@ -1058,24 +1063,24 @@ public class ItemESP extends Module {
       GlStateManager.popMatrix();
    }
 
-   /** 贴地柔光的径向衰减（t = 0 中心 → 1 边缘），预览共用。 */
+  /** 贴地柔光的径向衰减（t = 0 中心 → 1 边缘），预览共用。 */
    public static float glowFalloff(float t) {
       float k = 1.0F - clamp01(t);
       return k * k;
    }
 
-   /** 贴地柔光的圈分割点，预览共用。 */
+  /** 贴地柔光的圈分割点，预览共用。 */
    public static float[] glowStops() {
       return GLOW_STOPS;
    }
 
-   /** 水平环带 [r0, r1]，内外边缘 alpha 分别为 a0 / a1（平滑插值）。 */
+  /** 水平环带 [r0, r1]，内外边缘 alpha 分别为 a0 / a1（平滑插值）。 */
    private static void band3D(double cx, double y, double cz, double r0, double r1, Color c, float a0, float a1) {
       float red = c.getRed() / 255.0F;
       float green = c.getGreen() / 255.0F;
       float blue = c.getBlue() / 255.0F;
       GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-      // 32 segments: the ring is under half a block wide (48 cost a third more vertices for every item group)
+  // 32 segments: the ring is under half a block wide (48 cost a third more vertices for every item group)
       for (int i = 0; i <= 32; i++) {
          double t = Math.PI * 2.0 * i / 32.0;
          double cos = Math.cos(t);
@@ -1089,12 +1094,12 @@ public class ItemESP extends Module {
       GL11.glEnd();
    }
 
-   // ---------------------------------------------------------------- 2D 绘制工具
+  // ---------------------------------------------------------------- 2D 绘制工具
 
-   /**
-    * 圆环 / 圆弧：从 12 点方向顺时针扫过 progress，不满一圈时两端圆头（同 NameTags 血量环）。
-    * 三圈三角带（内羽化 / 实心 / 外羽化），边缘约 0.75 物理像素渐隐做抗锯齿。
-    */
+  /**
+  * 圆环 / 圆弧：从 12 点方向顺时针扫过 progress，不满一圈时两端圆头（同 NameTags 血量环）。
+  * 三圈三角带（内羽化 / 实心 / 外羽化），边缘约 0.75 物理像素渐隐做抗锯齿。
+  */
    private void drawArc(float cx, float cy, float r, float stroke, float progress, Color color, float alpha) {
       float sweep = 360.0F * clamp01(progress);
       if (sweep <= 0.0F) {
@@ -1103,8 +1108,8 @@ public class ItemESP extends Module {
 
       float half = stroke / 2.0F;
       int a = Math.max(0, Math.min(255, (int)(alpha * 255.0F)));
-      // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges, same as NameTags) instead of 3 feathered triangle-strip
-      // bands: with many items on the ground the strips were thousands of legacy-GL triangles every frame
+  // one SDF ring quad (Draw2D MODE_ARC, anti-aliased edges, same as NameTags) instead of 3 feathered triangle-strip
+  // bands: with many items on the ground the strips were thousands of legacy-GL triangles every frame
       if (a > 0) {
          wtf.moonlight.util.render.engine.Draw2D.arc(cx, cy, r + half, stroke, 0.0F, sweep, a << 24 | color.getRGB() & 0xFFFFFF);
       }
@@ -1117,7 +1122,7 @@ public class ItemESP extends Module {
       }
    }
 
-   /** 剩余耐久 0..1；不可损坏的物品返回 -1。 */
+  /** 剩余耐久 0..1；不可损坏的物品返回 -1。 */
    private static float durability(ItemStack stack) {
       if (!stack.isDamageableItem() || stack.getMaxDamage() <= 0) {
          return -1.0F;
@@ -1134,7 +1139,7 @@ public class ItemESP extends Module {
       return durability > 0.25F ? ORANGE : RED;
    }
 
-   /** 名字过长时截断加省略号（保留颜色代码）。 */
+  /** 名字过长时截断加省略号（保留颜色代码）。 */
    private String trim(FontRenderer font, String text, float maxWidth) {
       if (font.getStringWidth(text) <= maxWidth) {
          return text;
@@ -1154,9 +1159,9 @@ public class ItemESP extends Module {
       return text.substring(0, end) + dots;
    }
 
-   // ---------------------------------------------------------------- 物品分类
+  // ---------------------------------------------------------------- 物品分类
 
-   /** 附近两堆能否合并：同物品、同耐久/数据值、同 NBT（附魔、名字）。 */
+  /** 附近两堆能否合并：同物品、同耐久/数据值、同 NBT（附魔、名字）。 */
    private static boolean sameKind(ItemStack a, ItemStack b) {
       return a.getItem() == b.getItem() && a.getDamageValue() == b.getDamageValue() && ItemStack.isSameItemSameComponents(a, b);
    }
@@ -1230,7 +1235,7 @@ public class ItemESP extends Module {
          || item == Items.DIAMOND_HELMET || item == Items.DIAMOND_CHESTPLATE || item == Items.DIAMOND_LEGGINGS || item == Items.DIAMOND_BOOTS;
    }
 
-   /** 附魔缩写：Sharp II · Prot III，按重要程度排序，最多 3 条，多出的记 +N。 */
+  /** 附魔缩写：Sharp II · Prot III，按重要程度排序，最多 3 条，多出的记 +N。 */
    private static String describe(ItemStack stack) {
       if (stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
          return "Enchanted";
@@ -1335,43 +1340,23 @@ public class ItemESP extends Module {
       };
    }
 
-   // ---------------------------------------------------------------- 小工具
+  // ---------------------------------------------------------------- 小工具
 
    private static FontRenderer font(Fonts family, float baseSize, float scale) {
       return family.get(Math.max(6.0F, Math.round(baseSize * scale)));
    }
 
-   // Inter 在本项目 FontRenderer 下实测的大写字母顶部 / 基线（相对 drawString 的 y），同 NameTags
-   private static float capTop(FontRenderer font) {
-      return -3.01F + 0.131F * font.getSize();
-   }
+  // Inter 在本项目 FontRenderer 下实测的大写字母顶部 / 基线（相对 drawString 的 y），同 NameTags
 
-   private static float capBottom(FontRenderer font) {
-      return -3.02F + 0.507F * font.getSize();
-   }
-
-   /** FontRenderer 把 alpha=0 当作不透明，这里最低给 4。 */
+  /** FontRenderer 把 alpha=0 当作不透明，这里最低给 4。 */
    private static int argb(int rgb, float alpha) {
       int a = Math.max(4, Math.min(255, (int)(alpha * 255.0F)));
       return a << 24 | rgb & 0xFFFFFF;
    }
 
-   /** 往白色提 25%，深色药水 / 稀有度色在黑底上也看得清。 */
+  /** 往白色提 25%，深色药水 / 稀有度色在黑底上也看得清。 */
    private static Color soften(Color c) {
       return new Color(c.getRed() + (255 - c.getRed()) / 4, c.getGreen() + (255 - c.getGreen()) / 4, c.getBlue() + (255 - c.getBlue()) / 4);
    }
 
-   private static float easeInOut(float t) {
-      float k = clamp01(t);
-      return k * k * (3.0F - 2.0F * k);
-   }
-
-   private static float easeOut(float t) {
-      float k = 1.0F - clamp01(t);
-      return 1.0F - k * k * k;
-   }
-
-   private static float clamp01(float value) {
-      return Math.min(1.0F, Math.max(0.0F, value));
-   }
 }

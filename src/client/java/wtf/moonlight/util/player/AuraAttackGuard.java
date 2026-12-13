@@ -58,7 +58,7 @@ public final class AuraAttackGuard implements InstanceAccess {
       }
    }
 
-   /** Called after the final outgoing cancellation check, including each individual NoEvent replay packet. */
+  /** Called after the final outgoing cancellation check, including each individual NoEvent replay packet. */
    public static synchronized void onDispatch(Packet<?> packet) {
       if (!(packet instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket)
          && !(packet instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket)) return;
@@ -78,7 +78,7 @@ public final class AuraAttackGuard implements InstanceAccess {
       dispatchPose = new DispatchPose(connection, x, y, z, yaw, pitch, slot, position, rotation);
    }
 
-   // Attack packets are records: equality by entity id would let a new attack reauthorize an old queued one.
+  // Attack packets are records: equality by entity id would let a new attack reauthorize an old queued one.
    private static final class PacketKey extends WeakReference<Packet<?>> {
       private final int hash;
 
@@ -130,19 +130,25 @@ public final class AuraAttackGuard implements InstanceAccess {
       DispatchPose pose = dispatchPose;
       var gapple = wtf.moonlight.Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.AutoGapple.class);
       if (gapple != null && gapple.isEnabled() && gapple.eating) {
-         // AutoGapple holds every C03 while eating, so the dispatched pose is frozen at the start of the apple and this
-         // ray only passed targets in that one direction (hits "only in front"). 1.8.9 has no such check here: while
-         // eating, AutoGapple.prepareDirectAttack (Grim Reach cancelBuffer model) alone decides which hits go out.
+  // AutoGapple holds every C03 while eating, so the dispatched pose is frozen at the start of the apple and this
+  // ray only passed targets in that one direction (hits "only in front"). 1.8.9 has no such check here: while
+  // eating, AutoGapple.prepareDirectAttack (Grim Reach cancelBuffer model) alone decides which hits go out.
          return true;
       }
       if (pose == null || pose.connection != mc.getConnection() || !pose.position || !pose.rotation
          || pose.slot != mc.player.getInventory().getSelectedSlot()) return false;
       var eyes = new net.minecraft.world.phys.Vec3(pose.x, pose.y + mc.player.getEyeHeight(), pose.z);
       float[] facing = {pose.yaw, pose.pitch};
+  // Grim Reach checks an attack against the look of the movement packet that follows it as well as the last one
+  // (vanilla attacks with the crosshair it sends next), so the rotation about to be sent is valid too.
+      float[] pending = RotationUtil.currentRotation != null ? RotationUtil.currentRotation
+         : new float[]{mc.player.getYRot(), mc.player.getXRot()};
       double attackRange = origin.aura.getMaximumAttackRange();
+      double wallRange = Math.min(attackRange, origin.aura.wallAttackRange.getValue());
       return CombatRaycast.hitsTarget(living, eyes, facing, attackRange, false)
-         || origin.aura.throughWalls.get() && CombatRaycast.hitsTarget(living, eyes, facing,
-            Math.min(attackRange, origin.aura.wallAttackRange.getValue()), true);
+         || CombatRaycast.hitsTarget(living, eyes, pending, attackRange, false)
+         || origin.aura.throughWalls.get() && (CombatRaycast.hitsTarget(living, eyes, facing, wallRange, true)
+            || CombatRaycast.hitsTarget(living, eyes, pending, wallRange, true));
    }
 
    private static void expunge() {

@@ -9,11 +9,11 @@ import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
 /**
  * ArmorBreaker Debug：每 2 秒对账一次"服务端真正接受了几击、按两种 1.8 公式应该扣多少、实际扣了多少"。
  * <ul>
- *   <li>被接受：服务端只在 attackEntityFrom 成功时广播 S0B 4（暴击）/ 5（附魔加成），按发送顺序认领到 170ms 内的 C02；
- *       不暴击且无附魔的击看不见（unverified）。</li>
- *   <li>不格挡：每件 floor(d/4)，至少 1；格挡（EntityPlayer.damageEntity）：先 (1+d)/2，再 /4，至少 1。
- *       d = 首击的结算值，或追击比本周期最高值多出的部分。</li>
- *   <li>首击判定：距上一个首击 &gt;= 480ms，或结算值不高于本周期最高值（被接受说明服务端已开新周期）。</li>
+ *  <li>被接受：服务端只在 attackEntityFrom 成功时广播 S0B 4（暴击）/ 5（附魔加成），按发送顺序认领到 170ms 内的 C02；
+ *  不暴击且无附魔的击看不见（unverified）。</li>
+ *  <li>不格挡：每件 floor(d/4)，至少 1；格挡（EntityPlayer.damageEntity）：先 (1+d)/2，再 /4，至少 1。
+ *  d = 首击的结算值，或追击比本周期最高值多出的部分。</li>
+ *  <li>首击判定：距上一个首击 &gt;= 480ms，或结算值不高于本周期最高值（被接受说明服务端已开新周期）。</li>
  * </ul>
  * C02 在 dispatch 线程、S0B 在 netty 线程、汇总在主线程，全部 synchronized。
  */
@@ -54,7 +54,7 @@ final class ArmorBreakerDebugStats {
    private ArmorBreakerDebugStats() {
    }
 
-   /** 每个写出的 C02（含 Velocity 5 连）。noCrit = 不暴击时的结算值（attr + 附魔）。 */
+  /** 每个写出的 C02（含 Velocity 5 连）。noCrit = 不暴击时的结算值（attr + 附魔）。 */
    static synchronized void onAttack(int entityId, float amount, float noCrit, boolean crit, boolean hasBonus) {
       if (!enabled || entityId != targetId) {
          return;
@@ -66,7 +66,7 @@ final class ArmorBreakerDebugStats {
       }
    }
 
-   /** 入站（netty 线程，任何模块延后之前）。 */
+  /** 入站（netty 线程，任何模块延后之前）。 */
    static synchronized void onRaw(Packet<?> packet) {
       if (!enabled || !(packet instanceof ClientboundAnimatePacket anim) || anim.getId() != targetId) {
          return;
@@ -95,7 +95,7 @@ final class ArmorBreakerDebugStats {
       }
    }
 
-   /** 主线程每 tick：采样目标格挡状态，把超过 250ms 的击定案。 */
+  /** 主线程每 tick：采样目标格挡状态，把超过 250ms 的击定案。 */
    static synchronized void tick(boolean targetBlocking) {
       ticks++;
       if (targetBlocking) {
@@ -122,7 +122,7 @@ final class ArmorBreakerDebugStats {
          }
 
          accepted++;
-         // 只回了 S0B 5：服务端按不暴击结算
+  // 只回了 S0B 5：服务端按不暴击结算
          float v = h.s4 || !h.crit ? h.amount : h.noCrit;
          float d;
          if (lastDamage < 0.0F || h.ms - freshMs >= 480L || v <= lastDamage) {
@@ -139,7 +139,7 @@ final class ArmorBreakerDebugStats {
       }
    }
 
-   /** 本窗口的汇总文字，并清零计数（本周期 lastDamage 保留）。 */
+  /** 本窗口的汇总文字，并清零计数（本周期 lastDamage 保留）。 */
    static synchronized String drain(float realPerPiece) {
       String s = String.format(
          "AB check 2s: real %.1f/piece | sent %d, accepted %d, rejected %d, unverified %d | expect %d (no block) / %d (block) | target blocking %d%%",

@@ -56,8 +56,8 @@ public class ItemDetector extends Module {
 
                if (InventoryUtil.isGoldenApple(player.getMainHandItem())) {
                   int stackSize = player.getMainHandItem().getCount();
-                  // 1.8 附魔金苹果 = golden_apple meta 1；26.2 是单独的 ENCHANTED_GOLDEN_APPLE，耐久值恒为 0，
-                  // 按耐久值分会把附魔金苹果算成普通金苹果（附魔数量永远 0，还会覆盖普通金苹果的数量）
+  // 1.8 附魔金苹果 = golden_apple meta 1；26.2 是单独的 ENCHANTED_GOLDEN_APPLE，耐久值恒为 0，
+  // 按耐久值分会把附魔金苹果算成普通金苹果（附魔数量永远 0，还会覆盖普通金苹果的数量）
                   if (player.getMainHandItem().is(net.minecraft.world.item.Items.GOLDEN_APPLE)) {
                      gapplePlayers.put(player, stackSize);
                   } else {

@@ -15,12 +15,12 @@ public final class LunarCompat {
    }
 
    private static boolean detect() {
-      // Lunar 启动参数里一定带 ichor.* 系统属性（-Dichor.fabric.localModPath / -Dichor.logsFile）
+  // Lunar 启动参数里一定带 ichor.* 系统属性（-Dichor.fabric.localModPath / -Dichor.logsFile）
       if (System.getProperty("ichor.fabric.localModPath") != null || System.getProperty("ichor.logsFile") != null) {
          return true;
       }
 
-      // Lunar 的启动主类
+  // Lunar 的启动主类
       for (String name : new String[]{"com.moonsworth.lunar.genesis.Genesis"}) {
          for (ClassLoader loader : new ClassLoader[]{LunarCompat.class.getClassLoader(), Thread.currentThread().getContextClassLoader(), ClassLoader.getSystemClassLoader()}) {
             if (loader == null) {

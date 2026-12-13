@@ -71,10 +71,15 @@ public class PlayerUtil implements InstanceAccess {
       return mc.player != null && mc.level != null;
    }
 
+  /**
+  * 脚下到世界底部之间有没有方块。
+  * 原来的循环上界是 {@code (int) player.getY() + 2}，y 小于 -2 时一次都不循环，1.18 之后的地下直接误判成"脚下是虚空"。
+  */
    public static boolean isBlockUnder() {
       if (mc.player.getY() < mc.level.getMinY()) return false;
-      for (int offset = 0; offset < (int)mc.player.getY() + 2; offset += 2) {
-         if (!mc.level.noCollision(mc.player, mc.player.getBoundingBox().move(0.0, -offset, 0.0))) return true;
+      BlockPos feet = mc.player.blockPosition();
+      for (int y = feet.getY(); y >= mc.level.getMinY(); y--) {
+         if (!mc.level.getBlockState(new BlockPos(feet.getX(), y, feet.getZ())).isAir()) return true;
       }
       return false;
    }
@@ -231,7 +236,7 @@ public class PlayerUtil implements InstanceAccess {
       return getBlock(mc.player.getX() + offsetX, mc.player.getY() + offsetY, mc.player.getZ() + offsetZ);
    }
 
-   /** 移植自 OpenRise PlayerUtil.distanceToBlockUnder：脚下第一个完整方块的距离，没有则为 0。 */
+  /** PlayerUtil.distanceToBlockUnder：脚下第一个完整方块的距离，没有则为 0。 */
    public static double distanceToBlockUnder() {
       double distance = 0.0;
       for (int i = 0; i < mc.level.getMaxY() - mc.level.getMinY(); i++) {
@@ -336,7 +341,7 @@ public class PlayerUtil implements InstanceAccess {
       return mc.level.getBlockState(blockPos).isCollisionShapeFullBlock(mc.level, blockPos);
    }
 
-   /** 1.8: only on 1.9+ servers, C08(stack) (= use main hand) followed by a raw 1.9 USE_ITEM(off hand). */
+  /** 1.8: only on 1.9+ servers, C08(stack) (= use main hand) followed by a raw 1.9 USE_ITEM(off hand). */
    public static void sendViaC08(ItemStack itemStack) {
       if (wtf.moonlight.util.ProtocolUtil.isNewerThanOrEqual1_9()) {
          PacketUtils.sendPacket(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
@@ -405,7 +410,7 @@ public class PlayerUtil implements InstanceAccess {
       mc.player.hurtDuration = 10;
    }
 
-   /** 移植自 OpenRise PlayerUtil#getPlacePossibility：在玩家周围搜索与实体方块相邻的可替换（空气）格。 */
+  /** PlayerUtil#getPlacePossibility：在玩家周围搜索与实体方块相邻的可替换（空气）格。 */
    public static Vec3 getPlacePossibility(double offsetX, double offsetY, double offsetZ) {
       List<Vec3> possibilities = new ArrayList<>();
       int range = (int)(5 + (Math.abs(offsetX) + Math.abs(offsetZ)));
@@ -432,7 +437,7 @@ public class PlayerUtil implements InstanceAccess {
       return possibilities.get(0);
    }
 
-   /** 移植自 OpenRise PlayerUtil#getEnumFacing（downwards = false 版本）。 */
+  /** PlayerUtil#getEnumFacing（downwards = false 版本）。 */
    public static EnumFacingOffset getEnumFacing(Vec3 position) {
       List<EnumFacingOffset> possibleFacings = new ArrayList<>();
       for (int z2 = -1; z2 <= 1; z2 += 2) {

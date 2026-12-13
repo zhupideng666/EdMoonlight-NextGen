@@ -23,7 +23,7 @@ final class NameTagsPreview extends PlayerPreview {
 
    @Override
    protected void overlay(Stage s) {
-      // FontRenderer / 物品不吃卡片整体透明度：淡入接近完成才画，避免先于卡片冒出来
+  // FontRenderer / 物品不吃卡片整体透明度：淡入接近完成才画，避免先于卡片冒出来
       if (!s.solid()) {
          return;
       }

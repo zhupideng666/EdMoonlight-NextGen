@@ -15,13 +15,13 @@ public final class LegacyCombat {
         if (!isLegacyServer() || !entity.isUsingItem() || !InventoryUtil.isSword(stack)) {
             return false;
         }
-        // Direct legacy connections use the sword; server-side Via exposes the same block as offhand shield use.
+  // Direct legacy connections use the sword; server-side Via exposes the same block as offhand shield use.
         return entity.getUsedItemHand() == InteractionHand.MAIN_HAND
             ? InventoryUtil.isSword(entity.getUseItem())
             : entity.getUseItem().is(Items.SHIELD) && InventoryUtil.isSword(entity.getMainHandItem());
     }
 
-    /** The inventory layout survives server-side Via translation even when the entry protocol is modern. */
+  /** The inventory layout survives server-side Via translation even when the entry protocol is modern. */
     public static boolean isLegacyServer() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.hasSingleplayerServer() || mc.getConnection() == null) {
@@ -34,7 +34,7 @@ public final class LegacyCombat {
         return slots == 45 || slots == -1 && ProtocolUtil.isOlderThanOrEqual1_8();
     }
 
-    /** Hide legacy virtual shields only; the rendered stack can lag behind equipment. */
+  /** Hide legacy virtual shields only; the rendered stack can lag behind equipment. */
     public static boolean shouldHideOffhandShield(ItemStack renderedOffhand, boolean hideShield) {
         return hideShield
             && renderedOffhand != null

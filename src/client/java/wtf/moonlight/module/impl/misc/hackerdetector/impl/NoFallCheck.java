@@ -8,8 +8,8 @@ import wtf.moonlight.module.impl.misc.hackerdetector.PlayerUtil;
 /**
  * 1. 地面伪造：S14 里的 onGround 是客户端自己报的，服务端原样广播。下落中报"在地面"但脚下没有任何碰撞箱。
  * 2. 落地不掉血：从 6 格以上摔下（1.9+ 8 格）落在硬地上却没有受伤状态。
- *    只有本服见过别人正常摔伤才判；自己摔下来没掉血说明本服关了摔落伤害，直接停用。
- *    远端玩家的 fallDistance 客户端从不更新，旧版这项永远不会触发。
+ *  只有本服见过别人正常摔伤才判；自己摔下来没掉血说明本服关了摔落伤害，直接停用。
+ *  远端玩家的 fallDistance 客户端从不更新，旧版这项永远不会触发。
  */
 public class NoFallCheck extends Check {
    @Override

@@ -30,7 +30,7 @@ import wtf.moonlight.gui.main.alt.elixir.compat.Session;
 import wtf.moonlight.gui.main.alt.gui.GuiSessionLogin;
 
 /**
- * Port of LiquidBounce's {@code AccountManager}: one place for adding, logging into, favouriting, ordering and
+ * 等价实现, logging into, favouriting, ordering and
  * removing accounts, plus direct (unsaved) logins and restoring the session the game was started with.
  * Results are reported through {@link #status()} so the screen can show them as toasts.
  */
@@ -42,7 +42,7 @@ public final class AltManager {
    });
    private static final AtomicBoolean LOGGING_IN = new AtomicBoolean();
    private static User initialSession;
-   /** Microsoft browser login in progress: its URL (null until the local callback server is up). */
+  /** Microsoft browser login in progress: its URL (null until the local callback server is up). */
    private static volatile CompletableFuture<?> microsoftTask;
    private static volatile String microsoftUrl;
    private static volatile Status status;
@@ -50,7 +50,7 @@ public final class AltManager {
    private AltManager() {
    }
 
-   /** A toast for the screen: title + message, error tint, and when it was posted. */
+  /** A toast for the screen: title + message, error tint, and when it was posted. */
    public record Status(String title, String message, boolean error, boolean progress, long time) {
    }
 
@@ -66,7 +66,7 @@ public final class AltManager {
       status = new Status("AltManager", message, false, true, System.currentTimeMillis());
    }
 
-   /** The session the game was launched with; saved the first time the account manager is used. */
+  /** The session the game was launched with; saved the first time the account manager is used. */
    public static void saveInitial() {
       if (initialSession == null) {
          initialSession = Minecraft.getInstance().getUser();
@@ -124,7 +124,7 @@ public final class AltManager {
       return null;
    }
 
-   // ---------------------------------------------------------------- login
+  // ---------------------------------------------------------------- login
 
    public static void login(Account account) {
       if (!LOGGING_IN.compareAndSet(false, true)) {
@@ -176,7 +176,7 @@ public final class AltManager {
       }
    }
 
-   /** Tries the saved access token first, refreshes through the Microsoft → Xbox → Minecraft chain when it expired. */
+  /** Tries the saved access token first, refreshes through the Microsoft → Xbox → Minecraft chain when it expired. */
    private static User loginMicrosoft(Account account) {
       String name = account.getUsername();
       User user = null;
@@ -207,7 +207,7 @@ public final class AltManager {
                .thenComposeAsync(mc -> MicrosoftAuth.login(mc, EXECUTOR), EXECUTOR)
                .join();
          } catch (Exception e) {
-            // Refresh tokens pasted from other launchers belong to another client id: the elixir path handles those
+  // Refresh tokens pasted from other launchers belong to another client id: the elixir path handles those
             try {
                MicrosoftAccount ms = MicrosoftAccount.buildFromRefreshToken(account.getRefreshToken(), MicrosoftAccount.AuthMethod.TOKENLOGIN);
                Session s = ms.getSession();
@@ -226,7 +226,7 @@ public final class AltManager {
       return user;
    }
 
-   /** Direct login (LB "Direct" → Cracked): not saved. */
+  /** Direct login (LB "Direct" → Cracked): not saved. */
    public static void loginCracked(String username, boolean online) {
       String invalid = validateName(username);
       if (invalid != null) {
@@ -248,7 +248,7 @@ public final class AltManager {
       });
    }
 
-   /** Direct login (LB "Direct" → Session): access token or Microsoft refresh token, not saved. */
+  /** Direct login (LB "Direct" → Session): access token or Microsoft refresh token, not saved. */
    public static void loginSession(String token) {
       if (token == null || token.isBlank()) {
          post("Token is empty!", true);
@@ -283,9 +283,9 @@ public final class AltManager {
       post("Restored " + initialSession.getName(), false);
    }
 
-   // ---------------------------------------------------------------- add
+  // ---------------------------------------------------------------- add
 
-   /** Callback for the add modal: closes it on success. */
+  /** Callback for the add modal: closes it on success. */
    public interface Result {
       void done(boolean success);
    }
@@ -336,7 +336,7 @@ public final class AltManager {
       }));
    }
 
-   /** "M.C..." is a Microsoft refresh token, anything else a Minecraft access token (LB newSessionAccount). */
+  /** "M.C..." is a Microsoft refresh token, anything else a Minecraft access token (LB newSessionAccount). */
    private static Account sessionAccount(String token) {
       if (token.startsWith("M.")) {
          try {
@@ -368,10 +368,10 @@ public final class AltManager {
       return microsoftUrl;
    }
 
-   /**
-    * LB "Link Account": opens the browser (once; a second click just reopens the same URL) and adds the account when
-    * the browser login finishes. {@code openBrowser=false} is LB "Copy URL".
-    */
+  /**
+  * LB "Link Account": opens the browser (once; a second click just reopens the same URL) and adds the account when
+  * the browser login finishes. {@code openBrowser=false} is LB "Copy URL".
+  */
    public static void addMicrosoft(boolean openBrowser, Result result) {
       if (microsoftRunning()) {
          String url = microsoftUrl;
@@ -429,7 +429,7 @@ public final class AltManager {
             }
             Account account = new Account(refresh.get(), access.get(), user.getName(), System.currentTimeMillis(), user.getProfileId().toString());
             account.setType("Microsoft");
-            // LB: re-linking an existing Microsoft account replaces it
+  // LB: re-linking an existing Microsoft account replaces it
             List<Account> list = AccountConfig.list();
             int existing = -1;
             for (int i = 0; i < list.size(); i++) {
@@ -449,7 +449,7 @@ public final class AltManager {
          }));
    }
 
-   // ---------------------------------------------------------------- list edits
+  // ---------------------------------------------------------------- list edits
 
    public static void remove(Account account) {
       int i = AccountConfig.indexOf(account);
@@ -470,13 +470,13 @@ public final class AltManager {
       store();
    }
 
-   // ---------------------------------------------------------------- helpers
+  // ---------------------------------------------------------------- helpers
 
    private static String offlineUuid(String name) {
       return UUIDUtil.createOfflinePlayerUUID(name).toString();
    }
 
-   /** LB CrackedAccount(online = true): the premium UUID of that name (so skins show), else the offline UUID. */
+  /** LB CrackedAccount(online = true): the premium UUID of that name (so skins show), else the offline UUID. */
    private static String crackedUuid(String username, boolean online) {
       if (online) {
          try {
@@ -499,7 +499,7 @@ public final class AltManager {
    private static List<String>[] adjectives;
    private static List<String>[] animals;
 
-   /** LB NameGenerator.randomUsername: adjective + animal (either order), optional digits / '_', a little leetspeak. */
+  /** LB NameGenerator.randomUsername: adjective + animal (either order), optional digits / '_', a little leetspeak. */
    public static String randomUsername() {
       if (adjectives == null) {
          adjectives = bySize(lines("adjectives.txt"));
@@ -590,7 +590,7 @@ public final class AltManager {
       return out;
    }
 
-   /** bySize[n] = every word of length <= n (LB buildShorterThanList). */
+  /** bySize[n] = every word of length <= n (LB buildShorterThanList). */
    @SuppressWarnings("unchecked")
    private static List<String>[] bySize(List<String> words) {
       int max = 0;

@@ -11,10 +11,10 @@ import wtf.moonlight.util.ProtocolUtil;
 /**
  * 复刻 Grim Reach（grim-src checks/impl/combat/Reach.java）对每个 C02 的处理，按真正写出的包推，判断这一刀会不会被 Grim 取消。
  * <ul>
- *   <li>cancelBuffer == 0：只查距离（眼睛到目标碰撞箱 &gt; 3 才取消），转头不看；</li>
- *   <li>攻击排队，下一个飞行包到达时按转头（新 / 旧 yaw，1.9+ 再加旧 pitch）做射线（post 检查）：一个都打不中 = Missed hitbox，
- *       cancelBuffer = 1；打中 -0.25；</li>
- *   <li>cancelBuffer != 0：每一刀到达时按当时的转头（上一个飞行包的）做射线，打不中直接取消，并把 buffer 重新置 1。</li>
+ *  <li>cancelBuffer == 0：只查距离（眼睛到目标碰撞箱 &gt; 3 才取消），转头不看；</li>
+ *  <li>攻击排队，下一个飞行包到达时按转头（新 / 旧 yaw，1.9+ 再加旧 pitch）做射线（post 检查）：一个都打不中 = Missed hitbox，
+ *  cancelBuffer = 1；打中 -0.25；</li>
+ *  <li>cancelBuffer != 0：每一刀到达时按当时的转头（上一个飞行包的）做射线，打不中直接取消，并把 buffer 重新置 1。</li>
  * </ul>
  * 所以一旦有一刀转头没对上，之后要连续 4 刀都对上才恢复；期间没对上的刀全部被吞（没有 S0B、没有掉耐久）。
  * 目标移动快 / 乱动时，KillAura 上一 tick 算的转头（C02 在本 tick C03 之前发，服务端用的是上一个 C03 的转头）跟不上 → 连串被吞。
@@ -32,15 +32,15 @@ final class ArmorBreakerGrimReach {
    private static float pitch;
    private static float lastYaw;
    private static float lastPitch;
-   /** Grim Reach.cancelBuffer 的估计值。 */
+  /** Grim Reach.cancelBuffer 的估计值。 */
    static double buffer;
-   /** 等下一个飞行包做 post 检查的攻击（Grim 按实体 id 排队，同 tick 多刀只查一次）：目标 + 攻击时的位置。 */
+  /** 等下一个飞行包做 post 检查的攻击（Grim 按实体 id 排队，同 tick 多刀只查一次）：目标 + 攻击时的位置。 */
    private static LivingEntity pending;
    private static double px;
    private static double py;
    private static double pz;
 
-   /** Debug：每 2s 清零。attacks = 打当前目标的 C02 数，cancel = 预计被取消，miss = post 检查没打中（把 buffer 置 1）。 */
+  /** Debug：每 2s 清零。attacks = 打当前目标的 C02 数，cancel = 预计被取消，miss = post 检查没打中（把 buffer 置 1）。 */
    static int dbgAttacks;
    static int dbgCancel;
    static int dbgMiss;
@@ -59,7 +59,7 @@ final class ArmorBreakerGrimReach {
       return ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_9);
    }
 
-   /** 写出的飞行包：Grim 先更新转头（lastXRot = xRot），再跑排队攻击的 post 检查，位置随后更新。 */
+  /** 写出的飞行包：Grim 先更新转头（lastXRot = xRot），再跑排队攻击的 post 检查，位置随后更新。 */
    static void onFlying(ServerboundMovePlayerPacket f) {
       boolean look = f.hasRot;
       if (look) {
@@ -97,10 +97,10 @@ final class ArmorBreakerGrimReach {
       }
    }
 
-   /**
-    * 写出的 C02 ATTACK（在 ServerModel 记账之前）。
-    * @return 0 = 会结算；1 = 预计被 Grim 取消（buffer &gt; 0 且当前转头打不中，或距离 &gt; 3）
-    */
+  /**
+  * 写出的 C02 ATTACK（在 ServerModel 记账之前）。
+  * @return 0 = 会结算；1 = 预计被 Grim 取消（buffer &gt; 0 且当前转头打不中，或距离 &gt; 3）
+  */
    static int onAttack(LivingEntity target) {
       if (!hasPos) {
          return 0;
@@ -130,7 +130,7 @@ final class ArmorBreakerGrimReach {
       return cancel ? 1 : 0;
    }
 
-   /** 当前转头（上一个写出的飞行包）打不打得中：trace 用。 */
+  /** 当前转头（上一个写出的飞行包）打不打得中：trace 用。 */
    static boolean aimNow(LivingEntity target) {
       return !hasPos || !hasRot || hits(target, x, y, z, yaw, pitch);
    }
@@ -189,7 +189,7 @@ final class ArmorBreakerGrimReach {
       return min;
    }
 
-   /** 与 Entity.getLook 同一公式。 */
+  /** 与 Entity.getLook 同一公式。 */
    private static Vec3 look(float yw, float pt) {
       float f = Mth.cos(-yw * 0.017453292F - (float)Math.PI);
       float f1 = Mth.sin(-yw * 0.017453292F - (float)Math.PI);

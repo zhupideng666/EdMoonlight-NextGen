@@ -82,7 +82,7 @@ public final class Health extends Module {
       Color color = new Color(getHealthColor(mc.player));
       RenderUtil.drawVanillaString(mc.font, string, absorptionHealth > 0.0F ? x - 15.5F : x - 3.5F, y, color.getRGB(), true);
       GlStateManager.pushMatrix();
-      // 1.21: the hearts of 1.8 icons.png are GUI sprites (hud/heart/*), see heart(...)
+  // 1.21: the hearts of 1.8 icons.png are GUI sprites (hud/heart/*), see heart(...)
       this.random.setSeed(mc.gui.hud.getGuiTicks() * 312871L);
       float width = scaledResolution.getScaledWidth() / 2.0F - mc.player.getMaxHealth() / 2.5F * 10.0F / 2.0F;
       float maxHealth = mc.player.getMaxHealth();
@@ -140,7 +140,7 @@ public final class Health extends Module {
             yOffset = 5;
          }
 
-         // 1.8 icons.png: u = 16 + k3 * 9 container, xOffset + 54/63 blinking full/half, xOffset + 36/45 full/half; v = 45 hardcore
+  // 1.8 icons.png: u = 16 + k3 * 9 container, xOffset + 54/63 blinking full/half, xOffset + 36/45 full/half; v = 45 hardcore
          boolean hardcore = yOffset != 0;
          String type = xOffset == 52 ? "poisoned_" : xOffset == 88 ? "withered_" : "";
          this.drawHeart("container" + (hardcore ? "_hardcore" : "") + (k3 == 1 ? "_blinking" : ""), renX, renY);

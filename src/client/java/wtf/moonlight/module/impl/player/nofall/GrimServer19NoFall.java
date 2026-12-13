@@ -14,14 +14,14 @@ import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.player.NoFall;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.MovementUtil;
 import wtf.moonlight.util.player.PlayerUtil;
 
 /**
- * RiseGrim 礼包 GrimServer19NoFall，逻辑未改，仅适配 Moonlight API。
+ * PrimeGrim 礼包 GrimServer19NoFall，逻辑未改，仅适配 Moonlight API。
  * 混淆映射：a = ClientboundKeepAlivePacket，ae = ticksSinceVelocity，cqL = onGroundTicks，tR = offGroundTicks，Zl = ticksSinceTeleport，
  * FallDistanceComponent.cY = distance，PlayerUtil.vi() = distanceToBlockUnder()，MoveUtil.predictedMotion = MovementUtil.predictedMotionY。
  * 注：原逻辑里 S32 / KeepAlive 分支只有 return（并未真正暂存），heldPackets 永远为空，此处保持原样。
@@ -85,9 +85,9 @@ public class GrimServer19NoFall extends Mode<NoFall> {
       }
 
       if (this.shouldNoFall && mc.player.onGround()) {
-         // Grim 2.3.65：原逻辑每个地面 tick 都发（shouldNoFall 只在 motionY>0.1 才清，而跳跃键又被压住），
-         // Newest Grim 选项还一 tick 发两个飞行包 → TimerA；服务端看到你一直冻结，解冻时补发的大位移立即回弹。
-         // 改为：每次落地只触发一次、每 tick 只发一个飞行包。
+  // Grim 2.3.65：原逻辑每个地面 tick 都发（shouldNoFall 只在 motionY>0.1 才清，而跳跃键又被压住），
+  // Newest Grim 选项还一 tick 发两个飞行包 → TimerA；服务端看到你一直冻结，解冻时补发的大位移立即回弹。
+  // 改为：每次落地只触发一次、每 tick 只发一个飞行包。
          event.setCancelled(true);
          PacketUtils.sendPacket(
             this.newestGrimMayFlagTheAnticheat.get()

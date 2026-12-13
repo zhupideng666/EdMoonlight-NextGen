@@ -8,6 +8,7 @@ import wtf.moonlight.gui.font.Fonts;
 import wtf.moonlight.util.render.RoundedUtil;
 import wtf.moonlight.util.render.ScaledResolution;
 import wtf.moonlight.util.render.engine.RenderContext;
+import static wtf.moonlight.util.render.animations.Ease.easeOutCubic;
 
 /**
  * 局内输入法外观（参考系统输入法候选条）：白色圆角卡片 + 发丝描边 + 柔和投影，灰色序号、深色候选、蓝色胶囊标出当前项。
@@ -41,19 +42,19 @@ final class ImeStyle {
       return font;
    }
 
-   /** 每帧开始时算一次：1 物理像素对应的 GUI 单位（发丝线用） */
+  /** 每帧开始时算一次：1 物理像素对应的 GUI 单位（发丝线用） */
    static void beginFrame() {
       Minecraft mc = Minecraft.getInstance();
       ScaledResolution sr = new ScaledResolution(mc);
       hair = 1.0F / Math.max(1, sr.getScaleFactor());
    }
 
-   /** Inter 实测度量：让字形视觉中线落在 cy 上的 drawString y（capTop=-3.01+0.131s，baseline=-3.02+0.507s） */
+  /** Inter 实测度量：让字形视觉中线落在 cy 上的 drawString y（capTop=-3.01+0.131s，baseline=-3.02+0.507s） */
    static float textY(float cy) {
       return cy + 3.015F - 0.319F * FONT_SIZE;
    }
 
-   /** 基线位置（画下划线） */
+  /** 基线位置（画下划线） */
    static float baseline(float y) {
       return y - 3.02F + 0.507F * FONT_SIZE;
    }
@@ -63,7 +64,7 @@ final class ImeStyle {
       return a < 4 ? 0 : a << 24 | rgb;
    }
 
-   /** slot 对应 cacheRgb 里的颜色，alpha 为最终 0..255 */
+  /** slot 对应 cacheRgb 里的颜色，alpha 为最终 0..255 */
    static Color color(int slot, int alpha) {
       if (alpha < 3) {
          return null;
@@ -90,7 +91,7 @@ final class ImeStyle {
    static final int SLOT_DARK = 4;
    static final int SLOT_INDEX = 5;
 
-   /** 白卡片：几层低透明圆角叠出的柔和投影 + 发丝描边 */
+  /** 白卡片：几层低透明圆角叠出的柔和投影 + 发丝描边 */
    static void card(float x, float y, float w, float h, float r, float a) {
       for (int i = 3; i >= 1; i--) {
          Color s = color(SLOT_SHADOW, Math.round(a * (5 + (3 - i) * 4)));
@@ -106,7 +107,7 @@ final class ImeStyle {
       }
    }
 
-   /** 向下的小箭头（候选条末尾的展开提示）：两根旋转 ±35° 的圆头短杆，用和卡片一样的 RoundedUtil 画 */
+  /** 向下的小箭头（候选条末尾的展开提示）：两根旋转 ±35° 的圆头短杆，用和卡片一样的 RoundedUtil 画 */
    static void chevron(float cx, float cy, float size, int slotAlpha) {
       Color c = color(SLOT_INDEX, slotAlpha);
       GuiGraphicsExtractor graphics = RenderContext.graphics();
@@ -118,7 +119,7 @@ final class ImeStyle {
       float t = 1.1F;
       for (int side = -1; side <= 1; side += 2) {
          graphics.pose().pushMatrix();
-         // 两臂在箭头尖端（下方中点）相交
+  // 两臂在箭头尖端（下方中点）相交
          graphics.pose().translate(cx + side * size * 0.5F, cy);
          graphics.pose().rotate((float)Math.toRadians(side * -35.0F));
          RoundedUtil.drawRound(-len / 2.0F, -t / 2.0F, len, t, t / 2.0F, c);
@@ -126,8 +127,4 @@ final class ImeStyle {
       }
    }
 
-   static float easeOutCubic(float t) {
-      float u = 1.0F - Math.max(0.0F, Math.min(1.0F, t));
-      return 1.0F - u * u * u;
-   }
 }

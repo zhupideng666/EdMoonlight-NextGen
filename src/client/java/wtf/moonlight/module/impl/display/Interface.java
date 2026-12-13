@@ -18,14 +18,14 @@ import wtf.moonlight.util.render.ColorUtil;
 )
 public class Interface extends Module {
    public final StringValue clientName = new StringValue("Client Name", "EdMoonlight", this);
-   public ListValue soundMode =new ListValue("Sound Mode", new String[]{"None", "Default", "Sigma", "Augustus"}, "Default", this);
+   public ListValue soundMode =new ListValue("Sound Mode", new String[]{"None", "Default", "Sigma", "Nova"}, "Default", this);
    public final ListValue colorMode = new ListValue("Color Mode", new String[]{"Custom", "Fade", "Rainbow", "Astolfo", "Dynamic", "NeverLose"}, "Dynamic", this);
    public final SliderValue speedValue = new SliderValue("Speed", 2.0F, 1.0F, 10.0F, 0.5F, this, () -> !this.colorMode.is("Custom"));
    public final ColorValue mainColor = new ColorValue("Main Color", new Color(128, 128, 255), this, () -> !this.colorMode.is("NeverLose"));
    private final ColorValue secondColor = new ColorValue("Second Color", new Color(128, 255, 255), this, () -> this.colorMode.is("Fade"));
    public final SliderValue astolfoOffsetValue = new SliderValue("Offset", 5.0F, 0.0F, 20.0F, this, () -> this.colorMode.is("Astolfo"));
    public final SliderValue astolfoIndexValue = new SliderValue("Index", 107.0F, 0.0F, 200.0F, this, () -> this.colorMode.is("Astolfo"));
-   public final ListValue bgColor = new ListValue("Background Color, Mode", new String[]{"None", "Custom", "Dark", "Synced", "NeverLose"}, "NeverLose", this);
+   public final ListValue bgColor = new ListValue("Background Color Mode", new String[]{"None", "Custom", "Dark", "Synced", "NeverLose"}, "NeverLose", this);
    private final ColorValue bgCustomColor = new ColorValue(
       "Background Custom Color", new Color(32, 32, 64), this, () -> this.bgColor.canDisplay() && this.bgColor.is("Custom")
    );

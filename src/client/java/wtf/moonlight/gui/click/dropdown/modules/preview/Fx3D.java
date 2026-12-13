@@ -11,10 +11,10 @@ import wtf.moonlight.gui.click.dropdown.DropdownGUI;
  * 混合方式已设好：画进离屏帧缓冲时颜色按 SRC_ALPHA 混合、alpha 按 ONE 累加（预乘），贴回舞台后半透明效果的颜色正确。
  */
 public final class Fx3D {
-   /** 额外乘的透明度（直接画到屏幕时 = 卡片透明度）。 */
+  /** 额外乘的透明度（直接画到屏幕时 = 卡片透明度）。 */
    static float alpha = 1.0F;
    private static boolean offscreen;
-   /** 场景当前视角（billboard 用），由 begin 前的 Scene 设置。 */
+  /** 场景当前视角（billboard 用），由 begin 前的 Scene 设置。 */
    static float viewYaw;
    static float viewPitch;
 
@@ -44,7 +44,7 @@ public final class Fx3D {
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
    }
 
-   /** 普通半透明混合。 */
+  /** 普通半透明混合。 */
    public static void normalBlend() {
       if (offscreen) {
          GlStateManager.tryBlendFuncSeparate(770, 771, 1, 771);
@@ -53,7 +53,7 @@ public final class Fx3D {
       }
    }
 
-   /** 加色混合（光晕、粒子发光）。 */
+  /** 加色混合（光晕、粒子发光）。 */
    public static void additiveBlend() {
       if (offscreen) {
          GlStateManager.tryBlendFuncSeparate(770, 1, 1, 771);
@@ -62,7 +62,7 @@ public final class Fx3D {
       }
    }
 
-   /** 关闭 / 打开深度测试：关掉后效果画在身体前面（透视）。 */
+  /** 关闭 / 打开深度测试：关掉后效果画在身体前面（透视）。 */
    public static void depth(boolean test) {
       if (test) {
          GlStateManager.enableDepth();
@@ -71,20 +71,20 @@ public final class Fx3D {
       }
    }
 
-   /**
-    * 必须走 GlStateManager：直接 glColor4f 会让它的颜色缓存与真实 GL 状态不一致，之后渲染玩家 / 文字时
-    * GlStateManager.color(白) 以为已经是白色而跳过，结果皮肤和界面文字都被染成预览最后用的颜色。
-    */
+  /**
+  * 必须走 GlStateManager：直接 glColor4f 会让它的颜色缓存与真实 GL 状态不一致，之后渲染玩家 / 文字时
+  * GlStateManager.color(白) 以为已经是白色而跳过，结果皮肤和界面文字都被染成预览最后用的颜色。
+  */
    public static void color(int argb) {
       GlStateManager.color((argb >> 16 & 255) / 255.0F, (argb >> 8 & 255) / 255.0F, (argb & 255) / 255.0F, (argb >>> 24) / 255.0F * alpha);
    }
 
-   /** 线宽（虚拟单位，自动换算物理像素）。 */
+  /** 线宽（虚拟单位，自动换算物理像素）。 */
    public static void lineWidth(float units) {
       GL11.glLineWidth(Math.max(1.0F, units * DropdownGUI.currentPixelScale()));
    }
 
-   /** 水平圆盘（xz 平面，高度 y），中心色 → 边缘色渐变。 */
+  /** 水平圆盘（xz 平面，高度 y），中心色 → 边缘色渐变。 */
    public static void disc(float x, float y, float z, float r, int center, int edge) {
       GL11.glBegin(GL11.GL_TRIANGLE_FAN);
       color(center);
@@ -98,7 +98,7 @@ public final class Fx3D {
       GL11.glEnd();
    }
 
-   /** 水平圆环（xz 平面），内外两圈各自的颜色，可做柔边。 */
+  /** 水平圆环（xz 平面），内外两圈各自的颜色，可做柔边。 */
    public static void ring(float x, float y, float z, float inner, float outer, int innerColor, int outerColor) {
       GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
       for (int i = 0; i <= 64; i++) {
@@ -114,7 +114,7 @@ public final class Fx3D {
       GL11.glEnd();
    }
 
-   /** 连线：pts 为 {x, y, z} 数组，colors 与点一一对应（可为单色数组长度 1）。 */
+  /** 连线：pts 为 {x, y, z} 数组，colors 与点一一对应（可为单色数组长度 1）。 */
    public static void strip(float[][] pts, int[] colors, float width) {
       lineWidth(width);
       GL11.glEnable(GL11.GL_LINE_SMOOTH);
@@ -128,7 +128,7 @@ public final class Fx3D {
       GL11.glDisable(GL11.GL_LINE_SMOOTH);
    }
 
-   /** 轴对齐盒子：填充面（fill 的 alpha 为 0 则不填）+ 棱线（line 的 alpha 为 0 则不画）。 */
+  /** 轴对齐盒子：填充面（fill 的 alpha 为 0 则不填）+ 棱线（line 的 alpha 为 0 则不画）。 */
    public static void box(float x0, float y0, float z0, float x1, float y1, float z1, int fill, int line, float width) {
       if (fill >>> 24 != 0) {
          color(fill);
@@ -192,7 +192,7 @@ public final class Fx3D {
       GL11.glVertex3f(x, y1, z0);
    }
 
-   /** 在 (x, y, z) 处转成正对镜头的平面（xy 平面，+y 向上），后续按 2D 画；与 {@link #endBillboard} 配对。 */
+  /** 在 (x, y, z) 处转成正对镜头的平面（xy 平面，+y 向上），后续按 2D 画；与 {@link #endBillboard} 配对。 */
    public static void billboard(float x, float y, float z) {
       GlStateManager.pushMatrix();
       GlStateManager.translate(x, y, z);
@@ -204,7 +204,7 @@ public final class Fx3D {
       GlStateManager.popMatrix();
    }
 
-   /** 正对镜头的贴图方块（中心 (x,y,z)，边长 size 格），颜色乘 argb。 */
+  /** 正对镜头的贴图方块（中心 (x,y,z)，边长 size 格），颜色乘 argb。 */
    public static void sprite(Identifier tex, float x, float y, float z, float size, int argb) {
       billboard(x, y, z);
       GlStateManager.enableTexture2D();

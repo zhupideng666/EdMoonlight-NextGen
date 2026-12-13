@@ -28,27 +28,27 @@ public final class HudEditor {
    private String dragging;
    private float grabX;
    private float grabY;
-   /** 按下时鼠标的位置：移动超过阈值才算真的在拖（单击选中不触发设置卡片的收起）。 */
+  /** 按下时鼠标的位置：移动超过阈值才算真的在拖（单击选中不触发设置卡片的收起）。 */
    private float pressX;
    private float pressY;
    private boolean moved;
    private float snapX = Float.NaN;
    private float snapY = Float.NaN;
-   /** 当前选中的元素 id（和 HUD 面板联动）。 */
+  /** 当前选中的元素 id（和 HUD 面板联动）。 */
    String selectedId;
-   /** 本帧要标注的元素（悬停优先，其次选中），由 {@link #drawOverlay} 在 ClickGUI 的坐标系里画标签。 */
+  /** 本帧要标注的元素（悬停优先，其次选中），由 {@link #drawOverlay} 在 ClickGUI 的坐标系里画标签。 */
    private HudItem labelItem;
-   // 选中框的动画：位置/尺寸平滑跟随，换选中时从旧框滑过去
+  // 选中框的动画：位置/尺寸平滑跟随，换选中时从旧框滑过去
    private float[] markRect;
    private String markId;
 
-   /** HUD 元素是否处于编辑预览状态（替代原先的“聊天栏打开”判断）。 */
+  /** HUD 元素是否处于编辑预览状态（替代原先的“聊天栏打开”判断）。 */
    public static boolean isEditing() {
       Minecraft mc = Minecraft.getInstance();
       return mc.gui.screen() != null && mc.gui.screen() == Client.INSTANCE.getDropdownGUI() && Client.INSTANCE.getDropdownGUI().isHudEditing();
    }
 
-   /** 屏幕上可编辑的元素（显示中且有区域）。 */
+  /** 屏幕上可编辑的元素（显示中且有区域）。 */
    private List<HudItem> editable() {
       List<HudItem> list = new ArrayList<>();
       for (HudItem item : HudManager.get().items()) {
@@ -61,7 +61,7 @@ public final class HudEditor {
    }
 
    private HudItem at(List<HudItem> list, float mx, float my) {
-      // 自定义实例在列表前面，画在内置元素上层；倒序命中让最上层优先
+  // 自定义实例在列表前面，画在内置元素上层；倒序命中让最上层优先
       for (int i = list.size() - 1; i >= 0; i--) {
          HudItem item = list.get(i);
          float[] b = item.bounds();
@@ -77,7 +77,7 @@ public final class HudEditor {
       return new float[]{rawX / (float)sr.getScaleFactor(), rawYTop / (float)sr.getScaleFactor()};
    }
 
-   /** alpha：整页透明度（切换/开关动画）；interactive=false 时不响应悬停（鼠标在面板上等）。 */
+  /** alpha：整页透明度（切换/开关动画）；interactive=false 时不响应悬停（鼠标在面板上等）。 */
    public void draw(int rawX, int rawYTop, float alpha, boolean interactive) {
       if (alpha <= 0.01F) {
          return;
@@ -93,10 +93,10 @@ public final class HudEditor {
       HudItem hover = this.dragging != null ? this.find(list, this.dragging) : interactive ? this.at(list, m[0], m[1]) : null;
 
       Color accent = DropdownStyle.accent();
-      // 1.5 个物理像素宽的线
+  // 1.5 个物理像素宽的线
       float line = 1.5F / sr.getScaleFactor();
       if (this.dragging != null) {
-         // 吸附参考线：中间亮、两端淡出，不画成贯穿屏幕的硬线
+  // 吸附参考线：中间亮、两端淡出，不画成贯穿屏幕的硬线
          if (!Float.isNaN(this.snapX)) {
             float hh = sr.getScaledHeight() / 2.0F;
             RenderUtil.drawGradientRect(this.snapX - line / 2.0F, 0.0F, line, hh, false, argb(accent, 0.02F * alpha), argb(accent, 0.8F * alpha));
@@ -115,20 +115,29 @@ public final class HudEditor {
          float[] b = item.bounds();
          boolean selected = item.id().equals(this.selectedId) || item.id().equals(this.dragging);
          boolean hot = hover != null && item.id().equals(hover.id());
-         if (item.placeholder()) {
-            // 没有内容的元素（例如没有通知时）：与 ClickGUI 卡片同色的占位块 + 名字
-            RoundedUtil.drawRound(b[0], b[1], b[2], b[3], 4.0F, fade(DropdownStyle.panel(), 0.8F * alpha));
+         boolean empty = item.placeholder();
+  // 统一皮肤：每个可编辑元素都是同一套淡底 + 细描边（悬停更亮）。
+  // 没有内容的元素不再画成黑色卡片，只把名字写在同一条淡框里，和别的元素看起来一致。
+         float bx = b[0] - 2.0F;
+         float by = b[1] - 2.0F;
+         float bw = b[2] + 4.0F;
+         float bh = b[3] + 4.0F;
+         RoundedUtil.drawRound(bx, by, bw, bh, 4.0F, fade(DropdownStyle.white(empty ? (hot ? 26 : 14) : hot ? 22 : 7), alpha));
+         RoundedUtil.drawRoundOutline(
+            bx, by, bw, bh, 4.0F, 0.75F / sr.getScaleFactor(),
+            fade(new Color(255, 255, 255, 0), alpha),
+            fade(DropdownStyle.white(hot ? 64 : empty ? 34 : 22), alpha)
+         );
+
+         if (empty && !selected) {
             FontRenderer f = Fonts.interMedium.get(13.0F);
             if (alpha > 0.1F && b[3] >= 9.0F) {
-               f.drawCenteredString(item.title(), b[0] + b[2] / 2.0F, b[1] + f.getMiddleOfBox(b[3]) + 2.0F, argb(DropdownStyle.TEXT_FAINT, alpha));
+               f.drawCenteredString(wtf.moonlight.gui.main.MenuStyle.trim(item.title(), 13.0F, true, Math.max(8.0F, b[2] - 4.0F)), b[0] + b[2] / 2.0F, b[1] + f.getMiddleOfBox(b[3]) + 2.0F, argb(DropdownStyle.TEXT_FAINT, alpha));
             }
          }
 
          if (selected) {
             marked = item;
-         } else {
-            // 其他元素：极淡的底，悬停时稍亮，表示“可以拖”
-            RoundedUtil.drawRound(b[0] - 2.0F, b[1] - 2.0F, b[2] + 4.0F, b[3] + 4.0F, 4.0F, fade(DropdownStyle.white(hot ? 22 : 7), alpha));
          }
       }
 
@@ -144,9 +153,9 @@ public final class HudEditor {
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
    }
 
-   /**
-    * 选中框：主题色淡底 + 四角取景标记（不画整圈描边）。换选中元素时框从上一个元素滑过去；拖动时紧跟元素。
-    */
+  /**
+  * 选中框：主题色淡底 + 四角取景标记（不画整圈描边）。换选中元素时框从上一个元素滑过去；拖动时紧跟元素。
+  */
    private void drawMark(String id, float[] b, float line, Color accent, float alpha) {
       float[] target = {b[0] - 2.0F, b[1] - 2.0F, b[2] + 4.0F, b[3] + 4.0F};
       if (this.markRect == null || id.equals(this.dragging) || !DropdownStyle.setting().dropdownAnimations.get()) {
@@ -165,7 +174,7 @@ public final class HudEditor {
       RoundedUtil.drawRound(x, y, w, h, 4.0F, fade(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 34), alpha));
       int c = argb(accent, alpha);
       float len = Math.max(3.0F, Math.min(7.0F, Math.min(w, h) / 3.0F));
-      // 左上、右上、左下、右下
+  // 左上、右上、左下、右下
       RenderUtil.drawRect(x, y, len, line, c);
       RenderUtil.drawRect(x, y, line, len, c);
       RenderUtil.drawRect(x + w - len, y, len, line, c);
@@ -176,10 +185,10 @@ public final class HudEditor {
       RenderUtil.drawRect(x + w - line, y + h - len, line, len, c);
    }
 
-   /**
-    * 在 ClickGUI 的虚拟坐标系里画标签（与三栏同一套字体与胶囊）：名称 + 缩放；拖动时显示坐标。
-    * k = 虚拟坐标 → HUD 坐标的比例。
-    */
+  /**
+  * 在 ClickGUI 的虚拟坐标系里画标签（与三栏同一套字体与胶囊）：名称 + 缩放；拖动时显示坐标。
+  * k = 虚拟坐标 → HUD 坐标的比例。
+  */
    void drawOverlay(float k, float screenW) {
       HudItem item = this.labelItem;
       if (item == null || item.bounds() == null) {
@@ -207,7 +216,7 @@ public final class HudEditor {
       DropdownStyle.round(x, y, w, h, h / 2.0F, DropdownStyle.panel());
       float cy = y + h / 2.0F;
       if (selected) {
-         // 与模块页选中行同一记号：左侧主题色短条
+  // 与模块页选中行同一记号：左侧主题色短条
          DropdownStyle.round(x + 4.0F, cy - 2.5F, 2.0F, 5.0F, 1.0F, DropdownStyle.accent());
       }
 
@@ -228,7 +237,7 @@ public final class HudEditor {
       return null;
    }
 
-   /** 缩放不是 1 时在标签里显示，如 “125%”。 */
+  /** 缩放不是 1 时在标签里显示，如 “125%”。 */
    static String scaleText(HudItem item) {
       for (wtf.moonlight.module.values.Value v : item.settings()) {
          if (v.getName().equals("Scale") && v instanceof wtf.moonlight.module.values.impl.SliderValue s) {
@@ -262,7 +271,7 @@ public final class HudEditor {
       if (!Minecraft.getInstance().hasShiftDown()) {
          float sw = sr.getScaledWidth();
          float sh = sr.getScaledHeight();
-         // 候选：屏幕中线 / 边距 / 其他元素的左右边和中线
+  // 候选：屏幕中线 / 边距 / 其他元素的左右边和中线
          List<Float> xs = new ArrayList<>();
          List<Float> ys = new ArrayList<>();
          xs.add(sw / 2.0F);
@@ -296,7 +305,7 @@ public final class HudEditor {
       live.moveTo(x, y);
    }
 
-   /** 把区间 [p, p+size] 的左边 / 中线 / 右边吸到最近的候选线；返回 {新位置, 吸附线或 NaN}。 */
+  /** 把区间 [p, p+size] 的左边 / 中线 / 右边吸到最近的候选线；返回 {新位置, 吸附线或 NaN}。 */
    private static float[] snap(float p, float size, List<Float> lines) {
       float best = SNAP;
       float result = p;
@@ -316,14 +325,14 @@ public final class HudEditor {
       return new float[]{result, line};
    }
 
-   /** 鼠标下的元素 id。 */
+  /** 鼠标下的元素 id。 */
    public String idAt(int rawX, int rawYTop) {
       float[] m = this.mouse(new ScaledResolution(this.mc), rawX, rawYTop);
       HudItem item = this.at(this.editable(), m[0], m[1]);
       return item == null ? null : item.id();
    }
 
-   /** 把元素中心放到 (sx, sy)（ScaledResolution 坐标）；新建的实例还没画过，按其尺寸居中。 */
+  /** 把元素中心放到 (sx, sy)（ScaledResolution 坐标）；新建的实例还没画过，按其尺寸居中。 */
    public void placeCentered(HudItem item, float sx, float sy) {
       float[] b = item.bounds();
       float w = b == null ? 0.0F : b[2];
@@ -331,7 +340,7 @@ public final class HudEditor {
       item.moveTo(sx - w / 2.0F, sy - h / 2.0F);
    }
 
-   /** 左键按下：选中并开始拖动；返回是否点中了元素。 */
+  /** 左键按下：选中并开始拖动；返回是否点中了元素。 */
    public boolean mouseClicked(int rawX, int rawYTop, int button) {
       ScaledResolution sr = new ScaledResolution(this.mc);
       float[] m = this.mouse(sr, rawX, rawYTop);
@@ -368,7 +377,7 @@ public final class HudEditor {
       }
    }
 
-   /** 新建实例，中心放在 (sx, sy)（HUD 坐标）并选中。 */
+  /** 新建实例，中心放在 (sx, sy)（HUD 坐标）并选中。 */
    public HudItem create(String type, float sx, float sy) {
       HudItem hud = HudManager.get().add(type);
       this.placeCentered(hud, sx, sy);
@@ -386,7 +395,7 @@ public final class HudEditor {
       save();
    }
 
-   /** 复制一个实例：同类型、同设置，位置稍微错开，并选中副本。 */
+  /** 复制一个实例：同类型、同设置，位置稍微错开，并选中副本。 */
    void duplicate(HudItem item) {
       if (!(item instanceof wtf.moonlight.gui.hud.HudInstance src)) {
          return;
@@ -411,12 +420,12 @@ public final class HudEditor {
       save();
    }
 
-   /** 位置、缩放、实例都存在 elements.json。 */
+  /** 位置、缩放、实例都存在 elements.json。 */
    static void save() {
       Client.INSTANCE.getConfigManager().saveConfig(Client.INSTANCE.getConfigManager().getElements());
    }
 
-   /** 正在拖动且已经移动过（设置卡片此时收起）。 */
+  /** 正在拖动且已经移动过（设置卡片此时收起）。 */
    public boolean isMoving() {
       return this.dragging != null && this.moved;
    }

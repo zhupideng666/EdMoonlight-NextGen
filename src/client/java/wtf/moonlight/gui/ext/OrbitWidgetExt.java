@@ -5,7 +5,7 @@ package wtf.moonlight.gui.ext;
  * {@code mixin.gui.AbstractWidgetMixin}; NextGen added these fields to the game class).
  */
 public interface OrbitWidgetExt {
-   /** MenuStyle.STYLE_*, -1 = the page decides nothing. */
+  /** MenuStyle.STYLE_*, -1 = the page decides nothing. */
    int ed$orbitStyle();
 
    void ed$setOrbitStyle(int style);

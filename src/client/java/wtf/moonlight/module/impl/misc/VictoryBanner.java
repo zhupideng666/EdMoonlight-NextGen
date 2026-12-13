@@ -1,92 +1,70 @@
-// EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.misc;
-import wtf.moonlight.util.render.RenderUtil;
-
-import net.minecraft.client.player.AbstractClientPlayer;
-import wtf.moonlight.util.render.ScaledResolution;
 
 import com.cubk.EventTarget;
-import java.util.ArrayList;
-import java.util.List;
-import wtf.moonlight.util.render.legacy.GlStateManager;
-import wtf.moonlight.util.render.legacy.OpenGlHelper;
-import wtf.moonlight.util.render.legacy.TextureUtil;
-// EdMoonlight-PORT: 1.8 import net.minecraft.entity.player.EnumPlayerModelParts
-import wtf.moonlight.util.render.legacy.GL11;
+import net.minecraft.world.entity.player.Player;
 import wtf.moonlight.Client;
 import wtf.moonlight.events.render.Render2DEvent;
 import wtf.moonlight.events.render.Shader2DEvent;
+import wtf.moonlight.gui.click.dropdown.HudEditor;
 import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
+import wtf.moonlight.gui.hud.HudManager;
+import wtf.moonlight.gui.hud.HudTransform;
 import wtf.moonlight.util.misc.InstanceAccess;
+import wtf.moonlight.util.render.MoonDraw;
+import wtf.moonlight.util.render.ScaledResolution;
+import wtf.moonlight.util.render.engine.Draw2D;
+import static wtf.moonlight.util.render.animations.Ease.easeOutCubic;
 
 /**
- * 仿 CS2 回合胜利横幅（hudwinpanel）：结果条横向展开 + 白闪、标题慢慢推近、双箭头滑入，
- * 下方 MVP 条展开显示头像/名字/胜场，约 5s 后上移淡出。
- * 尺寸以 1080p 为基准按屏幕高度缩放；时间轴取自 Valve 的 hudwinpanel.css。
- * 纯渲染组件：自己监听 Render2DEvent（AutoPlay 关着 .victory 也能预览），空闲时什么都不做。
- * 几何全部在 {@link #layout} 里算（不碰 GL），绘制只按结果画。
+ * AutoPlay 胜利动画：CS2 回合 MVP 条的版式。
+ * 一条两端渐隐的横带；左边大方形像素头像，右边三行：[MVP] 小标签 / 名字（大字）/ Victory · Win #n（小字）。
+ * 时间轴：横带从中间向两侧展开并白闪 → 内容滑入 → 约 4.4s 后上移淡出。
+ * 纯渲染组件：自己监听 Render2DEvent（AutoPlay 关着 .victory 也能预览）。
+ *
+ * <p><b>大小与位置：</b>由 {@link HudManager#victory} 这份 {@link HudTransform} 控制——
+ * Scale 是整条横带的等比缩放（100% = 默认大小，50%–300%），偏移是 HUD 编辑器里拖动得到的位置。
+ * 横带按“屏幕水平居中、高度 TOP_RATIO”这个基准版式布局，变换以横带中心为锚点先缩放后平移，
+ * 因此编辑器里的选中框、吸附线和实际绘制完全一致。</p>
  */
 public final class VictoryBanner implements InstanceAccess {
    public static final VictoryBanner INSTANCE = new VictoryBanner();
 
-   // ---- 布局（1080p 基准像素） ----
-   static final float TOP_Y = 190.0F;
-   static final float BAR_W = 400.0F;
-   static final float BAR_H = 80.0F;
-   static final float GAP = 14.0F;
-   static final float MVP_W = 640.0F;
-   static final float MVP_H = 86.0F;
-   static final float BORDER = 4.0F;
-   /** 标题最终宽度；起始 TITLE_ZOOM 倍时也不碰到两侧箭头。 */
-   static final float TITLE_W = 230.0F;
-   static final float TITLE_ZOOM = 1.25F;
-   static final float AVATAR = 58.0F;
-   /** MVP 条两端渐隐占比（CS2 mvp_banner_fade-both-right-left 遮罩）。 */
-   static final float STRIP_EDGE = 0.22F;
+  // ---- 布局（GUI 单位） ----
+   static final float TOP_RATIO = 0.15F;
+   static final float H = 28.0F;
+   static final float AVATAR = 24.0F;
+  /** 横带两端各留出的渐隐长度。 */
+   static final float EDGE = 80.0F;
+   static final float TEXT_GAP = 5.0F;
+   static final float TAG_H = 8.0F;
 
-   // ---- 时间轴（秒） ----
-   static final float BAR_OPEN = 0.25F;
-   static final float FLASH_DELAY = 0.25F;
-   static final float FLASH_FADE = 0.2F;
-   static final float ARROW_DELAY = 0.5F;
-   static final float ARROW_SLIDE = 0.25F;
-   static final float MVP_DELAY = 0.25F;
-   static final float MVP_OPEN = 0.25F;
-   static final float MVP_FLASH_DELAY = 0.5F;
-   static final float TITLE_SETTLE = 4.4F;
+  // ---- 时间轴（秒） ----
+   static final float OPEN = 0.3F;
+   static final float FLASH_DELAY = 0.2F;
+   static final float FLASH_FADE = 0.3F;
+   static final float CONTENT_DELAY = 0.25F;
+   static final float CONTENT_TIME = 0.3F;
    static final float OUT_START = 4.4F;
    static final float OUT_TIME = 0.5F;
    static final float DURATION = OUT_START + OUT_TIME;
 
-   // ---- 配色（CS2 T 方金色） ----
-   static final int GOLD = 0xEABE54;
-   static final int NAME = 0xFFD978;
-   static final int BAR_TOP = 0x4A3510;
-   static final float BAR_TOP_A = 0.88F;
-   static final int BAR_BOTTOM = 0x1E1506;
-   static final float BAR_BOTTOM_A = 0.92F;
-   /** 结果条中间的横向金色柔光。 */
-   static final float BAR_GLOW_A = 0.22F;
-   static final int MVP_BG = 0x2A1E08;
-   static final float MVP_BG_A = 0.86F;
+  /** HUD 编辑器里的静态预览时间点：横带完全展开、内容已就位、没有白闪。 */
+   static final float PREVIEW_T = 1.0F;
 
-   private static final String TITLE = "VICTORY";
-   private static final int MAX_FONT_SIZE = 30;
+  // ---- 配色（金 / 深棕） ----
+   static final int GOLD = 0xEABE54;
+   static final int TAG_BG = 0xFFE3A0;
+   static final int INK = 0x2A1E08;
+   static final int BAND_LEFT = 0x3A2A0C;
+   static final int BAND_RIGHT = 0x1E1506;
+   static final float BAND_A = 0.9F;
 
    private boolean registered;
    private long startAt;
    private String name = "";
    private int wins;
    private boolean errorLogged;
-
-   // 标题贴图缓存（按像素宽度；分辨率变了才重烘）
-   private int titleTexture = -1;
-   private int titleKey = -1;
-   private float titleTextW;
-   private int titleImgW;
-   private int titleImgH;
-   private boolean titleFailed;
 
    private VictoryBanner() {
    }
@@ -100,20 +78,15 @@ public final class VictoryBanner implements InstanceAccess {
       this.name = name == null ? "" : name;
       this.wins = Math.max(1, wins);
       this.errorLogged = false;
-      this.prewarm();
-      this.startAt = System.currentTimeMillis();
-   }
-
-   /** 第一帧之前把标题贴图和字号建好，避免动画开头卡一下；失败无所谓，渲染时会再试/降级。 */
-   private void prewarm() {
       try {
-         this.ensureTitle();
-         float unit = new ScaledResolution(mc).getScaledHeight() / 1080.0F;
-         fontFor(Fonts.interBold, 28.0F * unit).preload(this.name);
-         fontFor(Fonts.interBold, 15.0F * unit).preload("MVP");
-         fontFor(Fonts.interSemiBold, 13.0F * unit).preload("WIN #0123456789");
+         float s = scale();
+         nameFont(s).preload(this.name);
+         subFont(s).preload(this.subText());
+         tagFont(s).preload("MVP");
       } catch (Throwable ignored) {
       }
+
+      this.startAt = System.currentTimeMillis();
    }
 
    public void stop() {
@@ -128,55 +101,107 @@ public final class VictoryBanner implements InstanceAccess {
       return (System.currentTimeMillis() - this.startAt) / 1000.0F;
    }
 
+   private static FontRenderer nameFont(float s) {
+      return Fonts.interSemiBold.get(15.0F * s);
+   }
+
+   private static FontRenderer subFont(float s) {
+      return Fonts.interMedium.get(9.0F * s);
+   }
+
+   private static FontRenderer tagFont(float s) {
+      return Fonts.interBold.get(9.0F * s);
+   }
+
+   private String subText() {
+      return "Victory  ·  Win #" + Math.max(1, this.wins);
+   }
+
+  /** 正在播放时是真实玩家名；编辑器预览时用玩家名占位，保证选中框就是真实宽度。 */
+   private String displayName() {
+      if (!this.name.isEmpty()) {
+         return this.name;
+      }
+
+      return mc.player == null ? "Player" : mc.player.getName().getString();
+   }
+
+  /** HUD 编辑器里的 Scale：横带按这个倍数重排版式（尺寸和字号一起变），不是把位图拉伸。 */
+   private static float scale() {
+      return transform().scale.getValue();
+   }
+
+   private static float tagWidth(float s) {
+      return tagFont(s).getStringWidth("MVP") + 5.0F * s;
+   }
+
+  /** 头像右侧文字列宽度：三行里最宽的一行。 */
+   private float textWidth(String name, float s) {
+      return Math.max(tagWidth(s), Math.max(nameFont(s).getStringWidth(name), subFont(s).getStringWidth(this.subText())));
+   }
+
+   private float textWidth() {
+      return this.textWidth(this.displayName(), scale());
+   }
+
+   private static HudTransform transform() {
+      return HudManager.get().victory;
+   }
+
    @EventTarget
    private void onRender2D(Render2DEvent event) {
-      if (this.startAt <= 0L || mc.player == null || mc.level == null) {
+      boolean editing = HudEditor.isEditing();
+      if ((this.startAt <= 0L && !editing) || mc.player == null || mc.level == null) {
          return;
       }
 
-      float t = this.elapsed();
-      if (t >= DURATION) {
-         this.stop();
-         return;
+      float t;
+      if (this.startAt > 0L) {
+         t = this.elapsed();
+         if (t >= DURATION) {
+            this.stop();
+            return;
+         }
+      } else {
+  // HUD 编辑器：画一帧“完全展开”的静态预览，方便拖动定位与看缩放效果
+         t = PREVIEW_T;
       }
 
-      GlStateManager.pushMatrix();
       try {
          this.render(event.scaledResolution(), t);
       } catch (Throwable throwable) {
          this.fail(throwable);
-      } finally {
-         GlStateManager.popMatrix();
-         this.restoreState();
       }
    }
 
-   /** PostProcessing 开了 Blur 时，在条底下垫一层毛玻璃（CS2 的 world-blur）。 */
+  /** PostProcessing 开了 Blur / Shadow 时，横带实色部分底下垫毛玻璃和阴影。 */
    @EventTarget
    private void onShader2D(Shader2DEvent event) {
-      if (this.startAt <= 0L || event.getShaderType() != Shader2DEvent.ShaderType.BLUR || mc.player == null) {
+      boolean editing = HudEditor.isEditing();
+      if ((this.startAt <= 0L && !editing) || event.getShaderType() == Shader2DEvent.ShaderType.GLOW || mc.player == null) {
          return;
       }
 
       try {
          ScaledResolution sr = new ScaledResolution(mc);
-         Layout l = layout(sr.getScaledWidth(), sr.getScaledHeight(), this.elapsed(), 0.0F);
-         // 模板遮罩没有半透明，退场过半就撤掉，避免条淡出后还留一块毛玻璃
-         if (l.fade < 0.5F) {
+         HudTransform transform = transform();
+         float s = scale();
+         Layout l = layout(
+            sr.getScaledWidth(),
+            sr.getScaledHeight(),
+            this.startAt > 0L ? this.elapsed() : PREVIEW_T,
+            this.textWidth(),
+            s,
+            transform.dx(sr.getScaledWidth()),
+            transform.dy(sr.getScaledHeight())
+         );
+  // 遮罩没有半透明：退场过半就撤掉
+         float solid = l.w - EDGE * 2.0F * s * l.open;
+         if (l.fade < 0.5F || solid < 1.0F) {
             return;
          }
 
-         this.beginShapes();
-         if (l.barW > 0.5F) {
-            fillRect(l.barX, l.top, l.barW, l.barH, 0xFFFFFF, 1.0F);
-         }
-
-         if (l.mvpW > 0.5F) {
-            float e = l.mvpW * STRIP_EDGE;
-            fillRect(l.mvpX + e, l.mvpTop, l.mvpW - e * 2.0F, l.mvpH, 0xFFFFFF, 1.0F);
-         }
-
-         this.endShapes();
+         Draw2D.rect(l.cx - solid / 2.0F, l.top, solid, H * s, 0xFF000000);
       } catch (Throwable throwable) {
          this.fail(throwable);
       }
@@ -190,487 +215,146 @@ public final class VictoryBanner implements InstanceAccess {
       }
    }
 
-   // ==== 布局 ====
+  // ==== HUD 编辑器 ====
 
-   /** 某一时刻所有部件的位置/尺寸/透明度（GUI 坐标）。纯计算，预览工具也用它。 */
-   static final class Layout {
-      float unit;
-      float cx;
-      float fade;
-      float top;
-      // 结果条
-      float open;
-      float barX;
-      float barW;
-      float barH;
-      float border;
-      float hair;
-      float barFlash;
-      // 标题
-      float titleW;
-      float titleCy;
-      // 箭头
-      float slide;
-      float chevSize;
-      float chevLeftX;
-      float chevRightX;
-      int chevColor;
-      // MVP 条
-      float mvpX;
-      float mvpTop;
-      float mvpW;
-      float mvpH;
-      float mvpFlash;
-      float content;
-      float frame;
-      float avatar;
-      float avX;
-      float avY;
-      float tx;
-      float tagY;
-      float tagW;
-      float tagH;
-      float tagPad;
-      float tagPx;
-      float nameY;
-      float namePx;
-      float winY;
-      float winPx;
+  /**
+  * 完全展开时的横带区域（已含缩放与偏移）：{x, y, w, h}。
+  * 缩放是重排而不是拉伸——长度和字号一起乘 s，所以在任何倍数下都是清晰渲染。
+  */
+   private static float[] baseRect(ScaledResolution sr, float textW, float s, float dx, float dy) {
+      float full = (EDGE * 2.0F + AVATAR + TEXT_GAP) * s + textW + 40.0F * s;
+      return new float[]{sr.getScaledWidth() / 2.0F + dx - full / 2.0F, sr.getScaledHeight() * TOP_RATIO + dy, full, H * s};
    }
 
-   /** textW = 名字/标签/胜场三行里最宽的一行（GUI 单位）；只影响 MVP 内容的水平居中。 */
-   static Layout layout(float screenW, float screenH, float t, float textW) {
+  /** HUD 编辑器：横带当前占用的屏幕区域（已含缩放与偏移）。 */
+   public float[] editorBounds() {
+      ScaledResolution sr = new ScaledResolution(mc);
+      HudTransform t = transform();
+      return baseRect(sr, this.textWidth(), scale(), t.dx(sr.getScaledWidth()), t.dy(sr.getScaledHeight()));
+   }
+
+  /** HUD 编辑器：把横带左上角移到 (x, y)；偏移按屏幕比例存回，换分辨率后相对位置不变。 */
+   public void editorMoveTo(float x, float y) {
+      ScaledResolution sr = new ScaledResolution(mc);
+      float s = scale();
+      float textW = this.textWidth();
+      float full = (EDGE * 2.0F + AVATAR + TEXT_GAP) * s + textW + 40.0F * s;
+      float w = full;
+      float h = H * s;
+  // 夹在屏幕内：拖出去之后还能点回来
+      x = Math.max(0.0F, Math.min(Math.max(0.0F, sr.getScaledWidth() - w), x));
+      y = Math.max(0.0F, Math.min(Math.max(0.0F, sr.getScaledHeight() - h), y));
+      HudTransform t = transform();
+      t.offsetX = (x - (sr.getScaledWidth() / 2.0F - w / 2.0F)) / sr.getScaledWidth();
+      t.offsetY = (y - sr.getScaledHeight() * TOP_RATIO) / sr.getScaledHeight();
+   }
+
+  // ==== 布局 ====
+
+   static final class Layout {
+      float cx;
+      float top;
+      float fade;
+      float open;
+  /** 当前横带宽度（含两端渐隐）；full = 完全展开时。 */
+      float w;
+      float full;
+      float flash;
+      float content;
+  /** 三行文字里最宽的一行（绘制内容区时复用）。 */
+      float textW;
+  /** 本帧的缩放倍数：所有长度与字号都乘它。 */
+      float s;
+   }
+
+   static Layout layout(float screenW, float screenH, float t, float textW, float s, float dx, float dy) {
       Layout l = new Layout();
-      float u = screenH / 1080.0F;
-      l.unit = u;
-      l.cx = screenW / 2.0F;
-      float out = easeOut(clamp((t - OUT_START) / OUT_TIME));
+      l.s = s;
+      float out = easeOutCubic(clamp((t - OUT_START) / OUT_TIME));
       l.fade = 1.0F - out;
-      l.top = (TOP_Y - 24.0F * out) * u;
-
-      l.open = easeIn(clamp(t / BAR_OPEN));
-      l.barW = BAR_W * u * l.open;
-      l.barH = BAR_H * u;
-      l.barX = l.cx - l.barW / 2.0F;
-      l.border = Math.min(BORDER * u, l.barW / 2.0F);
-      l.hair = Math.max(0.5F, u);
-      l.barFlash = l.open * (1.0F - clamp((t - FLASH_DELAY) / FLASH_FADE));
-
-      // 起始 TITLE_ZOOM 倍、整段时长里减速回到 1（CS2 是 1.5→1 的 5s ease-in，但那会顶到箭头）
-      float zoom = TITLE_ZOOM - (TITLE_ZOOM - 1.0F) * easeOut(clamp(t / TITLE_SETTLE));
-      l.titleW = TITLE_W * u * zoom;
-      l.titleCy = l.top + l.barH / 2.0F;
-
-      l.slide = easeIn(clamp((t - ARROW_DELAY) / ARROW_SLIDE));
-      l.chevSize = 13.0F * u;
-      float inset = 30.0F * u;
-      float offset = 25.0F * u * (1.0F - l.slide);
-      l.chevLeftX = l.barX + inset - offset;
-      l.chevRightX = l.barX + l.barW - inset + offset;
-      l.chevColor = lerpColor(0xFFFFFF, GOLD, l.slide);
-
-      float mvpOpen = easeInOut(clamp((t - MVP_DELAY) / MVP_OPEN));
-      l.mvpTop = l.top + l.barH + GAP * u;
-      l.mvpW = MVP_W * u * mvpOpen;
-      l.mvpH = MVP_H * u;
-      l.mvpX = l.cx - l.mvpW / 2.0F;
-      l.mvpFlash = mvpOpen * (1.0F - clamp((t - MVP_FLASH_DELAY) / FLASH_FADE));
-      l.content = clamp((t - MVP_DELAY - MVP_OPEN) / 0.15F) * l.fade;
-
-      l.frame = 2.0F * u;
-      l.avatar = AVATAR * u;
-      l.tagPx = 15.0F * u;
-      l.tagH = 20.0F * u;
-      l.tagPad = 6.0F * u;
-      l.namePx = 28.0F * u;
-      l.winPx = 13.0F * u;
-      float pad = 14.0F * u;
-      float blockH = l.tagH + 4.0F * u + l.namePx + 4.0F * u + l.winPx;
-      float total = l.avatar + l.frame * 2.0F + pad + textW;
-      float left = l.cx - total / 2.0F;
-      float cy = l.mvpTop + l.mvpH / 2.0F;
-      l.avX = left + l.frame;
-      l.avY = cy - l.avatar / 2.0F;
-      l.tx = left + l.avatar + l.frame * 2.0F + pad;
-      l.tagY = cy - blockH / 2.0F;
-      l.nameY = l.tagY + l.tagH + 4.0F * u;
-      l.winY = l.nameY + l.namePx + 4.0F * u;
+      l.cx = screenW / 2.0F + dx;
+      l.top = screenH * TOP_RATIO + dy - 8.0F * s * out;
+      l.full = (EDGE * 2.0F + AVATAR + TEXT_GAP) * s + textW + 40.0F * s;
+      l.textW = textW;
+      l.open = easeOutCubic(clamp(t / OPEN));
+      l.w = l.full * l.open;
+      l.flash = l.open * (1.0F - clamp((t - FLASH_DELAY) / FLASH_FADE));
+      l.content = clamp((t - CONTENT_DELAY) / CONTENT_TIME) * l.fade;
       return l;
    }
 
-   /** 一侧的双箭头：返回若干四边形，每个 {x0,y0,x1,y1,x2,y2,x3,y3,alpha}。right=true 指向右（»）。 */
-   static List<float[]> chevronQuads(float cx, float cy, float size, boolean right) {
-      List<float[]> quads = new ArrayList<>();
-      float dir = right ? 1.0F : -1.0F;
-      float half = size / 2.0F;
-      float depth = size * 0.42F;
-      float thick = size * 0.2F;
-      for (int i = 0; i < 2; i++) {
-         // 外侧那个更亮：从标题往外依次 0.55 / 1.0
-         float tip = cx + dir * (i * size * 0.5F);
-         float back = tip - dir * depth;
-         float alpha = i == 0 ? 0.55F : 1.0F;
-         quads.add(new float[]{back, cy - half, back + dir * thick, cy - half, tip + dir * thick, cy, tip, cy, alpha});
-         quads.add(new float[]{tip, cy, tip + dir * thick, cy, back + dir * thick, cy + half, back, cy + half, alpha});
-      }
-
-      return quads;
-   }
-
-   // ==== 绘制 ====
+  // ==== 绘制 ====
 
    private void render(ScaledResolution sr, float t) {
-      float unit = sr.getScaledHeight() / 1080.0F;
-      String name = this.name;
-      String winsText = "WIN #" + this.wins;
-      FontRenderer nameFont = fontFor(Fonts.interBold, 28.0F * unit);
-      FontRenderer tagFont = fontFor(Fonts.interBold, 15.0F * unit);
-      FontRenderer winFont = fontFor(Fonts.interSemiBold, 13.0F * unit);
-      float nameScale = 28.0F * unit / nameFont.getHeight();
-      float tagScale = 15.0F * unit / tagFont.getHeight();
-      float winScale = 13.0F * unit / winFont.getHeight();
-      float tagTextW = tagFont.getStringWidth("MVP") * tagScale;
-      float tagW = tagTextW + 12.0F * unit;
-      float textW = Math.max(Math.max(nameFont.getStringWidth(name) * nameScale, winFont.getStringWidth(winsText) * winScale), tagW);
-      Layout l = layout(sr.getScaledWidth(), sr.getScaledHeight(), t, textW);
-
-      this.beginShapes();
-      if (l.barW > 0.5F) {
-         this.drawBar(l);
+      float screenW = sr.getScaledWidth();
+      float screenH = sr.getScaledHeight();
+      HudTransform transform = transform();
+      Layout l = layout(screenW, screenH, t, this.textWidth(), scale(), transform.dx(screenW), transform.dy(screenH));
+      float a = l.fade * clamp(t / 0.1F);
+      if (a <= 0.01F || l.w < 1.0F) {
+         return;
       }
 
-      if (l.mvpW > 0.5F) {
-         fadedStrip(l.mvpX, l.mvpTop, l.mvpW, l.mvpH, MVP_BG, MVP_BG_A * l.fade);
-         fadedStrip(l.mvpX, l.mvpTop, l.mvpW, l.hair, GOLD, 0.6F * l.fade);
-         fadedStrip(l.mvpX, l.mvpTop + l.mvpH - l.hair, l.mvpW, l.hair, GOLD, 0.6F * l.fade);
-      }
-
-      this.endShapes();
-
-      if (l.barW > 0.5F) {
-         this.drawTitle(l);
-         this.beginShapes();
-         if (l.slide > 0.0F) {
-            drawChevrons(l.chevLeftX, l.titleCy, l.chevSize, false, l.chevColor, l.slide * l.fade);
-            drawChevrons(l.chevRightX, l.titleCy, l.chevSize, true, l.chevColor, l.slide * l.fade);
-         }
-
-         fillRect(l.barX, l.top, l.barW, l.barH, 0xFFFFFF, l.barFlash * l.fade);
-         this.endShapes();
-      }
-
-      if (l.mvpW > 0.5F && l.content > 0.0F) {
-         float a = l.content;
-         int ab = alphaByte(a);
-         this.beginShapes();
-         fillRect(l.avX - l.frame, l.avY - l.frame, l.avatar + l.frame * 2.0F, l.avatar + l.frame * 2.0F, GOLD, a);
-         fillRect(l.avX, l.avY, l.avatar, l.avatar, 0x1A1A1A, a);
-         fillRect(l.tx, l.tagY, tagW, l.tagH, GOLD, a);
-         this.endShapes();
-         this.drawAvatar(l.avX, l.avY, l.avatar, a);
-         if (ab >= 4) {
-            float tagTextY = l.tagY + l.tagH / 2.0F + (capHeight(tagFont) / 2.0F - tagFont.baselineDrop()) * tagScale;
-            float nameY = capTopY(nameFont, l.nameY, nameScale);
-            drawScaled(tagFont, "MVP", l.tx + (tagW - tagTextW) / 2.0F, tagTextY, tagScale, ab << 24);
-            drawScaled(nameFont, name, l.tx + unit, nameY + unit, nameScale, 0x140E04 | Math.min(ab, 0xC0) << 24);
-            drawScaled(nameFont, name, l.tx, nameY, nameScale, NAME | ab << 24);
-            drawScaled(winFont, winsText, l.tx, l.winY, winScale, 0xFFFFFF | alphaByte(a * 0.75F) << 24);
-         }
-      }
-
-      if (l.mvpW > 0.5F && l.mvpFlash > 0.0F) {
-         this.beginShapes();
-         fadedStrip(l.mvpX, l.mvpTop, l.mvpW, l.mvpH, 0xFFFFFF, l.mvpFlash * l.fade);
-         this.endShapes();
-      }
+      this.draw(l, a);
    }
 
-   /** 竖直渐变底 + 中间横向金色柔光 + 上下细线 + 两侧金边。 */
-   private void drawBar(Layout l) {
-      float x = l.barX;
+   private void draw(Layout l, float a) {
+      float s = l.s;
+      float h = H * s;
+      float avatar = AVATAR * s;
+      float gap = TEXT_GAP * s;
+      float x = l.cx - l.w / 2.0F;
       float y = l.top;
-      float w = l.barW;
-      float h = l.barH;
-      GL11.glBegin(GL11.GL_QUADS);
-      setColor(BAR_TOP, BAR_TOP_A * l.fade);
-      GL11.glVertex2f(x, y);
-      setColor(BAR_BOTTOM, BAR_BOTTOM_A * l.fade);
-      GL11.glVertex2f(x, y + h);
-      GL11.glVertex2f(x + w, y + h);
-      setColor(BAR_TOP, BAR_TOP_A * l.fade);
-      GL11.glVertex2f(x + w, y);
-      GL11.glEnd();
+      float edge = EDGE * s * l.open;
+      band(x, y, l.w, h, edge, BAND_LEFT, BAND_RIGHT, BAND_A * a);
+      band(x, y, l.w, 0.5F, edge, GOLD, GOLD, 0.45F * a);
+      band(x, y + h - 0.5F, l.w, 0.5F, edge, GOLD, GOLD, 0.2F * a);
 
-      float[] xs = {x, x + w / 2.0F, x + w};
-      float[] as = {0.0F, BAR_GLOW_A * l.fade, 0.0F};
-      GL11.glBegin(GL11.GL_QUAD_STRIP);
-      for (int i = 0; i < xs.length; i++) {
-         setColor(GOLD, as[i]);
-         GL11.glVertex2f(xs[i], y);
-         GL11.glVertex2f(xs[i], y + h);
-      }
-
-      GL11.glEnd();
-      fillRect(x, y, w, l.hair, GOLD, 0.55F * l.fade);
-      fillRect(x, y + h - l.hair, w, l.hair, GOLD, 0.25F * l.fade);
-      fillRect(x, y, l.border, h, GOLD, l.fade);
-      fillRect(x + w - l.border, y, l.border, h, GOLD, l.fade);
-   }
-
-   private void drawTitle(Layout l) {
-      float alpha = l.open * l.fade;
-      if (alpha <= 0.01F) {
-         return;
-      }
-
-      if (this.ensureTitle()) {
-         float k = l.titleW / this.titleTextW;
-         // 展开阶段跟着条一起横向压扁（CS2 是整个面板 scaleX）
-         float w = this.titleImgW * k * l.open;
-         float h = this.titleImgH * k;
-         float x = l.cx - w / 2.0F;
-         float y = l.titleCy - h / 2.0F;
-         GlStateManager.enableTexture2D();
-         GlStateManager.enableBlend();
-         GlStateManager.disableAlpha();
-         OpenGlHelper.glBlendFunc(770, 771, 1, 771);
-         GlStateManager.bindTexture(this.titleTexture);
-         GL11.glColor4f(1.0F, 1.0F, 1.0F, clamp(alpha));
-         GL11.glBegin(GL11.GL_QUADS);
-         GL11.glTexCoord2f(0.0F, 0.0F);
-         GL11.glVertex2f(x, y);
-         GL11.glTexCoord2f(0.0F, 1.0F);
-         GL11.glVertex2f(x, y + h);
-         GL11.glTexCoord2f(1.0F, 1.0F);
-         GL11.glVertex2f(x + w, y + h);
-         GL11.glTexCoord2f(1.0F, 0.0F);
-         GL11.glVertex2f(x + w, y);
-         GL11.glEnd();
-         GlStateManager.resetColor();
-         return;
-      }
-
-      // 降级：烘焙失败时用项目字体（小字号，只缩小）
-      FontRenderer font = fontFor(Fonts.interBold, 30.0F);
-      float natural = font.getStringWidth(TITLE);
-      if (natural <= 0.0F) {
-         return;
-      }
-
-      float k = l.titleW / natural;
-      GlStateManager.pushMatrix();
-      GlStateManager.translate(l.cx, l.titleCy, 0.0F);
-      GlStateManager.scale(k * l.open, k, 1.0F);
-      font.drawStringNoFormat(TITLE, -natural / 2.0F, -font.getHeight() / 2.0F, GOLD | alphaByte(alpha) << 24, false);
-      GlStateManager.popMatrix();
-   }
-
-   /** 标题贴图按"起始最大尺寸"的真实像素宽度烘焙一次，之后只缩小（线性过滤）。失败后不再重试。 */
-   private boolean ensureTitle() {
-      if (this.titleFailed) {
-         return false;
-      }
-
-      int key = Math.max(32, Math.round(TITLE_W * TITLE_ZOOM * mc.getWindow().getHeight() / 1080.0F));
-      if (this.titleTexture != -1 && this.titleKey == key) {
-         return true;
-      }
-
-      try {
-         VictoryTitle.Baked baked = VictoryTitle.bake(TITLE, key);
-         if (this.titleTexture == -1) {
-            this.titleTexture = TextureUtil.glGenTextures();
+      if (l.content > 0.0F) {
+         float c = l.content;
+         float slide = (1.0F - easeOutCubic(c)) * 10.0F * s;
+         float total = avatar + gap + l.textW;
+         float ax = l.cx - total / 2.0F;
+         float cy = y + h / 2.0F;
+         float ay = cy - avatar / 2.0F;
+         if (mc.player instanceof Player player) {
+            MoonDraw.roundedFace(player, ax, ay, avatar, 0.0F, 0.0F, c, 1.0F / (float)mc.getWindow().getGuiScale());
          }
 
-         TextureUtil.uploadTextureImageAllocate(this.titleTexture, baked.image, true, true);
-         this.titleKey = key;
-         this.titleTextW = baked.textWidth;
-         this.titleImgW = baked.image.getWidth();
-         this.titleImgH = baked.image.getHeight();
-         return true;
-      } catch (Throwable throwable) {
-         this.titleFailed = true;
-         Client.LOGGER.warn("[AutoPlay] Victory title bake failed; falling back to the HUD font", throwable);
-         return false;
+         float tx = ax + avatar + gap + slide;
+  // [MVP] 标签：顶边对齐头像顶边
+         float tagH = TAG_H * s;
+         float tagW = tagWidth(s);
+         Draw2D.rect(tx, ay, tagW, tagH, argb(TAG_BG, 0.92F * c));
+         FontRenderer tag = tagFont(s);
+         tag.drawString("MVP", tx + (tagW - tag.getStringWidth("MVP")) / 2.0F, ay + tagH / 2.0F + MoonDraw.textOffset(9.0F * s), argb(INK, c));
+  // 名字（大字）居中偏下，副标题贴着头像底边
+         nameFont(s).drawString(this.displayName(), tx, cy + s + MoonDraw.textOffset(15.0F * s), argb(0xFFFFFF, c));
+         subFont(s).drawString(this.subText(), tx, ay + avatar - 2.5F * s + MoonDraw.textOffset(9.0F * s), argb(GOLD, 0.9F * c));
+      }
+
+      if (l.flash > 0.0F) {
+         band(x, y, l.w, h, edge, 0xFFFFFF, 0xFFFFFF, 0.6F * l.flash * l.fade);
       }
    }
 
-   /** 方形头像（脸 + 帽子层），最近邻采样保持像素清晰，外面套金框。 */
-   private void drawAvatar(float x, float y, float size, float alpha) {
-      if (!(mc.player instanceof AbstractClientPlayer player)) {
-         return;
-      }
-
-      GlStateManager.enableTexture2D();
-      GlStateManager.enableBlend();
-      GlStateManager.disableAlpha();
-      OpenGlHelper.glBlendFunc(770, 771, 1, 771);
-      RenderUtil.bindHeadTexture(player.getSkin().body().texturePath());
-      GL11.glColor4f(1.0F, 1.0F, 1.0F, clamp(alpha));
-      drawSkinRegion(x, y, size, 8.0F);
-      if (player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)) {
-         drawSkinRegion(x, y, size, 40.0F);
-      }
-
-      GlStateManager.resetColor();
-   }
-
-   /** 皮肤贴图 64x64 上 (u, 8) 起的 8x8 区域；u=8 为脸，u=40 为帽子层。 */
-   private static void drawSkinRegion(float x, float y, float size, float u) {
-      float u0 = u / 64.0F;
-      float u1 = (u + 8.0F) / 64.0F;
-      float v0 = 8.0F / 64.0F;
-      float v1 = 16.0F / 64.0F;
-      GL11.glBegin(GL11.GL_QUADS);
-      GL11.glTexCoord2f(u0, v0);
-      GL11.glVertex2f(x, y);
-      GL11.glTexCoord2f(u0, v1);
-      GL11.glVertex2f(x, y + size);
-      GL11.glTexCoord2f(u1, v1);
-      GL11.glVertex2f(x + size, y + size);
-      GL11.glTexCoord2f(u1, v0);
-      GL11.glVertex2f(x + size, y);
-      GL11.glEnd();
-   }
-
-   private static void drawChevrons(float cx, float cy, float size, boolean right, int rgb, float alpha) {
-      GL11.glBegin(GL11.GL_QUADS);
-      for (float[] q : chevronQuads(cx, cy, size, right)) {
-         setColor(rgb, alpha * q[8]);
-         for (int i = 0; i < 8; i += 2) {
-            GL11.glVertex2f(q[i], q[i + 1]);
-         }
-      }
-
-      GL11.glEnd();
-   }
-
-   // ==== GL 辅助 ====
-
-   private void beginShapes() {
-      GlStateManager.disableTexture2D();
-      GlStateManager.enableBlend();
-      GlStateManager.disableAlpha();
-      GlStateManager.disableCull();
-      OpenGlHelper.glBlendFunc(770, 771, 1, 0);
-      GlStateManager.shadeModel(GL11.GL_SMOOTH);
-   }
-
-   private void endShapes() {
-      GlStateManager.shadeModel(GL11.GL_FLAT);
-      GlStateManager.enableTexture2D();
-      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-      // 上面直接调了 glColor，GlStateManager 的颜色缓存已失步，字体的 color() 可能被跳过
-      GlStateManager.resetColor();
-   }
-
-   private void restoreState() {
-      GlStateManager.shadeModel(GL11.GL_FLAT);
-      GlStateManager.enableTexture2D();
-      GlStateManager.enableBlend();
-      OpenGlHelper.glBlendFunc(770, 771, 1, 0);
-      GlStateManager.enableAlpha();
-      GlStateManager.enableCull();
-      GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-      GlStateManager.resetColor();
-   }
-
-   private static void setColor(int rgb, float alpha) {
-      GL11.glColor4f((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F, clamp(alpha));
-   }
-
-   private static void fillRect(float x, float y, float w, float h, int rgb, float alpha) {
-      if (w <= 0.0F || h <= 0.0F || alpha <= 0.0F) {
-         return;
-      }
-
-      setColor(rgb, alpha);
-      GL11.glBegin(GL11.GL_QUADS);
-      GL11.glVertex2f(x, y);
-      GL11.glVertex2f(x, y + h);
-      GL11.glVertex2f(x + w, y + h);
-      GL11.glVertex2f(x + w, y);
-      GL11.glEnd();
-   }
-
-   /** 中间实色、两端各 STRIP_EDGE 渐隐到透明的横条。 */
-   private static void fadedStrip(float x, float y, float w, float h, int rgb, float alpha) {
+  /** 两端各 edge 长度渐隐到透明、中间从 left 色过渡到 right 色的横带。 */
+   private static void band(float x, float y, float w, float h, float edge, int left, int right, float alpha) {
       if (w <= 0.0F || alpha <= 0.0F) {
          return;
       }
 
-      float edge = w * STRIP_EDGE;
-      float[] xs = {x, x + edge, x + w - edge, x + w};
-      float[] as = {0.0F, alpha, alpha, 0.0F};
-      GL11.glBegin(GL11.GL_QUAD_STRIP);
-      for (int i = 0; i < xs.length; i++) {
-         setColor(rgb, as[i]);
-         GL11.glVertex2f(xs[i], y);
-         GL11.glVertex2f(xs[i], y + h);
-      }
-
-      GL11.glEnd();
+      edge = Math.min(edge, w / 2.0F);
+      Draw2D.gradientHorizontal(x, y, edge, h, argb(left, 0.0F), argb(left, alpha));
+      Draw2D.gradientHorizontal(x + edge, y, w - edge * 2.0F, h, argb(left, alpha), argb(right, alpha));
+      Draw2D.gradientHorizontal(x + w - edge, y, edge, h, argb(right, alpha), argb(right, 0.0F));
    }
 
-   /**
-    * 选一个让 getHeight() 约等于 targetHeight 的字号（取偶数），这样绘制时缩放≈1。
-    * FontRenderer 的字形格子上限 127px，字号太大会直接抛 "Font size to large!"：
-    * 上限取项目里实际用过的 30，再大靠 glScale 放大；建字体失败时退回 18。
-    */
-   private static FontRenderer fontFor(Fonts family, float targetHeight) {
-      FontRenderer reference = family.get(18.0F);
-      float perSize = Math.max(0.1F, reference.getHeight() / 18.0F);
-      int size = Math.round(targetHeight / perSize / 2.0F) * 2;
-      size = Math.max(6, Math.min(MAX_FONT_SIZE, size));
-      try {
-         return family.get((float)size);
-      } catch (RuntimeException exception) {
-         return reference;
-      }
-   }
-
-   private static float capHeight(FontRenderer font) {
-      return font.getSize() * 0.5F * 0.727F;
-   }
-
-   private static float capTopY(FontRenderer font, float top, float scale) {
-      return top + (capHeight(font) - font.baselineDrop()) * scale;
-   }
-
-   private static void drawScaled(FontRenderer font, String text, float x, float y, float scale, int argb) {
-      GlStateManager.pushMatrix();
-      GlStateManager.translate(x, y, 0.0F);
-      GlStateManager.scale(scale, scale, 1.0F);
-      font.drawStringNoFormat(text, 0.0F, 0.0F, argb, false);
-      GlStateManager.popMatrix();
-   }
-
-   private static int alphaByte(float alpha) {
-      return Math.round(clamp(alpha) * 255.0F);
-   }
-
-   static int lerpColor(int from, int to, float t) {
-      int r = Math.round((from >> 16 & 0xFF) + ((to >> 16 & 0xFF) - (from >> 16 & 0xFF)) * t);
-      int g = Math.round((from >> 8 & 0xFF) + ((to >> 8 & 0xFF) - (from >> 8 & 0xFF)) * t);
-      int b = Math.round((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * t);
-      return r << 16 | g << 8 | b;
+   private static int argb(int rgb, float alpha) {
+      return Math.round(clamp(alpha) * 255.0F) << 24 | rgb & 0xFFFFFF;
    }
 
    static float clamp(float v) {
       return v < 0.0F ? 0.0F : Math.min(v, 1.0F);
-   }
-
-   /** CSS ease-in = cubic-bezier(0.42, 0, 1, 1)，二次曲线最接近。 */
-   static float easeIn(float t) {
-      return t * t;
-   }
-
-   static float easeOut(float t) {
-      float u = 1.0F - t;
-      return 1.0F - u * u * u;
-   }
-
-   static float easeInOut(float t) {
-      return t < 0.5F ? 4.0F * t * t * t : 1.0F - (float)Math.pow(-2.0F * t + 2.0F, 3.0) / 2.0F;
    }
 }

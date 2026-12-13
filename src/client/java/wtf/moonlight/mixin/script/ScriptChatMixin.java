@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import wtf.moonlight.script.RavenHooks;
+import wtf.moonlight.script.BriskHooks;
 
-/** Raven onChat(formattedMessage)：服务器来的聊天 / 系统消息加到聊天栏之前（主线程），返回 false 不显示。 */
+/** Brisk onChat(formattedMessage)：服务器来的聊天 / 系统消息加到聊天栏之前（主线程），返回 false 不显示。 */
 @Mixin(ChatComponent.class)
 public abstract class ScriptChatMixin {
     @Inject(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
@@ -21,7 +21,7 @@ public abstract class ScriptChatMixin {
             return;
         }
 
-        if (!RavenHooks.chat(message, false)) {
+        if (!BriskHooks.chat(message, false)) {
             ci.cancel();
         }
     }

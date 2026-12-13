@@ -23,7 +23,7 @@ final class ScriptState {
    private JsonObject root = new JsonObject();
    private String lastWritten = "";
    boolean dirty;
-   /** 正在恢复的脚本记录是 1.8 版存的（LWJGL2 键码）；26.2 写的记录带 "keys": "glfw"。 */
+  /** 正在恢复的脚本记录是 1.8 版存的（LWJGL2 键码）；26.2 写的记录带 "keys": "glfw"。 */
    private boolean legacyKeys;
 
    ScriptState(File file) {
@@ -177,7 +177,7 @@ final class ScriptState {
       }
    }
 
-   /** 脚本加到内置模块上的模式设置（scripts.<名字>.modeValues.<模块>/<模式>）。 */
+  /** 脚本加到内置模块上的模式设置（scripts.<名字>.modeValues.<模块>/<模式>）。 */
    void applyMode(Script s, ScriptModes.Slot slot, ScriptModes.Entry e) {
       if (s.file == null) {
          return;
@@ -204,7 +204,7 @@ final class ScriptState {
       }
    }
 
-   /** 脚本卸载前：记下模块和 HUD 的当前状态。 */
+  /** 脚本卸载前：记下模块和 HUD 的当前状态。 */
    void capture(Script s) {
       if (s.file == null) {
          return;
@@ -213,7 +213,7 @@ final class ScriptState {
       boolean legacy = this.legacyKeys(s.name);
       JsonObject mods = this.section(s.name, "modules");
       if (legacy) {
-         // 这个脚本的旧记录（1.8 键码）：模块键码转一次；设置里的 Key 值分不出类型，只在 apply 读的时候转
+  // 这个脚本的旧记录（1.8 键码）：模块键码转一次；设置里的 Key 值分不出类型，只在 apply 读的时候转
          this.legacyKeys = true;
          for (String k : mods.keySet()) {
             JsonObject o = mods.getAsJsonObject(k);
@@ -247,7 +247,7 @@ final class ScriptState {
       }
    }
 
-   /** 脚本加载后：恢复保存的状态；从没保存过的模块按 enabled 默认值开关。 */
+  /** 脚本加载后：恢复保存的状态；从没保存过的模块按 enabled 默认值开关。 */
    void apply(Script s) {
       if (s.file == null) {
          return;

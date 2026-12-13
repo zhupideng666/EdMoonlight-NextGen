@@ -47,7 +47,7 @@ public final class ImageCache {
       return url + "#" + size;
    }
 
-   /** 失败的条目会被移除，下次再请求时重试。 */
+  /** 失败的条目会被移除，下次再请求时重试。 */
    public synchronized CompletableFuture<Pixels> get(String url, int size) {
       String key = key(url, size);
       CompletableFuture<Pixels> existing = this.entries.get(key);
@@ -86,7 +86,7 @@ public final class ImageCache {
       Graphics2D g = scaled.createGraphics();
       g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
       g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-      // 居中裁成正方形
+  // 居中裁成正方形
       int side = Math.min(source.getWidth(), source.getHeight());
       int sx = (source.getWidth() - side) / 2;
       int sy = (source.getHeight() - side) / 2;

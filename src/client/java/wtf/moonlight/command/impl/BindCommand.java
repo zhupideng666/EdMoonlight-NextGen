@@ -82,7 +82,7 @@ public final class BindCommand extends Command {
       }
    }
 
-   /** .bind &lt;module&gt;: the keyboard with that module in hand; several matches open the search with the text typed in. */
+  /** .bind &lt;module&gt;: the keyboard with that module in hand; several matches open the search with the text typed in. */
    private void openFor(String query) {
       String q = query.replace(" ", "").toLowerCase(Locale.ROOT);
       List<Module> matches = new ArrayList<>();

@@ -37,19 +37,19 @@ import wtf.moonlight.util.render.RenderUtil;
    category = Categor.Visual
 )
 public class JumpCircles extends Module {
-   /** 1.8 RenderUtil.customRotatedObject2D on the GL matrix (the 1.21 RenderUtil version only rotates the GUI pose). */
+  /** 1.8 RenderUtil.customRotatedObject2D on the GL matrix (the 1.21 RenderUtil version only rotates the GUI pose). */
    private static void customRotatedObject2D(float oXpos, float oYpos, float oWidth, float oHeight, double rotate) {
       GlStateManager.translate(oXpos + oWidth / 2.0F, oYpos + oHeight / 2.0F, 0.0F);
       GlStateManager.rotate((float)rotate, 0.0F, 0.0F, 1.0F);
       GlStateManager.translate(-oXpos - oWidth / 2.0F, -oYpos - oHeight / 2.0F, 0.0F);
    }
 
-   /** 1.8 RenderUtil.setupOrientationMatrix: translate to (x, y, z) - camera (the legacy world matrix is camera-relative). */
+  /** 1.8 RenderUtil.setupOrientationMatrix: translate to (x, y, z) - camera (the legacy world matrix is camera-relative). */
    private static void setupOrientationMatrix(double x, double y, double z) {
       GlStateManager.translate(x - Draw3D.cameraPos().x, y - Draw3D.cameraPos().y, z - Draw3D.cameraPos().z);
    }
 
-   /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
+  /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
    private static Tessellator.WorldRenderer argb(Tessellator.WorldRenderer buffer, int color) {
       return buffer.color(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, color >>> 24 & 0xFF);
    }
@@ -57,7 +57,7 @@ public class JumpCircles extends Module {
    public ArrayList[] animatedGroups = new ArrayList[]{new ArrayList(), new ArrayList()};
    private final SliderValue maxTime = new SliderValue("Max TIme", 3000.0F, 2000.0F, 8000.0F, 25.0F, this);
    private final SliderValue radius = new SliderValue("Radius", 2.0F, 1.0F, 3.0F, 0.1F, this);
-   private final ListValue texture = new ListValue("Texture", new String[]{"KonchalEbal", "CubicalPieces", "Leeches", "Circle"}, "Leeches", this);
+   private final ListValue texture = new ListValue("Texture", new String[]{"Konchal Ebal", "Cubical Pieces", "Leeches", "Circle"}, "Leeches", this);
    private final BoolValue deepestLight = new BoolValue("Deepest Light", true, this);
    private final String staticLoc = "moonlight/texture/newjumpcircles/default/";
    private final String animatedLoc = "moonlight/texture/newjumpcircles/animated/";
@@ -69,10 +69,10 @@ public class JumpCircles extends Module {
    private final WorldRenderer worldRenderer = this.tessellator.getWorldRenderer();
 
    private Identifier jumpTexture(int var1, float var2) {
-      if (!this.texture.is("CubicalPieces") && !this.texture.is("Leeches")) {
+      if (!this.texture.is("Cubical Pieces") && !this.texture.is("Leeches")) {
          return this.texture.is("Circle") ? this.JUMP_CIRCLE : this.JUMP_KONCHAL;
       } else {
-         ArrayList var3 = this.texture.is("CubicalPieces") ? this.animatedGroups[0] : this.animatedGroups[1];
+         ArrayList var3 = this.texture.is("Cubical Pieces") ? this.animatedGroups[0] : this.animatedGroups[1];
          boolean var4 = this.texture.is("Leeches");
          if (this.texture.is("Leeches")) {
             var2 += 0.6F;
@@ -96,7 +96,7 @@ public class JumpCircles extends Module {
             int var4 = 0;
 
             while (var4 < var1[var3]) {
-               // EdMoonlight-TODO: animation1 frames are .jpeg; the 1.21 texture loader only reads PNG
+  // EdMoonlight-TODO: animation1 frames are .jpeg; the 1.21 texture loader only reads PNG
                Identifier var5 = Client.id(
                   "texture/newjumpcircles/animated/animation" + (var3 + 1) + "/circleframe_" + ++var4 + "." + var2[var3]
                );
@@ -146,8 +146,8 @@ public class JumpCircles extends Module {
                case "Emission":
                   var3 = 0.1F;
                   break;
-               case "KonchalEbal":
-               case "CubicalPieces":
+               case "Konchal Ebal":
+               case "Cubical Pieces":
                case "Inusual":
                   var3 = 0.075F;
                   break;
@@ -161,7 +161,7 @@ public class JumpCircles extends Module {
             try {
                this.doCircle(var3x.pos, this.radius.getValue().floatValue(), 1.0F - var3x.getDeltaTime(), var3x.getIndex() * 30, var2, var6);
             } catch (Throwable var5) {
-               // 1.8 worldRenderer.reset(): the legacy buffer is cleared by the next begin()
+  // 1.8 worldRenderer.reset(): the legacy buffer is cleared by the next begin()
             }
          }));
       }
@@ -179,8 +179,8 @@ public class JumpCircles extends Module {
       double var12 = easeInOutElastic(var9) * 90.0 / (1.0 + var9);
       Identifier var14 = this.jumpTexture(var5, var4);
       RenderUtil.bindTexture(var14);
-      // 1.8 setBlurMipmap(true, true): linear filtering is a sampler setting in 1.21 and not exposed per texture
-      // EdMoonlight-TODO: the legacy GL world path draws quads untextured with the first vertex colour (Draw3D has no textured pipeline), so the circle textures are lost
+  // 1.8 setBlurMipmap(true, true): linear filtering is a sampler setting in 1.21 and not exposed per texture
+  // EdMoonlight-TODO: the legacy GL world path draws quads untextured with the first vertex colour (Draw3D has no textured pipeline), so the circle textures are lost
 
       GlStateManager.pushMatrix();
       GlStateManager.translate(var1.x - var11 / 2.0, var1.y, var1.z - var11 / 2.0);

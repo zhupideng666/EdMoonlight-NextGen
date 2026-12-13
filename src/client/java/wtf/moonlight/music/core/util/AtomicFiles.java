@@ -16,7 +16,7 @@ import java.nio.file.StandardOpenOption;
 public final class AtomicFiles {
    @FunctionalInterface
    public interface Hook {
-      /** tmp 已写完、rename 之前调用；测试用它模拟写盘失败。 */
+  /** tmp 已写完、rename 之前调用；测试用它模拟写盘失败。 */
       void beforeReplace(Path tmp) throws IOException;
    }
 

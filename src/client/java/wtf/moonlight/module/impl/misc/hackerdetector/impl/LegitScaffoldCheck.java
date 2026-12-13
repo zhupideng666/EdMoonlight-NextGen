@@ -52,7 +52,7 @@ public class LegitScaffoldCheck extends Check {
          return;
       }
 
-      // 每次下蹲的持续时间
+  // 每次下蹲的持续时间
       int sneakTicks = 0;
       int edges = 0;
       for (int i = 0; i < Math.min(40, data.size()); i++) {

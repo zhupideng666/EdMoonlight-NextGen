@@ -46,7 +46,7 @@ h.draw = function (w, hh) {            // this = HUD 句柄
 
 ## 事件
 
-两种写法（另有 Raven 风格的全局函数，见最后一节）：
+两种写法（另有 Brisk 风格的全局函数，见最后一节）：
 - 模块事件（模块开着才触发）：`m.onTick = fn` 或 `m.on('tick', fn)`；处理函数里的 `this` 是模块句柄。
 - 脚本事件（脚本加载就触发）：`script.on('tick', fn)` / `script.off('tick', [fn])`
 - 处理函数**返回 `false`** 会取消可取消的事件（也可以 `e.setCancelled(true)`）。
@@ -312,7 +312,7 @@ task(function* () {
 `util.lerp(a,b,t)` `clamp(v,lo,hi)` `approach(cur, target, step)` `anim(key, target, speed, [start])`（和帧率无关的平滑动画）
 `util.ease('outCubic', t)`（`linear inQuad outQuad inOutQuad inCubic outCubic inOutCubic outQuint outExpo outBack outElastic outBounce outSine inOutSine`）
 `round(v, digits)` `random(a,b)` `randomInt(a,b)` `wrapDegrees(d)` `stripColor(s)` `formatTime(ms)` `split(s, sep)` `trim` `startsWith` `endsWith` `contains`
-`base64` `unbase64` `md5` `sha256` `uuid()` `readFile(path)` `writeFile(path, s, append)` `exists(path)` `listFiles(dir)`（相对脚本目录）
+`base64` `unbase64` `md5` `sha256` `uuid()` `readFile(path)` `writeFile(path, s, append)` `exists(path)` `listFiles(dir)`（沙箱：只能用相对路径。文件夹脚本的沙箱是自己的文件夹，单文件脚本是 `scripts/data/files/<脚本名>/`；读不到时再找脚本所在目录（只读）。不能写 `.js`，单次写入 ≤ 1 MB，沙箱总量 ≤ 16 MB，单次读取 ≤ 4 MB。`java.io` / `java.nio.file` / `java.net` / 进程 / 反射 / 类加载 / 账号令牌相关的 Java 类对脚本不可见）
 
 `json.encode(v, pretty)` `json.decode(s)`（也可以直接用 JS 的 `JSON`）
 
@@ -344,7 +344,7 @@ client.sendPacket(packets.swing('main'));
 | `Java.proxy('java.lang.Runnable', {run() {}})` / `Java.proxy(iface, fn)` | 实现接口（调用走脚本锁和看门狗） |
 | `Java.instanceof(obj, '类名')` `Java.className(obj, simple)` `Java.isJava(v)` `Java.isNull(v)` | |
 
-Java 的 List 可以用下标和 `.length`（也可以 `.get(i)` `.size()`）；JS 数组也有 `.size()` `.get(i)`（方便抄 Raven 的 Java 脚本）。
+Java 的 List 可以用下标和 `.length`（也可以 `.get(i)` `.size()`）；JS 数组也有 `.size()` `.get(i)`（方便抄 Brisk 的 Java 脚本）。
 
 ## 线程和安全
 
@@ -450,11 +450,11 @@ chest.click('My Click', (ctx, mode) => {
 
 `scripts/AI_PROMPT.md` 是给 AI 看的英文说明（API 摘要和写法规则）。ClickGUI 的 Scripts 分类标题栏有 **AI Prompt** 按钮（或 `.script prompt`），点一下复制到剪贴板，粘贴给 AI 后描述想要的脚本即可。文件开头的 `RESPONSE LANGUAGE:` 决定 AI 用什么语言回答。
 
-## Raven 兼容 API（B4 / XD / bS）
+## Brisk 兼容 API（B4 / XD / bS）
 
-Raven B4 / Raven XD / Raven bS 的脚本接口全部可用（它们原本是 Java 写的），抄过来时：
+Brisk B4 / Brisk XD / Brisk bS 的脚本接口全部可用（它们原本是 Java 写的），抄过来时：
 
-| Raven（Java） | EdMoonlight（JavaScript） |
+| Brisk（Java） | EdMoonlight（JavaScript） |
 |---|---|
 | `void onPreUpdate() { }` | `function onPreUpdate() { }` |
 | `boolean onPacketSent(CPacket p) { return true; }` | `function onPacketSent(p) { return true; }`（返回 false 取消） |
@@ -472,13 +472,13 @@ Raven B4 / Raven XD / Raven bS 的脚本接口全部可用（它们原本是 Jav
 - 只要脚本定义了上面任何一个全局函数，就会有一个**以脚本文件名命名的模块**（Scripts 分类）。这些事件只在模块开着时调用；`onLoad` 在加载时调用一次，在里面用 `modules.registerButton / registerSlider / registerDescription / registerGroup / registerKey` 注册设置。
 - `onPreMotion(state)` 的 `state.x y z yaw pitch onGround isSprinting isSneaking` 可以改；`onPrePlayerInput(input)` 的 `input.forward strafe jump sneak` 可以改；`onPlayerMove(motion)` 的 `motion.x y z` 可以改。
 - `getRotations()` 返回 `[yaw, pitch]`（或 `{yaw, pitch}`）就这一 tick 静默转头，在里面调用 `client.enableMovementFix()` 会修正移动方向。
-- 函数库：`client render world inventory keybinds modules config bridge util gl`（和 EdMoonlight 自己的同名库合并：参数对得上 Raven 写法时用 Raven 的实现）。
+- 函数库：`client render world inventory keybinds modules config bridge util gl`（和 EdMoonlight 自己的同名库合并：参数对得上 Brisk 写法时用 Brisk 的实现）。
 - 对象：`Vec3 Entity ItemStack Block TileEntity NetworkPlayer PlayerState Image Json Request Response Message Simulation` 和包 `C01 C02 C03 C07 C08 C09 C0A C0B C0D C0E C0F C10 C13 C16 S02 S06 S08 S09 S12 S23 S25 S27 S29 S2A S3E S45`。
-- 和 EdMoonlight 写法的区别：`client.chat(s)` 是**发到服务器**（Raven 的意思），本地提示用 `client.print(s)`；`client.ping()` 是播放提示音，延迟用 `client.latency()`。
+- 和 EdMoonlight 写法的区别：`client.chat(s)` 是**发到服务器**（Brisk 的意思），本地提示用 `client.print(s)`；`client.ping()` 是播放提示音，延迟用 `client.latency()`。
 - `Request.fetch()` 和 `client.sleep(ms)` 会阻塞当前线程，放在 `client.async` 里用；等待期间不占用脚本锁。
 
 ```js
-// Raven 风格的例子
+// Brisk 风格的例子
 function onLoad() {
   modules.registerSlider('Range', '', 3.0, 3.0, 6.0, 0.1);
   modules.registerButton('Players only', true);

@@ -20,16 +20,25 @@ loom {
 			if (project.hasProperty('audit')) vmArg '-Dedmoonlight.mixinAudit=true'
 			// ./gradlew runClient -Pgametest=killaura,scaffold,gui : in-game smoke test, results in run/edtest
 			if (project.hasProperty('gametest')) vmArg "-Dedmoonlight.gametest=${project.property('gametest')}"
+			// 集成服务器会因为没有玩家而暂停：换服测试必须让它继续 tick
+			if (project.hasProperty('gametest')) vmArg '-Dedmoonlight.test.nopause=true'
 			if (project.hasProperty('gametest')) vmArg '-Dedmoonlight.gametest.debug=true'
 			if (project.hasProperty('gtGui')) vmArg "-Dedmoonlight.gametest.gui=${project.property('gtGui')}"
 			if (project.hasProperty('gtEnable')) vmArg "-Dedmoonlight.gametest.enable=${project.property('gtEnable')}"
 			if (project.hasProperty('gtCfg')) vmArg "-Dedmoonlight.gametest.cfg=${project.property('gtCfg')}"
+			if (project.hasProperty('gtSmooth')) vmArg "-Dedmoonlight.gametest.smoothing=${project.property('gtSmooth')}"
+			if (project.hasProperty('gtScafMode')) vmArg "-Dedmoonlight.gametest.scafmode=${project.property('gtScafMode')}"
+			if (project.hasProperty('gtRayTrace')) vmArg "-Dedmoonlight.gametest.raytrace=${project.property('gtRayTrace')}"
 			if (project.hasProperty('gtYaw')) vmArg "-Dedmoonlight.gametest.yaw=${project.property('gtYaw')}"
 			if (project.hasProperty('debugUse')) vmArg '-Dedmoonlight.debugUse=true'
 			// -PgtUser=EdTest : fixed offline name (op on the local Grim test server _tmp/grimsrv)
 			if (project.hasProperty('gtUser')) programArgs '--username', project.property('gtUser')
+			// -PgtSize=1920x1080 : window size for gametest screenshots
+			if (project.hasProperty('gtSize')) programArgs '--width', project.property('gtSize').toString().split('x')[0], '--height', project.property('gtSize').toString().split('x')[1]
 			// -PgtServer=127.0.0.1:25598,755 : join that server (ViaFabricPlus target protocol) instead of singleplayer
 			if (project.hasProperty('gtMods')) vmArg "-Dedmoonlight.gametest.grimmods=${project.property('gtMods')}"
+			if (project.hasProperty('gtHfCfg')) vmArg "-Dedmoonlight.gametest.hfcfg=${project.property('gtHfCfg')}"
+			if (project.hasProperty('gtHfOnly')) vmArg "-Dedmoonlight.gametest.hfonly=${project.property('gtHfOnly')}"
 			// -Pjfr=run/perf.jfr : Java Flight Recorder profile of the whole run
 			if (project.hasProperty('perfFakes')) vmArg "-Dedmoonlight.perf.fakes=${project.property('perfFakes')}"
 			if (project.hasProperty('perfSet')) vmArg "-Dedmoonlight.perf.set=${project.property('perfSet')}"
@@ -41,9 +50,19 @@ loom {
 			if (project.hasProperty('gtServer')) vmArg "-Dedmoonlight.gametest.server=${project.property('gtServer')}"
 			// -PgtGrimDebug : /grim debug EdTest at the start of grimscaffold (per-tick prediction lines in the client chat log)
 			if (project.hasProperty('gtGrimDebug')) vmArg '-Dedmoonlight.gametest.grimdebug=true'
+			if (project.hasProperty('gtGrimBare')) vmArg '-Dedmoonlight.gametest.grimbare=true'
 			// -PgtLag=100 : crystal test holds every incoming game packet that many ms (simulated ping)
 			if (project.hasProperty('gtLag')) vmArg "-Dedmoonlight.gametest.lag=${project.property('gtLag')}"
 			if (project.hasProperty('gtCmd113')) vmArg '-Dedmoonlight.gametest.cmd113=true'
+			if (project.hasProperty('mistNoTaa')) vmArg '-Dedmoonlight.mistNoTaa=true'
+			if (project.hasProperty('mistDebug')) vmArg "-Dedmoonlight.mistDebug=${project.property('mistDebug')}"
+			if (project.hasProperty('mistDist')) vmArg "-Dedmoonlight.mistDist=${project.property('mistDist')}"
+			if (project.hasProperty('mistHeight')) vmArg "-Dedmoonlight.mistHeight=${project.property('mistHeight')}"
+			if (project.hasProperty('mistDensity')) vmArg "-Dedmoonlight.mistDensity=${project.property('mistDensity')}"
+			if (project.hasProperty('mistPatch')) vmArg "-Dedmoonlight.mistPatch=${project.property('mistPatch')}"
+			if (project.hasProperty('mistBias')) vmArg "-Dedmoonlight.mistBias=${project.property('mistBias')}"
+			if (project.hasProperty('mistPalette')) vmArg "-Dedmoonlight.mistPalette=${project.property('mistPalette')}"
+			if (project.hasProperty('puddleDebug')) vmArg "-Dedmoonlight.puddleDebug=${project.property('puddleDebug')}"
 		}
 	}
 	accessWidenerPath = file("src/client/resources/edmoonlight.classtweaker")

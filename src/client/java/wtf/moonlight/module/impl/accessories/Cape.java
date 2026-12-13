@@ -26,7 +26,7 @@ public class Cape extends Module {
       return e == null ? null : LunarCapes.status(e.cape);
    }
 
-   /** 自己的 Lunar 披风纹理（已就绪时），否则 null。只在渲染线程调用。 */
+  /** 自己的 Lunar 披风纹理（已就绪时），否则 null。只在渲染线程调用。 */
    public StripTexture textureFor(Entity entity) {
       if (entity != mc.player || !this.isEnabled()) {
          return null;

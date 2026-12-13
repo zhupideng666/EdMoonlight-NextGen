@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import wtf.moonlight.component.StuckComponent;
 import wtf.moonlight.events.misc.KeyPressEvent;
 import wtf.moonlight.events.misc.KeyReleaseEvent;
 import wtf.moonlight.hook.Hooks;
@@ -17,10 +18,14 @@ import wtf.moonlight.hook.Hooks;
 public abstract class KeyboardHandlerMixin {
     @Shadow @Final private Minecraft minecraft;
 
-    /** KeyPressEvent / KeyReleaseEvent in game (no screen open): module key binds. */
+  /** KeyPressEvent / KeyReleaseEvent in game (no screen open): module key binds. */
     @Inject(method = "keyPress", at = @At("HEAD"))
     private void ed$key(long handle, int action, KeyEvent event, CallbackInfo ci) {
-        if (handle != this.minecraft.getWindow().handle() || this.minecraft.gui.screen() != null) {
+        if (handle != this.minecraft.getWindow().handle()) {
+            return;
+        }
+        StuckComponent.onInput();
+        if (this.minecraft.gui.screen() != null) {
             return;
         }
         if (action == 1) {

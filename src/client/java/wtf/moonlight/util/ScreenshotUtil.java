@@ -65,7 +65,7 @@ public final class ScreenshotUtil {
       return new Raw(pixels, textureWidth, imageWidth, imageHeight, ready);
    }
 
-   /** 一次截图产生的原始像素；不可变，可安全交给工作线程。 */
+  /** 一次截图产生的原始像素；不可变，可安全交给工作线程。 */
    public static final class Raw {
       private final int[] pixels;
       private final int textureWidth;
@@ -89,10 +89,10 @@ public final class ScreenshotUtil {
          return this.imageHeight;
       }
 
-      /**
-       * 取一块区域并转成 BufferedImage。x/y/width/height 都是相对于整张截图的百分比（0-100），
-       * 全屏传 (0, 0, 100, 100) 即可。OpenGL 的行是从下往上的，这里会顺便垂直翻转。
-       */
+  /**
+  * 取一块区域并转成 BufferedImage。x/y/width/height 都是相对于整张截图的百分比（0-100），
+  * 全屏传 (0, 0, 100, 100) 即可。OpenGL 的行是从下往上的，这里会顺便垂直翻转。
+  */
       public BufferedImage toImage(float xPercent, float yPercent, float widthPercent, float heightPercent) {
          this.ready.join();
          float x = clamp(xPercent, 0.0F, 100.0F);
@@ -110,8 +110,8 @@ public final class ScreenshotUtil {
          BufferedImage image = new BufferedImage(cropWidth, cropHeight, BufferedImage.TYPE_INT_RGB);
 
          for (int row = 0; row < cropHeight; row++) {
-            // 原图第 0 行是屏幕底部；可视区域最上面一行对应 raw 的第 imageHeight-1 行。
-            // 逐行写入，避免再复制一整块 int[]（4K 截图可以省下约 33MB）。
+  // 原图第 0 行是屏幕底部；可视区域最上面一行对应 raw 的第 imageHeight-1 行。
+  // 逐行写入，避免再复制一整块 int[]（4K 截图可以省下约 33MB）。
             int sourceRow = this.imageHeight - 1 - (y0 + row);
             image.setRGB(0, row, cropWidth, 1, this.pixels, sourceRow * this.textureWidth + x0, cropWidth);
          }

@@ -25,13 +25,13 @@ final class FirstPersonAnimations {
    private float nightXSpinAngle;
    private long nightXSpinLastTime = System.currentTimeMillis();
 
-   /**
-    * 1.8 renderItemInFirstPerson for the main hand, minus the parts 1.21 does itself (camera / arm-lag rotations,
-    * lightmap, the arm and maps). {@code equipProgress} = 1 - lerped hand height, {@code rawHeight} = 1.8 equippedProgress.
-    * Applies the 1.8 transforms to {@code pose} and returns true, or returns false to leave the hand to vanilla
-    * (module off and not showing a block). The caller then draws the item with the 1.8 display transform.
-    */
-   /** ClickGUI preview: forces the 1.8 path and the blocking state (null = normal game logic). */
+  /**
+  * 1.8 renderItemInFirstPerson for the main hand, minus the parts 1.21 does itself (camera / arm-lag rotations,
+  * lightmap, the arm and maps). {@code equipProgress} = 1 - lerped hand height, {@code rawHeight} = 1.8 equippedProgress.
+  * Applies the 1.8 transforms to {@code pose} and returns true, or returns false to leave the hand to vanilla
+  * (module off and not showing a block). The caller then draws the item with the 1.8 display transform.
+  */
+  /** ClickGUI preview: forces the 1.8 path and the blocking state (null = normal game logic). */
    static Boolean previewBlocking;
 
    boolean apply(PoseStack pose, ItemStack stack, float partialTicks, float equipProgress, float rawHeight, float swingProgress) {
@@ -42,21 +42,24 @@ final class FirstPersonAnimations {
       {
          KillAura aura = Client.INSTANCE.getModuleManager().getModule(KillAura.class);
          Animations animations = Client.INSTANCE.getModuleManager().getModule(Animations.class);
-         // ArmorBreaker Spoof 模式下手部被覆盖渲染成最好的剑：KillAura 实际处于防砍状态时
-         // （isBlocking，即发完 C08 到发 C07 解防之间）才渲染防砍，攻击间隙（解防窗口）正常挥剑。
-         // 不加 isBlocking 的话只要锁定目标就常显防砍，攻击时也一直是举剑姿势。
+  // ArmorBreaker Spoof 模式下手部被覆盖渲染成最好的剑：真实 AutoBlock 实际处于防砍状态时
+  // （isBlocking，即发完 C08 到发 C07 解防之间）才渲染防砍，攻击间隙（解防窗口）正常挥剑。
+  // Fake 单独使用本地显示条件，不设置实际格挡状态。
+         boolean fakeBlock = aura.isFakeBlocking();
          boolean spoofBlock0 = SpoofSlotComponent.hasVisualOverride()
             && aura.isEnabled()
             && !aura.autoBlock.is("None")
             && aura.target != null
-            && aura.isBlocking;
+            && (aura.autoBlock.is("Fake") ? fakeBlock : aura.isBlocking);
          boolean spoofBlock = spoofBlock0;
          net.minecraft.client.player.LocalPlayer abstractclientplayer = mc.player;
          float var9 = Mth.sin(Mth.sqrt(swingProgress) * Mth.PI);
          boolean anim = animations.isEnabled();
-         // Only legacy sword use, KillAura, and visual spoofing select BLOCK; modern offhand use keeps the normal main-hand pose.
+  // Only legacy sword use, KillAura, and visual spoofing select BLOCK; modern offhand use keeps the normal main-hand pose.
          boolean sword = this.itemToRender != null && wtf.moonlight.util.player.InventoryUtil.isSword(this.itemToRender);
-         boolean auraBlock = previewBlocking == null && aura.isHoldingSword() && (aura.forceDisplayBlocking.get() && aura.renderBlocking || !aura.forceDisplayBlocking.get() && aura.isBlocking);
+         boolean auraBlock = previewBlocking == null && aura.isHoldingSword()
+            && (aura.autoBlock.is("Fake") ? fakeBlock
+               : aura.forceDisplayBlocking.get() && aura.renderBlocking || !aura.forceDisplayBlocking.get() && aura.isBlocking);
          boolean using = previewBlocking != null ? previewBlocking : abstractclientplayer.getUseItemRemainingTicks() > 0;
          boolean legacySwordBlock = sword && (previewBlocking != null ? previewBlocking
             : wtf.moonlight.util.LegacyCombat.isSwordBlocking(abstractclientplayer, this.itemToRender));
@@ -78,7 +81,7 @@ final class FirstPersonAnimations {
          }
 
          float var15 = Mth.sin(Mth.sqrt(swingProgress) * (float) Math.PI);
-         // NightX CancelEquip：防砍时总是取消切换动画；非防砍仅在关闭 BlockingOnly 时取消
+  // Legacy CancelEquip：防砍时总是取消切换动画；非防砍仅在关闭 BlockingOnly 时取消
          float rawEquipProgress = equipProgress;
          boolean cancelEquip = animations.isEnabled() && animations.cancelEquip.get();
          float blockEquipProgress = cancelEquip ? 0.0F : equipProgress;
@@ -96,19 +99,19 @@ final class FirstPersonAnimations {
                      break;
                   case EAT:
                   case DRINK:
-                     // Orange punching：吃东西/喝药等使用物品时的挥动，独立开关
+  // Orange punching：吃东西/喝药等使用物品时的挥动，独立开关
                      this.performDrinking(abstractclientplayer, partialTicks);
                      this.transformFirstPersonItem(equipProgress, !animations.punching.get() ? 0.0F : swingProgress);
                      break;
                   case BLOCK:
                      equipProgress = blockEquipProgress;
-                     // Orange blockhit：关闭时防砍不渲染挥动，不影响 punching
+  // Orange blockhit：关闭时防砍不渲染挥动，不影响 punching
                      if (!animations.blockhit.get()) {
                         swingProgress = 0.0F;
                         var9 = 0.0F;
                         var15 = 0.0F;
                      }
-                     // Animations 模块关闭时完全回退原版 1.8 防砍，不套用任何自定义模式/偏移
+  // Animations 模块关闭时完全回退原版 1.8 防砍，不套用任何自定义模式/偏移
                      if (!anim) {
                         this.transformFirstPersonItem(equipProgress, swingProgress);
                         this.doBlockTransformations();
@@ -255,7 +258,7 @@ final class FirstPersonAnimations {
                                        ? Math.abs(Math.abs(System.currentTimeMillis()) % 255L - 255L)
                                        : System.currentTimeMillis() % 255L
                                  )
-                                 * 2L
+  * 2L
                            );
                            T.translate(0.3F, -0.0F, 0.4F);
                            T.rotate(0.0F, 0.0F, 0.0F, 1.0F);
@@ -293,14 +296,14 @@ final class FirstPersonAnimations {
 
                            this.doBlockTransformations();
                            break label134;
-                        case "1.8 (Loser)":
+                        case "1.8 Loser":
                            T.translate(0.0, 0.12, 0.0);
-                           // 传真实 swingProgress（与原版 1.8 BLOCK 分支一致），否则 1.7 Blockhit 的挥剑被吃光
+  // 传真实 swingProgress（与原版 1.8 BLOCK 分支一致），否则 1.7 Blockhit 的挥剑被吃光
                            this.transformFirstPersonItem(equipProgress, swingProgress);
                            this.doBlockTransformations();
                            break label134;
                         default:
-                           this.renderNightXBlock(var13, equipProgress, rawEquipProgress, cancelEquip, swingProgress, animations);
+                           this.renderLegacyBlock(var13, equipProgress, rawEquipProgress, cancelEquip, swingProgress, animations);
                            break label134;
                      }
                   case BOW:
@@ -308,7 +311,7 @@ final class FirstPersonAnimations {
                      this.doBowTransformations(partialTicks, abstractclientplayer);
                      break;
                   default:
-                     // 1.21-only use animations (trident, crossbow, spyglass …): vanilla
+  // 1.21-only use animations (trident, crossbow, spyglass …): vanilla
                      if (!anim) {
                         return false;
                      }
@@ -316,7 +319,7 @@ final class FirstPersonAnimations {
                      this.transformFirstPersonItem(equipProgress, swingProgress);
                }
             } else if (anim) {
-               this.renderNightXSwing(animations.swingAnim.getValue(), equipProgress, swingProgress);
+               this.renderLegacySwing(animations.swingAnim.getValue(), equipProgress, swingProgress);
             } else {
                this.doItemUsedTransformations(swingProgress);
                this.transformFirstPersonItem(equipProgress, swingProgress);
@@ -395,6 +398,8 @@ final class FirstPersonAnimations {
       T.translate(0.56F, -0.52F + equipProgress * -0.6F, -0.72F);
       T.translate(0.0F, -0.1F, 0.0F);
       T.translate(0.1F, 0.4F, -0.1F);
+  // Exhibition replaces the swing rotations, but still needs the legacy held-item and block poses.
+      T.rotate(45.0F, 0.0F, 1.0F, 0.0F);
       Quaternionf rotation = new Quaternionf().rotationAxis(
          (float)Math.toRadians(-sine * 30.0F), sine / 2.0F, 0.0F, 9.0F
       ).rotateAxis(
@@ -404,6 +409,7 @@ final class FirstPersonAnimations {
       T.translate(0.0F, animations.exhibitionY.getValue() - 0.2F, 0.0F);
       double size = 0.4 + animations.scaleValue.getValue() * 0.01;
       T.scale(size, size, size);
+      this.doBlockTransformations();
    }
 
    void transformFirstPersonItemLunar(float swingProgress) {
@@ -420,7 +426,7 @@ final class FirstPersonAnimations {
 
    public void attemptSwing() {
       Animations animations = Client.INSTANCE.getModuleManager().getModule(Animations.class);
-      // Orange：重新触发挥动由 punching 控制（任意使用中的物品，含防砍），blockhit 只管防砍时的渲染
+  // Orange：重新触发挥动由 punching 控制（任意使用中的物品，含防砍），blockhit 只管防砍时的渲染
       if (!animations.punching.get()) {
          return;
       }
@@ -459,7 +465,7 @@ final class FirstPersonAnimations {
       T.translate(f, f1, f2);
    }
 
-   void renderNightXSwing(String mode, float equipProgress, float swingProgress) {
+   void renderLegacySwing(String mode, float equipProgress, float swingProgress) {
       switch (mode) {
          case "1.7":
             if (swingProgress != 0.0F) {
@@ -470,7 +476,7 @@ final class FirstPersonAnimations {
             this.doItemUsedTransformations(swingProgress);
             this.transformFirstPersonItem(equipProgress, swingProgress);
             break;
-         case "Flux":
+         case "Surge":
             this.transformFirstPersonItem(equipProgress, swingProgress);
             break;
          case "Smooth":
@@ -488,21 +494,21 @@ final class FirstPersonAnimations {
       }
    }
 
-   void renderNightXBlock(String mode, float ep, float rawEp, boolean cancelEquip, float sp, Animations animations) {
+   void renderLegacyBlock(String mode, float ep, float rawEp, boolean cancelEquip, float sp, Animations animations) {
       float sq = Mth.sin(Mth.sqrt(sp) * (float) Math.PI);
       float sqr = Mth.sin(sp * sp * (float) Math.PI);
       switch (mode) {
-         case "1_8":
-            // 原版传 0.0F 会吃掉 1.7 Blockhit 的挥剑；传真实 sp，静止时与原版一致
+         case "1.8 (Legacy)":
+  // 原版传 0.0F 会吃掉 1.7 Blockhit 的挥剑；传真实 sp，静止时与原版一致
             this.transformFirstPersonItem(ep, sp);
             this.doBlockTransformations();
             break;
-         case "Swing (NightX)":
+         case "Swing (Legacy)":
             this.transformFirstPersonItem(ep, sp);
             this.doBlockTransformations();
             break;
          case "Hide":
-            this.renderNightXSwing(animations.swingAnim.getValue(), ep, sp);
+            this.renderLegacySwing(animations.swingAnim.getValue(), ep, sp);
             break;
          case "Old":
             T.translate(0.08, -0.14, -0.05);
@@ -510,7 +516,7 @@ final class FirstPersonAnimations {
             this.doBlockTransformations();
             T.translate(-0.35F, 0.2F, 0.0F);
             break;
-         case "Push (NightX)":
+         case "Push (Legacy)":
             this.transformFirstPersonItem(ep / 2.5F, sp);
             T.rotate(-sq * 40.0F / 2.0F, sq / 2.0F, 1.0F, 4.0F);
             T.rotate(-sq * 30.0F, 1.0F, sq / 3.0F, -0.0F);
@@ -537,7 +543,7 @@ final class FirstPersonAnimations {
             T.rotate(-sq * 70.0F, 1.0F, -0.4F, -0.0F);
             break;
          case "Scale":
-            // 原版此模式无挥动旋转（绕零轴旋转为空操作，已省略）；补回标准挥剑旋转，否则 1.7 Blockhit 挥剑不可见
+  // 原版此模式无挥动旋转（绕零轴旋转为空操作，已省略）；补回标准挥剑旋转，否则 1.7 Blockhit 挥剑不可见
             T.translate(0.84, -0.77, -1.1);
             T.translate(0.56F, -0.52F, -0.71999997F);
             T.translate(0.0F, ep / 0.8F * -0.8F, 0.0F);
@@ -549,20 +555,20 @@ final class FirstPersonAnimations {
             T.rotate(scaleF1 * -80.0F, 1.0F, 0.0F, 0.0F);
             this.doBlockTransformations();
             break;
-         case "Swank (NightX)":
+         case "Swank (Legacy)":
             this.transformFirstPersonItem(ep / 2.0F, sp);
             T.rotate(sq * 30.0F / 2.0F, -sq, -0.0F, 9.0F);
             T.rotate(sq * 40.0F, 1.0F, -sq / 2.0F, -0.0F);
             this.doBlockTransformations();
             break;
-         case "Swang (NightX)":
+         case "Swang (Legacy)":
             T.translate(0.0, 0.03, 0.0);
             this.transformFirstPersonItem(ep / 2.5F, sp);
             T.rotate(-sq * 74.0F / 2.0F, sq / 2.0F, 1.0F, 4.0F);
             T.rotate(-sq * 52.0F, 1.0F, sq / 3.0F, -0.0F);
             this.doBlockTransformations();
             break;
-         case "Swonk (NightX)":
+         case "Swonk (Legacy)":
             T.translate(0.0, 0.03, 0.0);
             this.transformFirstPersonItem(ep / 1.8F, sp);
             T.rotate(-sq * -30.0F / 2.0F, sq / 2.0F, 1.0, 4.0);
@@ -613,7 +619,7 @@ final class FirstPersonAnimations {
             T.rotate(-sqr * 30.0F, 1.0F, sqr / 2.0F, -0.0F);
             this.doBlockTransformations();
             break;
-         case "Remix":
+         case "Modern":
             this.transformFirstPersonItem(ep / 1.4F, sp);
             this.doBlockTransformations();
             T.rotate(0.0F, -2.0F, 0.0F, 10.0F);
@@ -642,11 +648,11 @@ final class FirstPersonAnimations {
             this.doBlockTransformations();
             T.rotate(-sq * 200.0F / 2.0F, -9.0F, 5.0F, 9.0F);
             break;
-         case "SlideSwing":
+         case "Slide Swing":
             this.nightXSlideSwing(ep, sp);
             this.doBlockTransformations();
             break;
-         case "SmallPush":
+         case "Small Push":
             this.nightXSmallPush(ep / 1.8F, sp);
             this.doBlockTransformations();
             break;
@@ -661,7 +667,7 @@ final class FirstPersonAnimations {
             this.transformFirstPersonItem(ep / 1.8F, sp);
             this.doBlockTransformations();
             break;
-         case "Leaked (NightX)":
+         case "Leaked (Legacy)":
             T.translate(0.08, 0.02, 0.0);
             this.transformFirstPersonItem(ep / 1.4F, sp);
             this.doBlockTransformations();
@@ -680,7 +686,7 @@ final class FirstPersonAnimations {
             this.doBlockTransformations();
             break;
          case "Fadeaway":
-            // 原来传 -0.3F：sqrt(负数)=NaN，旋转矩阵变 NaN，物品直接不渲染；改为真实 sp
+  // 原来传 -0.3F：sqrt(负数)=NaN，旋转矩阵变 NaN，物品直接不渲染；改为真实 sp
             this.transformFirstPersonItem(ep / 1.4F, sp);
             this.doBlockTransformations();
             T.rotate(-sqr * 45.0F, 0.0F, 0.0F, 1.0F);
@@ -691,11 +697,11 @@ final class FirstPersonAnimations {
             T.rotate(-sq * 43.0F, 1.0F, sq / 3.0F, -0.0F);
             this.doBlockTransformations();
             break;
-         case "AstolfoSpin":
+         case "Astolfo Spin":
             T.rotate(this.nightXSpinAngle, 0.0F, 0.0F, -0.1F);
             this.transformFirstPersonItem(ep / 1.5F, sp);
             long now = System.currentTimeMillis();
-            // 约 850ms 转一圈（原版每 1ms 累加一次经过时间，等价于直接累加）
+  // 约 850ms 转一圈（原版每 1ms 累加一次经过时间，等价于直接累加）
             this.nightXSpinAngle = (float)(this.nightXSpinAngle + (now - this.nightXSpinLastTime) * 360.0 / 850.0);
             this.nightXSpinLastTime = now;
             if (this.nightXSpinAngle > 360.0F) {
@@ -711,13 +717,13 @@ final class FirstPersonAnimations {
             T.rotate(-sq * 60.0F, 1.0F, sq / 3.0F, -0.0F);
             this.doBlockTransformations();
             break;
-         case "MoonPush":
+         case "Moon Push":
             this.transformFirstPersonItem(ep / 1.5F, sp);
             this.doBlockTransformations();
             T.translate(-0.2F, 0.45F, 0.25F);
             T.rotate(-sq * 20.0F, -5.0F, -5.0F, 9.0F);
             break;
-         case "Smooth (NightX)":
+         case "Smooth (Legacy)":
             T.translate(0.14, -0.1, -0.24);
             this.transformFirstPersonItem(ep / 1.4F, sp);
             this.doBlockTransformations();
@@ -725,22 +731,22 @@ final class FirstPersonAnimations {
             T.rotate(-sq * 35.0F, -8.0F, -0.0F, 9.0F);
             T.rotate(-sq * 70.0F, 1.0F, 0.4F, -0.0F);
             break;
-         case "Jigsaw (NightX)":
+         case "Jigsaw (Legacy)":
             T.translate(0.0, -0.18, -0.1);
             this.transformFirstPersonItem(ep, sp);
             this.doBlockTransformations();
             T.translate(-0.5, 0.0, 0.0);
             break;
-         case "Tap1":
+         case "Tap 1":
             this.nightXTap1(ep, sp);
             this.doBlockTransformations();
             break;
-         case "Tap2":
+         case "Tap 2":
             T.translate(0.0, -0.1F, 0.0);
             this.nightXTap2(ep, sp);
             this.doBlockTransformations();
             break;
-         case "Sigma3":
+         case "Sigma 3":
             T.translate(0.02, 0.02, 0.0);
             this.transformFirstPersonItem(ep / 2.0F, sp);
             T.translate(0.4, -0.06, -0.46);
@@ -748,7 +754,7 @@ final class FirstPersonAnimations {
             T.rotate(sq * 15.0F, 1.0F, -sq / 2.0F, -0.0F);
             this.doBlockTransformations();
             break;
-         case "Sigma4":
+         case "Sigma 4":
             T.translate(-0.6, -0.17, 0.11);
             this.transformFirstPersonItem(ep / 1.8F, sp);
             T.rotate(-sq * 55.0F / 2.0F, -8.0F, -0.0F, 9.0F);
@@ -757,7 +763,7 @@ final class FirstPersonAnimations {
             T.translate(-0.08, -1.25, 1.25);
             break;
          default:
-            // 未知 / 旧配置残留的模式名：退回 1.7
+  // 未知 / 旧配置残留的模式名：退回 1.7
             this.transformFirstPersonItem(ep, sp);
             this.doBlockTransformations();
       }
@@ -812,7 +818,7 @@ final class FirstPersonAnimations {
       T.scale(0.4F, 0.4F, 0.4F);
    }
 
-   /** 1.8 GL matrix calls on the current PoseStack. */
+  /** 1.8 GL matrix calls on the current PoseStack. */
    static final class T {
       static PoseStack pose;
 
@@ -820,7 +826,7 @@ final class FirstPersonAnimations {
          pose.translate((float)x, (float)y, (float)z);
       }
 
-      /** glRotatef(angle, x, y, z): degrees around an (unnormalised) axis; a zero axis is a no-op like in GL. */
+  /** glRotatef(angle, x, y, z): degrees around an (unnormalised) axis; a zero axis is a no-op like in GL. */
       static void rotate(double angle, double x, double y, double z) {
          Vector3f axis = new Vector3f((float)x, (float)y, (float)z);
          if (axis.lengthSquared() < 1.0E-12F) {

@@ -24,6 +24,8 @@ import wtf.moonlight.util.render.RenderUtil;
 public class SilentView extends Module {
    public final BoolValue body = new BoolValue("Render Body", true, this);
    public final BoolValue realistic = new BoolValue("Realistic", true, this, this.body::get);
+  /** 本地模型每 tick 最多转多少度：头/身的跟随与回位都按这个速度缓动，不再瞬间拍过去。 */
+   public final SliderValue turnSpeed = new SliderValue("Turn Speed", 30.0F, 5.0F, 90.0F, 5.0F, this, this.realistic::get);
    public final BoolValue fixAim = new BoolValue("Fix Aim", true, this);
    private final BoolValue aimPoint = new BoolValue("Aim Point", false, this, this.fixAim::get);
    private final SliderValue dotSize = new SliderValue("Size", 0.1F, 0.05F, 0.2F, 0.05F, this, () -> this.aimPoint.canDisplay() && this.aimPoint.get());
@@ -38,6 +40,17 @@ public class SilentView extends Module {
    @EventPriority(-1)
    public void onLook(LookEvent event) {
       if (this.fixAim.get()) {
+         float[] current = wtf.moonlight.util.player.RotationUtil.currentRotation;
+         if (current != null && current.length >= 2) {
+  // 静默转头本身的朝向：模型头不再承载它（Scaffold/自救的转头不再画在本地模型上）
+            float[] previous = wtf.moonlight.util.player.RotationUtil.previousRotation;
+            float[] from = previous != null && previous.length >= 2 ? previous : current;
+            event.prevYaw = from[0];
+            event.prevPitch = from[1];
+            event.yaw = current[0];
+            event.pitch = current[1];
+            return;
+         }
          event.prevPitch = mc.player.ed().prevRotationPitchHead;
          event.prevYaw = mc.player.yHeadRotO;
          event.yaw = mc.player.yHeadRot;

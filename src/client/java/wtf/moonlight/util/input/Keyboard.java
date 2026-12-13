@@ -30,7 +30,7 @@ public final class Keyboard {
     public static final int KEY_NUMPAD0 = GLFW.GLFW_KEY_KP_0, KEY_DECIMAL = GLFW.GLFW_KEY_KP_DECIMAL, KEY_NUMPADEQUALS = GLFW.GLFW_KEY_KP_EQUAL, KEY_NUMPADENTER = GLFW.GLFW_KEY_KP_ENTER;
     public static final int KEY_F11 = GLFW.GLFW_KEY_F11, KEY_F12 = GLFW.GLFW_KEY_F12, KEY_F13 = GLFW.GLFW_KEY_F13, KEY_F14 = GLFW.GLFW_KEY_F14, KEY_F15 = GLFW.GLFW_KEY_F15;
     public static final int KEY_F16 = GLFW.GLFW_KEY_F16, KEY_F17 = GLFW.GLFW_KEY_F17, KEY_F18 = GLFW.GLFW_KEY_F18, KEY_F19 = GLFW.GLFW_KEY_F19;
-    // EdMoonlight-TODO: GLFW 不提供 LWJGL2 的 Kana/Henkan/Muhenkan/Yen 键码，这些旧常量映射为 GLFW_KEY_UNKNOWN。
+  // EdMoonlight-TODO: GLFW 不提供 LWJGL2 的 Kana/Henkan/Muhenkan/Yen 键码，这些旧常量映射为 GLFW_KEY_UNKNOWN。
     public static final int KEY_KANA = GLFW.GLFW_KEY_UNKNOWN, KEY_CONVERT = GLFW.GLFW_KEY_UNKNOWN, KEY_NOCONVERT = GLFW.GLFW_KEY_UNKNOWN, KEY_YEN = GLFW.GLFW_KEY_UNKNOWN;
     public static final int KEY_NUMPADCOMMA = GLFW.GLFW_KEY_KP_DECIMAL, KEY_KANJI = GLFW.GLFW_KEY_UNKNOWN, KEY_STOP = GLFW.GLFW_KEY_PAUSE;
     public static final int KEY_RCONTROL = GLFW.GLFW_KEY_RIGHT_CONTROL, KEY_DIVIDE = GLFW.GLFW_KEY_KP_DIVIDE, KEY_SYSRQ = GLFW.GLFW_KEY_PRINT_SCREEN;
@@ -45,7 +45,7 @@ public final class Keyboard {
     private Keyboard() {
     }
 
-    /** GLFW code → 1.8 LWJGL key name (first declared constant wins over aliases such as KEY_AT). */
+  /** GLFW code → 1.8 LWJGL key name (first declared constant wins over aliases such as KEY_AT). */
     private static final class Names {
         static final java.util.Map<Integer, String> BY_CODE = new java.util.HashMap<>();
 
@@ -66,7 +66,7 @@ public final class Keyboard {
 
     public static boolean isKeyDown(int key) {
         if (key < 0 && key >= -100) {
-            // 1.8 mouse button code (button - 100), see Keys.code
+  // 1.8 mouse button code (button - 100), see Keys.code
             return GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), key + 100) == GLFW.GLFW_PRESS;
         }
         return key != GLFW.GLFW_KEY_UNKNOWN && InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), key);
@@ -80,13 +80,13 @@ public final class Keyboard {
         if (legacy != null) {
             return legacy; // 1.8 Keyboard.getKeyName
         }
-        // scancode -1 makes GLFW report "Invalid scancode" for every non-printable key
+  // scancode -1 makes GLFW report "Invalid scancode" for every non-printable key
         int scancode = GLFW.glfwGetKeyScancode(key);
         String name = scancode > 0 ? GLFW.glfwGetKeyName(key, scancode) : null;
         return name != null ? name.toUpperCase(java.util.Locale.ROOT) : InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
     }
 
-    /** 1.8 Keyboard.getKeyIndex: LWJGL names ("V", "RSHIFT", "LCONTROL"), then 1.21 names ("key.keyboard.v"). */
+  /** 1.8 Keyboard.getKeyIndex: LWJGL names ("V", "RSHIFT", "LCONTROL"), then 1.21 names ("key.keyboard.v"). */
     public static int getKeyIndex(String name) {
         if (name == null) return GLFW.GLFW_KEY_UNKNOWN;
         String upper = name.toUpperCase(java.util.Locale.ROOT);
@@ -107,7 +107,7 @@ public final class Keyboard {
         return GLFW.GLFW_KEY_UNKNOWN;
     }
 
-    /** 1.8 Keyboard.enableRepeatEvents: GLFW always reports repeats separately (action REPEAT), nothing to toggle. */
+  /** 1.8 Keyboard.enableRepeatEvents: GLFW always reports repeats separately (action REPEAT), nothing to toggle. */
     public static void enableRepeatEvents(boolean enable) {
     }
 }

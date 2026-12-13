@@ -9,10 +9,10 @@ import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
-import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
 import wtf.moonlight.util.render.legacy.GlStateManager;
+import wtf.moonlight.util.render.RasterIcons;
 import wtf.moonlight.util.render.legacy.GL11;
 
 /**
@@ -29,18 +29,18 @@ final class MediaIcon {
    }
 
    private static final int MAX_CACHE = 24;
-   /** key -> {纹理 id, 边长(物理像素)} */
+  /** key -> {纹理 id, 边长(物理像素)} */
    private static final Map<Long, int[]> CACHE = new HashMap<>();
 
    private MediaIcon() {
    }
 
-   /** size：图标高度（虚拟单位）。 */
+  /** size：图标高度（虚拟单位）。 */
    static void draw(Kind kind, float cx, float cy, float size, Color color) {
       draw(kind, cx, cy, size, color, 1.0F);
    }
 
-   /** scale：绘制时围绕中心缩放（纹理不重新光栅，用于切换动画）。 */
+  /** scale：绘制时围绕中心缩放（纹理不重新光栅，用于切换动画）。 */
    static void draw(Kind kind, float cx, float cy, float size, Color color, float scale) {
       float alpha = DropdownStyle.alpha();
       if (alpha <= 0.01F || color.getAlpha() == 0) {
@@ -53,7 +53,8 @@ final class MediaIcon {
       int[] tex = texture(kind, size, rasterScale);
       float half = tex[1] / rasterScale / 2.0F * scale;
       if (pixelScale > 0.0F) {
-         cx = Math.round(cx * pixelScale) / pixelScale;
+         float offsetX = DropdownGUI.currentOffsetX();
+         cx = Math.round((cx + offsetX) * pixelScale) / pixelScale - offsetX;
          cy = Math.round((cy + offsetY) * pixelScale) / pixelScale - offsetY;
       }
 
@@ -63,16 +64,7 @@ final class MediaIcon {
       GlStateManager.alphaFunc(516, 0.0F);
       GlStateManager.bindTexture(tex[0]);
       GlStateManager.color(color.getRed() / 255.0F, color.getGreen() / 255.0F, color.getBlue() / 255.0F, color.getAlpha() / 255.0F * alpha);
-      GL11.glBegin(GL11.GL_QUADS);
-      GL11.glTexCoord2f(0.0F, 0.0F);
-      GL11.glVertex2f(cx - half, cy - half);
-      GL11.glTexCoord2f(0.0F, 1.0F);
-      GL11.glVertex2f(cx - half, cy + half);
-      GL11.glTexCoord2f(1.0F, 1.0F);
-      GL11.glVertex2f(cx + half, cy + half);
-      GL11.glTexCoord2f(1.0F, 0.0F);
-      GL11.glVertex2f(cx + half, cy - half);
-      GL11.glEnd();
+      RasterIcons.quad(cx, cy, half);
       GlStateManager.alphaFunc(516, 0.1F);
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
    }
@@ -102,12 +94,12 @@ final class MediaIcon {
       g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
       g.setColor(Color.WHITE);
       float c = dim / 2.0F;
-      // 圆角半径约为高度的 18%：描边宽度 = 2 × 圆角，形状向内收半个描边，外轮廓保持 h 高
+  // 圆角半径约为高度的 18%：描边宽度 = 2 × 圆角，形状向内收半个描边，外轮廓保持 h 高
       float round = Math.max(1.0F, h * 0.18F);
       g.setStroke(new BasicStroke(round * 2.0F, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
       switch (kind) {
          case PLAY -> {
-            // 视觉重心右移一点，圆形按钮里看起来才居中
+  // 视觉重心右移一点，圆形按钮里看起来才居中
             float w = h * 0.9F;
             triangle(g, c - w / 2.0F + h * 0.08F, c, w, h, true, round);
          }
@@ -136,28 +128,15 @@ final class MediaIcon {
       }
 
       g.dispose();
-      int[] argb = img.getRGB(0, 0, dim, dim, null, 0, dim);
-      ByteBuffer buffer = ByteBuffer.allocateDirect(argb.length * 4);
-      for (int p : argb) {
-         buffer.put((byte)255).put((byte)255).put((byte)255).put((byte)(p >>> 24));
-      }
-
-      buffer.flip();
-      int id = GL11.glGenTextures();
-      GlStateManager.bindTexture(id);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, 33071);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, 33071);
-      GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, dim, dim, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
+      int id = RasterIcons.uploadWhiteAlpha(img);
       int[] entry = new int[]{id, dim};
       CACHE.put(key, entry);
       return entry;
    }
 
-   /** 圆角三角形：外轮廓 left..left+w × cy±h/2，朝右或朝左；先把顶点向内收 round 再描边 + 填充，尖角就是半径 round 的圆弧。 */
+  /** 圆角三角形：外轮廓 left..left+w × cy±h/2，朝右或朝左；先把顶点向内收 round 再描边 + 填充，尖角就是半径 round 的圆弧。 */
    private static void triangle(Graphics2D g, float left, float cy, float w, float h, boolean right, float round) {
-      // 内收量：底边方向收 round，尖端方向因夹角小要多收一些
+  // 内收量：底边方向收 round，尖端方向因夹角小要多收一些
       float inBase = round;
       float inTip = round * 2.0F;
       float inV = round * 1.6F;

@@ -53,7 +53,7 @@ public class ArmorStatusWidget extends Widget {
          RoundedUtil.drawRound(this.renderX, this.renderY, this.width, this.height, 6.0F, new Color(this.setting.bgColor(), true));
       } else {
          RoundedUtil.drawRound(this.renderX, this.renderY, this.width, this.height, 6.0F, new Color(this.setting.color(), true));
-         // 阴影/模糊遮罩只需要底板形状，文字、图标、耐久条只在正常渲染时画
+  // 阴影/模糊遮罩只需要底板形状，文字、图标、耐久条只在正常渲染时画
          return;
       }
 
@@ -65,7 +65,7 @@ public class ArmorStatusWidget extends Widget {
       for (ItemStack itemStack : armorInventory) {
          offset -= 16.0F;
          if (itemStack != null && !itemStack.isEmpty()) {
-            // 南瓜/头颅等没有耐久的头盔只画图标，避免 0/0 得到 NaN 的耐久条
+  // 南瓜/头颅等没有耐久的头盔只画图标，避免 0/0 得到 NaN 的耐久条
             boolean damageable = itemStack.getMaxDamage() > 0;
             if (damageable) {
                float damageRate = Mth.clamp((float)(itemStack.getMaxDamage() - itemStack.getDamageValue()) / itemStack.getMaxDamage(), 0.0F, 1.0F);
@@ -81,18 +81,18 @@ public class ArmorStatusWidget extends Widget {
                );
             }
 
-            // 带物品光照和附魔光效绘制（原先无光照，盔甲图标偏暗发灰）
+  // 带物品光照和附魔光效绘制（原先无光照，盔甲图标偏暗发灰）
             RenderUtil.renderItemStack(itemStack, (int)(this.renderX + 4.0F), (int)offset, 1.0F);
             int protection = InventoryUtil.enchantLevel(InventoryUtil.legacyEnchantment(0), itemStack);
             if (protection != 0) {
                String protectionText = "P" + protection;
-               // 角标贴着图标右上角、和耐久条留 1px（原先用字符数当像素做偏移，位置随文字长度乱跳）
+  // 角标贴着图标右上角、和耐久条留 1px（原先用字符数当像素做偏移，位置随文字长度乱跳）
                protFont.drawString(protectionText, this.renderX + 25.0F - protFont.getStringWidth(protectionText), offset + 1.0F, -1);
             }
 
             if (damageable) {
                String damageText = String.valueOf(itemStack.getMaxDamage() - itemStack.getDamageValue());
-               // 耐久数字在耐久条右侧区域内居中，三位/四位数对齐一致
+  // 耐久数字在耐久条右侧区域内居中，三位/四位数对齐一致
                float textAreaX = this.renderX + 29.0F;
                float textAreaW = this.width - 29.0F - 4.0F;
                durabilityFont.drawString(

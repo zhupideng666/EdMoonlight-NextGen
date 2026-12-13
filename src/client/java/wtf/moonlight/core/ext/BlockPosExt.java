@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.Block;
 
 /** 1.8 BlockPos API on {@link BlockPos} (interface injection; BlockPosMixin only adds the interface). */
 public interface BlockPosExt {
-    /** 1.8 {@code new BlockPos(entity)}: constructors cannot be injected. */
+  /** 1.8 {@code new BlockPos(entity)}: constructors cannot be injected. */
     static BlockPos of(Entity entity) {
         return new BlockPos(Mth.floor(entity.getX()), Mth.floor(entity.getY()), Mth.floor(entity.getZ()));
     }
@@ -51,7 +51,7 @@ public interface BlockPosExt {
         return Minecraft.getInstance().level.getBlockState(self()).getBlock();
     }
 
-    /** 1.8 BlockPos.add(double, double, double). */
+  /** 1.8 BlockPos.add(double, double, double). */
     default BlockPos add(double x, double y, double z) {
         BlockPos s = self();
         return BlockPos.containing(s.getX() + x, s.getY() + y, s.getZ() + z);

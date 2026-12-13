@@ -35,11 +35,11 @@ public final class LunarCapes {
    private LunarCapes() {
    }
 
-   /** 目录里的一条：id、名字、贴图 SHA-1、帧时长（tick，0 = 静态）、帧宽高（mcmeta，0 = 未知）。 */
+  /** 目录里的一条：id、名字、贴图 SHA-1、帧时长（tick，0 = 静态）、帧宽高（mcmeta，0 = 未知）。 */
    public record Entry(String id, String name, String sha1, int frameTime, int frameW, int frameH) {
    }
 
-   /** 选中的披风纹理；正在下载 / 失败返回 null。只在渲染线程调用。 */
+  /** 选中的披风纹理；正在下载 / 失败返回 null。只在渲染线程调用。 */
    public static StripTexture texture(Entry e) {
       if (e == null) {
          release();
@@ -79,7 +79,7 @@ public final class LunarCapes {
       return null;
    }
 
-   /** 目录里的动态披风纹理；各项独立缓存，下载中 / 失败返回 null。只在渲染线程调用。 */
+  /** 目录里的动态披风纹理；各项独立缓存，下载中 / 失败返回 null。只在渲染线程调用。 */
    public static StripTexture thumbnail(Entry e) {
       if (e == null || e.frameTime() <= 0) {
          return null;
@@ -111,7 +111,7 @@ public final class LunarCapes {
       return f.isDone() ? f.getNow(null) : null;
    }
 
-   /** 状态文字（下载中 / 失败原因），没有返回 null。 */
+  /** 状态文字（下载中 / 失败原因），没有返回 null。 */
    public static String status(Entry e) {
       if (e == null) {
          return null;
@@ -151,7 +151,7 @@ public final class LunarCapes {
       HttpURLConnection c = (HttpURLConnection)new URL(CDN + sha1).openConnection();
       c.setConnectTimeout(8000);
       c.setReadTimeout(15000);
-      // CDN 拒绝没有 UA 的请求（403）
+  // CDN 拒绝没有 UA 的请求（403）
       c.setRequestProperty("User-Agent", "Mozilla/5.0 EdMoonlight");
       if (c.getResponseCode() != 200) {
          throw new IOException("HTTP " + c.getResponseCode());
@@ -200,13 +200,13 @@ public final class LunarCapes {
       }
    }
 
-   /** 切帧并放到 64×32 倍数的画布左上角。帧宽高比不是 22:17 时把整张图当作完整的 64×32 披风贴图。 */
+  /** 切帧并放到 64×32 倍数的画布左上角。帧宽高比不是 22:17 时把整张图当作完整的 64×32 披风贴图。 */
    static StripTexture compose(Entry e, PixelImage img) {
       int w = img.width;
       int frameH = e.frameW() > 0 && e.frameH() > 0 ? Math.max(1, Math.round((float)e.frameH() * w / e.frameW())) : img.height;
       boolean region = Math.abs((float)w / frameH - 22.0F / 17.0F) < 0.02F;
       if (!region) {
-         // 普通 64×32 / 64×64 风格的整张贴图（少数自定义披风）
+  // 普通 64×32 / 64×64 风格的整张贴图（少数自定义披风）
          frameH = e.frameTime() > 0 && e.frameW() > 0 ? frameH : img.height;
          int count = Math.max(1, img.height / frameH);
          return strip(img, w, frameH, w, frameH, count, e.frameTime());

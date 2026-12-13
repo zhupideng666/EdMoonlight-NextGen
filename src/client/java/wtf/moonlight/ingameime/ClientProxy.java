@@ -10,7 +10,7 @@ import wtf.moonlight.util.input.Keyboard;
 import wtf.moonlight.util.input.Mouse;
 
 /**
- * IngameIME-PVP 1.0.1 io.live.ingameime.ClientProxy 的移植。
+ * IngameIME-PVP 1.0.1 io.live.ingameime.ClientProxy 的实现。
  * 原版的 preInit 改成 {@link #ensure()}（窗口建好后懒加载；模块开关/切 API 时重建），
  * DrawScreenEvent.Post 改成 EntityRenderer 在 drawScreen 之后直接调 {@link #onRenderScreen()}。
  * 按键绑定在 GameSettings 里注册（跟原版一样能在控制设置里改键并存进 options.txt）。
@@ -21,13 +21,13 @@ public class ClientProxy implements IMEventHandler {
    public static KeyMapping KeyBind = new KeyMapping("Toggle Input Method", GLFW.GLFW_KEY_HOME, KeyMapping.Category.MISC);
    public static IMEventHandler IMEventHandler = IMStates.Disabled;
    private static boolean IsKeyDown = false;
-   /** 对应的模块；开关状态直接读它（构造期 setEnabled(true) 时通知系统未就绪，onEnable 不会被调到） */
+  /** 对应的模块；开关状态直接读它（构造期 setEnabled(true) 时通知系统未就绪，onEnable 不会被调到） */
    public static wtf.moonlight.module.Module module;
    private static boolean libraryTried = false;
    private static String builtApi;
    private static boolean builtUiLess;
 
-   /** 原版 preInit 里的 loadLibrary + createInputCtx；每帧调用，只在需要时真正做事 */
+  /** 原版 preInit 里的 loadLibrary + createInputCtx；每帧调用，只在需要时真正做事 */
    public static void ensure() {
       if (!isEnabled()) {
          if (Internal.InputCtx != null) {
@@ -53,7 +53,7 @@ public class ClientProxy implements IMEventHandler {
       String api = Config.API_Windows.getString();
       boolean uiLess = Config.UiLess_Windows.getBoolean();
       if (Internal.InputCtx != null && (!api.equals(builtApi) || uiLess != builtUiLess)) {
-         // 原版改 API / UiLess 要重启游戏，这里直接重建上下文
+  // 原版改 API / UiLess 要重启游戏，这里直接重建上下文
          boolean activated = Internal.getActivated();
          Internal.destroyInputCtx();
          build();
@@ -83,7 +83,7 @@ public class ClientProxy implements IMEventHandler {
       IMStates.ActiveScreen = null;
    }
 
-   /** 原版 onRenderScreen(DrawScreenEvent.Post) */
+  /** 原版 onRenderScreen(DrawScreenEvent.Post) */
    public static void onRenderScreen() {
       if (isEnabled() && Internal.InputCtx != null) {
          INSTANCE.renderScreen();

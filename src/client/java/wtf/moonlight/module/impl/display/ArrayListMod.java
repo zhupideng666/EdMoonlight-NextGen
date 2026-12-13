@@ -17,6 +17,7 @@ import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
@@ -31,136 +32,155 @@ import wtf.moonlight.util.render.animations.advanced.Direction;
    category = Categor.Display
 )
 public class ArrayListMod extends Module {
-   public final ListValue renderMod = new ListValue("Styles", new String[]{"Grouped", "Flow", "Normal", "Hot Key", "Xylitol", "Onyx", "Naven", "Southside", "Flux", "Remix"}, "Grouped", this);
+  // ---- General ----
+   private final LabelValue groupGeneral = this.group("General");
+   public final ListValue renderMod = new ListValue("Style", new String[]{"Grouped", "Flow", "Normal", "Hot Key", "Classic", "Ink", "Lumen", "Edge", "Surge", "Modern", "Jello"}, "Grouped", this);
+  // Jello（Sigma 5 ActiveMods）：字号三档、缩放进场开关
+   public final ListValue jelloSize = new ListValue("Jello Size", new String[]{"Normal", "Small", "Tiny"}, "Normal", this, () -> this.renderMod.is("Jello"));
+   public final BoolValue jelloAnimations = new BoolValue("Jello Animations", true, this, () -> this.renderMod.is("Jello"));
    public final ListValue fontMode = new ListValue(
-      "Fonts Mode", new String[]{"Minecraft", "Bold", "SFUI", "Medium", "Tahoma", "Regular", "Semi Bold"}, "Semi Bold", this, () -> !this.ownFont()
+      "Font Mode", new String[]{"Minecraft", "Bold", "SFUI", "Medium", "Tahoma", "Regular", "Semi Bold"}, "Semi Bold", this, () -> !this.ownFont()
    );
    public final SliderValue fontSize = new SliderValue("Font Size", 15.0F, 10.0F, 25.0F, this, () -> !this.ownFont() && !this.fontMode.is("Minecraft"));
-   public final BoolValue importantModules = new BoolValue("Important", false, this);
-   public final ListValue iconStyle = new ListValue("Icon Style", new String[]{"Categor", "Toggle"}, "Categor", this, () -> this.renderMod.is("Hot Key"));
-   public final ListValue bgColor = new ListValue("Back Ground C", new String[]{"Dark", "Synced"}, "Dark", this, () -> this.renderMod.is("Hot Key"));
-   public final BoolValue hotkeysDisplay = new BoolValue("HotKeys Display", false, this, () -> this.renderMod.is("Hot Key"));
-   public SliderValue count = new SliderValue("Array Count", 1.4F, 1.4F, 2.5F, 0.1F, this, () -> this.renderMod.is("Hot Key"));
-   public SliderValue radius = new SliderValue("Radius", 3.0F, 0.0F, 6.0F, 0.1F, this, () -> this.renderMod.is("Hot Key"));
-   public final SliderValue positionOffset = new SliderValue("Position", 0.0F, 0.0F, 50.0F, this, () -> !this.renderMod.is("Hot Key") && !this.ownFont());
-   public final SliderValue textHeight = new SliderValue("Text Height", 4.0F, 0.0F, 10.0F, this, () -> !this.renderMod.is("Hot Key") && !this.ownFont());
    public final ListValue animation = new ListValue(
       "Animation", new String[]{"Scale In", "Move In", "Slide In"}, "Scale In", this, () -> this.renderMod.is("Normal")
    );
    public final ListValue tags = new ListValue("Suffix", new String[]{"None", "Simple", "Bracket", "Dash"}, "Simple", this);
-   public final ListValue rectangleValue = new ListValue("Rectangle", new String[]{"None", "Top", "Side"}, "Top", this, () -> this.renderMod.is("Normal"));
-   public final BoolValue backgroundValue = new BoolValue("Back Ground", true, this, () -> !this.renderMod.is("Hot Key"));
+   public final BoolValue backgroundValue = new BoolValue("Background", true, this, () -> !this.renderMod.is("Hot Key"));
    public final SliderValue bgAlpha = new SliderValue(
-      "Back Ground Alpha", 100.0F, 1.0F, 255.0F, this, () -> !this.cards() && !this.ownFont() && (this.backgroundValue.get() || this.renderMod.is("Normal") || this.bgColor.is("Dark"))
+      "Background Alpha", 100.0F, 1.0F, 255.0F, this, () -> !this.cards() && !this.ownFont() && (this.backgroundValue.get() || this.renderMod.is("Normal") || this.bgColor.is("Dark"))
    );
+   public final BoolValue importantModules = new BoolValue("Important", false, this);
+   public final SliderValue positionOffset = new SliderValue("Position", 0.0F, 0.0F, 50.0F, this, () -> !this.renderMod.is("Hot Key") && !this.ownFont());
+   public final SliderValue textHeight = new SliderValue("Text Height", 4.0F, 0.0F, 10.0F, this, () -> !this.renderMod.is("Hot Key") && !this.ownFont());
 
-   // ---- Grouped / Flow 样式设置 ----
+  // ---- Layout ----
+   private final LabelValue groupLayout = this.group("Layout");
+   public final ListValue iconStyle = new ListValue("Icon Style", new String[]{"Category", "Toggle"}, "Category", this, () -> this.renderMod.is("Hot Key"));
+   public final ListValue bgColor = new ListValue("Background Color Mode", new String[]{"Dark", "Synced"}, "Dark", this, () -> this.renderMod.is("Hot Key"));
+   public final BoolValue hotkeysDisplay = new BoolValue("HotKeys Display", false, this, () -> this.renderMod.is("Hot Key"));
+   public SliderValue count = new SliderValue("Array Count", 1.4F, 1.4F, 2.5F, 0.1F, this, () -> this.renderMod.is("Hot Key"));
+   public SliderValue radius = new SliderValue("Radius", 3.0F, 0.0F, 6.0F, 0.1F, this, () -> this.renderMod.is("Hot Key"));
+  // ---- Grouped / Flow 样式设置 ----
    public final SliderValue glassAlpha = new SliderValue("Glass Alpha", 150.0F, 40.0F, 255.0F, 5.0F, this, this::cards);
    public final SliderValue cardRadius = new SliderValue("Corner Radius", 6.0F, 0.0F, 10.0F, 0.5F, this, this::cards);
+   public final SliderValue groupGap = new SliderValue("Group Gap", 3.0F, 0.0F, 10.0F, 0.5F, this, () -> this.renderMod.is("Grouped"));
+   public final SliderValue flowWidth = new SliderValue("Flow Width", 150.0F, 60.0F, 400.0F, 5.0F, this, () -> this.renderMod.is("Flow"));
+   public final SliderValue chipGap = new SliderValue("Chip Gap", 3.0F, 0.0F, 8.0F, 0.5F, this, () -> this.renderMod.is("Flow"));
+   public final SliderValue classicHeight = new SliderValue("Item Height", 11.0F, 9.0F, 20.0F, 1.0F, this, this::classic);
+
+  // ---- Info ----
+   private final LabelValue groupInfo = this.group("Info");
    public final BoolValue categoryDots = new BoolValue("Category Dots", true, this, this::cards);
    public final ListValue dotColor = new ListValue("Dot Color", new String[]{"Category", "Theme"}, "Category", this, () -> this.cards() && this.categoryDots.get());
    public final BoolValue groupHeaders = new BoolValue("Group Headers", true, this, () -> this.renderMod.is("Grouped"));
    public final BoolValue groupCount = new BoolValue("Group Count", true, this, () -> this.renderMod.is("Grouped") && this.groupHeaders.get());
-   public final SliderValue groupGap = new SliderValue("Group Gap", 3.0F, 0.0F, 10.0F, 0.5F, this, () -> this.renderMod.is("Grouped"));
-   public final SliderValue flowWidth = new SliderValue("Flow Width", 150.0F, 60.0F, 400.0F, 5.0F, this, () -> this.renderMod.is("Flow"));
-   public final SliderValue chipGap = new SliderValue("Chip Gap", 3.0F, 0.0F, 8.0F, 0.5F, this, () -> this.renderMod.is("Flow"));
+  // ---- Classic 样式设置（对应 Classic HUD 的 Arraylist-HLine / Height / Animation / Background Alpha）----
+   public final BoolValue classicHLine = new BoolValue("HLine", true, this, this::classic);
+   public final ListValue rectangleValue = new ListValue("Rectangle", new String[]{"None", "Top", "Side"}, "Top", this, () -> this.renderMod.is("Normal"));
+
+  // ---- Style ----
+   private final LabelValue groupStyle = this.group("Style");
+  // ---- Ink 样式设置（对应 OpenInk ArrayListModule 的 Style / Animation / Sort / Colors 等）----
+   public final ListValue inkStyle = new ListValue("Ink Style", new String[]{"Accent Bar", "Pills", "Text"}, "Accent Bar", this, this::ink);
+   public final BoolValue inkOutline = new BoolValue("Pill Outline", false, this, () -> this.ink() && this.inkStyle.is("Pills"));
+   public final BoolValue inkShadow = new BoolValue("Text Shadow", true, this, () -> this.ink() && this.inkStyle.is("Text"));
+   public final BoolValue inkLowercase = new BoolValue("Lowercase", false, this, this::ink);
+   public final ListValue inkAnimation = new ListValue("Ink Animation", new String[]{"Slide + Fade", "Slide", "Fade", "Scale"}, "Slide + Fade", this, this::ink);
+   public final ListValue inkSort = new ListValue("Ink Sort", new String[]{"Longest", "Shortest", "Alphabetical"}, "Longest", this, this::ink);
+   public final SliderValue inkSpeed = new SliderValue("Ink Anim Speed", 1.0F, 0.25F, 3.0F, 0.05F, this, this::ink);
+   public final SliderValue inkSpacing = new SliderValue("Row Spacing", 0.0F, 0.0F, 6.0F, 0.5F, this, this::ink);
+   public final ListValue classicAnimation = new ListValue("Classic Animation", new String[]{"Move In", "Scale In"}, "Scale In", this, this::classic);
+   public final SliderValue classicBgAlpha = new SliderValue(
+      "Classic BG Alpha", 0.35F, 0.01F, 1.0F, 0.01F, this, () -> this.classic() && this.backgroundValue.get()
+   );
+   public final SliderValue edgeSpeed = new SliderValue("Custom Speed", 10.0F, 5.0F, 20.0F, 0.5F, this, this::edge);
+   public final SliderValue edgeScale = new SliderValue("Edge Scale", 1.5F, 0.5F, 3.0F, 0.05F, this, this::edge);
+
+  // ---- Colors ----
+   private final LabelValue groupColors = this.group("Colors");
+   public final ListValue inkColors = new ListValue(
+      "Ink Colors", new String[]{"Accent", "Static", "Fade", "Gradient", "Rainbow", "Category"}, "Accent", this, this::ink
+   );
+   public final ColorValue inkColor = new ColorValue("Ink Color", new Color(0x7B61FF), this, () -> this.ink() && this.inkColors.is("Static"));
+   public final ColorValue inkFirst = new ColorValue(
+      "Ink First Color", new Color(0x7B61FF), this, () -> this.ink() && (this.inkColors.is("Fade") || this.inkColors.is("Gradient"))
+   );
+   public final ColorValue inkSecond = new ColorValue(
+      "Ink Second Color", new Color(0x3FC1FF), this, () -> this.ink() && (this.inkColors.is("Fade") || this.inkColors.is("Gradient"))
+   );
+   public final SliderValue inkColorSpeed = new SliderValue(
+      "Ink Color Speed", 1.0F, 0.1F, 5.0F, 0.1F, this, () -> this.ink() && (this.inkColors.is("Fade") || this.inkColors.is("Rainbow"))
+   );
+   public final SliderValue inkColorSpread = new SliderValue(
+      "Ink Color Spread", 12.0F, 0.0F, 60.0F, 1.0F, this, () -> this.ink() && (this.inkColors.is("Fade") || this.inkColors.is("Rainbow"))
+   );
+  // ---- Lumen 样式设置（对应 Lumen ArrayListMod 的 Rainbow / Rainbow Speed / Rainbow Offset）----
+   public final BoolValue lumenRainbow = new BoolValue("Rainbow", true, this, this::lumen);
+   public final SliderValue lumenRainbowSpeed = new SliderValue("Rainbow Speed", 10.0F, 1.0F, 20.0F, 0.1F, this, () -> this.lumen() && this.lumenRainbow.get());
+   public final SliderValue lumenRainbowOffset = new SliderValue("Rainbow Offset", 10.0F, 1.0F, 20.0F, 0.1F, this, () -> this.lumen() && this.lumenRainbow.get());
+  // ---- Edge 样式设置（对应 Edge ArrayListHud 的 Color / Custom Color A/B / Custom Speed / Scale）----
+   public final ListValue edgeColor = new ListValue(
+      "Edge Color", new String[]{"Custom", "Rainbow", "Light Rainbow", "Astolfo", "Weird", "Valentine"}, "Rainbow", this, this::edge
+   );
+   public final ColorValue edgeColorA = new ColorValue("Custom Color A", Color.WHITE, this, () -> this.edge() && this.edgeColor.is("Custom"));
+   public final ColorValue edgeColorB = new ColorValue("Custom Color B", Color.WHITE, this, () -> this.edge() && this.edgeColor.is("Custom"));
+
+  // ---- Render ----
+   private final LabelValue groupRender = this.group("Render");
+  // ---- Surge 样式设置（对应 Surge-NG HUD 模块的 HUD Color Mode / HUD Color / Fade Speed / Suffix / Background / Line 等）----
+  // 配色和 Smooth Font 也给 Surge 水印 / TabGUI / 坐标 / 药水用
+   public final ListValue surgeColorMode = new ListValue("Surge Color Mode", new String[]{"Static", "Rainbow", "Fade", "Blend"}, "Static", this, this::surgeColors);
+   public final ColorValue surgeColor = new ColorValue("Surge Color", SurgeHud.DEFAULT_COLOR, this, this::surgeColors);
+   public final ColorValue surgeSecondColor = new ColorValue("Surge Second Color", SurgeHud.DEFAULT_COLOR, this, () -> this.surgeColors() && this.surgeColorMode.is("Blend"));
+   public final SliderValue surgeFadeSpeed = new SliderValue(
+      "Surge Fade Speed", 1.0F, 0.1F, 3.0F, 0.1F, this, () -> this.surgeColors() && (this.surgeColorMode.is("Fade") || this.surgeColorMode.is("Blend"))
+   );
+   public final ListValue surgeSuffix = new ListValue("Surge Suffix", new String[]{"None", "Space", "Dash", "Brackets", "Parenthesis"}, "Space", this, this::surge);
+   public final ListValue surgeSuffixColor = new ListValue("Surge Suffix Color", new String[]{"White", "Grey"}, "Grey", this, this::surge);
+   public final BoolValue surgeSmoothFont = new BoolValue("Surge Smooth Font", true, this, this::surgeColors);
+   public final SliderValue surgeGap = new SliderValue("Surge Gap", 1.0F, 0.0F, 5.0F, 1.0F, this, this::surge);
+   public final BoolValue surgeSideLine = new BoolValue("Surge Side Line", true, this, this::surge);
+   public final BoolValue surgeTopLine = new BoolValue("Surge Top Line", false, this, this::surge);
+
+  // ---- Advanced ----
+   private final LabelValue groupAdvanced = this.group("Advanced");
+  // Modern (NTE) ModuleList: RGB / Spacing
+   public final BoolValue modernRgb = new BoolValue("Modern RGB", false, this, () -> this.renderMod.is("Modern"));
+   public final wtf.moonlight.module.values.impl.SliderValue modernSpacing = new wtf.moonlight.module.values.impl.SliderValue("Modern Spacing", 0.0F, -2.0F, 10.0F, 0.5F, this, () -> this.renderMod.is("Modern"));
+   public final BoolValue surgeBlur = new BoolValue("Surge Blur", true, this, () -> this.surge() && this.backgroundValue.get());
+   public final SliderValue surgeOpacity = new SliderValue("Surge Opacity", 130.0F, 1.0F, 255.0F, 1.0F, this, () -> this.surge() && this.backgroundValue.get());
+
    private final ArrayListCards cardStyle = new ArrayListCards();
 
-   // ---- Xylitol 样式设置（对应 Xylitol HUD 的 Arraylist-HLine / Height / Animation / Background Alpha）----
-   public final BoolValue xylitolHLine = new BoolValue("HLine", true, this, this::xylitol);
-   public final SliderValue xylitolHeight = new SliderValue("Item Height", 11.0F, 9.0F, 20.0F, 1.0F, this, this::xylitol);
-   public final ListValue xylitolAnimation = new ListValue("Xylitol Animation", new String[]{"MoveIn", "ScaleIn"}, "ScaleIn", this, this::xylitol);
-   public final SliderValue xylitolBgAlpha = new SliderValue(
-      "Xylitol BG Alpha", 0.35F, 0.01F, 1.0F, 0.01F, this, () -> this.xylitol() && this.backgroundValue.get()
-   );
-
-   // ---- Onyx 样式设置（对应 OpenOnyx ArrayListModule 的 Style / Animation / Sort / Colors 等）----
-   public final ListValue onyxStyle = new ListValue("Onyx Style", new String[]{"Accent Bar", "Pills", "Text"}, "Accent Bar", this, this::onyx);
-   public final ListValue onyxAnimation = new ListValue("Onyx Animation", new String[]{"Slide + Fade", "Slide", "Fade", "Scale"}, "Slide + Fade", this, this::onyx);
-   public final ListValue onyxSort = new ListValue("Onyx Sort", new String[]{"Longest", "Shortest", "Alphabetical"}, "Longest", this, this::onyx);
-   public final ListValue onyxColors = new ListValue(
-      "Onyx Colors", new String[]{"Accent", "Static", "Fade", "Gradient", "Rainbow", "Category"}, "Accent", this, this::onyx
-   );
-   public final ColorValue onyxColor = new ColorValue("Onyx Color", new Color(0x7B61FF), this, () -> this.onyx() && this.onyxColors.is("Static"));
-   public final ColorValue onyxFirst = new ColorValue(
-      "Onyx First Color", new Color(0x7B61FF), this, () -> this.onyx() && (this.onyxColors.is("Fade") || this.onyxColors.is("Gradient"))
-   );
-   public final ColorValue onyxSecond = new ColorValue(
-      "Onyx Second Color", new Color(0x3FC1FF), this, () -> this.onyx() && (this.onyxColors.is("Fade") || this.onyxColors.is("Gradient"))
-   );
-   public final SliderValue onyxColorSpeed = new SliderValue(
-      "Onyx Color Speed", 1.0F, 0.1F, 5.0F, 0.1F, this, () -> this.onyx() && (this.onyxColors.is("Fade") || this.onyxColors.is("Rainbow"))
-   );
-   public final SliderValue onyxColorSpread = new SliderValue(
-      "Onyx Color Spread", 12.0F, 0.0F, 60.0F, 1.0F, this, () -> this.onyx() && (this.onyxColors.is("Fade") || this.onyxColors.is("Rainbow"))
-   );
-   public final BoolValue onyxLowercase = new BoolValue("Lowercase", false, this, this::onyx);
-   public final BoolValue onyxOutline = new BoolValue("Pill Outline", false, this, () -> this.onyx() && this.onyxStyle.is("Pills"));
-   public final BoolValue onyxShadow = new BoolValue("Text Shadow", true, this, () -> this.onyx() && this.onyxStyle.is("Text"));
-   public final SliderValue onyxSpacing = new SliderValue("Row Spacing", 0.0F, 0.0F, 6.0F, 0.5F, this, this::onyx);
-   public final SliderValue onyxSpeed = new SliderValue("Onyx Anim Speed", 1.0F, 0.25F, 3.0F, 0.05F, this, this::onyx);
-   // ---- Naven 样式设置（对应 Naven ArrayListMod 的 Rainbow / Rainbow Speed / Rainbow Offset）----
-   public final BoolValue navenRainbow = new BoolValue("Rainbow", true, this, this::naven);
-   public final SliderValue navenRainbowSpeed = new SliderValue("Rainbow Speed", 10.0F, 1.0F, 20.0F, 0.1F, this, () -> this.naven() && this.navenRainbow.get());
-   public final SliderValue navenRainbowOffset = new SliderValue("Rainbow Offset", 10.0F, 1.0F, 20.0F, 0.1F, this, () -> this.naven() && this.navenRainbow.get());
-
-   // ---- Southside 样式设置（对应 Southside ArrayListHud 的 Color / Custom Color A/B / Custom Speed / Scale）----
-   public final ListValue southsideColor = new ListValue(
-      "Southside Color", new String[]{"Custom", "Rainbow", "LightRainbow", "Astolfo", "Weird", "Valentine"}, "Rainbow", this, this::southside
-   );
-   public final ColorValue southsideColorA = new ColorValue("Custom Color A", Color.WHITE, this, () -> this.southside() && this.southsideColor.is("Custom"));
-   public final ColorValue southsideColorB = new ColorValue("Custom Color B", Color.WHITE, this, () -> this.southside() && this.southsideColor.is("Custom"));
-   public final SliderValue southsideSpeed = new SliderValue("Custom Speed", 10.0F, 5.0F, 20.0F, 0.5F, this, this::southside);
-   public final SliderValue southsideScale = new SliderValue("Southside Scale", 1.5F, 0.5F, 3.0F, 0.05F, this, this::southside);
-
-   // ---- Flux 样式设置（对应 Flux-NG HUD 模块的 HUD Color Mode / HUD Color / Fade Speed / Suffix / Background / Line 等）----
-   // 配色和 Smooth Font 也给 Flux 水印 / TabGUI / 坐标 / 药水用
-   public final ListValue fluxColorMode = new ListValue("Flux Color Mode", new String[]{"Static", "Rainbow", "Fade", "Blend"}, "Static", this, this::fluxColors);
-   public final ColorValue fluxColor = new ColorValue("Flux Color", FluxHud.DEFAULT_COLOR, this, this::fluxColors);
-   public final ColorValue fluxSecondColor = new ColorValue("Flux Second Color", FluxHud.DEFAULT_COLOR, this, () -> this.fluxColors() && this.fluxColorMode.is("Blend"));
-   public final SliderValue fluxFadeSpeed = new SliderValue(
-      "Flux Fade Speed", 1.0F, 0.1F, 3.0F, 0.1F, this, () -> this.fluxColors() && (this.fluxColorMode.is("Fade") || this.fluxColorMode.is("Blend"))
-   );
-   public final BoolValue fluxSmoothFont = new BoolValue("Flux Smooth Font", true, this, this::fluxColors);
-   public final SliderValue fluxGap = new SliderValue("Flux Gap", 1.0F, 0.0F, 5.0F, 1.0F, this, this::flux);
-   public final ListValue fluxSuffix = new ListValue("Flux Suffix", new String[]{"None", "Space", "Dash", "Brackets", "Parenthesis"}, "Space", this, this::flux);
-   public final ListValue fluxSuffixColor = new ListValue("Flux Suffix Color", new String[]{"White", "Grey"}, "Grey", this, this::flux);
-   public final BoolValue fluxBlur = new BoolValue("Flux Blur", true, this, () -> this.flux() && this.backgroundValue.get());
-   public final SliderValue fluxOpacity = new SliderValue("Flux Opacity", 130.0F, 1.0F, 255.0F, 1.0F, this, () -> this.flux() && this.backgroundValue.get());
-   public final BoolValue fluxSideLine = new BoolValue("Flux Side Line", true, this, this::flux);
-   public final BoolValue fluxTopLine = new BoolValue("Flux Top Line", false, this, this::flux);
-   // Remix (NTE) ModuleList: RGB / Spacing
-   public final BoolValue remixRgb = new BoolValue("Remix RGB", false, this, () -> this.renderMod.is("Remix"));
-   public final wtf.moonlight.module.values.impl.SliderValue remixSpacing = new wtf.moonlight.module.values.impl.SliderValue("Remix Spacing", 0.0F, -2.0F, 10.0F, 0.5F, this, () -> this.renderMod.is("Remix"));
-
-   public boolean flux() {
-      return this.renderMod.is("Flux");
+   public boolean surge() {
+      return this.renderMod.is("Surge");
    }
 
-   /** Flux 配色：Arraylist 选了 Flux，或者有 Flux 水印。 */
-   private boolean fluxColors() {
-      return this.flux() || wtf.moonlight.gui.hud.HudManager.get().anyWatermark("Flux") || wtf.moonlight.gui.hud.HudManager.get().anyWatermark("Flux Icon");
+  /** Surge 配色：Arraylist 选了 Surge，或者有 Surge 水印。 */
+   private boolean surgeColors() {
+      return this.surge() || wtf.moonlight.gui.hud.HudManager.get().anyWatermark("Surge") || wtf.moonlight.gui.hud.HudManager.get().anyWatermark("Surge Icon");
    }
 
-   public boolean southside() {
-      return this.renderMod.is("Southside");
+   public boolean edge() {
+      return this.renderMod.is("Edge");
    }
 
-   public boolean onyx() {
-      return this.renderMod.is("Onyx");
+   public boolean ink() {
+      return this.renderMod.is("Ink");
    }
 
-   public boolean naven() {
-      return this.renderMod.is("Naven");
+   public boolean lumen() {
+      return this.renderMod.is("Lumen");
    }
 
-   /** 自带字体/布局的移植样式，Fonts Mode / Font Size / Position / Text Height 不适用。 */
+  /** 自带字体/布局的对齐样式，Fonts Mode / Font Size / Position / Text Height 不适用。 */
    public boolean ownFont() {
-      return this.xylitol() || this.onyx() || this.naven() || this.southside() || this.flux() || this.renderMod.is("Remix");
+      return this.classic() || this.ink() || this.lumen() || this.edge() || this.surge() || this.renderMod.is("Modern") || this.renderMod.is("Jello");
    }
 
-   public boolean xylitol() {
-      return this.renderMod.is("Xylitol");
+   public boolean classic() {
+      return this.renderMod.is("Classic");
    }
 
    public boolean cards() {
@@ -171,7 +191,7 @@ public class ArrayListMod extends Module {
       this.setEnabled(true);
    }
 
-   /** 上一帧列表的范围（原坐标系，HUD 编辑器用）。 */
+  /** 上一帧列表的范围（原坐标系，HUD 编辑器用）。 */
    public float lastListWidth;
    public float lastListHeight;
    public float lastListTop;
@@ -179,7 +199,7 @@ public class ArrayListMod extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      // JS 脚本样式（hud.style("arraylist", ...)）：屏幕坐标，ctx.offsetX / offsetY / scale 是 HUD 编辑器里的位置
+  // JS 脚本样式（hud.style("arraylist", ...)）：屏幕坐标，ctx.offsetX / offsetY / scale 是 HUD 编辑器里的位置
       if (wtf.moonlight.script.HudStyles.draw("arraylist", wtf.moonlight.script.HudStyleData::arraylist)) {
          return;
       }
@@ -196,7 +216,7 @@ public class ArrayListMod extends Module {
       }
    }
 
-   /** HUD 编辑器里可以拖动、缩放：以屏幕右上角为锚点套一层变换（Hot Key 样式是 Widget，自己有位置）。 */
+  /** HUD 编辑器里可以拖动、缩放：以屏幕右上角为锚点套一层变换（Hot Key 样式是 Widget，自己有位置）。 */
    private void transformed(ScaledResolution sr, Runnable draw) {
       wtf.moonlight.gui.hud.HudTransform t = wtf.moonlight.gui.hud.HudManager.get().arraylist;
       t.begin(sr.getScaledWidth(), 0.0F, sr.getScaledWidth(), sr.getScaledHeight());
@@ -210,22 +230,26 @@ public class ArrayListMod extends Module {
    public void moduleList(boolean shadow, ScaledResolution sr) {
       if (this.cards()) {
          this.cardStyle.render(this, shadow, sr);
-      } else if (this.xylitol()) {
-         ArrayListXylitol.render(this, shadow, sr);
-      } else if (this.onyx()) {
-         ArrayListOnyx.render(this, shadow, sr);
-      } else if (this.naven()) {
-         ArrayListNaven.render(this, shadow, sr);
-      } else if (this.southside()) {
-         ArrayListSouthside.render(this, shadow, sr);
-      } else if (this.renderMod.is("Remix")) {
+      } else if (this.classic()) {
+         ArrayListClassic.render(this, shadow, sr);
+      } else if (this.ink()) {
+         ArrayListInk.render(this, shadow, sr);
+      } else if (this.lumen()) {
+         ArrayListLumen.render(this, shadow, sr);
+      } else if (this.edge()) {
+         ArrayListEdge.render(this, shadow, sr);
+      } else if (this.renderMod.is("Jello")) {
          if (!shadow) {
-            ArrayListRemix.render(this, sr);
+            ArrayListJello.render(this, sr);
          }
-      } else if (this.flux()) {
-         // Flux 的背景模糊在正常绘制里直接做（BlurBuffer.blurArea），不走遮罩阶段
+      } else if (this.renderMod.is("Modern")) {
          if (!shadow) {
-            ArrayListFlux.render(this, sr);
+            ArrayListModern.render(this, sr);
+         }
+      } else if (this.surge()) {
+  // Surge 的背景模糊在正常绘制里直接做（BlurBuffer.blurArea），不走遮罩阶段
+         if (!shadow) {
+            ArrayListSurge.render(this, sr);
          }
       } else if (!this.renderMod.is("Hot Key")) {
          int count = 1;
@@ -235,7 +259,7 @@ public class ArrayListMod extends Module {
          int screenWidth = sr.getScaledWidth();
          boolean customFontMode = !this.fontMode.is("Minecraft");
          ArrayList<Module> enabledMods = new ArrayList<>(Client.INSTANCE.getModuleManager().getModules());
-         // 每个模块只量一次宽度再排序（原来比较器里每次比较都拼两次字符串、量两次宽度，约 700 次/遍、每帧 3 遍）
+  // 每个模块只量一次宽度再排序（原来比较器里每次比较都拼两次字符串、量两次宽度，约 700 次/遍、每帧 3 遍）
          it.unimi.dsi.fastutil.objects.Reference2FloatOpenHashMap<Module> widths = new it.unimi.dsi.fastutil.objects.Reference2FloatOpenHashMap<>(enabledMods.size());
          for (Module m : enabledMods) {
             String text = m.getName() + m.getTag();
@@ -352,7 +376,7 @@ public class ArrayListMod extends Module {
                            xValue += (float)Math.abs((moduleAnimation.getOutput() - 1.0) * (2.0 + moduleWidthx));
                            break;
                         case "Scale In":
-                           // 以整行中心为缩放原点（原先固定用原版字体高度，自定义字体下会往上偏）
+  // 以整行中心为缩放原点（原先固定用原版字体高度，自定义字体下会往上偏）
                            RenderUtil.scaleStart(xValue + moduleWidthx / 2.0F, yValue + bottomx / 2.0F, (float)moduleAnimation.getOutput());
                            alphaAnimation = (float)moduleAnimation.getOutput();
                      }
@@ -361,7 +385,7 @@ public class ArrayListMod extends Module {
                      float textYOffsetx = (bottomx - (customFontMode ? font.getHeight() - 4.0F : mc.font.lineHeight)) / 2.0F;
                      int textcolor = ColorUtil.swapAlpha(this.getModule(Interface.class).color(count), alphaAnimation * 255.0F);
                      if (this.backgroundValue.get()) {
-                        // 背景跟文字一起淡入淡出，避免缩放动画时出现一块不透明的黑底
+  // 背景跟文字一起淡入淡出，避免缩放动画时出现一块不透明的黑底
                         if (!shadow) {
                            RenderUtil.drawRect(
                               leftSidex - 1.0F,
@@ -401,7 +425,7 @@ public class ArrayListMod extends Module {
                         }
                      }
 
-                     // 字体渲染器把 alpha=0 当作不透明，透明度很低时跳过文字，否则收起最后一帧会闪一下
+  // 字体渲染器把 alpha=0 当作不透明，透明度很低时跳过文字，否则收起最后一帧会闪一下
                      boolean drawText = !shadow && alphaAnimation >= 0.05F;
                      if (drawText && customFontMode) {
                         float xOffset = -2.0F;
@@ -428,7 +452,7 @@ public class ArrayListMod extends Module {
                }
             }
          }
-         // HUD 编辑器用的列表范围
+  // HUD 编辑器用的列表范围
          this.lastListTop = 1.0F + this.positionOffset.getValue();
          this.lastListHeight = yValue - this.lastListTop;
          this.lastListWidth = this.trackedWidth + 3.0F;

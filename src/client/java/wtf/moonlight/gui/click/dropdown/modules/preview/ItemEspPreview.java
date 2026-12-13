@@ -19,9 +19,9 @@ final class ItemEspPreview extends PlayerPreview {
    private final ItemESP esp;
    private final ItemStack[] stacks;
    private final int[] counts = {1, 3, 16};
-   /** 假距离：近 → 远，决定标签推开的先后和 Distance 文字。 */
+  /** 假距离：近 → 远，决定标签推开的先后和 Distance 文字。 */
    private final float[] distances = {4.0F, 6.0F, 9.0F};
-   /** 模型空间位置 {x, z}。 */
+  /** 模型空间位置 {x, z}。 */
    private final float[][] spots = {{-0.05F, 0.35F}, {-1.15F, -0.35F}, {1.1F, -0.25F}};
 
    ItemEspPreview(ItemESP esp) {
@@ -75,7 +75,7 @@ final class ItemEspPreview extends PlayerPreview {
       }
    }
 
-   /** 同 ItemESP.drawGroundRing：中心最亮、径向平滑衰减到 0 的一摊贴地柔光。 */
+  /** 同 ItemESP.drawGroundRing：中心最亮、径向平滑衰减到 0 的一摊贴地柔光。 */
    private void ring(Color c, float x, float z) {
       int rgb = c.getRGB() & 0xFFFFFF;
       float r = 0.42F;
@@ -95,7 +95,7 @@ final class ItemEspPreview extends PlayerPreview {
 
    @Override
    protected void overlay(Stage s) {
-      // 标签里的物品图标用原生物品渲染，不吃卡片透明度：淡入完成后再画
+  // 标签里的物品图标用原生物品渲染，不吃卡片透明度：淡入完成后再画
       if (!s.solid()) {
          return;
       }
@@ -103,7 +103,7 @@ final class ItemEspPreview extends PlayerPreview {
       float k = PreviewUtil.hudScale(s.gui);
       float[][] anchors = new float[this.stacks.length][];
       for (int i = 0; i < this.stacks.length; i++) {
-         // 锚点 = 物品上方 0.55 格（游戏里同样不跟随浮动）
+  // 锚点 = 物品上方 0.55 格（游戏里同样不跟随浮动）
          float[] p = this.scene.project(this.spots[i][0], 0.55F, this.spots[i][1]);
          anchors[i] = new float[]{(p[0] - s.x) * k, (p[1] - s.y) * k};
       }

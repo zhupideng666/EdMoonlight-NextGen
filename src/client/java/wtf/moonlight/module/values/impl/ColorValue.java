@@ -12,18 +12,22 @@ public class ColorValue extends Value {
    private float brightness = 1.0F;
    private float alpha = 1.0F;
    private boolean rainbow = false;
+  /** 声明时的颜色（HSBA），右键还原用。 */
+   private final float[] defaults;
 
    public ColorValue(String name, Color color, Module module, Supplier<Boolean> visible) {
       super(name, module, visible);
       this.setValue(color);
+      this.defaults = new float[]{this.hue, this.saturation, this.brightness, this.alpha};
    }
 
    public ColorValue(String name, Color color, Module module) {
       super(name, module, () -> true);
       this.setValue(color);
+      this.defaults = new float[]{this.hue, this.saturation, this.brightness, this.alpha};
    }
 
-   // Color is immutable: HUD code reads theme colours many times per frame, rebuild only when a component changed
+  // Color is immutable: HUD code reads theme colours many times per frame, rebuild only when a component changed
    private Color cached;
    private float cachedHue = Float.NaN, cachedSaturation, cachedBrightness, cachedAlpha;
 
@@ -91,5 +95,23 @@ public class ColorValue extends Value {
 
    public void setRainbow(boolean rainbow) {
       this.rainbow = rainbow;
+   }
+
+   @Override
+   public boolean isDefault() {
+      return !this.rainbow
+         && Math.abs(this.hue - this.defaults[0]) < 1.0E-3F
+         && Math.abs(this.saturation - this.defaults[1]) < 1.0E-3F
+         && Math.abs(this.brightness - this.defaults[2]) < 1.0E-3F
+         && Math.abs(this.alpha - this.defaults[3]) < 1.0E-3F;
+   }
+
+   @Override
+   public void reset() {
+      this.hue = this.defaults[0];
+      this.saturation = this.defaults[1];
+      this.brightness = this.defaults[2];
+      this.alpha = this.defaults[3];
+      this.rainbow = false;
    }
 }

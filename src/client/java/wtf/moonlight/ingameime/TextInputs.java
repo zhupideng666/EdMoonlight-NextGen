@@ -20,7 +20,7 @@ public final class TextInputs {
    private TextInputs() {
    }
 
-   /** 输入框处于输入状态时，每帧在画光标的地方调用（不论光标这一帧是否闪烁可见） */
+  /** 输入框处于输入状态时，每帧在画光标的地方调用（不论光标这一帧是否闪烁可见） */
    public static void report(Object owner, float localX, float localTopY) {
       if (!ClientProxy.isEnabled()) {
          return;
@@ -35,7 +35,7 @@ public final class TextInputs {
       caretY = Math.round(gy);
    }
 
-   /** 每帧 drawScreen 之后调用：焦点变化转成 IngameIME 的焦点事件 */
+  /** 每帧 drawScreen 之后调用：焦点变化转成 IngameIME 的焦点事件 */
    static void endFrame() {
       Object now = reported;
       reported = null;
@@ -55,7 +55,7 @@ public final class TextInputs {
       }
    }
 
-   /** 界面切换时清掉（原版 onScreenClose 会把输入法关掉，这里只同步自己的状态） */
+  /** 界面切换时清掉（原版 onScreenClose 会把输入法关掉，这里只同步自己的状态） */
    static void reset() {
       reported = null;
       current = null;

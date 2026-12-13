@@ -28,7 +28,7 @@ final class ScriptApi {
       Js.def(script, "module", a -> ScriptRegister.module(s, a));
       Js.def(script, "hud", a -> ScriptRegister.hud(s, a, null));
       Js.defProc(script, "command", a -> ScriptRegister.command(s, a));
-      // info({author, version, description})
+  // info({author, version, description})
       Js.defProc(script, "info", a -> {
          Object o = a.obj(1);
          s.author = Js.s(o, "author", "");
@@ -37,12 +37,12 @@ final class ScriptApi {
       });
       Js.defProc(script, "log", a -> Client.LOGGER.info("[JS:{}] {}", s.name, concat(a)));
       Js.defProc(script, "error", a -> s.report("script.error", concat(a)));
-      // reload() / unload()：在下一次主线程循环里重载 / 卸载自己
+  // reload() / unload()：在下一次主线程循环里重载 / 卸载自己
       Js.defProc(script, "reload", a -> Minecraft.getInstance().execute(() -> s.manager.reload(s.name, true)));
       Js.defProc(script, "unload", a -> Minecraft.getInstance().execute(() -> s.manager.unload(s.name, true)));
       Js.def(script, "events", a -> Js.strings(ScriptListeners.EVENTS));
       g.put("script", g, script);
-      // print 进聊天栏（带脚本名，限频）；format 是 Java 的 String.format（%d 接受 JS 数字）
+  // print 进聊天栏（带脚本名，限频）；format 是 Java 的 String.format（%d 接受 JS 数字）
       g.put("print", g, Js.proc("print", a -> ScriptLog.print(s, concat(a))));
       g.put("format", g, Js.fn("format", a -> format(a)));
       g.put("timer", g, timer(s));
@@ -54,6 +54,7 @@ final class ScriptApi {
       g.put("player", g, ScriptPlayerLib.create());
       g.put("world", g, ScriptWorldLib.create());
       g.put("inventory", g, ScriptInventoryLib.create());
+      g.put("invmanager", g, ScriptLoadoutLib.create(s));
       g.put("input", g, ScriptInputLib.input());
       g.put("packet", g, ScriptInputLib.packet());
       g.put("modules", g, ScriptModulesLib.modules());
@@ -65,13 +66,13 @@ final class ScriptApi {
       g.put("http", g, ScriptHttp.create(s));
       g.put("Java", g, ScriptJavaLib.create(s));
       g.put("mc", g, Js.of(Minecraft.getInstance()));
-      // 新接口：战斗 / 转头、界面、脚本间通信、1.9+ 实体和包
+  // 新接口：战斗 / 转头、界面、脚本间通信、1.9+ 实体和包
       g.put("combat", g, ScriptCombatLib.create(s));
       g.put("gui", g, ScriptScreens.create(s));
       g.put("ipc", g, ScriptIpc.create(s));
       g.put("entity", g, ScriptModernLib.entityLib());
       g.put("packets", g, ScriptModernLib.packetsLib());
-      // modules.onToggle(name|"*", fn(name, enabled, module)) / modules.onSetting(module, setting, fn(value, old))
+  // modules.onToggle(name|"*", fn(name, enabled, module)) / modules.onSetting(module, setting, fn(value, old))
       Scriptable modules = (Scriptable)g.get("modules", g);
       Js.def(modules, "onToggle", a -> {
          String want = a.str(1);
@@ -88,14 +89,14 @@ final class ScriptApi {
          return Js.proc("off", b -> s.listeners.remove("moduleToggle", wrapper));
       });
       Js.defProc(modules, "onSetting", a -> {
-         wtf.moonlight.module.values.Value v = RavenSupport.value(a.str(1), a.str(2));
+         wtf.moonlight.module.values.Value v = BriskSupport.value(a.str(1), a.str(2));
          if (v == null) {
             throw Js.error("no setting '" + a.str(2) + "' in module '" + a.str(1) + "'");
          }
 
          ScriptSettingWatch.watch(s, v, a.fn(3));
       });
-      // 给内置模块加模式：Animations → Block Anim、Scaffold → Counter、ChestStealer → View Animation / Click Effect
+  // 给内置模块加模式：Animations → Block Anim、Scaffold → Counter、ChestStealer → View Animation / Click Effect
       Scriptable animations = Js.obj();
       Js.def(animations, "block", a -> ScriptModes.register(s, ScriptModes.blockAnims(), a, "block animation"));
       g.put("animations", g, animations);
@@ -107,12 +108,12 @@ final class ScriptApi {
       Js.def(chest, "click", a -> ScriptModes.register(s, ScriptModes.chestClicks(), a, "chest click effect"));
       g.put("chest", g, chest);
       g.put("animation", g, ScriptAnimLib.create());
-      // hud.style(target, name, fn)：给内置 HUD（island / arraylist / notifications / keybind / ...）加样式
+  // hud.style(target, name, fn)：给内置 HUD（island / arraylist / notifications / keybind / ...）加样式
       Js.def(hud, "style", a -> HudStyles.register(s, a));
       Js.def(hud, "styleTargets", a -> Js.strings(new ArrayList<>(HudStyles.targets())));
-      // Raven 的 API（client / render / world / modules / keybinds / gl / config / bridge / util，Vec3 / Json / C03 ... 对象）
-      RavenJs.install(g);
-      // require(name)：CommonJS 模块，先找脚本自己的目录，再找 scripts/lib
+  // Brisk 的 API（client / render / world / modules / keybinds / gl / config / bridge / util，Vec3 / Json / C03 ... 对象）
+      BriskJs.install(g);
+  // require(name)：CommonJS 模块，先找脚本自己的目录，再找 scripts/lib
       g.put("require", g, Js.fn("require", a -> require(s, a.str(1))));
    }
 
@@ -129,7 +130,7 @@ final class ScriptApi {
       return sb.toString();
    }
 
-   /** Java 的 String.format：JS 的数字按格式符转成 long / double（%d 不会因为 1.0 报错）。 */
+  /** Java 的 String.format：JS 的数字按格式符转成 long / double（%d 不会因为 1.0 报错）。 */
    static String format(Args a) {
       String fmt = a.str(1);
       Object[] in = a.sub(2).raw();
@@ -168,13 +169,13 @@ final class ScriptApi {
 
    private static Scriptable timer(Script s) {
       Scriptable t = Js.obj();
-      // after(ms, fn) / every(ms, fn) -> id；cancel(id)
+  // after(ms, fn) / every(ms, fn) -> id；cancel(id)
       Js.def(t, "after", a -> s.scheduler.add(a.fn(2), a.l(1, 0), 0L));
       Js.def(t, "every", a -> s.scheduler.add(a.fn(2), a.l(1, 50), Math.max(1L, a.l(1, 50))));
       Js.def(t, "cancel", a -> s.scheduler.cancel(a.i(1, -1)));
       Js.def(t, "count", a -> s.scheduler.size());
       Js.def(t, "now", a -> (double)System.currentTimeMillis());
-      // stopwatch() -> {elapsed(), reset(), passed(ms)}
+  // stopwatch() -> {elapsed(), reset(), passed(ms)}
       Js.def(t, "stopwatch", a -> {
          long[] start = {System.currentTimeMillis()};
          Scriptable w = Js.obj();
@@ -193,7 +194,7 @@ final class ScriptApi {
 
       ScriptStorage st = s.storage;
       Scriptable t = Js.obj();
-      // get(key, default) / set(key, value)：值可以是数字 / 字符串 / 布尔 / 数组 / 对象，自动存盘
+  // get(key, default) / set(key, value)：值可以是数字 / 字符串 / 布尔 / 数组 / 对象，自动存盘
       Js.def(t, "get", a -> {
          Object v = st.get(a.str(1));
          return Js.isNil(v) ? a.arg(2) : v;
@@ -206,7 +207,7 @@ final class ScriptApi {
       return t;
    }
 
-   // ---------------------------------------------------------------- require
+  // ---------------------------------------------------------------- require
 
    private static final Map<Scriptable, Map<String, Object>> MODULES = new ConcurrentHashMap<>();
 
@@ -219,12 +220,13 @@ final class ScriptApi {
 
       roots.add(s.manager.libDir);
       for (File root : roots) {
-         File f = new File(root, n);
+  // 模块名不能用 .. / 绝对路径跳出脚本目录和 scripts/lib
+         File f = ScriptSandbox.resolve(root, n).toFile();
          if (f.isFile()) {
             return f;
          }
 
-         File index = new File(root, name + "/index.js");
+         File index = ScriptSandbox.resolve(root, name + "/index.js").toFile();
          if (index.isFile()) {
             return index;
          }
@@ -233,11 +235,11 @@ final class ScriptApi {
       throw Js.error("require: no module '" + name + "' (looked in the script folder and scripts/lib)");
    }
 
-   /** CommonJS：模块代码包在 function (module, exports, require) 里执行一次，返回 module.exports（每个脚本自己缓存）。 */
+  /** CommonJS：模块代码包在 function (module, exports, require) 里执行一次，返回 module.exports（每个脚本自己缓存）。 */
    private static Object require(Script s, String name) {
       File f = resolve(s, name);
       String key = f.getAbsolutePath();
-      // 按作用域缓存：重载后是新的作用域，模块重新执行
+  // 按作用域缓存：重载后是新的作用域，模块重新执行
       Map<String, Object> cache = MODULES.computeIfAbsent(s.scope, k -> new ConcurrentHashMap<>());
 
       Object hit = cache.get(key);
@@ -257,7 +259,7 @@ final class ScriptApi {
       Js.set(module, "exports", exports);
       Js.set(module, "id", name);
       Js.set(module, "filename", f.getAbsolutePath());
-      // 先放进缓存（循环 require 拿到未完成的 exports，和 Node 一样）
+  // 先放进缓存（循环 require 拿到未完成的 exports，和 Node 一样）
       cache.put(key, exports);
       Context cx = Context.getCurrentContext();
       Function wrapper = cx.compileFunction(s.scope, "function (module, exports, require, __filename) {\n" + src + "\n}", f.getName(), 0, null);
@@ -267,7 +269,7 @@ final class ScriptApi {
       return out;
    }
 
-   /** 脚本卸载时清掉它的 require 缓存。 */
+  /** 脚本卸载时清掉它的 require 缓存。 */
    static void release(Script s) {
       if (s.scope != null) {
          MODULES.remove(s.scope);

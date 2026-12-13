@@ -30,7 +30,7 @@ public record ShapeElement(
         @Nullable ScreenRectangle bounds
 ) implements GuiElementRenderState {
 
-    /** Same shape with every visible vertex at full alpha: rasterised, its alpha is the anti-aliased coverage. */
+  /** Same shape with every visible vertex at full alpha: rasterised, its alpha is the anti-aliased coverage. */
     ShapeElement withOpaqueColors() {
         int[] c = this.colors.clone();
         for (int i = 0; i < c.length; i++) {

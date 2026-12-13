@@ -24,14 +24,14 @@ import wtf.moonlight.events.player.StrafeEvent;
 import wtf.moonlight.module.impl.combat.Velocity;
 import wtf.moonlight.module.impl.movement.Speed;
 import wtf.moonlight.module.impl.movement.speed.GrimSpeed;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.util.MovementCorrection;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.RotationUtil;
 
 /**
- * RiseGrim 礼包 GrimVelocity，逻辑未改，仅适配 Moonlight API。
+ * PrimeGrim 礼包 GrimVelocity，逻辑未改，仅适配 Moonlight API。
  * 混淆包名映射：z = ClientboundTeleportEntityPacket，ad = ClientboundSetEntityDataPacket；
  * 玩家字段：Zl = ticksSinceTeleport，tR = offGroundTicks，cqL = onGroundTicks，pl = rotationYaw。
  */
@@ -73,9 +73,9 @@ public final class GrimVelocity extends Mode<Velocity> {
       if (!flushing && mc.player.ed().ticksSinceTeleport >= 7 && !mc.player.isInWeb() && !flag) {
          Packet<?> packet = event.getPacket();
          if (packet instanceof ClientboundSetEntityMotionPacket s12packetentityvelocity && s12packetentityvelocity.id() == mc.player.getId()) {
-            // Grim 2.3.65：地面击退原本走“冻结移动 + 脚下 C08”，但 T2 应答后 likelyKB 必须在下一个带坐标的
-            // 移动包里体现（KnockbackHandler.java:198-206），冻结只会推迟到解冻时立即回弹 → 地面击退交给原版处理。
-            // 空中击退仍按原逻辑连同之后的 S32 等一起暂存到落地起跳时释放（在 Grim 看来只是延迟）。
+  // Grim 2.3.65：地面击退原本走“冻结移动 + 脚下 C08”，但 T2 应答后 likelyKB 必须在下一个带坐标的
+  // 移动包里体现（KnockbackHandler.java:198-206），冻结只会推迟到解冻时立即回弹 → 地面击退交给原版处理。
+  // 空中击退仍按原逻辑连同之后的 S32 等一起暂存到落地起跳时释放（在 Grim 看来只是延迟）。
             if (!mc.player.onGround()) {
                this.heldPackets.add(s12packetentityvelocity);
                dj = true;
@@ -173,8 +173,8 @@ public final class GrimVelocity extends Mode<Velocity> {
    public void onJump(JumpEvent event) {
       boolean flag = this.grimSpeedFastFall();
       if (mc.player.ed().ticksSinceTeleport >= 7 && !mc.player.isInWeb() && !flag && mc.player.onGround() && dj) {
-         // 原逻辑释放后把速度还原成释放前（丢弃击退）并进入冻结，Grim 下必然 AntiKB 回弹。
-         // 改为：释放 → 击退被应用 → 随后 jump() 设 motionY / +0.2，与原版“受击同 tick 起跳”的顺序一致（jump reset）
+  // 原逻辑释放后把速度还原成释放前（丢弃击退）并进入冻结，Grim 下必然 AntiKB 回弹。
+  // 改为：释放 → 击退被应用 → 随后 jump() 设 motionY / +0.2，与原版“受击同 tick 起跳”的顺序一致（jump reset）
          dj = false;
          flushing = true;
          BlinkComponent.dispatch();

@@ -15,13 +15,13 @@ import wtf.moonlight.Client;
  * no depth state (GUI geometry is drawn in submission order).
  */
 public final class MoonPipelines {
-    /** Snippet shared by every shape pipeline: shape vertex shader, shape vertex format, quads, no culling. */
+  /** Snippet shared by every shape pipeline: shape vertex shader, shape vertex format, quads, no culling. */
     private static final RenderPipeline.Snippet SHAPE_SNIPPET = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
             .withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
             .withVertexShader(Client.id("core/shape"))
             .withVertexBinding(0, MoonFormats.SHAPE)
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
-            // GUI geometry has both windings (1.8 drew with GL_CULL_FACE off in 2D)
+  // GUI geometry has both windings (1.8 drew with GL_CULL_FACE off in 2D)
             .withCull(false)
             .buildSnippet();
 
@@ -29,10 +29,10 @@ public final class MoonPipelines {
 
     public static final RenderPipeline SHAPE = RenderPipelines.register(base("shape", "core/shape", false, BlendFunction.TRANSLUCENT).build());
     public static final RenderPipeline SHAPE_TEX = RenderPipelines.register(base("shape_tex", "core/shape_tex", true, BlendFunction.TRANSLUCENT).build());
-    /** Premultiplied-alpha texture (offscreen scenes) and texture-alpha silhouette in the vertex colour. */
+  /** Premultiplied-alpha texture (offscreen scenes) and texture-alpha silhouette in the vertex colour. */
     public static final RenderPipeline SHAPE_TEX_PREMUL = RenderPipelines.register(base("shape_tex_premul", "core/shape_tex_premul", true, PREMULTIPLIED).build());
     public static final RenderPipeline SHAPE_TEX_TINT = RenderPipelines.register(base("shape_tex_tint", "core/shape_tex_tint", true, BlendFunction.TRANSLUCENT).build());
-    /** Additive variant for glows. */
+  /** Additive variant for glows. */
     public static final RenderPipeline SHAPE_ADDITIVE = RenderPipelines.register(base("shape_additive", "core/shape", false, BlendFunction.ADDITIVE).build());
 
     private MoonPipelines() {
@@ -49,25 +49,25 @@ public final class MoonPipelines {
         return builder;
     }
 
-    /**
-     * Pipeline for {@link Draw2D#customQuad}: shape vertex shader + the given fragment shader
-     * ({@code assets/moonlight/shaders/core/<fragment>.fsh}). Register once (static field) per shader.
-     */
+  /**
+  * Pipeline for {@link Draw2D#customQuad}: shape vertex shader + the given fragment shader
+  * ({@code assets/moonlight/shaders/core/<fragment>.fsh}). Register once (static field) per shader.
+  */
     public static RenderPipeline custom(String name, String fragment, boolean textured) {
         return RenderPipelines.register(base(name, "core/" + fragment, textured, BlendFunction.TRANSLUCENT).build());
     }
 
-    /** Same with another blend function (1.8 glBlendFunc of the shader program). */
+  /** Same with another blend function (1.8 glBlendFunc of the shader program). */
     public static RenderPipeline custom(String name, String fragment, boolean textured, BlendFunction blend) {
         return RenderPipelines.register(base(name, "core/" + fragment, textured, blend).build());
     }
 
-    /** Main menu background (gui/main/MenuSky), ported from the 1.8 GLSL programs. */
+  /** 主菜单背景（gui/main/MenuSky）：把旧的 GLSL 程序改成 26.2 的渲染管线。 */
     public static final RenderPipeline MENU_SKY = custom("menu_sky", "menu_sky", false);
     public static final RenderPipeline MENU_CLOUD = custom("menu_cloud", "menu_cloud", false);
     public static final RenderPipeline MENU_MOON = custom("menu_moon", "menu_moon", false);
 
-    /** Forces class initialisation (registration) before the first shader reload. */
+  /** Forces class initialisation (registration) before the first shader reload. */
     public static void bootstrap() {
     }
 }

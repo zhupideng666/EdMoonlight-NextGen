@@ -10,7 +10,7 @@ import org.mozilla.javascript.Function;
 
 /** 某个作用域（整个脚本或一个脚本模块）上用 on(name, fn) 注册的事件处理函数。 */
 final class ScriptListeners {
-   /** 可用事件名（规范写法）。onXxx 风格的处理函数名 = "on" + 首字母大写。 */
+  /** 可用事件名（规范写法）。onXxx 风格的处理函数名 = "on" + 首字母大写。 */
    static final List<String> EVENTS = List.of(
       "tick", "update", "preMotion", "postMotion", "move", "moveInput", "strafe", "jump", "attack",
       "packetSend", "packetReceive", "chat", "sendMessage", "key", "mouse",
@@ -43,7 +43,7 @@ final class ScriptListeners {
       return c;
    }
 
-   /** 事件名 → 处理函数字段名（"tick" → "onTick"）。 */
+  /** 事件名 → 处理函数字段名（"tick" → "onTick"）。 */
    static String handlerName(String event) {
       return HANDLER.get(event);
    }
@@ -56,7 +56,7 @@ final class ScriptListeners {
       this.map.computeIfAbsent(canonical(event), k -> new CopyOnWriteArrayList<>()).add((Function)fn);
    }
 
-   /** fn 为 nil 时去掉该事件的全部处理函数。 */
+  /** fn 为 nil 时去掉该事件的全部处理函数。 */
    void remove(String event, Object fn) {
       List<Function> list = this.map.get(canonical(event));
       if (list != null) {

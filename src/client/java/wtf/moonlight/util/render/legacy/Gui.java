@@ -13,7 +13,7 @@ public final class Gui {
         Draw2D.rect((float) l, (float) t, (float) (r - l), (float) (b - t), color);
     }
 
-    /** 1.8 EdMoonlight addition: rect by position and size. */
+  /** 1.8 EdMoonlight addition: rect by position and size. */
     public static void drawRect2(double x, double y, double width, double height, int color) {
         Draw2D.rect((float) x, (float) y, (float) width, (float) height, color);
     }
@@ -40,7 +40,7 @@ public final class Gui {
         Draw2D.texture(texture, x, y, width, height, u / tileWidth, v / tileHeight, (u + uWidth) / tileWidth, (v + vHeight) / tileHeight, LegacyGL.color());
     }
 
-    /** 1.8 drawTexturedModalRect assumed a 256×256 texture. */
+  /** 1.8 drawTexturedModalRect assumed a 256×256 texture. */
     public static void drawTexturedModalRect(float x, float y, int textureX, int textureY, int width, int height) {
         drawModalRectWithCustomSizedTexture(x, y, textureX, textureY, width, height, 256.0F, 256.0F);
     }

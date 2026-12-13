@@ -42,6 +42,9 @@ class TargetDisplay implements InstanceAccess {
    private Animation animation;
    private boolean shader;
    private ListValue style;
+  /** 元件传进来的动画尺寸（未乘 hudScale）；<= 0 表示用当前样式的固定尺寸。 */
+   private float sizeWidth = -1.0F;
+   private float sizeHeight = -1.0F;
    private Interface setting = INSTANCE.getModuleManager().getModule(Interface.class);
    private final TargetHUD targetHUD = INSTANCE.getModuleManager().getModule(TargetHUD.class);
    private final DecimalFormat decimalFormat = new DecimalFormat("0.0");
@@ -184,15 +187,23 @@ class TargetDisplay implements InstanceAccess {
       }
    }
 
+   public void setSizeOverride(float width, float height) {
+      this.sizeWidth = width;
+      this.sizeHeight = height;
+   }
+
    public void render() {
-      this.setWidth(INSTANCE.getWidgetManager().get(TargetHUDWidget.class).getTHUDWidth(this.target));
-      this.setHeight(INSTANCE.getWidgetManager().get(TargetHUDWidget.class).getTHUDHeight());
-      float openProgress = (float)this.animation.getOutput();
-      float contentScale = this.fluidSwitch()
-         ? 1.0F
-         : this.style.is("Zen") ? 1.0F
-         : this.style.is("MD3 Wavy") ? wtf.moonlight.util.render.m3.M3Motion.pop(openProgress)
-         : (this.style.is("Rhythm") || this.targetHUD.modern() ? 0.9F + 0.1F * getRhythmProgress(this.animation) : openProgress);
+      this.setWidth(this.sizeWidth > 0.0F ? this.sizeWidth : INSTANCE.getWidgetManager().get(TargetHUDWidget.class).getTHUDWidth(this.target));
+      this.setHeight(this.sizeHeight > 0.0F ? this.sizeHeight : INSTANCE.getWidgetManager().get(TargetHUDWidget.class).getTHUDHeight());
+  /**
+  * 进入 / 退出统一成同一套动作：卡片从 88% 中心放大到 100%（退出时反向缩回），
+  * 同时从下方 4px 处升上来（退出时沉回去）。方向感知的缓动让退出不是线性消失。
+  */
+      float openProgress = getRhythmProgress(this.animation);
+  // 这两类自己就带进出动画（Quiet 淡入滑入、Type 系靠内容透明度），不要再叠一层缩放
+      boolean ownMotion = this.fluidSwitch() || this.style.is("Quiet");
+      float contentScale = ownMotion ? 1.0F : 0.88F + 0.12F * openProgress;
+      float contentShift = ownMotion ? 0.0F : (1.0F - openProgress) * 4.0F;
       float hudScale = this.targetHUD.hudScale.getValue();
       GlStateManager.pushMatrix();
       if (hudScale != 1.0F) {
@@ -201,8 +212,8 @@ class TargetDisplay implements InstanceAccess {
          GlStateManager.translate(-this.x, -this.y, 0.0F);
       }
 
-      if (!this.style.is("Exhi") && contentScale != 1.0F) {
-         GlStateManager.translate(this.x + this.width / 2.0F, this.y + this.height / 2.0F, 0.0F);
+      if (!this.style.is("Exhibition") && (contentScale != 1.0F || contentShift != 0.0F)) {
+         GlStateManager.translate(this.x + this.width / 2.0F, this.y + this.height / 2.0F + contentShift, 0.0F);
          GlStateManager.scale(contentScale, contentScale, contentScale);
          GlStateManager.translate(-(this.x + this.width / 2.0F), -(this.y + this.height / 2.0F), 0.0F);
       }
@@ -213,36 +224,41 @@ class TargetDisplay implements InstanceAccess {
 
    private void renderStyle() {
       String var1 = this.style.getValue();
-      if (ZenTargets.MODE.equals(var1)) {
-         ZenTargets.render(this.x, this.y, this.target, (float)this.animation.getOutput(), this.shader);
+      if (QuietTargets.MODE.equals(var1)) {
+         QuietTargets.render(this.x, this.y, this.target, (float)this.animation.getOutput(), this.shader);
          return;
       }
       if (LiquidTargets.MODE.equals(var1)) {
          LiquidTargets.render(this.x, this.y, this.target, (float)this.animation.getOutput(), this.shader);
          return;
       }
-      if (XylitolTargets.is(var1)) {
-         XylitolTargets.render(var1, this.x, this.y, this.target, this.shader, this.setting);
+      if (ClassicTargets.is(var1)) {
+         ClassicTargets.render(var1, this.x, this.y, this.target, this.shader, this.setting);
          return;
       }
 
-      if (SouthsideTargets.is(var1)) {
-         SouthsideTargets.render(this.x, this.y, this.target, getRhythmProgress(this.animation), this.shader);
+      if (EdgeTargets.is(var1)) {
+         EdgeTargets.render(this.x, this.y, this.target, getRhythmProgress(this.animation), this.shader);
          return;
       }
 
-      if (FluxTargets.is(var1)) {
-         FluxTargets.render(var1, this.x, this.y, this.target, this.shader);
+      if (SurgeTargets.is(var1)) {
+         SurgeTargets.render(var1, this.x, this.y, this.target, this.shader);
          return;
       }
 
-      if (RemixTargets.is(var1)) {
-         RemixTargets.render(this.x, this.y, this.target, this.shader);
+      if (JelloTargets.is(var1)) {
+         JelloTargets.render(this.x, this.y, this.target, (float)this.animation.getOutput(), this.shader);
          return;
       }
 
-      if (OnyxNavenTargets.is(var1)) {
-         OnyxNavenTargets.render(var1, this.x, this.y, this.target, getRhythmProgress(this.animation), this.shader, this.setting);
+      if (ModernTargets.is(var1)) {
+         ModernTargets.render(this.x, this.y, this.target, this.shader);
+         return;
+      }
+
+      if (InkTargets.is(var1)) {
+         InkTargets.render(var1, this.x, this.y, this.target, getRhythmProgress(this.animation), this.shader, this.setting);
          return;
       }
 
@@ -252,7 +268,7 @@ class TargetDisplay implements InstanceAccess {
             break;
          case "Duel":
          case "Armor":
-            // 物理像素在 HUD 缩放后的大小，用于抗锯齿羽化宽度
+  // 物理像素在 HUD 缩放后的大小，用于抗锯齿羽化宽度
             float cardPixel = 1.0F / Math.max(1, new wtf.moonlight.util.render.ScaledResolution(mc).getScaleFactor()) / Math.max(0.25F, this.targetHUD.hudScale.getValue());
             if (this.style.is("Duel")) {
                TargetCards.duel(this.target, this.x, this.y, this.width, getRhythmProgress(this.animation), this.shader, this.setting, cardPixel);
@@ -389,7 +405,7 @@ class TargetDisplay implements InstanceAccess {
                );
             }
             break;
-         case "Exhi":
+         case "Exhibition":
             if (this.shader) {
                RenderUtil.drawRect(this.x, this.y - 2.0F, this.width, this.height, Color.BLACK);
                break;
@@ -587,7 +603,7 @@ class TargetDisplay implements InstanceAccess {
                RoundedUtil.drawRound(this.x + xoffset, this.y + yoffset, dynamicWidth, this.height, 4.0F, Color.BLACK);
             }
             break;
-         case "Augustus":
+         case "Nova":
             float hurtTime = (this.target.hurtTime == 0 ? 0.0F : this.target.hurtTime - mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)) * 0.5F;
             float healthPercentagexxxxxxx = TargetHealth.ratio(this.target);
             float spacexxxxxxx = (this.width - 51.0F) / 100.0F;
@@ -609,7 +625,7 @@ class TargetDisplay implements InstanceAccess {
                RoundedUtil.drawRound(this.x, this.y, this.width, this.height, 8.0F, new Color(this.setting.color()));
             }
             break;
-         case "Rise":
+         case "Prime":
             float healthPercentagexxxxxx = TargetHealth.ratio(this.target);
             float spacexxxxxx = (this.width - 48.0F) / 100.0F;
             this.healthAnimation().animate(100.0F * spacexxxxxx * Mth.clamp(healthPercentagexxxxxx, 0.0F, 1.0F), 30);

@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,7 +27,7 @@ public final class NeonBlock extends Module {
    private final SliderValue width = new SliderValue("Line Width", 2.5F, 1.0F, 6.0F, 0.1F, this);
    private final SliderValue speed = new SliderValue("Speed", 1.0F, 0.2F, 3.0F, 0.1F, this);
 
-   // 插值：换方块时框体平滑滑过去
+  // 插值：换方块时框体平滑滑过去
    private AABB shown;
    private long lastFrame;
 
@@ -71,7 +72,7 @@ public final class NeonBlock extends Module {
       float w = this.width.getValue();
       double pulse = 0.5 + 0.5 * Math.sin(now / 1000.0 * 3.0 * spd);
 
-      // 8 个角各取一个色，边两端渐变 → 沿着框流动
+  // 8 个角各取一个色，边两端渐变 → 沿着框流动
       double[] xs = {b.minX, b.maxX}, ys = {b.minY, b.maxY}, zs = {b.minZ, b.maxZ};
       int[] c = new int[8];
       for (int i = 0; i < 8; i++) {
@@ -93,7 +94,7 @@ public final class NeonBlock extends Module {
             int a = e[0], d = e[1];
             double ax = xs[a & 1], ay = ys[a >> 1 & 1], az = zs[a >> 2 & 1];
             double dx = xs[d & 1], dy = ys[d >> 1 & 1], dz = zs[d >> 2 & 1];
-            Draw3D.line(ax, ay, az, dx, dy, dz, w * 3.5F, NeonPalette.withAlpha(c[a], 0.22F), NeonPalette.withAlpha(c[d], 0.22F));
+            Draw3D.line(ax, ay, az, dx, dy, dz, w * 3.5F, ColorUtil.withAlpha(c[a], 0.22F), ColorUtil.withAlpha(c[d], 0.22F));
             Draw3D.line(ax, ay, az, dx, dy, dz, w, c[a], c[d]);
          }
       } finally {

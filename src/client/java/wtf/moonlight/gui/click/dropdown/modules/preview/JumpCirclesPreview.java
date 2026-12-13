@@ -29,7 +29,7 @@ final class JumpCirclesPreview extends PlayerPreview {
    JumpCirclesPreview(JumpCircles circles) {
       super(circles, 20.0F);
       this.circles = circles;
-      // Radius 最大 3 格、弹性还会超出一点：比默认镜头稍远，整圈都在舞台里
+  // Radius 最大 3 格、弹性还会超出一点：比默认镜头稍远，整圈都在舞台里
       this.blockSize = 40.0F;
    }
 
@@ -51,8 +51,8 @@ final class JumpCirclesPreview extends PlayerPreview {
    @Override
    protected void fx3d(Stage s) {
       float now = this.scene.seconds();
-      // 游戏里的 "Max TIme"（2000..8000ms）→ 预览寿命 1..2 秒
-      float life = 1.0F + FxQuad.clamp01((this.slider("Max TIme", 3000.0F) - 2000.0F) / 6000.0F);
+  // 游戏里的 "Max TIme"（2000..8000ms）→ 预览寿命 1..2 秒
+      float life = 1.0F + MathUtil.clamp01((this.slider("Max TIme", 3000.0F) - 2000.0F) / 6000.0F);
       float radius = this.slider("Radius", 2.0F);
       BoolValue deep = FxQuad.setting(this.circles, "Deepest Light", BoolValue.class);
       float light = deep == null || deep.get() ? 1.0F : 0.0F;
@@ -61,7 +61,7 @@ final class JumpCirclesPreview extends PlayerPreview {
       if (light > 0.0F) {
          strength = switch (tex) {
             case "Circle" -> 0.1F;
-            case "KonchalEbal", "CubicalPieces" -> 0.075F;
+            case "Konchal Ebal", "Cubical Pieces" -> 0.075F;
             case "Leeches" -> 0.2F;
             default -> 0.0F;
          };
@@ -82,7 +82,7 @@ final class JumpCirclesPreview extends PlayerPreview {
       }
    }
 
-   /** 与 JumpCircles.doCircle 相同的缓动 / 颜色 / 光柱；位置换成脚底（模型空间原点）。 */
+  /** 与 JumpCircles.doCircle 相同的缓动 / 颜色 / 光柱；位置换成脚底（模型空间原点）。 */
    private void doCircle(String tex, float radius, float var4, int index, float light, float strength) {
       float var9 = JumpCircles.valWave01(1.0F - var4);
       float var10 = (float)JumpCircles.easeOutCirc(JumpCircles.valWave01(1.0F - var4));
@@ -101,7 +101,7 @@ final class JumpCirclesPreview extends PlayerPreview {
          FxQuad.quad(0.0F, 0.0F, size, (float)rot, color, color, color, color);
          GlStateManager.popMatrix();
          if (light > 0.0F && strength > 0.0F) {
-            // 光柱：40 层逐渐变大、变暗的水平贴图，叠出向上散开的光
+  // 光柱：40 层逐渐变大、变暗的水平贴图，叠出向上散开的光
             GlStateManager.pushMatrix();
             GlStateManager.translate(0.0F, 0.005F, 0.0F);
             GlStateManager.rotate((float)rot, 0.0F, 1.0F, 0.0F);
@@ -134,13 +134,13 @@ final class JumpCirclesPreview extends PlayerPreview {
       });
    }
 
-   /** 与 JumpCircles.jumpTexture 相同的选帧：Leeches 按寿命进度（+0.6 相位），CubicalPieces 按真实时间 1.5 秒一轮。 */
+  /** 与 JumpCircles.jumpTexture 相同的选帧：Leeches 按寿命进度（+0.6 相位），CubicalPieces 按真实时间 1.5 秒一轮。 */
    private Identifier frame(String tex, int index, float progress) {
-      if (!tex.equals("CubicalPieces") && !tex.equals("Leeches")) {
+      if (!tex.equals("Cubical Pieces") && !tex.equals("Leeches")) {
          return tex.equals("Circle") ? JUMP_CIRCLE : JUMP_KONCHAL;
       }
 
-      List<Identifier> frames = this.circles.animatedGroups[tex.equals("CubicalPieces") ? 0 : 1];
+      List<Identifier> frames = this.circles.animatedGroups[tex.equals("Cubical Pieces") ? 0 : 1];
       boolean leeches = tex.equals("Leeches");
       float p = (leeches ? progress + 0.6F : progress) % 1.0F;
       if (!leeches) {

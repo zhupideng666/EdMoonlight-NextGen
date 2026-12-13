@@ -40,20 +40,20 @@ public final class TargetBlockRate implements InstanceAccess {
    private static final int USING_ITEM = 1;
    private static final ConcurrentLinkedQueue<long[]> pendingAttacks = new ConcurrentLinkedQueue<>();
    private static final ConcurrentLinkedQueue<long[]> pendingHurts = new ConcurrentLinkedQueue<>();
-   /** 网络线程写入：每个实体"使用物品"标志的变化时间线 {时间, 0/1}，只留最近几条 */
+  /** 网络线程写入：每个实体"使用物品"标志的变化时间线 {时间, 0/1}，只留最近几条 */
    private static final Map<Integer, ArrayDeque<long[]>> useFlag = new ConcurrentHashMap<>();
    private static final Map<Integer, ArrayDeque<Long>> attacks = new HashMap<>();
    private static final ArrayDeque<long[]> waiting = new ArrayDeque<>();
    private static final Map<Integer, Stats> stats = new HashMap<>();
 
-   /** NetworkManager.dispatchPacket → BlockRateComponent.onWire 转调：只看真正写进网络的攻击包。 */
+  /** NetworkManager.dispatchPacket → BlockRateComponent.onWire 转调：只看真正写进网络的攻击包。 */
    public static void onWire(Packet<?> packet) {
       if (packet instanceof net.minecraft.network.protocol.game.ServerboundAttackPacket attack) {
          pendingAttacks.add(new long[]{attack.entityId(), System.currentTimeMillis()});
       }
    }
 
-   /** 最近的打中里对方格挡的比例；还没有样本返回 -1。 */
+  /** 最近的打中里对方格挡的比例；还没有样本返回 -1。 */
    public static float rate(Player target) {
       Stats s = stats.get(target.getId());
       return s == null || s.count == 0 ? -1.0F : (float)s.blocked / s.count;
@@ -70,9 +70,9 @@ public final class TargetBlockRate implements InstanceAccess {
          return;
       }
 
-      // 网络线程：只记 id 和到达时间，判定在主线程
+  // 网络线程：只记 id 和到达时间，判定在主线程
       long now = System.currentTimeMillis();
-      // DamageEvent is authoritative, including translated 1.8 damage. HurtAnimation is not another hit.
+  // DamageEvent is authoritative, including translated 1.8 damage. HurtAnimation is not another hit.
       if (event.getPacket() instanceof ClientboundDamageEventPacket hurt) {
          Entity self = mc.player;
          if (self == null || hurt.entityId() != self.getId()) {
@@ -114,7 +114,7 @@ public final class TargetBlockRate implements InstanceAccess {
          waiting.addLast(h);
       }
 
-      // 受击后等一个 flush 窗口，同一 tick 里晚到的元数据也收齐了再判定
+  // 受击后等一个 flush 窗口，同一 tick 里晚到的元数据也收齐了再判定
       while (!waiting.isEmpty() && now - waiting.peekFirst()[1] >= FLUSH_MS) {
          long[] hurt = waiting.pollFirst();
          this.resolve((int)hurt[0], hurt[1]);
@@ -138,7 +138,7 @@ public final class TargetBlockRate implements InstanceAccess {
 
       boolean mine = false;
       while (!q.isEmpty() && q.peekFirst() <= hurtAt) {
-         // 消耗受击之前的所有攻击：只要窗口内有一次就算我打中的
+  // 消耗受击之前的所有攻击：只要窗口内有一次就算我打中的
          mine |= hurtAt - q.pollFirst() <= ATTACK_WINDOW_MS;
       }
 
@@ -155,11 +155,11 @@ public final class TargetBlockRate implements InstanceAccess {
       stats.computeIfAbsent(id, k -> new Stats()).push(blocking);
    }
 
-   /** 受击时刻处于"使用物品"，或之后 FLUSH_MS 内变成使用（同一 tick 里举剑、元数据晚到）。 */
+  /** 受击时刻处于"使用物品"，或之后 FLUSH_MS 内变成使用（同一 tick 里举剑、元数据晚到）。 */
    private static boolean usingAround(int id, long t, Player player) {
       ArrayDeque<long[]> line = useFlag.get(id);
       if (line == null) {
-         // 生成后还没收到过变化：用实体当前的标志
+  // 生成后还没收到过变化：用实体当前的标志
          return player.isUsingItem();
       }
 
@@ -173,7 +173,7 @@ public final class TargetBlockRate implements InstanceAccess {
             }
          }
 
-         // 时间线里最早的变化都在受击之后：受击时处于它之前的状态
+  // 时间线里最早的变化都在受击之后：受击时处于它之前的状态
          if (before == null) {
             long[] first = line.peekFirst();
             return first != null && first[1] == 0L;

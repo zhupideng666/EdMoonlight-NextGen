@@ -3,6 +3,7 @@ package wtf.moonlight.module.impl.combat;
 import net.minecraft.world.entity.LivingEntity;
 
 import com.cubk.EventTarget;
+import wtf.moonlight.module.values.ModeNames;
 import wtf.moonlight.events.player.AttackEvent;
 import wtf.moonlight.events.player.MoveMathEvent;
 import wtf.moonlight.events.player.StrafeEvent;
@@ -23,12 +24,12 @@ import wtf.moonlight.util.player.MovementUtil;
    category = Categor.Combat
 )
 public class Critical extends Module {
-   private final ListValue mode = new ListValue("Mode", new String[]{"Jump", "AutoFreeze", "AutoSpeed", "Grim", "Packet", "NCP", "Strict", "Sentinel", "No Ground", "NewNCP (NightX)", "NCPPacket (NightX)", "Hurt Hop (Cryptix)"}, "Jump", this);
+   private final ListValue mode = new ListValue("Mode", new String[]{"Jump", "Auto Freeze", "Auto Speed", "Grim", "Packet", "NCP", "Strict", "Sentinel", "No Ground", "NCP New (Legacy)", "NCP Packet (Legacy)", "Hurt Hop (Retro)"}, "Jump", this);
    private final BoolValue predictReceive = new BoolValue("Predict Receive", false, this, () -> this.mode.is("Grim"));
    private final SliderValue stuckTick = new SliderValue("Stuck Tick", 2.0F, 0.0F, 10.0F, this, () -> this.mode.is("Grim"));
-   // NightX Client Criticals 设置
-   private final SliderValue nxDelay = new SliderValue("Crit Delay", 0.0F, 0.0F, 500.0F, 10.0F, this, this::isNightX);
-   private final SliderValue nxHurtTime = new SliderValue("Hurt Time", 10.0F, 0.0F, 10.0F, 1.0F, this, this::isNightX);
+  // Legacy Client Criticals 设置
+   private final SliderValue nxDelay = new SliderValue("Crit Delay", 0.0F, 0.0F, 500.0F, 10.0F, this, this::isLegacy);
+   private final SliderValue nxHurtTime = new SliderValue("Hurt Time", 10.0F, 0.0F, 10.0F, 1.0F, this, this::isLegacy);
    private final wtf.moonlight.util.TimerUtil nxTimer = new wtf.moonlight.util.TimerUtil();
    private int nxAttacked;
    private boolean attacking;
@@ -75,17 +76,17 @@ public class Critical extends Module {
       }
 
       isAttacking = true;
-      this.sendRemixCrit();
-      this.sendNightXCrit(event);
+      this.sendModernCrit();
+      this.sendLegacyCrit(event);
    }
 
-   private boolean isNightX() {
-      return this.mode.getValue().endsWith("(NightX)");
+   private boolean isLegacy() {
+      return ModeNames.hasTag(this.mode.getValue(), ModeNames.TAG_LEGACY);
    }
 
-   /** NightX Client Criticals：NewNCP 每 5 次攻击补发 3 个极小偏移包；NCPPacket 每次攻击发 0.11 / 0.1100013579 / 0.0000013579。 */
-   private void sendNightXCrit(AttackEvent event) {
-      if (!this.isNightX() || !(event.getTargetEntity() instanceof LivingEntity entity)) {
+  /** Legacy Client Criticals：NewNCP 每 5 次攻击补发 3 个极小偏移包；NCPPacket 每次攻击发 0.11 / 0.1100013579 / 0.0000013579。 */
+   private void sendLegacyCrit(AttackEvent event) {
+      if (!this.isLegacy() || !(event.getTargetEntity() instanceof LivingEntity entity)) {
          return;
       }
 
@@ -95,7 +96,7 @@ public class Critical extends Module {
          return;
       }
 
-      if (this.mode.is("NewNCP (NightX)")) {
+      if (this.mode.is("NCP New (Legacy)")) {
          if (++this.nxAttacked >= 5) {
             this.critPacket(0.00001058293536, false);
             this.critPacket(0.00000916580235, false);
@@ -111,8 +112,8 @@ public class Critical extends Module {
       this.nxTimer.reset();
    }
 
-   /** Remix (1.21.11) Criticals 的发包模式：攻击时补发偏移位置包；Sentinel 只在空中发一个 -0.000001 的完整包。 */
-   private void sendRemixCrit() {
+  /** Modern (1.21.11) Criticals 的发包模式：攻击时补发偏移位置包；Sentinel 只在空中发一个 -0.000001 的完整包。 */
+   private void sendModernCrit() {
       switch (this.mode.getValue()) {
          case "NCP":
             this.critPacket(0.000000271875, false);
@@ -135,7 +136,7 @@ public class Critical extends Module {
       }
    }
 
-   private boolean isRemixMode() {
+   private boolean isModernMode() {
       return this.mode.is("Packet") || this.mode.is("NCP") || this.mode.is("Strict") || this.mode.is("Sentinel") || this.mode.is("No Ground");
    }
 
@@ -154,37 +155,37 @@ public class Critical extends Module {
       }
    }
 
-   /** Remix Criticals 每个移动包都报不在地面（原版对所有模式生效，这里只对移植来的模式生效）。 */
-   // Cryptix 2.7 Criticals：挨打后 10 tick 内，站在整格高度时每 tick 小跳 0.027
-   private int cryptixTick;
+  /** Modern Criticals 每个移动包都报不在地面（原版对所有模式生效，这里只对对齐来的模式生效）。 */
+  // Retro 2.7 Criticals：挨打后 10 tick 内，站在整格高度时每 tick 小跳 0.027
+   private int retroTick;
 
    @EventTarget
-   public void onCryptixMotion(wtf.moonlight.events.player.MotionEvent event) {
-      if (!event.isPre() || mc.player == null || !this.mode.is("Hurt Hop (Cryptix)")) {
+   public void onRetroMotion(wtf.moonlight.events.player.MotionEvent event) {
+      if (!event.isPre() || mc.player == null || !this.mode.is("Hurt Hop (Retro)")) {
          return;
       }
 
       if (mc.player.hurtTime > 0) {
-         this.cryptixTick = 10;
+         this.retroTick = 10;
       }
 
-      if (this.cryptixTick > 0 && mc.player.onGround() && mc.player.getY() % 1.0 == 0.0) {
-         wtf.moonlight.util.player.CryptixMove.setMotionY(0.027);
+      if (this.retroTick > 0 && mc.player.onGround() && mc.player.getY() % 1.0 == 0.0) {
+         wtf.moonlight.util.player.RetroMove.setMotionY(0.027);
       }
 
-      this.cryptixTick--;
+      this.retroTick--;
    }
 
    @EventTarget
    public void onMotion(wtf.moonlight.events.player.MotionEvent event) {
-      if (event.isPre() && this.isRemixMode()) {
+      if (event.isPre() && this.isModernMode()) {
          event.setOnGround(false);
       }
    }
 
    @EventTarget
    public void onMoveMath(MoveMathEvent event) {
-      if (this.mode.is("Grim") && isAttacking && !this.skipTick && !this.isEnabled(AutoGapple.class)) {
+      if (this.mode.is("Grim") && isAttacking && !this.skipTick && !this.getModule(AutoGapple.class).burstsMovePackets()) {
          if (positionUpdateTicks() < this.stuckTick.getValue() && mc.player.getDeltaMovement().y < 0.0 && !mc.player.onGround() && mc.player.hurtTime < 9) {
             isAttacking = false;
             stuckWorking = true;
@@ -202,7 +203,7 @@ public class Critical extends Module {
       this.setTag(this.mode.getValue());
       String var2 = this.mode.getValue();
       switch (var2) {
-         case "AutoFreeze":
+         case "Auto Freeze":
             if (this.getModule(KillAura.class).target != null && mc.player.onGround()) {
                mc.player.jumpFromGround();
             }
@@ -217,7 +218,7 @@ public class Critical extends Module {
                this.stuckEnabled = false;
             }
             break;
-         case "AutoSpeed":
+         case "Auto Speed":
             if (this.getModule(KillAura.class).target != null) {
                if (this.isDisabled(Speed.class)) {
                   this.getModule(Speed.class).setEnabled(true);

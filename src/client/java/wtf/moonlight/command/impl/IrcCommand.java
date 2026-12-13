@@ -10,6 +10,7 @@ import wtf.moonlight.module.impl.misc.IRC;
 
 /**
  * .irc chat <message> sends to EdMoonlight IRC; .irc list shows who is online; .irc login / logout;
+ * .irc status / join / leave / reconnect control the local connection; .irc exit closes the game locally.
  * .irc title [list | buy <text> [colour] | wear <#> | off] manages custom titles (1 point each, see IrcTitles).
  */
 public class IrcCommand extends Command {
@@ -18,10 +19,11 @@ public class IrcCommand extends Command {
       return new String[]{"irc"};
    }
 
-   private static final List<String> SUBCOMMANDS = List.of("chat", "list", "login", "logout", "title");
+   private static final List<String> SUBCOMMANDS = List.of("chat", "list", "status", "join", "leave", "reconnect",
+      "login", "logout", "title", "exit");
    private static final List<String> TITLE_SUBCOMMANDS = List.of("list", "buy", "wear", "off");
 
-   /** Sub commands (and title colours) are completed; message words after "chat" are never touched. */
+  /** Sub commands (and title colours) are completed; message words after "chat" are never touched. */
    @Override
    public List<String> getCompletions(String[] args) {
       if (args.length == 1) {
@@ -53,6 +55,42 @@ public class IrcCommand extends Command {
 
       if (irc != null && arguments.length == 2 && arguments[1].equalsIgnoreCase("logout")) {
          irc.logout();
+         return;
+      }
+
+      if (irc != null && arguments.length == 2 && arguments[1].equalsIgnoreCase("join")) {
+         if (irc.isEnabled()) {
+            this.info("IRC 已开启，可使用 §f.irc status§7 查看连接状态。");
+         } else {
+            irc.join();
+         }
+         return;
+      }
+
+      if (irc != null && arguments.length == 2 && arguments[1].equalsIgnoreCase("leave")) {
+         if (irc.isEnabled()) {
+            irc.leave();
+            this.success("已退出 IRC；网站账号仍保持登录。");
+         } else {
+            this.info("IRC 当前未开启。");
+         }
+         return;
+      }
+
+      if (irc != null && arguments.length == 2 && arguments[1].equalsIgnoreCase("reconnect")) {
+         irc.reconnect();
+         this.info("正在重新连接 IRC……");
+         return;
+      }
+
+      if (irc != null && arguments.length == 2 && arguments[1].equalsIgnoreCase("status")) {
+         this.status(irc);
+         return;
+      }
+
+      if (irc != null && arguments.length == 2 && arguments[1].equalsIgnoreCase("exit")) {
+         this.info("正在正常退出游戏……");
+         irc.exitGame();
          return;
       }
 
@@ -102,7 +140,19 @@ public class IrcCommand extends Command {
       client.sendChat(message);
    }
 
-   /** Works without the IRC module on: titles live on the website account, only the IRC sign-in token is needed. */
+   private void status(IRC irc) {
+      IrcClient client = irc.getClient();
+      String state = client.isConnected() ? "已连接" : client.isRunning() ? "连接中或等待重连" : "未开启";
+      this.info("状态：§f" + state + (client.isConnected() ? " §8· §7昵称 §f" + client.getNick() : ""));
+      String account = client.getAccount();
+      String identity = account == null || account.isEmpty() ? "网站账号" : account;
+      this.info("身份：" + (client.isSignedIn() ? "§f" + identity : "§7游客（只读）"));
+      String server = client.getServer();
+      this.info("游戏服务器：" + (server.isEmpty() ? "§8未进入服务器" : "§f" + server));
+      this.info("IRC 在线人数：§f" + client.getOnlineCount());
+   }
+
+  /** Works without the IRC module on: titles live on the website account, only the IRC sign-in token is needed. */
    private void title(IRC irc, String[] args) {
       String sub = args.length == 0 ? "list" : args[0].toLowerCase(java.util.Locale.ROOT);
       switch (sub) {
@@ -138,6 +188,7 @@ public class IrcCommand extends Command {
 
    @Override
    public String getUsage() {
-      return "irc chat <消息> | irc list | irc login | irc logout | irc title [list | buy <称号> [颜色] | wear <编号> | off]";
+      return "irc chat <消息> | irc list | irc status | irc join | irc leave | irc reconnect | irc login | irc logout | "
+         + "irc title [list | buy <称号> [颜色] | wear <编号> | off] | irc exit";
    }
 }

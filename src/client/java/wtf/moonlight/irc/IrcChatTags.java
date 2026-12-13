@@ -22,11 +22,11 @@ import net.minecraft.network.chat.Style;
  * Lines without a match come back as the same object.
  */
 public final class IrcChatTags {
-   /** end of the sender part when outside brackets; ':' only when followed by a space ("12:30" is a time) */
+  /** end of the sender part when outside brackets; ':' only when followed by a space ("12:30" is a time) */
    private static final String SEPARATORS = "»>›→⋙⇒➤";
    private static final String OPEN = "[(【{「『";
    private static final String CLOSE = "])】}」』";
-   /** never look further into the line than this for the sender's name */
+  /** never look further into the line than this for the sender's name */
    private static final int MAX_HEAD = 64;
 
    private IrcChatTags() {
@@ -48,7 +48,7 @@ public final class IrcChatTags {
          return Optional.empty();
       }, Style.EMPTY);
 
-      // visible text and, for every visible char, where it sits in the runs
+  // visible text and, for every visible char, where it sits in the runs
       StringBuilder visible = new StringBuilder();
       List<int[]> where = new ArrayList<>();
       for (int r = 0; r < runs.size(); r++) {
@@ -127,7 +127,7 @@ public final class IrcChatTags {
             out.append(Component.literal(left).setStyle(run.style()));
          }
          out.append(best.tag(true));
-         // § codes are applied per string: carry the ones still active at the split into the name part
+  // § codes are applied per string: carry the ones still active at the split into the name part
          out.append(Component.literal(activeCodes(left) + right).setStyle(run.style()));
       }
       return out;
@@ -141,7 +141,7 @@ public final class IrcChatTags {
       return c < 128 && (Character.isLetterOrDigit(c) || c == '_');
    }
 
-   /** The § codes in effect at the end of {@code s}: the last colour (or reset) and the format codes after it. */
+  /** The § codes in effect at the end of {@code s}: the last colour (or reset) and the format codes after it. */
    static String activeCodes(String s) {
       StringBuilder codes = new StringBuilder();
       for (int i = 0; i + 1 < s.length(); i++) {

@@ -14,16 +14,16 @@ import wtf.moonlight.util.misc.InstanceAccess;
  * {@code MouseHandler.turnPlayer} + {@code Entity.turn}, relative to the last rotation actually sent. The checks it
  * is built against:
  * <ul>
- *   <li>Grim AimProcessor / Baritone: deltas sit on the sensitivity grid (no random GCD jitter).</li>
- *   <li>Grim AimDuplicateLook, ACA EqualRotation: a zero delta is never produced as a rotation.</li>
- *   <li>Grim AimModulo360: yaw stays continuous (wrapped delta added to the unwrapped yaw).</li>
- *   <li>Grim BadPacketsD, ACA IllegalPitch: pitch clamped to [-90, 90].</li>
- *   <li>Grim DuplicateRotPlace: a |delta yaw| above 2 is never repeated within the last three rotations.</li>
- *   <li>ACA AimStep: if one axis moves more than 1 degree the other moves at least one count.</li>
- *   <li>ACA ScaffoldRotation (sudden &gt;35, sum &gt;360/s, squared-deviation sum &gt;70, more than 4 steps &gt;20)
- *       and AutoPotion (pitch jump &gt;40): step capped at 34 degrees, acceleration limited, and while a block is in
- *       hand the last second of sent magnitudes is kept inside those limits.</li>
- *   <li>ACA InventoryRotation: no rotation change while a container screen is open.</li>
+ *  <li>Grim AimProcessor / Baritone: deltas sit on the sensitivity grid (no random GCD jitter).</li>
+ *  <li>Grim AimDuplicateLook, ACA EqualRotation: a zero delta is never produced as a rotation.</li>
+ *  <li>Grim AimModulo360: yaw stays continuous (wrapped delta added to the unwrapped yaw).</li>
+ *  <li>Grim BadPacketsD, ACA IllegalPitch: pitch clamped to [-90, 90].</li>
+ *  <li>Grim DuplicateRotPlace: a |delta yaw| above 2 is never repeated within the last three rotations.</li>
+ *  <li>ACA AimStep: if one axis moves more than 1 degree the other moves at least one count.</li>
+ *  <li>ACA ScaffoldRotation (sudden &gt;35, sum &gt;360/s, squared-deviation sum &gt;70, more than 4 steps &gt;20)
+ *  and AutoPotion (pitch jump &gt;40): step capped at 34 degrees, acceleration limited, and while a block is in
+ *  hand the last second of sent magnitudes is kept inside those limits.</li>
+ *  <li>ACA InventoryRotation: no rotation change while a container screen is open.</li>
  * </ul>
  */
 public final class GrimRotation implements InstanceAccess {
@@ -39,7 +39,7 @@ public final class GrimRotation implements InstanceAccess {
    private static final double LARGE_STEP = 20.0;
    private static final int LARGE_STEP_LIMIT = 4;
 
-   /** {time ms, great-circle magnitude} of each rotation packet sent within the last second. */
+  /** {time ms, great-circle magnitude} of each rotation packet sent within the last second. */
    private static final ArrayDeque<double[]> window = new ArrayDeque<>();
    private static final float[] recentAbsYaw = new float[]{-1.0F, -1.0F, -1.0F};
    private static int sentCount;
@@ -85,15 +85,15 @@ public final class GrimRotation implements InstanceAccess {
       sx *= k;
       sy *= k;
 
-      // While a block is in hand, keep the last second of magnitudes inside ACA ScaffoldRotation's limits.
+  // While a block is in hand, keep the last second of magnitudes inside ACA ScaffoldRotation's limits.
       double cap = MAX_STEP;
       if (holdingBlock()) {
          double[] budget = placeBudget();
          cap = Math.min(cap, budget[1]);
          double want = Math.hypot(sx, sy);
          if (want < budget[0]) {
-            // A step this small would push the squared-deviation sum over; take the smallest allowed step instead
-            // (never past the target), or wait for the window to drain.
+  // A step this small would push the squared-deviation sum over; take the smallest allowed step instead
+  // (never past the target), or wait for the window to drain.
             if (dist < budget[0] || budget[0] > cap) {
                return hold;
             }
@@ -117,12 +117,12 @@ public final class GrimRotation implements InstanceAccess {
          np = (int)(np * f);
       }
 
-      // Grim DuplicateRotPlace: |delta yaw| above 2 must not repeat a recent one.
+  // Grim DuplicateRotPlace: |delta yaw| above 2 must not repeat a recent one.
       for (int i = 0; i < 4 && Math.abs(ny * unit) > DUPLICATE_YAW_MIN && isRecentYaw(Math.abs(apply(base[0], ny, unit) - base[0])); i++) {
          ny -= Integer.signum(ny);
       }
 
-      // ACA AimStep: never move one axis by more than 1 degree while the other stays still.
+  // ACA AimStep: never move one axis by more than 1 degree while the other stays still.
       float pitchAfter = clampPitch(apply(base[1], np, unit));
       if (Math.abs(ny * unit) > AIM_STEP_AXIS && pitchAfter == base[1] && Math.abs(base[1]) < 90.0F) {
          int dir = dPitch != 0.0 ? (int)Math.signum(dPitch) : pitchNudgeDir;
@@ -141,7 +141,7 @@ public final class GrimRotation implements InstanceAccess {
       return new float[]{apply(base[0], ny, unit), clampPitch(apply(base[1], np, unit))};
    }
 
-   /** Called for every outgoing movement packet carrying a rotation, with the previously sent rotation. */
+  /** Called for every outgoing movement packet carrying a rotation, with the previously sent rotation. */
    public static synchronized void onRotationSent(float[] previous, float yaw, float pitch) {
       if (previous == null || previous.length < 2) return;
       double mag = magnitude(previous[0], previous[1], yaw, pitch);
@@ -160,7 +160,7 @@ public final class GrimRotation implements InstanceAccess {
       recentAbsYaw[0] = recentAbsYaw[1] = recentAbsYaw[2] = -1.0F;
    }
 
-   /** Vanilla: yaw += (float)(counts * sens) * 0.15F with sens = (s * 0.6 + 0.2)^3 * 8. */
+  /** Vanilla: yaw += (float)(counts * sens) * 0.15F with sens = (s * 0.6 + 0.2)^3 * 8. */
    private static double unitStep() {
       double s = mc.options.sensitivity().get() * 0.6F + 0.2F;
       return (float)(s * s * s * 8.0) * 0.15F;
@@ -177,7 +177,7 @@ public final class GrimRotation implements InstanceAccess {
       return Mth.clamp(pitch, -90.0F, 90.0F);
    }
 
-   /** Same per-tick ease factor between two sent rotations, so repeated calls in one tick agree. */
+  /** Same per-tick ease factor between two sent rotations, so repeated calls in one tick agree. */
    private static double ease() {
       if (easeFor != sentCount) {
          easeFor = sentCount;
@@ -194,7 +194,7 @@ public final class GrimRotation implements InstanceAccess {
       return Math.max(last, 4.0) * 1.8 + 4.0;
    }
 
-   /** {smallest, largest} next magnitude that keeps the last second inside ACA ScaffoldRotation's limits. */
+  /** {smallest, largest} next magnitude that keeps the last second inside ACA ScaffoldRotation's limits. */
    private static double[] placeBudget() {
       prune(System.currentTimeMillis());
       int n = 0;
@@ -211,13 +211,13 @@ public final class GrimRotation implements InstanceAccess {
       double low = 0.0;
       if (large >= LARGE_STEP_LIMIT) cap = Math.min(cap, LARGE_STEP - 0.5);
       if (n > 0) {
-         // SSE(window + m) = s2 + m^2 - (s1 + m)^2 / (n + 1) <= limit
+  // SSE(window + m) = s2 + m^2 - (s1 + m)^2 / (n + 1) <= limit
          double a = (double)n / (n + 1);
          double b = -2.0 * s1 / (n + 1);
          double c = s2 - s1 * s1 / (n + 1) - SSE_LIMIT;
          double disc = b * b - 4.0 * a * c;
          if (disc < 0.0) {
-            // Already over: the mean is the step that lowers the deviation sum the most.
+  // Already over: the mean is the step that lowers the deviation sum the most.
             low = s1 / n;
             cap = Math.min(cap, low);
          } else {
@@ -252,7 +252,7 @@ public final class GrimRotation implements InstanceAccess {
       return mc.player.getMainHandItem().getItem() instanceof BlockItem || mc.player.getOffhandItem().getItem() instanceof BlockItem;
    }
 
-   /** Great-circle angle between two rotations, as AntiCheatAddition computes it. */
+  /** Great-circle angle between two rotations, as AntiCheatAddition computes it. */
    private static double magnitude(float yaw1, float pitch1, float yaw2, float pitch2) {
       double yawDelta = Mth.wrapDegrees((double)yaw2 - yaw1);
       if (yawDelta == 0.0 && pitch1 == pitch2) return 0.0;

@@ -10,7 +10,7 @@ import org.mozilla.javascript.Undefined;
  */
 public final class Args {
    final Object[] args;
-   /** 调用时的 this（m.slider(...) 里的 m）；没有时为 null。 */
+  /** 调用时的 this（m.slider(...) 里的 m）；没有时为 null。 */
    public final Scriptable self;
 
    Args(Object[] args, Scriptable self) {
@@ -22,7 +22,7 @@ public final class Args {
       return this.args.length;
    }
 
-   /** 第 i 个参数（从 1 开始），没有时 undefined。 */
+  /** 第 i 个参数（从 1 开始），没有时 undefined。 */
    public Object arg(int i) {
       return i >= 1 && i <= this.args.length ? this.args[i - 1] : Undefined.instance;
    }
@@ -31,7 +31,7 @@ public final class Args {
       return this.arg(1);
    }
 
-   /** 从第 from 个开始的参数。 */
+  /** 从第 from 个开始的参数。 */
    public Args sub(int from) {
       if (from <= 1) {
          return this;
@@ -63,7 +63,7 @@ public final class Args {
       return this.arg(i) instanceof Function;
    }
 
-   /** 普通 JS 对象 / 数组（选项对象）。 */
+  /** 普通 JS 对象 / 数组（选项对象）。 */
    public boolean isObj(int i) {
       return Js.isObj(this.arg(i));
    }
@@ -92,7 +92,7 @@ public final class Args {
       return v instanceof Number n ? (long)n.doubleValue() : def;
    }
 
-   /** 布尔（JS 真假）；没传时用默认值。 */
+  /** 布尔（JS 真假）；没传时用默认值。 */
    public boolean b(int i, boolean def) {
       Object v = this.arg(i);
       return Js.isNil(v) ? def : Js.truthy(v);
@@ -103,7 +103,7 @@ public final class Args {
       return Js.isNil(v) ? def : Js.str(v);
    }
 
-   // ---------------------------------------------------------------- 必填（类型不对报 JS 错误）
+  // ---------------------------------------------------------------- 必填（类型不对报 JS 错误）
 
    public String str(int i) {
       Object v = this.arg(i);
@@ -136,7 +136,7 @@ public final class Args {
       return f;
    }
 
-   /** 选项对象 / 数组。 */
+  /** 选项对象 / 数组。 */
    public Scriptable obj(int i) {
       Object v = this.arg(i);
       if (!Js.isObj(v)) {
@@ -146,12 +146,12 @@ public final class Args {
       return (Scriptable)v;
    }
 
-   /** 第 i 个参数里的 Java 对象（Raven 包装会解开）。 */
+  /** 第 i 个参数里的 Java 对象（Brisk 包装会解开）。 */
    public <T> T java(int i, Class<T> type, String what) {
       return Js.unwrap(this.arg(i), type, what);
    }
 
-   /** 第 i 个参数转成 Java 值（{@link Js#java}）。 */
+  /** 第 i 个参数转成 Java 值（{@link Js#java}）。 */
    public Object java(int i) {
       return Js.java(this.arg(i));
    }

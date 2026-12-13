@@ -14,7 +14,7 @@ import java.util.function.Consumer;
  * IRC token and prints the answer. Calls run on a daemon thread, results go to {@code out}.
  */
 public final class IrcTitles {
-   /** colour ids the backend accepts, for tab completion */
+  /** colour ids the backend accepts, for tab completion */
    public static final List<String> COLORS = List.of("light_purple", "dark_purple", "yellow", "red", "dark_red", "green", "dark_green", "aqua",
       "dark_aqua", "blue", "white", "gray");
 
@@ -94,8 +94,8 @@ public final class IrcTitles {
 
    private static void run(IrcAuth auth, Consumer<String> out, Call call) {
       String token = auth.getToken();
-      if (token == null) {
-         out.accept("§cTitles belong to your website account. Type §f.irc login§c first.");
+      if (token == null || !wtf.moonlight.auth.OnlineGuard.check("称号")) {
+         out.accept("§c称号：需要登录后使用（主菜单 → 登录，或 §f.irc login§c）。");
          return;
       }
       Thread t = new Thread(() -> {

@@ -32,9 +32,11 @@ final class ModuleList {
    private float viewH;
    private float highlightY = Float.NaN;
    private float lastTop;
-   /** 切换分类：行从被点的分类那一行的高度展开。 */
+  /** 切换分类：行从被点的分类那一行的高度展开。 */
    private final Unfold unfold = new Unfold();
-   /** 本帧的行：{模块或 null(分类标题), y(内容坐标), h} */
+  /** this column is under the mouse and nothing is animating: the script chips light up only then */
+   private boolean chipHover;
+  /** 本帧的行：{模块或 null(分类标题), y(内容坐标), h} */
    private final List<Object[]> rows = new ArrayList<>();
 
    ModuleList(ModulesPage page) {
@@ -71,6 +73,7 @@ final class ModuleList {
    void draw(float[] r, int mx, int my, boolean hoverColumn) {
       this.lastMx = mx;
       this.lastMy = my;
+      this.chipHover = hoverColumn && !this.unfold.settling();
       this.buildRows();
       this.drawHeader(r);
       float top = this.bodyTop(r);
@@ -82,13 +85,13 @@ final class ModuleList {
       float baseAlpha = DropdownStyle.alpha();
       float x = r[0] + INSET;
       float w = r[2] - INSET * 2.0F;
-      // 展开前半程不给悬停，行从鼠标下滑过时不闪
+  // 展开前半程不给悬停，行从鼠标下滑过时不闪
       boolean hover = hoverColumn && !this.unfold.settling();
       if (hover) {
          DropdownStyle.setHoverClip(r[0], top, r[2], this.viewH);
       }
 
-      // 柔光按整张卡片裁剪（不是列表区域），被切到的地方只会落在卡片自己的边上，不会在标题下面切出一条线
+  // 柔光按整张卡片裁剪（不是列表区域），被切到的地方只会落在卡片自己的边上，不会在标题下面切出一条线
       this.page.gui.scissor(r[0], r[1], r[2], r[3]);
       this.unfold.drawGlow(r[0], r[2], r[1], r[3]);
       RenderUtil.stopGlScissor();
@@ -149,7 +152,7 @@ final class ModuleList {
       small.drawString(info, r[0] + r[2] - 11.0F - small.getStringWidth(info), DropdownStyle.textY(small, cy), DropdownStyle.TEXT_FAINT.getRGB());
    }
 
-   /** Scripts 分类的标题栏：Folder / Reload / AI Prompt 三个按钮（从右往左），代替开启数量。 */
+  /** Scripts 分类的标题栏：Folder / Reload / AI Prompt 三个按钮（从右往左），代替开启数量。 */
    private static final String[] SCRIPT_CHIPS = {"AI Prompt", "Reload", "Folder"};
    private final float[][] chipRects = new float[SCRIPT_CHIPS.length][];
    private int lastMx;
@@ -171,7 +174,7 @@ final class ModuleList {
          }
 
          float[] rect = {right - w, cy - DropdownStyle.CHIP_H / 2.0F, w, DropdownStyle.CHIP_H};
-         boolean hover = Widgets.inside(rect[0], rect[1], rect[2], rect[3], this.lastMx, this.lastMy);
+         boolean hover = this.chipHover && Widgets.inside(rect[0], rect[1], rect[2], rect[3], this.lastMx, this.lastMy);
          DropdownStyle.drawChip(right, cy, SCRIPT_CHIPS[i], false, false, hover);
          this.chipRects[i] = rect;
          right -= w + 4.0F;
@@ -180,7 +183,7 @@ final class ModuleList {
       return true;
    }
 
-   /** 点了 Scripts 标题栏的按钮就执行并返回 true。 */
+  /** 点了 Scripts 标题栏的按钮就执行并返回 true。 */
    boolean clickScriptChip(int mx, int my) {
       if (this.page.category != wtf.moonlight.module.Categor.Scripts || this.page.gui.isFiltering()) {
          return false;
@@ -202,7 +205,7 @@ final class ModuleList {
       return false;
    }
 
-   /** 选中行的底色在行之间滑动；选中项不在本列表时淡出。 */
+  /** 选中行的底色在行之间滑动；选中项不在本列表时淡出。 */
    private void drawSelection(float x, float w, float top, float baseAlpha) {
       Float target = null;
       for (Object[] row : this.rows) {
@@ -222,7 +225,7 @@ final class ModuleList {
       }
 
       this.highlightY = Widgets.approach(this.highlightY, target, 20.0F, 0.05F);
-      // 展开中：底色跟着选中行一起走
+  // 展开中：底色跟着选中行一起走
       float y0 = top + this.highlightY - this.scroll;
       float[] mo = this.unfold.motion(y0 + ROW_H / 2.0F);
       if (mo[1] <= 0.01F) {
@@ -270,6 +273,21 @@ final class ModuleList {
       Color dim = DropdownStyle.lerp(DropdownStyle.TEXT_DIM, DropdownStyle.TEXT, a[1] * 0.5F);
       Color text = DropdownStyle.lerp(dim, DropdownStyle.TEXT, Math.max(a[0], selected ? 1.0F : 0.0F));
       float textX = x + 9.0F;
+      if (this.page.gui.isFiltering()) {
+         String query = this.page.gui.filterQuery();
+         if (!wtf.moonlight.gui.click.dropdown.DropdownGUI.nameMatches(m, query)) {
+  // 只因设置名命中：右侧标出命中的设置数
+            int hits = wtf.moonlight.gui.click.dropdown.DropdownGUI.settingMatchCount(m, query);
+            if (hits > 0) {
+               DropdownFont small = DropdownStyle.small();
+               String tag = hits + (hits == 1 ? " setting" : " settings");
+               float tw = small.getStringWidth(tag);
+               small.drawString(tag, right - tw - 2.0F, DropdownStyle.textY(small, cy), Widgets.accent(200).getRGB());
+               right -= tw + 6.0F;
+            }
+         }
+      }
+
       font.drawString(DropdownStyle.trim(font, m.getName(), right - textX - 2.0F), textX, DropdownStyle.textY(font, cy), text.getRGB());
    }
 
@@ -287,6 +305,11 @@ final class ModuleList {
 
    void mouseClicked(float[] r, int mx, int my, int button) {
       if (button == 0 && this.clickScriptChip(mx, my)) {
+         return;
+      }
+
+  // rows are still sliding after a category switch: a click would land on whatever row ends up here
+      if (this.unfold.settling()) {
          return;
       }
 
@@ -343,7 +366,7 @@ final class ModuleList {
       this.scrollTarget -= direction * (ROW_H + ROW_GAP) * 2.0F;
    }
 
-   /** anchorY：被点的分类行中心（虚拟坐标），NaN = 直接到位。 */
+  /** anchorY：被点的分类行中心（虚拟坐标），NaN = 直接到位。 */
    void onCategoryChanged(float anchorY) {
       this.scroll = 0.0F;
       this.scrollTarget = 0.0F;
@@ -355,7 +378,7 @@ final class ModuleList {
       }
    }
 
-   /** 选中行当前的中心高度（虚拟坐标）；不在列表里时为 NaN。 */
+  /** 选中行当前的中心高度（虚拟坐标）；不在列表里时为 NaN。 */
    float rowCenter(Module m) {
       for (Object[] row : this.rows) {
          if (row[0] == m) {
@@ -366,7 +389,7 @@ final class ModuleList {
       return Float.NaN;
    }
 
-   /** ↑/↓ 在可见模块间移动选中项，并保证它在可见区域内。 */
+  /** ↑/↓ 在可见模块间移动选中项，并保证它在可见区域内。 */
    void move(int delta) {
       List<Module> list = this.page.visibleModules();
       if (list.isEmpty()) {

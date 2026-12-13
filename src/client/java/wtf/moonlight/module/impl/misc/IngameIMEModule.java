@@ -13,7 +13,7 @@ import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.StringValue;
 
 /**
- * IngameIME-PVP 1.0.1 移植（全屏下使用输入法）。设置项对应原版 config：
+ * IngameIME-PVP 1.0.1 对齐（全屏下使用输入法）。设置项对应原版 config：
  * API / UiLess / TurnOffOnMouseMove / AlphaModeText / NativeModeText。开关输入法的按键在 控制 → IngameIME 里改（默认 Home）。
  */
 @ModuleInfo(

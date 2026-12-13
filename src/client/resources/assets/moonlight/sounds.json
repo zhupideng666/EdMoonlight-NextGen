@@ -9,19 +9,19 @@
       "moonlight:sound/jello/deactivate"
     ]
   },
-  "augustus/enable": {
+  "nova/enable": {
     "sounds": [
-      "moonlight:sound/augustus/enable"
+      "moonlight:sound/nova/enable"
     ]
   },
-  "augustus/disable": {
+  "nova/disable": {
     "sounds": [
-      "moonlight:sound/augustus/disable"
+      "moonlight:sound/nova/disable"
     ]
   },
-  "xylitol/kill": {
+  "classic/kill": {
     "sounds": [
-      "moonlight:sound/xylitol/kill"
+      "moonlight:sound/classic/kill"
     ]
   }
 }

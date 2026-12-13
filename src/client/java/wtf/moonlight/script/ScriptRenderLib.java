@@ -20,7 +20,7 @@ final class ScriptRenderLib {
    private ScriptRenderLib() {
    }
 
-   /** 实体插值后的位置 {x, y, z}。 */
+  /** 实体插值后的位置 {x, y, z}。 */
    static double[] lerp(Entity e, float pt) {
       return new double[]{e.xo + (e.getX() - e.xo) * pt, e.yo + (e.getY() - e.yo) * pt, e.zo + (e.getZ() - e.zo) * pt};
    }
@@ -30,14 +30,14 @@ final class ScriptRenderLib {
    }
 
    private static void line3(double x1, double y1, double z1, double x2, double y2, double z2, float width, int color) {
-      // 1.8：关深度测试画线（透墙）
+  // 1.8：关深度测试画线（透墙）
       boolean depth = Draw3D.isDepthTest();
       Draw3D.depthTest(false);
       Draw3D.line(x1, y1, z1, x2, y2, z2, width, color);
       Draw3D.depthTest(depth);
    }
 
-   /** 世界坐标 → 屏幕坐标（缩放后的 GUI 像素）；在屏幕后面返回 null。用上一帧相机矩阵，2D/3D 都能调。 */
+  /** 世界坐标 → 屏幕坐标（缩放后的 GUI 像素）；在屏幕后面返回 null。用上一帧相机矩阵，2D/3D 都能调。 */
    static float[] project(double x, double y, double z) {
       float[] out = Projection.project2D(x, y, z);
       if (out == null || out[2] < 0.0F || out[2] > 1.0F) {
@@ -53,27 +53,27 @@ final class ScriptRenderLib {
 
    static Scriptable create(Script script) {
       Scriptable t = Js.obj();
-      // box(x1, y1, z1, x2, y2, z2, color, outline=true, fill=false)
+  // box(x1, y1, z1, x2, y2, z2, color, outline=true, fill=false)
       Js.defProc(t, "box", a -> box(
          a.d(1, 0), a.d(2, 0), a.d(3, 0), a.d(4, 0), a.d(5, 0), a.d(6, 0), a.color(7, -1), a.b(8, true), a.b(9, false)
       ));
-      // block(x, y, z, color, outline=true, fill=true)
+  // block(x, y, z, color, outline=true, fill=true)
       Js.defProc(t, "block", a -> {
          double x = Math.floor(a.d(1, 0)), y = Math.floor(a.d(2, 0)), z = Math.floor(a.d(3, 0));
          box(x, y, z, x + 1, y + 1, z + 1, a.color(4, -1), a.b(5, true), a.b(6, true));
       });
-      // entity(entity, color, outline=true, fill=false, expand=0.1)
+  // entity(entity, color, outline=true, fill=false, expand=0.1)
       Js.defProc(t, "entity", a -> {
          Entity e = a.java(1, Entity.class, "entity");
          double[] p = lerp(e, partialTicks);
          double ex = a.d(5, 0.1), w = e.getBbWidth() / 2.0 + ex;
          box(p[0] - w, p[1] - ex, p[2] - w, p[0] + w, p[1] + e.getBbHeight() + ex, p[2] + w, a.color(2, -1), a.b(3, true), a.b(4, false));
       });
-      // line(x1, y1, z1, x2, y2, z2, width, color)
+  // line(x1, y1, z1, x2, y2, z2, width, color)
       Js.defProc(t, "line", a -> line3(
          a.d(1, 0), a.d(2, 0), a.d(3, 0), a.d(4, 0), a.d(5, 0), a.d(6, 0), a.f(7, 1.5F), a.color(8, -1)
       ));
-      // tracer(entity | x, y, z, color, width)：从准星画到目标
+  // tracer(entity | x, y, z, color, width)：从准星画到目标
       Js.defProc(t, "tracer", a -> {
          double x, y, z;
          int ci;
@@ -91,13 +91,13 @@ final class ScriptRenderLib {
             ci = 4;
          }
 
-         // 1.8：从视点（viewerPos + 眼高）往前 0.2 格画起；26.2 的相机位置已经是眼睛位置
+  // 1.8：从视点（viewerPos + 眼高）往前 0.2 格画起；26.2 的相机位置已经是眼睛位置
          Entity view = mc.getCameraEntity();
          Vec3 cam = camera();
          Vec3 look = view == null ? new Vec3(0, 0, 1) : view.getViewVector(partialTicks);
          line3(cam.x + look.x * 0.2, cam.y + look.y * 0.2, cam.z + look.z * 0.2, x, y, z, a.f(ci + 1, 1.5F), a.color(ci, -1));
       });
-      // project(x, y, z) / project(entity, [yOffset]) -> {x, y, depth} 或 null
+  // project(x, y, z) / project(entity, [yOffset]) -> {x, y, depth} 或 null
       Js.def(t, "project", a -> {
          float[] s;
          if (a.isJava(1)) {
@@ -118,7 +118,7 @@ final class ScriptRenderLib {
          Js.set(point, "depth", s[2]);
          return point;
       });
-      // lerpPos(entity) -> {x, y, z}（按当前帧插值）
+  // lerpPos(entity) -> {x, y, z}（按当前帧插值）
       Js.def(t, "lerpPos", a -> {
          double[] p = lerp(a.java(1, Entity.class, "entity"), partialTicks);
          Scriptable point = Js.obj();
@@ -129,7 +129,7 @@ final class ScriptRenderLib {
       });
       Js.def(t, "partialTicks", a -> partialTicks);
       Js.def(t, "camera", a -> {
-         // 1.8 RenderManager.viewerPos* 是视点实体的脚底位置（插值后），不是眼睛
+  // 1.8 RenderManager.viewerPos* 是视点实体的脚底位置（插值后），不是眼睛
          Entity view = mc.getCameraEntity();
          Scriptable point = Js.obj();
          if (view == null) {

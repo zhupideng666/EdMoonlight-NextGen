@@ -22,7 +22,7 @@ public final class Framebuffer {
         this.sync();
     }
 
-    /** Creates or resizes to the window (1.8 RenderUtil.createFrameBuffer). */
+  /** Creates or resizes to the window (1.8 RenderUtil.createFrameBuffer). */
     public static Framebuffer ensure(Framebuffer fb) {
         Framebuffer f = fb == null ? new Framebuffer() : fb;
         Offscreen.ensure(f.target);
@@ -67,7 +67,7 @@ public final class Framebuffer {
         }
     }
 
-    /** 1.8 {@code mc.getFramebuffer().bindFramebuffer(true)}. */
+  /** 1.8 {@code mc.getFramebuffer().bindFramebuffer(true)}. */
     public static void bindMain() {
         Offscreen.end();
     }

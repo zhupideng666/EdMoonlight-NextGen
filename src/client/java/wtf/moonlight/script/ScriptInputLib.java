@@ -17,9 +17,9 @@ final class ScriptInputLib {
    private ScriptInputLib() {
    }
 
-   /**
-    * 键：数字（1.8 LWJGL 键码，和 1.8 脚本一样）或名字（"R"、"LSHIFT"、"SPACE"...）。返回客户端内部用的 GLFW 键码（0 = NONE）。
-    */
+  /**
+  * 键：数字（1.8 LWJGL 键码，和 1.8 脚本一样）或名字（"R"、"LSHIFT"、"SPACE"...）。返回客户端内部用的 GLFW 键码（0 = NONE）。
+  */
    static int key(Object v) {
       if (v instanceof Number n) {
          return Legacy18.toGlfw(n.intValue());
@@ -60,15 +60,15 @@ final class ScriptInputLib {
    static Scriptable input() {
       Scriptable t = Js.obj();
       Js.def(t, "keyDown", a -> Keyboard.isKeyDown(key(a.arg1())));
-      // mouseDown(0 左 / 1 右 / 2 中)
+  // mouseDown(0 左 / 1 右 / 2 中)
       Js.def(t, "mouseDown", a -> Mouse.isButtonDown(a.i(1, 0)));
-      // keyName(1.8 键码) / keyCode(名字) -> 1.8 键码（脚本里比较 key 事件的键码用）
+  // keyName(1.8 键码) / keyCode(名字) -> 1.8 键码（脚本里比较 key 事件的键码用）
       Js.def(t, "keyName", a -> Keyboard.getKeyName(Legacy18.toGlfw(a.i(1, 0))));
       Js.def(t, "keyCode", a -> Legacy18.toLwjgl(key(a.arg1())));
-      // binding("jump") -> 是否按下；setBinding("jump", true) 模拟按住
+  // binding("jump") -> 是否按下；setBinding("jump", true) 模拟按住
       Js.def(t, "binding", a -> binding(a.str(1)).isDown());
       Js.defProc(t, "setBinding", a -> binding(a.str(1)).setDown(a.b(2, true)));
-      // bindingKey(name) -> 1.8 键码；鼠标键和 1.8 一样是 按钮 - 100
+  // bindingKey(name) -> 1.8 键码；鼠标键和 1.8 一样是 按钮 - 100
       Js.def(t, "bindingKey", a -> {
          KeyMapping k = binding(a.str(1));
          return k.key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE ? k.key.getValue() - 100 : Legacy18.toLwjgl(Keys.code(k));
@@ -78,7 +78,7 @@ final class ScriptInputLib {
       return t;
    }
 
-   /** 1.8 包名（"C04PacketPlayerPosition"、"S12PacketEntityVelocity"），没有 1.8 对应的用 26.2 类名。 */
+  /** 1.8 包名（"C04PacketPlayerPosition"、"S12PacketEntityVelocity"），没有 1.8 对应的用 26.2 类名。 */
    static String packetName(Object p) {
       return PacketNames.name(p);
    }
@@ -87,7 +87,7 @@ final class ScriptInputLib {
       return PacketNames.forName(name);
    }
 
-   /** 包名匹配：完整名字（"C03PacketPlayer"）或前缀（"C03"、"S12"）；C03 也匹配 C04/C05/C06；26.2 类名也可以。 */
+  /** 包名匹配：完整名字（"C03PacketPlayer"）或前缀（"C03"、"S12"）；C03 也匹配 C04/C05/C06；26.2 类名也可以。 */
    static boolean matches(Object p, String q) {
       return PacketNames.matches(p, q);
    }
@@ -96,7 +96,7 @@ final class ScriptInputLib {
       Scriptable t = Js.obj();
       Js.def(t, "name", a -> packetName(a.java(1, Packet.class, "packet")));
       Js.def(t, "raw", a -> a.java(1, Packet.class, "packet"));
-      // is(packet, "C03" | "S12PacketEntityVelocity" | ...)：可以给多个名字
+  // is(packet, "C03" | "S12PacketEntityVelocity" | ...)：可以给多个名字
       Js.def(t, "is", a -> {
          Object p = a.java(1, Packet.class, "packet");
          for (int i = 2; i <= a.n(); i++) {
@@ -108,11 +108,11 @@ final class ScriptInputLib {
          return false;
       });
       Js.def(t, "outgoing", a -> PacketNames.outgoing(a.java(1, Packet.class, "packet")));
-      // get / set：按字段名读写（包括 private 字段），例：packet.get(p, "motionY")
+  // get / set：按字段名读写（包括 private 字段），例：packet.get(p, "motionY")
       Js.def(t, "get", a -> ScriptJavaLib.getField(a.java(1), a.str(2)));
       Js.defProc(t, "set", a -> ScriptJavaLib.setField(a.java(1), a.str(2), a.arg(3)));
       Js.def(t, "fields", a -> ScriptJavaLib.fieldTable(a.java(1)));
-      // class("C08PacketPlayerBlockPlacement") -> 类，可以 .new(...) 构造
+  // class("C08PacketPlayerBlockPlacement") -> 类，可以 .new(...) 构造
       Js.def(t, "class", a -> packetClass(a.str(1)));
       return t;
    }

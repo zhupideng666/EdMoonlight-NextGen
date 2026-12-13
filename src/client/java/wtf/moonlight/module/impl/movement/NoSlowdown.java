@@ -32,7 +32,7 @@ import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.movement.noslow.Grim19NoSlow;
 import wtf.moonlight.module.impl.movement.noslow.Grim30NoSlow;
 import wtf.moonlight.module.impl.movement.noslow.GrimNoSlow;
-import wtf.moonlight.module.rise.ModeHost;
+import wtf.moonlight.module.submode.ModeHost;
 import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ListValue;
@@ -43,18 +43,23 @@ import wtf.moonlight.util.player.MovementUtil;
    category = Categor.Movement
 )
 public class NoSlowdown extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "HYT", "Grim2365", "UpdatedNCP", "Blink", "Grim", "Grim 1.9+", "Grim 3.0", "NCP (NightX)", "NewNCP (NightX)"}, "Vanilla", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "HYT", "Grim 2.3.65", "NCP Updated", "Blink", "Grim", "Grim 1.9+", "Grim 3.0", "Alt", "NCP (Legacy)", "NCP New (Legacy)", "Edge", "Lemon (Modern)", "LiquidBounce"}, "Vanilla", this);
    public final BoolValue sprint = new BoolValue("Sprint", false, this);
    public final BoolValue swordValue = new BoolValue("Sword", false, this);
    public final BoolValue foodValue = new BoolValue("Food", false, this);
    public final BoolValue potionValue = new BoolValue("Potion", false, this);
    public final BoolValue bowValue = new BoolValue("Bow", false, this);
-   // RiseGrim 子模式（须声明在所有自有设置之后）
+  // PrimeGrim 子模式（须声明在所有自有设置之后）
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new GrimNoSlow("Grim", this));
       this.riseModes.add(new Grim19NoSlow("Grim 1.9+", this));
       this.riseModes.add(new Grim30NoSlow("Grim 3.0", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.noslow.AltNoSlow("Alt", this));
+  // Edge 3.0.0 ShiftRecode: offhand swap + incoming hold (transactions included) while using
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.noslow.EdgeNoSlow("Edge", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.noslow.ModernLemonNoSlow("Lemon (Modern)", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.noslow.LiquidBounceNoSlow("LiquidBounce", this));
    }
    boolean usingItem;
    boolean shouldSwap = false;
@@ -123,16 +128,16 @@ public class NoSlowdown extends Module {
                mc.getConnection()
                   .send(PacketUtils.useItemPacket(InteractionHand.MAIN_HAND));
                if (!mc.hasSingleplayerServer()) {
-                  // EdMoonlight: 1.8 客户端经 ViaRewind 补发 1.9 副手 USE_ITEM；1.21 客户端直接发原生包
+  // EdMoonlight: 1.8 客户端经 ViaRewind 补发 1.9 副手 USE_ITEM；1.21 客户端直接发原生包
                   PacketUtils.sendPacketNoEvent(PacketUtils.useItemPacket(InteractionHand.OFF_HAND));
                }
             }
             break;
-         case "NCP (NightX)":
-         case "NewNCP (NightX)":
+         case "NCP (Legacy)":
+         case "NCP New (Legacy)":
             this.nightXBlock(event);
             break;
-         case "UpdatedNCP":
+         case "NCP Updated":
             if (this.swordValue.get()
                && (mc.player.isUsingItem() && isSwordOrShield(mc.player.getUseItem())
                   || this.getModule(KillAura.class).isBlocking && isSwordOrShield(mc.player.getMainHandItem()))
@@ -164,7 +169,7 @@ public class NoSlowdown extends Module {
                ? mc.player.getItemInHand(use.getHand())
                : mc.player.getUseItem();
             if (InventoryUtil.isFood(heldItem) && this.foodValue.get()) {
-               // 1.8 的"使用物品" C08（坐标 -1、朝向 255）在 1.21 是 ServerboundUseItemPacket
+  // 1.8 的"使用物品" C08（坐标 -1、朝向 255）在 1.21 是 ServerboundUseItemPacket
                if (packet instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket
                   && heldItem.getCount() >= 2
                   && heldItem.getDamageValue() == 0) {
@@ -179,9 +184,9 @@ public class NoSlowdown extends Module {
                   event.setCancelled(true);
                }
 
-               // 只拦截玩家背包(windowId=0)的同步包；
-               // 箱子界面的 S30/S2F 若被吞掉，ChestStealer 永远拿不到箱内物品，
-               // 会在 1500ms 空箱超时后直接关箱，造成整箱漏拿。
+  // 只拦截玩家背包(windowId=0)的同步包；
+  // 箱子界面的 S30/S2F 若被吞掉，ChestStealer 永远拿不到箱内物品，
+  // 会在 1500ms 空箱超时后直接关箱，造成整箱漏拿。
                if (packet instanceof ClientboundContainerSetContentPacket s30 && s30.containerId() == 0 && mc.player.isUsingItem()) {
                   event.setCancelled(true);
                }
@@ -192,7 +197,7 @@ public class NoSlowdown extends Module {
             }
          }
 
-         if (this.mode.is("UpdatedNCP") && packet instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
+         if (this.mode.is("NCP Updated") && packet instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
             this.shouldSwap = true;
          }
       }
@@ -200,15 +205,15 @@ public class NoSlowdown extends Module {
 
    @EventTarget
    public void onSlowDown(SlowDownEvent event) {
-      // Rise 子模式自己决定哪些 tick 取消减速（如 Grim 3.0 只在特定 on/offGround tick 取消），
-      // 父模块的通用逻辑会每 tick 无条件去减速并强制关疾跑，破坏原逻辑，必须跳过
+  // Prime 子模式自己决定哪些 tick 取消减速（如 Grim 3.0 只在特定 on/offGround tick 取消），
+  // 父模块的通用逻辑会每 tick 无条件去减速并强制关疾跑，破坏原逻辑，必须跳过
       if (this.riseModes.isAnySelected()) {
          return;
       }
 
-      if (this.mode.is("Grim2365")) {
-         // Grim2365 targets legacy servers, including when connected through Via with a modern client protocol.
-         // Send the reset before acceleration and retain slowdown if no suitable reset slot exists.
+      if (this.mode.is("Grim 2.3.65")) {
+  // Grim2365 targets legacy servers, including when connected through Via with a modern client protocol.
+  // Send the reset before acceleration and retain slowdown if no suitable reset slot exists.
          if (this.isEnabledUseItem() && this.prepareGrim2365()) {
             event.setForward(1.0F);
             event.setStrafe(1.0F);
@@ -263,11 +268,11 @@ public class NoSlowdown extends Module {
       }
    }
 
-   /**
-    * NightX Client NoSlow 的 NCP / NewNCP：只在格挡时生效。
-    * NCP：每 tick PRE 发 C07 松开、POST 发 C08 重新格挡；
-    * NewNCP：偶数 tick PRE 发 C07、奇数 tick POST 发 C08，两者都只在地面发。
-    */
+  /**
+  * Legacy Client NoSlow 的 NCP / NewNCP：只在格挡时生效。
+  * NCP：每 tick PRE 发 C07 松开、POST 发 C08 重新格挡；
+  * NewNCP：偶数 tick PRE 发 C07、奇数 tick POST 发 C08，两者都只在地面发。
+  */
    private void nightXBlock(MotionEvent event) {
       boolean blocking = mc.player.isUsingItem() && isSwordOrShield(mc.player.getUseItem())
          || this.getModule(KillAura.class).isBlocking && isSwordOrShield(mc.player.getMainHandItem());
@@ -277,7 +282,7 @@ public class NoSlowdown extends Module {
 
       boolean release;
       boolean place;
-      if (this.mode.is("NCP (NightX)")) {
+      if (this.mode.is("NCP (Legacy)")) {
          release = true;
          place = true;
       } else {
@@ -320,12 +325,12 @@ public class NoSlowdown extends Module {
       if (mc.hasSingleplayerServer()) {
          return true;
       }
-      // VFP's target is the protocol sent to the entry server, not the backend's native version.
-      // A 1.17 offhand USE_ITEM is discarded by server-side Via on a 1.8 backend. Use the main-hand reset
-      // for this mode regardless of entry protocol; Grim 1.9+ remains the mode for native modern servers.
+  // VFP's target is the protocol sent to the entry server, not the backend's native version.
+  // A 1.17 offhand USE_ITEM is discarded by server-side Via on a 1.8 backend. Use the main-hand reset
+  // for this mode regardless of entry protocol; Grim 1.9+ remains the mode for native modern servers.
       if (mc.player.getUsedItemHand() != InteractionHand.MAIN_HAND) {
-         // Via's virtual shield represents the main-hand sword on a 1.8 backend. Grim does not slow
-         // modern sword users there; changing slots would remove the virtual shield and interrupt blocking.
+  // Via's virtual shield represents the main-hand sword on a 1.8 backend. Grim does not slow
+  // modern sword users there; changing slots would remove the virtual shield and interrupt blocking.
          return mc.player.getUseItem().is(net.minecraft.world.item.Items.SHIELD)
             && InventoryUtil.isSword(mc.player.getMainHandItem());
       }
@@ -345,7 +350,7 @@ public class NoSlowdown extends Module {
       return false;
    }
 
-   /** 1.8 EntityPlayer.isEating(): using a food item right now. */
+  /** 1.8 EntityPlayer.isEating(): using a food item right now. */
    private static boolean isEating() {
       return mc.player.isUsingItem() && InventoryUtil.isFood(mc.player.getUseItem());
    }

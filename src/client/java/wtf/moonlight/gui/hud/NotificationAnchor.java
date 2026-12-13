@@ -15,10 +15,10 @@ public final class NotificationAnchor {
    }
 
    private static boolean centered(NotificationHud ui) {
-      return ui.mode.is("Default") || ui.mode.is("Exhi") && ui.center.get();
+      return ui.mode.is("Default") || ui.mode.is("Exhibition") && ui.center.get();
    }
 
-   /** {ax, ay} */
+  /** {ax, ay} */
    public static float[] anchor(NotificationHud ui, ScaledResolution sr) {
       float sw = sr.getScaledWidth();
       float sh = sr.getScaledHeight();
@@ -33,14 +33,14 @@ public final class NotificationAnchor {
       return new float[]{sw, sh};
    }
 
-   /** 代表框 {x, y, w, h}（原坐标系）。 */
+  /** 代表框 {x, y, w, h}（原坐标系）。 */
    public static float[] box(NotificationHud ui, ScaledResolution sr) {
       float[] a = anchor(ui, sr);
       if (centered(ui)) {
          return new float[]{a[0] - W / 2.0F, a[1] - H / 2.0F, W, H};
       }
 
-      // 右下角：各样式离边缘 2~43 不等，取常见的 18
+  // 右下角：各样式离边缘 2~43 不等，取常见的 18
       return new float[]{a[0] - W - 5.0F, a[1] - 18.0F - H, W, H};
    }
 }

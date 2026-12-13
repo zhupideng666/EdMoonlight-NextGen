@@ -113,7 +113,7 @@ public final class HelpCommand extends Command {
       return switch (command.getAliases()[0]) {
          case "help", "toggle", "bind", "hide" -> "基础";
          case "friend", "config", "killsay", "release" -> "管理";
-         case "victory", "music", "irc" -> "功能";
+         case "victory", "music", "irc", "moon" -> "功能";
          default -> "脚本";
       };
    }
@@ -133,6 +133,7 @@ public final class HelpCommand extends Command {
          case "killsay" -> "管理击杀播报文本";
          case "release" -> "打包客户端发布文件";
          case "victory" -> "预览胜利动画";
+         case "moon" -> "领取今日的月亮签语";
          case "music" -> "搜索并播放音乐";
          case "irc" -> "使用 IRC 聊天";
          case "script" -> "管理 JavaScript 脚本";
@@ -153,13 +154,14 @@ public final class HelpCommand extends Command {
             ".config list", ".config current", ".config openfolder"
          );
          case "killsay" -> List.of(
-            ".killsay [edit]", ".killsay mode <Southside|EdMoonlight|Custom>", ".killsay list",
+            ".killsay [edit]", ".killsay mode <Edge|EdMoonlight|Custom>", ".killsay list",
             ".killsay add <文本>", ".killsay set <序号> <文本>", ".killsay insert <序号> <文本>",
             ".killsay remove <序号>", ".killsay move <原序号> <新序号>", ".killsay swap <序号A> <序号B>",
             ".killsay renumber", ".killsay preview [连杀数] [玩家名]", ".killsay openfolder"
          );
          case "release" -> List.of(".release", ".release settings saveconfig <on|off>");
          case "victory" -> List.of(".victory");
+         case "moon" -> List.of(".moon", ".moon help");
          case "music" -> List.of(
             ".music login / logout / status", ".music search <关键词>", ".music play <序号>",
             ".music toggle / next / prev / stop", ".music vol <0-100>", ".music mode <seq|one|shuffle>",

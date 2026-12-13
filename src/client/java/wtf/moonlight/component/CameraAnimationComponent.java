@@ -3,7 +3,7 @@ package wtf.moonlight.component;
 import net.minecraft.client.Minecraft;
 
 public class CameraAnimationComponent {
-   /** 1.8: the instance lived in EntityRenderer (getCameraAnimation()); the camera hook reads this one. */
+  /** 1.8: the instance lived in EntityRenderer (getCameraAnimation()); the camera hook reads this one. */
    public static final CameraAnimationComponent INSTANCE = new CameraAnimationComponent();
 
    private static final float ARRIVAL_EPSILON = 0.5F;

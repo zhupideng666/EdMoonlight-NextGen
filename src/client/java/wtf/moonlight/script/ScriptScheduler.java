@@ -65,7 +65,7 @@ final class ScriptScheduler {
       return n;
    }
 
-   /** 先在锁里挑出到期的任务，再在锁外调用（调用时会拿脚本锁，避免两把锁交叉）。 */
+  /** 先在锁里挑出到期的任务，再在锁外调用（调用时会拿脚本锁，避免两把锁交叉）。 */
    void run() {
       long now = System.currentTimeMillis();
       List<Task> due = null;
@@ -82,7 +82,7 @@ final class ScriptScheduler {
 
                due.add(t);
                if (t.period > 0L) {
-                  // 卡顿后不补跑积压的次数，直接排到下一个周期
+  // 卡顿后不补跑积压的次数，直接排到下一个周期
                   t.due = Math.max(t.due + t.period, now + 1L);
                } else {
                   t.dead = true;

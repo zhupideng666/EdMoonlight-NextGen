@@ -13,7 +13,7 @@ final class ScriptResources {
    static final String ROOT = "/assets/" + Client.RESOURCE_ID + "/scripts/";
    static final String[] EXAMPLES = {
       "hello.js", "targethud.js", "keystrokes.js", "vanilla_hud.js", "esp.js", "auto_gg.js", "speed_graph.js", "packet_logger.js",
-      "block_anim.js", "scaffold_counter.js", "raven_style.js", "chest_view.js", "hud_styles.js"
+      "block_anim.js", "scaffold_counter.js", "brisk_style.js", "chest_view.js", "hud_styles.js"
    };
 
    private ScriptResources() {

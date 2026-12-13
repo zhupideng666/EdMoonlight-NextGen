@@ -20,6 +20,10 @@ import wtf.moonlight.util.input.Mouse;
 import wtf.moonlight.util.render.engine.Draw2D;
 import wtf.moonlight.util.render.engine.RenderContext;
 import wtf.moonlight.util.render.legacy.LegacyScreen;
+import static wtf.moonlight.util.MathUtil.clamp01;
+import static wtf.moonlight.util.render.animations.Ease.easeOutCubic;
+import static wtf.moonlight.util.render.animations.Ease.easeOutBack;
+import static wtf.moonlight.util.render.ColorUtil.mixArgb;
 
 /**
  * {@code .bind}: module list with search on the left, a slightly tilted tenkeyless keyboard on the right.
@@ -35,15 +39,15 @@ public final class BindKeyboardScreen extends LegacyScreen {
    private static final float PRESSED = 0.16F;
    private static final float LIFT = 0.56F;
    private static final float ROW_H = 19.0F;
-   /** Space above the first and below the last row, so the edge fades never cover a row at rest. */
+  /** Space above the first and below the last row, so the edge fades never cover a row at rest. */
    private static final float LIST_PAD = 6.0F;
 
-   // palette: the ClickGUI's (DropdownStyle) panel / text tiers and the ClickGUI Color as the one accent,
-   // refreshed every frame so changing the theme colour or Panel Alpha shows here too
+  // palette: the ClickGUI's (DropdownStyle) panel / text tiers and the ClickGUI Color as the one accent,
+  // refreshed every frame so changing the theme colour or Panel Alpha shows here too
    private static final int TEXT = DropdownStyle.TEXT.getRGB();
    private static final int MUTED = DropdownStyle.TEXT_DIM.getRGB();
    private static final int FAINT = DropdownStyle.TEXT_FAINT.getRGB();
-   /** Same red as the ClickGUI's danger chips. */
+  /** Same red as the ClickGUI's danger chips. */
    private static final int WARN = 0xFFFF786E;
    private static final float RADIUS = DropdownStyle.RADIUS + 2.0F;
 
@@ -96,7 +100,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
    private int mouseY;
    private int[] testMouse;
 
-   // layout of the current frame
+  // layout of the current frame
    private float listX;
    private float listY;
    private float listW;
@@ -106,7 +110,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
    private float panelW;
    private float panelH;
 
-   /** A list line: a section header (module == null) or a module. */
+  /** A list line: a section header (module == null) or a module. */
    private record Row(String header, Module module) {
    }
 
@@ -120,7 +124,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       this.query = query == null ? "" : query;
    }
 
-   /** Opens after the chat screen that ran the command has closed. */
+  /** Opens after the chat screen that ran the command has closed. */
    public static void open(Module module, String query) {
       Minecraft mc = Minecraft.getInstance();
       Workers.Default.execute(() -> mc.execute(() -> mc.gui.setScreen(new BindKeyboardScreen(module, query))));
@@ -149,7 +153,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       return false;
    }
 
-   // ================================================================ data
+  // ================================================================ data
 
    private void collectBinds() {
       this.binds.clear();
@@ -163,7 +167,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       }
    }
 
-   /** Empty query: bound modules, then every other module. Otherwise the matches, prefix matches first. */
+  /** Empty query: bound modules, then every other module. Otherwise the matches, prefix matches first. */
    private void rebuildRows(boolean keepSelection) {
       this.rows.clear();
       List<Module> all = new ArrayList<>(Client.INSTANCE.getModuleManager().getModules());
@@ -247,7 +251,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       this.scrollTarget = Math.max(0, Math.min(max, this.scrollTarget));
    }
 
-   // ================================================================ actions
+  // ================================================================ actions
 
    private void bind(Module module, int code) {
       List<Module> sharing = new ArrayList<>(this.binds.getOrDefault(code, List.of()));
@@ -304,7 +308,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       this.feedbackAt = System.currentTimeMillis();
    }
 
-   // ================================================================ input
+  // ================================================================ input
 
    @Override
    protected void keyTyped(char typedChar, int keyCode) throws IOException {
@@ -435,7 +439,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       return null;
    }
 
-   // ================================================================ frame
+  // ================================================================ frame
 
    @Override
    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
@@ -451,7 +455,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       }
 
       this.refreshPalette();
-      // same backdrop as the ClickGUI: no blur, a dark gradient that deepens towards the bottom
+  // same backdrop as the ClickGUI: no blur, a dark gradient that deepens towards the bottom
       if (DropdownStyle.setting().dropdownBackdrop.get()) {
          Draw2D.gradientVertical(0, 0, this.width, this.height, 0x2005060C, 0x8C05060C);
       }
@@ -530,22 +534,22 @@ public final class BindKeyboardScreen extends LegacyScreen {
       this.drawOrder.sort((a, b) -> Float.compare(b.depth, a.depth));
    }
 
-   // ================================================================ drawing: list panel
+  // ================================================================ drawing: list panel
 
    private void refreshPalette() {
       this.accent = DropdownStyle.accent().getRGB() | 0xFF000000;
-      this.accentDeep = mix(this.accent, 0xFF000000, 0.35F);
-      this.accentLight = mix(this.accent, 0xFFFFFFFF, 0.35F);
+      this.accentDeep = mixArgb(this.accent, 0xFF000000, 0.35F);
+      this.accentLight = mixArgb(this.accent, 0xFFFFFFFF, 0.35F);
       this.onAccent = DropdownStyle.onAccent().getRGB() | 0xFF000000;
       this.panel = DropdownStyle.panel().getRGB();
-      this.panelLift = mix(this.panel | 0xFF000000, 0xFFFFFFFF, 0.06F) & 0x00FFFFFF | Math.max(this.panel >>> 24, 0xF0) << 24;
-      // keycaps and case share the panels' near-black with the same 7 % accent tint
+      this.panelLift = mixArgb(this.panel | 0xFF000000, 0xFFFFFFFF, 0.06F) & 0x00FFFFFF | Math.max(this.panel >>> 24, 0xF0) << 24;
+  // keycaps and case share the panels' near-black with the same 7 % accent tint
       this.capAlpha = new Cap(this.tint(0xFF2B2C31), this.tint(0xFF232428), this.tint(0xFF17181B), 0xFFD9DAE0);
       this.capMod = new Cap(this.tint(0xFF202125), this.tint(0xFF1A1B1F), this.tint(0xFF121316), MUTED);
-      this.capBound = new Cap(mix(this.capAlpha.back, this.accent, 0.26F), mix(this.capAlpha.front, this.accent, 0.22F),
-         mix(this.capAlpha.skirt, this.accent, 0.16F), this.accentLight);
-      this.capHot = new Cap(mix(this.capAlpha.back, this.accent, 0.42F), mix(this.capAlpha.front, this.accent, 0.36F),
-         mix(this.capAlpha.skirt, this.accent, 0.24F), 0xFFFFFFFF);
+      this.capBound = new Cap(mixArgb(this.capAlpha.back, this.accent, 0.26F), mixArgb(this.capAlpha.front, this.accent, 0.22F),
+         mixArgb(this.capAlpha.skirt, this.accent, 0.16F), this.accentLight);
+      this.capHot = new Cap(mixArgb(this.capAlpha.back, this.accent, 0.42F), mixArgb(this.capAlpha.front, this.accent, 0.36F),
+         mixArgb(this.capAlpha.skirt, this.accent, 0.24F), 0xFFFFFFFF);
       this.caseTop = this.tint(0xFF222328);
       this.caseSideLit = this.tint(0xFF3E4047);
       this.caseSideLow = this.tint(0xFF19191D);
@@ -554,7 +558,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
    }
 
    private int tint(int color) {
-      return mix(color, this.accent, 0.07F);
+      return mixArgb(color, this.accent, 0.07F);
    }
 
    private void drawPanel(long now) {
@@ -563,7 +567,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       float w = this.panelW;
       Draw2D.round(x, y, w, this.panelH, RADIUS, this.panel);
 
-      // column header, like the ClickGUI's "Combat   5 / 19"
+  // column header, like the ClickGUI's "Combat  5 / 19"
       FontRenderer title = strong(18.0F);
       FontRenderer meta = text(13.0F);
       float hy = y + 14;
@@ -575,7 +579,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       String info = this.query.isEmpty() ? boundCount + " bound" : this.resultCount + " found";
       meta.drawString(info, x + w - 11 - meta.getStringWidth(info), centerY(meta, hy), this.resultCount == 0 ? WARN : FAINT);
 
-      // search pill
+  // search pill
       FontRenderer field = text(15.0F);
       float fx = x + 7;
       float fy = y + 28;
@@ -597,7 +601,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
          Draw2D.rect(cx, fy + 6, 0.75F, fh - 12, TEXT);
       }
 
-      // list
+  // list
       FontRenderer name = text(16.0F);
       FontRenderer header = strong(12.0F);
       FontRenderer chip = strong(13.0F);
@@ -616,7 +620,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
          Module module = row.module;
          boolean sel = module == this.selected;
          if (sel) {
-            // DropdownStyle.drawSelection: light fill + short accent bar
+  // DropdownStyle.drawSelection: light fill + short accent bar
             Draw2D.round(this.listX, ry + 1, this.listW, ROW_H - 2, 5, this.listening ? alpha(this.accent, 0.14F) : 0x10FFFFFF);
             Draw2D.round(this.listX + 1.5F, ry + ROW_H * 0.3F, 2, ROW_H * 0.4F, 1, this.accent);
          } else if (module == hoverRow) {
@@ -633,7 +637,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
                ? this.drawChip(keyName(code), this.listX + this.listW - 5, cy, chip, this.accent, this.onAccent)
                : this.drawChip(keyName(code), this.listX + this.listW - 5, cy, chip, module == hoverRow ? 0x1AFFFFFF : 0x0EFFFFFF, MUTED);
          }
-         int color = sel ? TEXT : module == hoverRow ? mix(MUTED, TEXT, 0.5F) : code > 0 ? mix(MUTED, TEXT, 0.4F) : MUTED;
+         int color = sel ? TEXT : module == hoverRow ? mixArgb(MUTED, TEXT, 0.5F) : code > 0 ? mixArgb(MUTED, TEXT, 0.4F) : MUTED;
          name.drawString(fit(name, module.getName(), this.listW - 18 - chipW), this.listX + 9, centerY(name, cy), color);
       }
       Draw2D.popClip();
@@ -651,7 +655,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       }
    }
 
-   /** ClickGUI-style pill chip centred on {@code cy}, right-aligned at {@code right}; returns its width. */
+  /** ClickGUI-style pill chip centred on {@code cy}, right-aligned at {@code right}; returns its width. */
    private float drawChip(String label, float right, float cy, FontRenderer font, int bg, int fg) {
       float w = font.getStringWidth(label) + 10;
       float h = 12;
@@ -666,7 +670,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       Draw2D.line(cx + 1.7F, cy + 1.7F, cx + 4.0F, cy + 4.0F, 1.1F, color);
    }
 
-   // ================================================================ drawing: keyboard
+  // ================================================================ drawing: keyboard
 
    private void drawChassis() {
       float x0 = wx(-0.5F);
@@ -702,12 +706,12 @@ public final class BindKeyboardScreen extends LegacyScreen {
             continue;
          }
          float light = clamp01(-ex / len * 0.8F + ez / len * 0.15F + 0.15F);
-         int top = mix(this.caseSideLow, this.caseSideLit, light);
-         int low = mix(this.caseBottom, this.caseSideLow, light);
+         int top = mixArgb(this.caseSideLow, this.caseSideLit, light);
+         int low = mixArgb(this.caseBottom, this.caseSideLow, light);
          Draw2D.quad(tx[i], ty[i], bx[i], by[i], bx[j], by[j], tx[j], ty[j], top, low, low, top);
       }
       Draw2D.polygon(tx, ty, this.caseTop);
-      // chamfer highlight on the front top edge
+  // chamfer highlight on the front top edge
       for (int i = 0; i < n; i++) {
          int j = (i + 1) % n;
          float ex = outline[j][0] - outline[i][0];
@@ -741,7 +745,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
          Cap cap = target || mine ? this.capHot : bound ? this.capBound : isAlpha(key) ? this.capAlpha : this.capMod;
          if ((bound || mine) && this.cam.pushPlane(wx(key.x + 0.06F), 0.004F, wz(key.y + 0.06F), key.w - 0.12F, key.h - 0.12F)) {
             float a = mine ? 0.25F + 0.3F * pulse : 0.22F;
-            // normal blend: the additive glow pipeline ignores the colour's alpha
+  // normal blend: the additive glow pipeline ignores the colour's alpha
             Draw2D.shadow(0, 0, (key.w - 0.12F) * L, (key.h - 0.12F) * L, 6, mine ? 10 : 6, alpha(mine ? this.accent : this.accentDeep, a));
             this.cam.pop();
          }
@@ -755,7 +759,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
                Draw2D.round(fw * 0.3F, fd - 3.2F, fw * 0.4F, 1.6F, 0.8F, alpha(this.accent, mine ? 0.65F + 0.35F * pulse : 0.8F));
             }
             if (bound && key.w < 1.7F) {
-               // too small for a module name: the legend stays, the colour says "bound", the list and tooltip name it
+  // too small for a module name: the legend stays, the colour says "bound", the list and tooltip name it
                if (isAlpha(key)) {
                   bold(big, key.label, (fw - big.getStringWidth(key.label)) / 2.0F, centerY(big, fd / 2.0F), cap.legend);
                } else {
@@ -782,16 +786,16 @@ public final class BindKeyboardScreen extends LegacyScreen {
       }
    }
 
-   /** One keycap: stacked rounded slices for the skirt, then the dished top face; {@code face} draws on it. */
+  /** One keycap: stacked rounded slices for the skirt, then the dished top face; {@code face} draws on it. */
    private void drawCap(float x, float z, float w, float d, float top, Cap cap, float[] quadOut, java.util.function.Consumer<float[]> face) {
       int slices = 5;
-      int skirtLow = mix(cap.skirt, 0xFF000000, 0.55F);
+      int skirtLow = mixArgb(cap.skirt, 0xFF000000, 0.55F);
       for (int i = 0; i < slices; i++) {
          float t = i / (float) (slices - 1);
          float y = top * t * 0.94F;
          float inset = 0.07F * t;
          if (this.cam.pushPlane(x + inset, y, z + inset, w - inset * 2, d - inset * 2)) {
-            Draw2D.round(0, 0, (w - inset * 2) * L, (d - inset * 2) * L, 6, mix(skirtLow, cap.skirt, 0.25F + 0.75F * t));
+            Draw2D.round(0, 0, (w - inset * 2) * L, (d - inset * 2) * L, 6, mixArgb(skirtLow, cap.skirt, 0.25F + 0.75F * t));
             this.cam.pop();
          }
       }
@@ -834,14 +838,14 @@ public final class BindKeyboardScreen extends LegacyScreen {
       }
    }
 
-   // ================================================================ drawing: status line, tooltip
+  // ================================================================ drawing: status line, tooltip
 
    private void drawStatus(long now) {
       this.cam.project(wx(-0.5F), -0.55F, wz(KB_D + 0.5F));
       float leftX = this.cam.sx;
       this.cam.project(wx(KB_W + 0.5F), -0.55F, wz(KB_D + 0.5F));
       float y = Math.min(this.height - 50, this.cam.sy + 14);
-      // middle of the case's front edge as drawn (the yaw parallax moves it off the projection centre)
+  // middle of the case's front edge as drawn (the yaw parallax moves it off the projection centre)
       float cx = (leftX + this.cam.sx) / 2.0F;
       FontRenderer main = strong(19.0F);
       FontRenderer chip = strong(14.5F);
@@ -868,7 +872,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       boolean dot = this.listening && !showFeedback;
       float dotW = dot ? 12 : 0;
       float total = dotW + lw + (key == null ? 0 : 10 + chipW);
-      // one pill like the ClickGUI's bottom tab bar
+  // one pill like the ClickGUI's bottom tab bar
       float pillH = 26;
       float pillW = total + 28;
       float mid = y + pillH / 2.0F;
@@ -891,7 +895,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       hint.drawString(hints, cx - hint.getStringWidth(hints) / 2.0F, y + pillH + 8, FAINT);
    }
 
-   /** Hover card in the HUD cards' layout: title + count pill, hairline, then one row per module. */
+  /** Hover card in the HUD cards' layout: title + count pill, hairline, then one row per module. */
    private void drawTooltip() {
       if (this.hovered == null || this.listening) {
          return;
@@ -934,7 +938,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       }
    }
 
-   // ================================================================ helpers
+  // ================================================================ helpers
 
    private static float wx(float layoutX) {
       return layoutX - KB_W / 2.0F;
@@ -985,7 +989,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       return font.getSize() * 0.5F * 0.727F;
    }
 
-   /** drawString y that puts the capitals' vertical middle on {@code middle} (Inter cap height 0.727 em). */
+  /** drawString y that puts the capitals' vertical middle on {@code middle} (Inter cap height 0.727 em). */
    private static float centerY(FontRenderer font, float middle) {
       return middle + capHeight(font) / 2.0F - font.baselineDrop();
    }
@@ -994,7 +998,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       font.drawString(text, x, y, color);
    }
 
-   /** Inside a pushed plane: text scaled down to fit {@code maxW} (to 65 %), then truncated. */
+  /** Inside a pushed plane: text scaled down to fit {@code maxW} (to 65 %), then truncated. */
    private static void drawFit(FontRenderer font, String text, float x, float y, float maxW, int color) {
       float w = font.getStringWidth(text);
       float scale = w <= maxW ? 1.0F : Math.max(0.65F, maxW / w);
@@ -1059,36 +1063,13 @@ public final class BindKeyboardScreen extends LegacyScreen {
       return !(pos && neg);
    }
 
-   private static int mix(int a, int b, float t) {
-      t = clamp01(t);
-      int aa = a >>> 24, ar = a >> 16 & 0xFF, ag = a >> 8 & 0xFF, ab = a & 0xFF;
-      int ba = b >>> 24, br = b >> 16 & 0xFF, bg = b >> 8 & 0xFF, bb = b & 0xFF;
-      return Math.round(aa + (ba - aa) * t) << 24 | Math.round(ar + (br - ar) * t) << 16 | Math.round(ag + (bg - ag) * t) << 8 | Math.round(ab + (bb - ab) * t);
-   }
-
-   /** Replaces the alpha; never fully transparent (the font renderer draws alpha 0 as opaque). */
+  /** Replaces the alpha; never fully transparent (the font renderer draws alpha 0 as opaque). */
    private static int alpha(int color, float alpha) {
       int a = Math.max(3, Math.min(255, Math.round(clamp01(alpha) * 255)));
       return a << 24 | color & 0xFFFFFF;
    }
 
-   private static float clamp01(float v) {
-      return v < 0 ? 0 : v > 1 ? 1 : v;
-   }
-
-   private static float easeOutCubic(float t) {
-      float f = 1 - t;
-      return 1 - f * f * f;
-   }
-
-   private static float easeOutBack(float t) {
-      float c1 = 1.70158F;
-      float c3 = c1 + 1;
-      float f = t - 1;
-      return 1 + c3 * f * f * f + c1 * f * f;
-   }
-
-   // ================================================================ test hooks
+  // ================================================================ test hooks
 
    public void testType(String text) {
       for (char c : text.toCharArray()) {
@@ -1100,7 +1081,7 @@ public final class BindKeyboardScreen extends LegacyScreen {
       this.dispatchTest('\0', code);
    }
 
-   /** Pins the virtual mouse onto a key's top face (null = release). */
+  /** Pins the virtual mouse onto a key's top face (null = release). */
    public void testHover(Integer code) {
       BindKeyLayout.Key key = code == null ? null : this.keyFor(code);
       this.testMouse = key == null ? null : new int[]{Math.round((key.quad[0] + key.quad[4]) / 2), Math.round((key.quad[1] + key.quad[5]) / 2)};

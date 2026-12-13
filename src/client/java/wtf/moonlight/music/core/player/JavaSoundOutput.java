@@ -12,7 +12,7 @@ import javax.sound.sampled.SourceDataLine;
 /** OpenAL 不可用时的兜底：SourceDataLine，音量在软件里缩放。用写入量与帧位置判断哪个 buffer 播完。 */
 final class JavaSoundOutput implements AudioOutput {
    private final byte[] bytes = new byte[BUFFER_FRAMES * CHANNELS * 2];
-   /** 每个已提交 buffer 的累计结束帧号。 */
+  /** 每个已提交 buffer 的累计结束帧号。 */
    private final ArrayDeque<Long> ends = new ArrayDeque<>();
    private SourceDataLine line;
    private long written;

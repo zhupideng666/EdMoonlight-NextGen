@@ -25,7 +25,7 @@ public final class LegacyTextures {
 
     private static final Map<Integer, java.util.function.Supplier<TextureSetup>> EXTERNAL = new HashMap<>();
 
-    /** A texture name that refers to a texture owned elsewhere (offscreen framebuffer colour). */
+  /** A texture name that refers to a texture owned elsewhere (offscreen framebuffer colour). */
     public static void external(int id, java.util.function.Supplier<TextureSetup> setup) {
         EXTERNAL.put(id, setup);
     }
@@ -52,7 +52,7 @@ public final class LegacyTextures {
 
     private static final java.util.Set<Integer> NEAREST = new java.util.HashSet<>();
 
-    /** glTexParameteri(MIN/MAG_FILTER): emulated textures are clamped, linear unless set to nearest here. */
+  /** glTexParameteri(MIN/MAG_FILTER): emulated textures are clamped, linear unless set to nearest here. */
     public static void setLinear(int id, boolean linear) {
         if (linear) {
             NEAREST.remove(id);
@@ -64,7 +64,7 @@ public final class LegacyTextures {
         }
     }
 
-    /** RGBA bytes, row 0 at the top (as the 1.8 code produced them for glTexImage2D). */
+  /** RGBA bytes, row 0 at the top (as the 1.8 code produced them for glTexImage2D). */
     public static void upload(int width, int height, ByteBuffer rgba) {
         NativeImage image = new NativeImage(width, height, false);
         for (int y = 0; y < height; y++) {
@@ -77,7 +77,7 @@ public final class LegacyTextures {
         put(image);
     }
 
-    /** Packed RGB bytes (3 per pixel, row 0 at the top). Reuses the texture when the size is unchanged (video frames). */
+  /** Packed RGB bytes (3 per pixel, row 0 at the top). Reuses the texture when the size is unchanged (video frames). */
     public static void uploadRgb(int width, int height, ByteBuffer rgb) {
         DynamicTexture texture = TEXTURES.get(bound);
         NativeImage image = texture == null ? null : texture.getPixels();

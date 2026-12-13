@@ -9,7 +9,7 @@ import wtf.moonlight.util.render.engine.Draw2D;
 
 /** 旧 GLSL 程序的兼容门面；模糊、阴影和发光由 Draw2D pass 与 BlurEngine 完成。 */
 public class ShaderUtil {
-   // EdMoonlight-TODO: 旧版任意自定义 GLSL（mainmenu、cape、chams、outline 等）没有逐着色器的 1.21 等价实现。
+  // EdMoonlight-TODO: 旧版任意自定义 GLSL（mainmenu、cape、chams、outline 等）没有逐着色器的 1.21 等价实现。
    private final Draw2D.Pass pass;
 
    public ShaderUtil(String fragmentShaderLoc, String vertexShaderLoc) {

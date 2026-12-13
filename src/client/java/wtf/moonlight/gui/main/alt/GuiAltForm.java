@@ -12,7 +12,7 @@ import wtf.moonlight.util.render.legacy.LegacyScreen;
 import wtf.moonlight.util.render.legacy.LegacyTextField;
 
 /**
- * LiquidBounce's Add Account / Direct Login modals as an orbit form page: tabs (Cracked / Microsoft / Session) are
+ * 's Add Account / Direct Login modals as an orbit form page: tabs (Cracked / Microsoft / Session) are
  * dot + text under the title, the fields sit on the orbit, the actions on the bottom row.
  */
 public class GuiAltForm extends LegacyScreen {
@@ -25,7 +25,7 @@ public class GuiAltForm extends LegacyScreen {
    private final boolean direct;
    private final String[] tabs;
    private int tab;
-   private final OrbitList orbit = new OrbitList("altForm");
+   private final OrbitList orbit = new OrbitList("altForm").plain();
    private LegacyTextField username;
    private LegacyTextField token;
    private boolean online;
@@ -48,7 +48,7 @@ public class GuiAltForm extends LegacyScreen {
    public void initGui() {
       Keyboard.enableRepeatEvents(true);
       if (this.username == null) {
-         // positions come from the orbit every frame (MenuStyle.orbitField); off screen until then
+  // positions come from the orbit every frame (MenuStyle.orbitField); off screen until then
          this.username = new LegacyTextField(0, this.font, -10000, 0, 220, 18);
          this.username.setMaxStringLength(16);
          this.token = new LegacyTextField(1, this.font, -10000, 0, 280, 18);
@@ -81,7 +81,7 @@ public class GuiAltForm extends LegacyScreen {
       } else if ("Microsoft".equals(this.current())) {
          right.add(new MenuStyle.OrbitAction(COPY_URL, "Copy URL"));
       }
-      // submit first: it is also what Enter does
+  // submit first: it is also what Enter does
       this.buttonList.addAll(right);
       this.buttonList.add(cancel);
       MenuStyle.layoutActions(cancel, right.toArray(new MenuStyle.OrbitAction[0]), this.width, this.height);
@@ -127,7 +127,7 @@ public class GuiAltForm extends LegacyScreen {
       this.drawDefaultBackground();
       MenuStyle.formHeader(this.direct ? "Direct Login" : "Add Account", GuiAccountManager.statusLine());
 
-      // tabs: dot + text, the open one lit
+  // tabs: dot + text, the open one lit
       this.tabHits.clear();
       float tx = 16.0F;
       float tcy = 57.0F;
@@ -231,7 +231,7 @@ public class GuiAltForm extends LegacyScreen {
       Minecraft.getInstance().gui.setScreen(this.parent);
    }
 
-   /** Called from the login / add result: back to the list on success (if this page is still open). */
+  /** Called from the login / add result: back to the list on success (if this page is still open). */
    private void done(boolean ok) {
       this.busy = false;
       if (ok && Minecraft.getInstance().gui.screen() == this) {
@@ -283,7 +283,7 @@ public class GuiAltForm extends LegacyScreen {
       }
    }
 
-   /** GameTest hook. */
+  /** GameTest hook. */
    public void testTab(int tab) {
       this.switchTab(tab);
    }

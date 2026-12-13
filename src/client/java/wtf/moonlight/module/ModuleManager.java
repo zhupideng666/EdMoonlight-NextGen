@@ -49,13 +49,13 @@ import wtf.moonlight.module.impl.misc.HackerDetector;
 import wtf.moonlight.module.impl.misc.HealthBypass;
 import wtf.moonlight.module.impl.misc.ItemDetector;
 import wtf.moonlight.module.impl.misc.KillSay;
+import wtf.moonlight.module.impl.misc.MultiActions;
 import wtf.moonlight.module.impl.misc.NameHider;
 import wtf.moonlight.module.impl.misc.NoRotate;
 import wtf.moonlight.module.impl.misc.NoWindowClose;
 import wtf.moonlight.module.impl.misc.SilentView;
 import wtf.moonlight.module.impl.misc.Spammer;
 import wtf.moonlight.module.impl.misc.Timer;
-import wtf.moonlight.module.impl.movement.AntiFall;
 import wtf.moonlight.module.impl.movement.Blink;
 import wtf.moonlight.module.impl.movement.FastLadder;
 import wtf.moonlight.module.impl.movement.Fly;
@@ -76,6 +76,7 @@ import wtf.moonlight.module.impl.movement.Strafe;
 import wtf.moonlight.module.impl.movement.Stuck;
 import wtf.moonlight.module.impl.player.AllowEdit;
 import wtf.moonlight.module.impl.player.AntiFireball;
+import wtf.moonlight.module.impl.player.AntiVoid;
 import wtf.moonlight.module.impl.player.AutoPlace;
 import wtf.moonlight.module.impl.player.AutoTool;
 import wtf.moonlight.module.impl.player.BedNuker;
@@ -122,6 +123,8 @@ public final class ModuleManager {
    private final Collection<Module> modules = new TreeSet<>(MODULE_COMPARATOR);
    private final Map<Class<? extends Module>, Module> registry = new HashMap<>(128);
    private final Map<Categor, Set<Module>> categories = new EnumMap<>(Categor.class);
+  /** 合并 / 改名过的模块：旧名字（旧配置、旧脚本、旧命令、gametest 列表）继续指向现在的模块。 */
+   private static final Map<String, String> LEGACY_MODULE_NAMES = Map.of("AntiFall", "NoFall");
 
    public ModuleManager() {
       for (Categor category : Categor.values()) {
@@ -139,6 +142,7 @@ public final class ModuleManager {
          BackTrack.class,
          BowAimBot.class,
          Critical.class,
+         wtf.moonlight.module.impl.combat.HitFlick.class,
          wtf.moonlight.module.impl.combat.AnchorOptimizer.class,
          wtf.moonlight.module.impl.combat.CrystalOptimizer.class,
          KeepSprint.class,
@@ -166,9 +170,9 @@ public final class ModuleManager {
          HealthBypass.class,
          ItemDetector.class,
          KillSay.class,
+         MultiActions.class,
          Spammer.class,
          wtf.moonlight.module.impl.misc.IRC.class,
-         AntiFall.class,
          Stuck.class,
          InvMove.class,
          LongJump.class,
@@ -193,6 +197,8 @@ public final class ModuleManager {
          AutoTool.class,
          Eagle.class,
          FastBreak.class,
+         wtf.moonlight.module.impl.player.PacketBreak.class,
+         wtf.moonlight.module.impl.misc.HeyPixelProtocol.class,
          FastPlace.class,
          wtf.moonlight.module.impl.player.FastUse.class,
          wtf.moonlight.module.impl.player.AntiHunger.class,
@@ -201,10 +207,15 @@ public final class ModuleManager {
          wtf.moonlight.module.impl.fun.MorePig.class,
          wtf.moonlight.module.impl.fun.GifRenderer.class,
          wtf.moonlight.module.impl.fun.EyeCare.class,
+          wtf.moonlight.module.impl.fun.Myopia.class,
+          wtf.moonlight.module.impl.fun.Floaters.class,
+          wtf.moonlight.module.impl.fun.EyelidBlink.class,
          wtf.moonlight.module.impl.fun.Balloon.class,
          wtf.moonlight.module.impl.fun.Bonk.class,
+         wtf.moonlight.module.impl.fun.ScaffoldHelper.class,
          InvManager.class,
          NoFall.class,
+         AntiVoid.class,
          AutoPlace.class,
          ChestStealer.class,
          BedNuker.class,
@@ -246,6 +257,9 @@ public final class ModuleManager {
          wtf.moonlight.module.impl.visual.NeonPuddles.class,
          wtf.moonlight.module.impl.visual.Dreamcore.class,
          wtf.moonlight.module.impl.visual.DreamMist.class,
+         wtf.moonlight.module.impl.visual.Ambience.class,
+         wtf.moonlight.module.impl.visual.Aurora.class,
+         wtf.moonlight.module.impl.visual.MoonlightSky.class,
          DamageParticles.class,
          ItemESP.class,
          NameHider.class,
@@ -259,6 +273,7 @@ public final class ModuleManager {
          wtf.moonlight.module.impl.display.PlayerListHud.class,
          wtf.moonlight.module.impl.display.PotionHud.class,
          wtf.moonlight.module.impl.display.ArmorHud.class,
+         wtf.moonlight.module.impl.display.InventoryHud.class,
          wtf.moonlight.module.impl.display.NotificationHud.class,
          wtf.moonlight.module.impl.display.ProgressBarHud.class,
          Watermark.class,
@@ -287,13 +302,13 @@ public final class ModuleManager {
             categoryModules.add(module);
             this.categories.put(category, categoryModules);
          } catch (Exception | LinkageError var9) {
-            // one broken module must not stop the client (a static initialiser failing is a LinkageError)
+  // one broken module must not stop the client (a static initialiser failing is a LinkageError)
             Client.LOGGER.error("Failed to instantiate module: {}", moduleClass.getSimpleName(), var9);
          }
       }
    }
 
-   /** 运行时注册（JS 脚本模块）。同名模块已存在时返回 false。 */
+  /** 运行时注册（JS 脚本模块）。同名模块已存在时返回 false。 */
    public boolean addModule(Module module) {
       if (this.getModule(module.getName()) != null || !this.modules.add(module)) {
          return false;
@@ -303,7 +318,7 @@ public final class ModuleManager {
       return true;
    }
 
-   /** 移除运行时注册的模块（调用方负责先关掉它）。 */
+  /** 移除运行时注册的模块（调用方负责先关掉它）。 */
    public void removeModule(Module module) {
       this.modules.remove(module);
       this.categories.get(module.getCategory()).remove(module);
@@ -316,7 +331,18 @@ public final class ModuleManager {
 
    @Nullable
    public Module getModule(String name) {
-      return this.modules.stream().filter(m -> m.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
+      Module direct = this.modules.stream().filter(m -> m.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
+      if (direct != null) {
+         return direct;
+      }
+
+      for (java.util.Map.Entry<String, String> alias : LEGACY_MODULE_NAMES.entrySet()) {
+         if (alias.getKey().equalsIgnoreCase(name)) {
+            return this.getModule(alias.getValue());
+         }
+      }
+
+      return null;
    }
 
    @NotNull
@@ -324,7 +350,7 @@ public final class ModuleManager {
       return this.categories.get(category);
    }
 
-   // 按键边沿触发：同一个键按下后必须先收到松开才会再次切换（安卓 FCL 等会连发按下事件）
+  // 按键边沿触发：同一个键按下后必须先收到松开才会再次切换（安卓 FCL 等会连发按下事件）
    private final java.util.Map<Integer, Long> heldBindKeys = new java.util.HashMap<>();
    private static final long HELD_KEY_TIMEOUT_MS = 1000L;
 
@@ -348,8 +374,8 @@ public final class ModuleManager {
       long now = System.currentTimeMillis();
       Long pressedAt = this.heldBindKeys.get(key);
       if (pressedAt != null && now - pressedAt < HELD_KEY_TIMEOUT_MS) {
-         // 防止松开事件丢失导致按键永远失效：超时后放行
-         // 每次按下只记一条（安卓启动器按住时会按重复频率连发 PRESS，原来每条都打日志）
+  // 防止松开事件丢失导致按键永远失效：超时后放行
+  // 每次按下只记一条（安卓启动器按住时会按重复频率连发 PRESS，原来每条都打日志）
          if (this.loggedRepeatKey != key) {
             this.loggedRepeatKey = key;
             wtf.moonlight.Client.LOGGER.info("[KeyBind] ignored duplicate press key={} ({}ms after first press, no release yet)", key, now - pressedAt);

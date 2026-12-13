@@ -12,7 +12,7 @@ final class GlowEspPreview extends PlayerPreview {
    GlowEspPreview(GlowESP glow) {
       super(glow, 0.0F);
       this.glow = glow;
-      // 脚下投影不能进遮罩，否则地面也会发光
+  // 脚下投影不能进遮罩，否则地面也会发光
       this.scene.floor = false;
    }
 

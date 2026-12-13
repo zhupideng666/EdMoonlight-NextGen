@@ -117,7 +117,7 @@ public class BackgroundProcess implements InstanceAccess {
       }
       float m3Open = this.scaffoldMotion.update(m3 && this.scaffold.isEnabled(), System.nanoTime());
       if (m3Open == 0 && !this.scaffold.isEnabled()) this.resetM3Counter();
-      if (this.scaffold.counter.is("Normal") || this.scaffold.counter.is("Flux") || this.scaffold.isEnabled() || m3 && m3Open > 0) {
+      if (this.scaffold.counter.is("Normal") || this.scaffold.counter.is("Surge") || this.scaffold.isEnabled() || m3 && m3Open > 0) {
          int slot = ScaffoldUtil.getBlockSlot();
          ScaledResolution sr = new ScaledResolution(mc);
          int count = mode.equals("MD3 Linear") ? ScaffoldUtil.getBlockCount() : slot == -1 ? 0 : ScaffoldUtil.getAllBlockCount();
@@ -139,11 +139,11 @@ public class BackgroundProcess implements InstanceAccess {
             case "None":
             default:
                break;
-            case "Hanabi":
-               this.hanabiBlockCount(sr.getScaledWidth(), sr.getScaledHeight() / 2.0F);
+            case "Spark":
+               this.sparkBlockCount(sr.getScaledWidth(), sr.getScaledHeight() / 2.0F);
                break;
-            case "Flux":
-               wtf.moonlight.module.impl.display.FluxHud.drawBlockCount(sr.getScaledWidth(), sr.getScaledHeight(), this.scaffold.isEnabled(), count);
+            case "Surge":
+               wtf.moonlight.module.impl.display.SurgeHud.drawBlockCount(sr.getScaledWidth(), sr.getScaledHeight(), this.scaffold.isEnabled(), count);
                break;
             case "Basic": {
                float x = sr.getScaledWidth() / 2.0F - fr.getStringWidth(str) / 2.0F + 1.0F;
@@ -183,7 +183,7 @@ public class BackgroundProcess implements InstanceAccess {
                Draw2D.gradientHorizontal(x - half, y, width * percentageWidth, thickness, color, ColorUtil.darker(color));
                break;
             }
-            case "Augustus": {
+            case "Nova": {
                float blockWH = heldItem != null ? 15.0F : -2.0F;
                int spacing = 3;
                float textWidth = Fonts.interBold.get(18.0F).getStringWidth(countStr);
@@ -253,14 +253,14 @@ public class BackgroundProcess implements InstanceAccess {
          Draw2D.round(x, y, width, height, linear ? M3Color.SHAPE_LARGE : height / 2,
             M3Color.alpha(M3Color.SURFACE_CONTAINER_LOW, open));
          if (linear) {
-            // Only usable hotbar blocks contribute to the count and this activation's full amount.
+  // Only usable hotbar blocks contribute to the count and this activation's full amount.
             this.linearHotbarPeak = Math.max(this.linearHotbarPeak, count);
             float ratio = this.linearHotbarPeak == 0 ? 0 : (float)count / this.linearHotbarPeak;
             long now = System.nanoTime();
             float dt = this.linearLast == 0 ? 0 : Math.min(0.1F, (now - this.linearLast) / 1.0E9F);
             this.linearLast = now;
             double speed = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z)
-               * 20 * wtf.moonlight.util.misc.GameTimer.getSpeed();
+  * 20 * wtf.moonlight.util.misc.GameTimer.getSpeed();
             this.linearBps += (speed - this.linearBps) * (1 - Math.exp(-dt / 0.8));
             float pad = 10;
             title.drawString("Blocks", x + pad, M3Type.centered(title, M3Type.TITLE, y + 12), M3Color.alpha(M3Color.ON_SURFACE, open));
@@ -290,8 +290,8 @@ public class BackgroundProcess implements InstanceAccess {
    public void drawShader2D(Shader2DEvent event) {
       ScaledResolution sr = new ScaledResolution(mc);
       if (this.scaffold.counter.is("Normal") || this.scaffold.isEnabled()) {
-         if (this.scaffold.counter.is("Hanabi")) {
-            this.hanabiBlockCount(sr.getScaledWidth(), sr.getScaledHeight() / 2.0F);
+         if (this.scaffold.counter.is("Spark")) {
+            this.sparkBlockCount(sr.getScaledWidth(), sr.getScaledHeight() / 2.0F);
          }
 
          int slot = ScaffoldUtil.getBlockSlot();
@@ -299,7 +299,7 @@ public class BackgroundProcess implements InstanceAccess {
          String countStr = String.valueOf(count);
          ItemStack heldItem = slot == -1 ? null : mc.player.getInventory().getItem(slot);
          float blockWH = heldItem != null ? 15.0F : -2.0F;
-         if (this.scaffold.counter.is("Augustus")) {
+         if (this.scaffold.counter.is("Nova")) {
             float textWidth = Fonts.interBold.get(18.0F).getStringWidth(countStr);
             int spacing = 3;
             float totalWidth = textWidth + blockWH + spacing + 6.0F;
@@ -332,7 +332,7 @@ public class BackgroundProcess implements InstanceAccess {
       }
    }
 
-   public void hanabiBlockCount(float width, float height) {
+   public void sparkBlockCount(float width, float height) {
       boolean state = this.scaffold.isEnabled();
       this.alphaAnimation = RenderUtil.getAnimationState(this.alphaAnimation, state ? 0.7F : 0.0F, 10.0F);
       this.yAxisAnimation = RenderUtil.getAnimationState(

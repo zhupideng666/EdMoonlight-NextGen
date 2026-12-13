@@ -47,8 +47,8 @@ public class Brightness extends Module {
          String var2 = this.mode.getValue();
          switch (var2) {
             case "Gamma":
-               // 1.8 gammaSetting = 100. Modern gamma() only accepts 0..1 (set(100.0) is rejected, logged and reset to the
-               // default), so the value is applied by the LightmapRenderStateExtractor hook through getGamma()
+  // 1.8 gammaSetting = 100. Modern gamma() only accepts 0..1 (set(100.0) is rejected, logged and reset to the
+  // default), so the value is applied by the LightmapRenderStateExtractor hook through getGamma()
                break;
             case "Potion":
                mc.player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 16340, 1));
@@ -56,7 +56,7 @@ public class Brightness extends Module {
       }
    }
 
-   /** 1.8 gammaSetting = 100 in Gamma mode: brightness the lightmap extractor hook uses instead of options.gamma(). */
+  /** 1.8 gammaSetting = 100 in Gamma mode: brightness the lightmap extractor hook uses instead of options.gamma(). */
    public float getGamma(float vanilla) {
       return this.isEnabled() && this.mode.is("Gamma") ? 100.0F : vanilla;
    }

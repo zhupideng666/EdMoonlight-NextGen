@@ -28,7 +28,7 @@ final class AnimationsPreview extends Preview {
    private final Animations anim;
    private final ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
    private final long start = System.currentTimeMillis();
-   /** 0 = Swing、1 = Block、2 = Auto（与胶囊序号一致）。 */
+  /** 0 = Swing、1 = Block、2 = Auto（与胶囊序号一致）。 */
    private int phase = 2;
    private boolean blockingNow;
 
@@ -84,7 +84,7 @@ final class AnimationsPreview extends Preview {
       }
 
       this.blockingNow = blocking;
-      // 连点：每次挥手持续 swingEnd tick（同 LivingEntity.getArmSwingAnimationEnd 的 Swing Slowdown 换算），中间空 1 tick 再挥
+  // 连点：每次挥手持续 swingEnd tick（同 LivingEntity.getArmSwingAnimationEnd 的 Swing Slowdown 换算），中间空 1 tick 再挥
       float swingEnd = Math.max(1.0F, 6.0F * (-this.anim.swingSpeed.getValue() / 100.0F + 1.0F));
       float period = (swingEnd + 1.0F) / 20.0F;
       float phaseT = t % period / (swingEnd / 20.0F);
@@ -99,10 +99,10 @@ final class AnimationsPreview extends Preview {
       return null;
    }
 
-   /**
-    * EdMoonlight 26.2：1.8 临时改写 ItemRenderer / 玩家字段后调 renderItemInFirstPerson；
-    * 26.2 直接用 Animations 的第一人称渲染（同游戏里的那条路径），透视投影只覆盖舞台这一块。
-    */
+  /**
+  * EdMoonlight 26.2：1.8 临时改写 ItemRenderer / 玩家字段后调 renderItemInFirstPerson；
+  * 26.2 直接用 Animations 的第一人称渲染（同游戏里的那条路径），透视投影只覆盖舞台这一块。
+  */
    private void renderHand(Stage s, Minecraft mc, LocalPlayer p, boolean blocking, float swing) {
       Framebuffer fb = Scene.fbo();
       float ps = s.gui.getPixelScale();
@@ -112,8 +112,8 @@ final class AnimationsPreview extends Preview {
       int vw = Math.max(1, Math.round(s.w * ps));
       int vh = Math.max(1, Math.round(s.h * ps));
       int vy = mc.getWindow().getHeight() - Math.round((s.y + s.gui.getDrawOffsetY()) * ps) - vh;
-      // gluPerspective(70, vw / vh, 0.05, 100) into the viewport (vx, vy, vw, vh) of the window-sized target
-      // (26.2 depth is reversed: near / far swapped like Projection.getMatrix)
+  // gluPerspective(70, vw / vh, 0.05, 100) into the viewport (vx, vy, vw, vh) of the window-sized target
+  // (26.2 depth is reversed: near / far swapped like Projection.getMatrix)
       Matrix4f projection = new Matrix4f()
          .translate((2.0F * vx + vw) / fw - 1.0F, (2.0F * vy + vh) / fh - 1.0F, 0.0F)
          .scale((float)vw / fw, (float)vh / fh, 1.0F)
@@ -127,7 +127,7 @@ final class AnimationsPreview extends Preview {
       Offscreen.beginPerspective(fb.target(), projection);
       try {
          PoseStack pose = new PoseStack();
-         // Item-XYZ / Block-XYZ 在游戏里只在“真的手持物品 / 手持剑防砍”时平移；预览里没拿剑时手动补上（前面的旋转都是单位阵，平移可交换）
+  // Item-XYZ / Block-XYZ 在游戏里只在“真的手持物品 / 手持剑防砍”时平移；预览里没拿剑时手动补上（前面的旋转都是单位阵，平移可交换）
          if (p.getMainHandItem().isEmpty()) {
             pose.translate(this.anim.itemXValue.getValue(), this.anim.itemYValue.getValue(), this.anim.itemZValue.getValue());
             if (blocking) {
@@ -135,7 +135,7 @@ final class AnimationsPreview extends Preview {
             }
          }
 
-         // 切换动画走完（equipProgress = 0）、正视前方、不开光照图（剑按满亮度画）：都由 renderPreview 的参数给定，不改玩家字段
+  // 切换动画走完（equipProgress = 0）、正视前方、不开光照图（剑按满亮度画）：都由 renderPreview 的参数给定，不改玩家字段
          this.anim.renderPreview(p, this.sword, swing, blocking, pose);
       } finally {
          Framebuffer.bindMain();

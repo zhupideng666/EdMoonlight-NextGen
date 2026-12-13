@@ -29,7 +29,7 @@ public final class Molang {
       double eval(Env e);
    }
 
-   /** 名字 → 槽位。一个宠物定义共享一个 Scope；隐藏槽位保存平滑查询等调用点的内部状态。 */
+  /** 名字 → 槽位。一个宠物定义共享一个 Scope；隐藏槽位保存平滑查询等调用点的内部状态。 */
    public static final class Scope {
       private final Map<String, Integer> slots = new HashMap<>();
       private int hidden;
@@ -53,13 +53,13 @@ public final class Molang {
       }
    }
 
-   /** 一个宠物实例的运行时状态。 */
+  /** 一个宠物实例的运行时状态。 */
    public static final class Env {
       public final double[] vars;
       public final boolean[] defined;
-      /** 距上次求值的秒数（平滑查询用）。 */
+  /** 距上次求值的秒数（平滑查询用）。 */
       public double dt;
-      /** 当前游戏 tick（lunar.set_tick_step_value 用来判断“新的一 tick”）。 */
+  /** 当前游戏 tick（lunar.set_tick_step_value 用来判断“新的一 tick”）。 */
       public long tick;
       public final Random random = new Random();
       boolean returned;
@@ -76,7 +76,7 @@ public final class Molang {
       }
    }
 
-   /** 求值一个顶层表达式（含 return）。 */
+  /** 求值一个顶层表达式（含 return）。 */
    public static double run(Node n, Env e) {
       e.returned = false;
       double v = n.eval(e);
@@ -129,7 +129,7 @@ public final class Molang {
       return v != 0.0 && !Double.isNaN(v);
    }
 
-   // ================================================================ 节点
+  // ================================================================ 节点
 
    private record Var(int slot) implements Node {
       @Override
@@ -149,12 +149,12 @@ public final class Molang {
             }
          }
 
-         // 块（{}）的值为 0；顶层序列的值 = 最后一条语句（Lunar 的写法里常省略 return）
+  // 块（{}）的值为 0；顶层序列的值 = 最后一条语句（Lunar 的写法里常省略 return）
          return block ? 0.0 : last;
       };
    }
 
-   // ================================================================ 解析
+  // ================================================================ 解析
 
    private static final class Parser {
       final String s;
@@ -433,7 +433,7 @@ public final class Molang {
          if (c == '(') {
             this.pos++;
             Node n = this.assignment();
-            // 括号里偶尔出现多条语句，按序列处理
+  // 括号里偶尔出现多条语句，按序列处理
             if (this.take(';')) {
                List<Node> list = new ArrayList<>();
                list.add(n);
@@ -533,7 +533,7 @@ public final class Molang {
       return Character.isLetterOrDigit(c) || c == '_';
    }
 
-   /** 统一前缀并转小写。 */
+  /** 统一前缀并转小写。 */
    static String canon(String name) {
       String n = name.toLowerCase();
       if (n.startsWith("query.")) {

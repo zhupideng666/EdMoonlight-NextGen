@@ -22,7 +22,7 @@ final class Esp2DPreview extends PlayerPreview {
    protected void overlay(Stage s) {
       LocalPlayer p = Minecraft.getInstance().player;
       ESP2D e = this.esp;
-      // 与游戏内相同：碰撞箱外扩 0.1 的 8 个角投影后取包围框
+  // 与游戏内相同：碰撞箱外扩 0.1 的 8 个角投影后取包围框
       float[] b = this.scene.projectBox(0.0F, 0.0F, p.getBbWidth() / 2.0F + 0.1F, -0.1F, p.getBbHeight() + 0.2F);
       float x = b[0];
       float y = b[1];

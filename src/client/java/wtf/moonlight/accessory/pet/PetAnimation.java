@@ -21,7 +21,7 @@ public final class PetAnimation {
    public static final int POS = 1;
    public static final int SCALE = 2;
 
-   /** 一个通道：常量 / 表达式（keyframes 为 null）或关键帧。 */
+  /** 一个通道：常量 / 表达式（keyframes 为 null）或关键帧。 */
    static final class Channel {
       final Node[] value;
       final float[] times;
@@ -29,7 +29,7 @@ public final class PetAnimation {
       final Node[][] post;
       final int[] easing;
       final double[] easingArg;
-      /** G 系符号（每分量 ±1），在求值后乘上：表达式里可能有 return，不能包一层取反节点。 */
+  /** G 系符号（每分量 ±1），在求值后乘上：表达式里可能有 return，不能包一层取反节点。 */
       float[] sign = {1, 1, 1};
 
       Channel(Node[] value) {
@@ -106,7 +106,7 @@ public final class PetAnimation {
    public final String name;
    public final float length;
    public final boolean loop;
-   /** 骨骼下标 → 三个通道（可为 null）。 */
+  /** 骨骼下标 → 三个通道（可为 null）。 */
    final int[] boneIds;
    final Channel[][] channels;
 
@@ -118,7 +118,7 @@ public final class PetAnimation {
       this.channels = channels;
    }
 
-   /** 解析整个 .anim.json；骨骼名按几何里的下标（不区分大小写），几何里没有的骨骼忽略。 */
+  /** 解析整个 .anim.json；骨骼名按几何里的下标（不区分大小写），几何里没有的骨骼忽略。 */
    public static Map<String, PetAnimation> parseAll(JsonObject root, PetGeometry geo, Scope scope) {
       Map<String, PetAnimation> out = new HashMap<>();
       if (root == null || !root.has("animations")) {
@@ -269,7 +269,7 @@ public final class PetAnimation {
          return vector(v.getAsJsonObject().get("vector"), scope, def);
       }
 
-      // 单个数 / 表达式：三个分量相同（缩放常见）
+  // 单个数 / 表达式：三个分量相同（缩放常见）
       Node n = scalar(v, scope, def);
       for (int i = 0; i < 3; i++) {
          out[i] = n;

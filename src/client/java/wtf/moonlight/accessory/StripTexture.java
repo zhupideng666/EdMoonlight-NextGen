@@ -26,7 +26,7 @@ public final class StripTexture {
    public final int regionW;
    public final int regionH;
    private final int[][] frames;
-   /** 播放顺序：帧下标与持续 tick。 */
+  /** 播放顺序：帧下标与持续 tick。 */
    private final int[] order;
    private final int[] times;
    private final int totalTicks;
@@ -55,10 +55,10 @@ public final class StripTexture {
       return new StripTexture(img.width, img.height, img.width, img.height, new int[][]{img.argb}, new int[]{0}, new int[]{1});
    }
 
-   /**
-    * 按 .mcmeta（可为 null）切帧。规则同原版：帧宽默认 = 图宽，帧高默认 = 帧宽；
-    * mcmeta 里的 width/height 是帧尺寸（Lunar 资源里与实际像素同比例，按图宽换算）。
-    */
+  /**
+  * 按 .mcmeta（可为 null）切帧。规则同原版：帧宽默认 = 图宽，帧高默认 = 帧宽；
+  * mcmeta 里的 width/height 是帧尺寸（Lunar 资源里与实际像素同比例，按图宽换算）。
+  */
    public static StripTexture fromStrip(PixelImage img, JsonObject mcmeta) {
       JsonObject anim = mcmeta != null && mcmeta.has("animation") && mcmeta.get("animation").isJsonObject() ? mcmeta.getAsJsonObject("animation") : null;
       if (anim == null) {
@@ -145,12 +145,12 @@ public final class StripTexture {
       return this.order[0];
    }
 
-   /**
-    * 需要时分配纹理并上传当前帧，返回可用于 RenderType / Draw2D 的纹理 id（已删除返回 null）。只在渲染线程调用。
-    * <p>
-    * 26.2：没有裸 GL 纹理，改为注册到 TextureManager 的 {@link DynamicTexture}（采样器同 1.8：NEAREST + CLAMP_TO_EDGE）；
-    * 换帧时把当前帧写进 NativeImage 的 region 区域再整张上传（26.2 的 writeToTexture 没有子区域版本）。
-    */
+  /**
+  * 需要时分配纹理并上传当前帧，返回可用于 RenderType / Draw2D 的纹理 id（已删除返回 null）。只在渲染线程调用。
+  * <p>
+  * 26.2：没有裸 GL 纹理，改为注册到 TextureManager 的 {@link DynamicTexture}（采样器同 1.8：NEAREST + CLAMP_TO_EDGE）；
+  * 换帧时把当前帧写进 NativeImage 的 region 区域再整张上传（26.2 的 writeToTexture 没有子区域版本）。
+  */
    public Identifier bind() {
       if (this.deleted) {
          return null;
@@ -181,7 +181,7 @@ public final class StripTexture {
       return this.id;
    }
 
-   /** 释放纹理。只在渲染线程调用；之后 bind() 不再生效。 */
+  /** 释放纹理。只在渲染线程调用；之后 bind() 不再生效。 */
    public void delete() {
       this.deleted = true;
       if (this.texture != null) {
@@ -191,7 +191,7 @@ public final class StripTexture {
       }
    }
 
-   /** 画布全透明初始化（同 1.8 先上传全 0 的画布），采样器为 NEAREST + CLAMP_TO_EDGE。 */
+  /** 画布全透明初始化（同 1.8 先上传全 0 的画布），采样器为 NEAREST + CLAMP_TO_EDGE。 */
    private static final class Texture extends DynamicTexture {
       Texture(String label, int w, int h) {
          super(() -> label, w, h, true);

@@ -40,7 +40,7 @@ public final class AccessoryAssets {
       return CompletableFuture.supplyAsync(task, WORKER);
    }
 
-   /** 相对 ROOT 的路径；拒绝 ".." 与绝对路径。不存在时返回 null。 */
+  /** 相对 ROOT 的路径；拒绝 ".." 与绝对路径。不存在时返回 null。 */
    public static byte[] read(String path) {
       if (path == null || path.contains("..") || path.startsWith("/") || path.contains("\\")) {
          return null;
@@ -79,7 +79,7 @@ public final class AccessoryAssets {
       }
    }
 
-   /** 制表符分隔的目录文件，每行一个 String[]（跳过空行）。 */
+  /** 制表符分隔的目录文件，每行一个 String[]（跳过空行）。 */
    public static List<String[]> tsv(String path) {
       List<String[]> rows = new ArrayList<>();
       byte[] data = read(path);
@@ -98,7 +98,7 @@ public final class AccessoryAssets {
       return rows;
    }
 
-   /** 下载缓存：<数据目录>/accessories/<sub>。 */
+  /** 下载缓存：<数据目录>/accessories/<sub>。 */
    public static File cacheDir(String sub) {
       File dir = new File(new File(wtf.moonlight.Client.INSTANCE.getMainDir(), "accessories"), sub);
       if (!dir.isDirectory()) {

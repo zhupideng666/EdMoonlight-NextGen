@@ -33,7 +33,7 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 
 /**
- * 界面 → 1.8 的 GuiScreen 类名（client.screen()、screen / onGuiUpdate 事件、Raven client.getScreen()）。
+ * 界面 → 1.8 的 GuiScreen 类名（client.screen()、screen / onGuiUpdate 事件、Brisk client.getScreen()）。
  * 1.8 脚本按 "GuiChat"、"GuiInventory"、"GuiChest" 判断；没有 1.8 对应的界面用 26.2 的类名（客户端自己的界面用自己的类名）。
  */
 public final class ScreenNames {

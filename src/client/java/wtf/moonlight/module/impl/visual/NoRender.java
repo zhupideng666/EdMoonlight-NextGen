@@ -48,10 +48,10 @@ public class NoRender extends Module {
       this
    );
 
-   /**
-    * 查询指定选项是否处于「渲染/执行」状态。
-    * 勾选 = 正常渲染/执行，未勾选 = 不渲染/不执行。
-    */
+  /**
+  * 查询指定选项是否处于「渲染/执行」状态。
+  * 勾选 = 正常渲染/执行，未勾选 = 不渲染/不执行。
+  */
    public boolean shouldRender(String name) {
       for (BoolValue option : this.doList.getValues()) {
          if (option.getName().equalsIgnoreCase(name)) {
@@ -62,9 +62,9 @@ public class NoRender extends Module {
       return true;
    }
 
-   /**
-    * 供渲染代码调用：模块未开启或选项被勾选时返回 true（正常渲染）。
-    */
+  /**
+  * 供渲染代码调用：模块未开启或选项被勾选时返回 true（正常渲染）。
+  */
    public static boolean doRender(String name) {
       NoRender module = Client.INSTANCE.getModuleManager().getModule(NoRender.class);
       return module == null || !module.isEnabled() || module.shouldRender(name);

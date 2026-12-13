@@ -7,13 +7,13 @@ import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.module.impl.combat.TargetStrafe;
 import wtf.moonlight.module.impl.misc.disabler.SentinelDisabler;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.MovementUtil;
 
 /**
- * Remix (1.21.11) Fly —— Sentinel（Cubecraft）：每 6 tick 开一次 Blink 并按 Horizontal Speed 冲一下，
+ * Modern (1.21.11) Fly —— Sentinel（CubeCraft）：每 6 tick 开一次 Blink 并按 Horizontal Speed 冲一下，
  * 其余移动的 tick 放出 Blink；Y 速度按跳跃/潜行 ±Vertical Speed，否则 0。
  * 需要同时开 Disabler 的 Sentinel；Sentinel 拉回后的 5 秒等待期内不动作。
  */

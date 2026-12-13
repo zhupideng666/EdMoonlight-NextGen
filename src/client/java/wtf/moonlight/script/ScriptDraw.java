@@ -17,7 +17,7 @@ import wtf.moonlight.util.render.RoundedUtil;
  */
 final class ScriptDraw {
    static final Minecraft mc = Minecraft.getInstance();
-   /** 当前局部坐标 → 屏幕坐标：screen = offset + local * scale。 */
+  /** 当前局部坐标 → 屏幕坐标：screen = offset + local * scale。 */
    static float ox;
    static float oy;
    static float scale = 1.0F;
@@ -27,7 +27,7 @@ final class ScriptDraw {
    private static int scissors;
    static ScaledResolution sr;
 
-   /** 一个遮罩：屏幕坐标的圆角矩形；blur / shadow 表示参与哪个阶段。 */
+  /** 一个遮罩：屏幕坐标的圆角矩形；blur / shadow 表示参与哪个阶段。 */
    record Mask(Script owner, float x, float y, float w, float h, float r, boolean blur, boolean shadow) {
    }
 
@@ -44,7 +44,7 @@ final class ScriptDraw {
       return sr;
    }
 
-   /** 每帧 Render2D 开头：清遮罩、刷新缩放分辨率。 */
+  /** 每帧 Render2D 开头：清遮罩、刷新缩放分辨率。 */
    static void beginFrame(ScaledResolution res) {
       sr = res;
       masks.clear();
@@ -54,7 +54,7 @@ final class ScriptDraw {
       depth = 0;
    }
 
-   /** 一次脚本绘制回调之前（HUD 元素传入左上角和缩放，其余传 0,0,1）。 */
+  /** 一次脚本绘制回调之前（HUD 元素传入左上角和缩放，其余传 0,0,1）。 */
    static void beginLocal(float x, float y, float k) {
       GlStateManager.pushMatrix();
       if (x != 0.0F || y != 0.0F) {
@@ -72,10 +72,10 @@ final class ScriptDraw {
       scissors = 0;
    }
 
-   /**
-    * 外层已经做了以 (x, y) 为原点、k 倍的 GL 缩放（WidgetManager 的 Scale）：GL 上只平移到 (x, y)，
-    * 记下的屏幕变换是 offset = (x, y)、scale = k（裁剪区和模糊遮罩要用）。
-    */
+  /**
+  * 外层已经做了以 (x, y) 为原点、k 倍的 GL 缩放（WidgetManager 的 Scale）：GL 上只平移到 (x, y)，
+  * 记下的屏幕变换是 offset = (x, y)、scale = k（裁剪区和模糊遮罩要用）。
+  */
    static void beginLocalTracked(float x, float y, float k) {
       GlStateManager.pushMatrix();
       GlStateManager.translate(x, y, 0.0F);
@@ -86,7 +86,7 @@ final class ScriptDraw {
       scissors = 0;
    }
 
-   /** 回调之后：补齐脚本忘了 pop 的矩阵、关掉忘了关的裁剪，恢复颜色。 */
+  /** 回调之后：补齐脚本忘了 pop 的矩阵、关掉忘了关的裁剪，恢复颜色。 */
    static void endLocal() {
       while (scissors > 0) {
          endScissor();
@@ -139,7 +139,7 @@ final class ScriptDraw {
       GlStateManager.scale(k, k, 1.0F);
    }
 
-   /** 局部坐标的裁剪区（不支持旋转后的裁剪）。 */
+  /** 局部坐标的裁剪区（不支持旋转后的裁剪）。 */
    static void scissor(float x, float y, float w, float h) {
       float f = res().getScaleFactor();
       int px = Math.round((ox + x * scale) * f);
@@ -159,7 +159,7 @@ final class ScriptDraw {
       masks.add(new Mask(owner, ox + x * scale, oy + y * scale, w * scale, h * scale, r * scale, blur, shadow));
    }
 
-   /** PostProcessing 的模糊（blur=true）/ 阴影阶段：把本帧记下的遮罩画进模板。 */
+  /** PostProcessing 的模糊（blur=true）/ 阴影阶段：把本帧记下的遮罩画进模板。 */
    static void drawMasks(boolean blurPass) {
       if (masks.isEmpty()) {
          return;
@@ -188,7 +188,7 @@ final class ScriptDraw {
       return Client.INSTANCE.getModuleManager().getModule(Interface.class);
    }
 
-   /** 鼠标在当前局部坐标系里的位置。 */
+  /** 鼠标在当前局部坐标系里的位置。 */
    static float[] mouseLocal() {
       float[] m = mouseScreen();
       return new float[]{(m[0] - ox) / scale, (m[1] - oy) / scale};
@@ -197,11 +197,11 @@ final class ScriptDraw {
    static float[] mouseScreen() {
       ScaledResolution r = res();
       float f = r.getScaleFactor();
-      // 26.2：MouseHandler 给的是窗口坐标（原点左上），直接换成 GUI 坐标
+  // 26.2：MouseHandler 给的是窗口坐标（原点左上），直接换成 GUI 坐标
       return new float[]{(float)mc.mouseHandler.getScaledXPos(mc.getWindow()), (float)mc.mouseHandler.getScaledYPos(mc.getWindow())};
    }
 
-   /** 原始 GL 画线 / 多边形之前（关纹理、开混合）。 */
+  /** 原始 GL 画线 / 多边形之前（关纹理、开混合）。 */
    static void beginShape(int color) {
       GlStateManager.enableBlend();
       GlStateManager.disableTexture2D();

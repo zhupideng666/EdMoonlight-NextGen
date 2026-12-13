@@ -37,12 +37,12 @@ public class BlockAABBEvent extends CancellableEvent {
       this.shape = shape;
    }
 
-   /** 1.8 API: the collision box in world coordinates, or null when the block has no collision. */
+  /** 1.8 API: the collision box in world coordinates, or null when the block has no collision. */
    public net.minecraft.world.phys.AABB getBoundingBox() {
       return this.shape.isEmpty() ? null : this.shape.bounds().move(this.blockPos);
    }
 
-   /** 1.8 API: replace the collision with one world-space box (null = no collision). */
+  /** 1.8 API: replace the collision with one world-space box (null = no collision). */
    public void setBoundingBox(net.minecraft.world.phys.AABB worldBox) {
       this.shape = worldBox == null
          ? net.minecraft.world.phys.shapes.Shapes.empty()

@@ -60,4 +60,20 @@ public class MultiBoolValue extends Value {
    public List<BoolValue> getValues() {
       return this.options;
    }
+
+   @Override
+   public boolean isDefault() {
+      for (BoolValue option : this.options) {
+         if (!option.isDefault()) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   @Override
+   public void reset() {
+      this.options.forEach(BoolValue::reset);
+   }
 }

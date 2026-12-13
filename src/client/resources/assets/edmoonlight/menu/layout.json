@@ -1,0 +1,39 @@
+{
+  "_comment": "Default main menu layout. Override any key in <game>/EdMoonlight-NextGen/menu-layout.json; items are merged by id. Sizes are GUI pixels (follow GUI Scale).",
+  "version": 1,
+  "geometry": {
+    "labelSize": 17,
+    "labelGap": 12,
+    "arcSpan": 84,
+    "itemMinHeight": 18,
+    "moonMinRadius": 36,
+    "moonMaxRadius": 64,
+    "moonHeightRatio": 0.19,
+    "orbitGap": 34,
+    "scale": 1.0,
+    "minScale": 0.7,
+    "maxScale": 1.6,
+    "maxHeightRatio": 0.78
+  },
+  "colors": {
+    "accent": "theme",
+    "text": "#FFFFFFFF",
+    "dot": "#FF9696A0",
+    "disabledText": "#66FFFFFF"
+  },
+  "footer": {
+    "size": 14,
+    "showUser": true,
+    "showAccount": true
+  },
+  "items": [
+    { "id": "singleplayer", "label": "Singleplayer", "order": 10, "visible": true },
+    { "id": "multiplayer",  "label": "Multiplayer",  "order": 20, "visible": true },
+    { "id": "alt_manager",  "label": "Alt Manager",  "order": 30, "visible": true },
+    { "id": "online_config","label": "Online Config","order": 35, "visible": false },
+    { "id": "irc",          "label": "IRC",          "order": 38, "visible": false },
+    { "id": "settings",     "label": "Settings",     "order": 40, "visible": true },
+    { "id": "account",      "label": "Account",      "order": 45, "visible": true },
+    { "id": "exit",         "label": "Exit",         "order": 50, "visible": true }
+  ]
+}

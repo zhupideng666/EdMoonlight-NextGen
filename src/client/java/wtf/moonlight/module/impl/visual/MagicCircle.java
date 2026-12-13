@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -11,6 +12,7 @@ import wtf.moonlight.module.impl.visual.neon.NeonPalette;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.render.engine.Draw3D;
+import static wtf.moonlight.util.render.animations.Ease.easeOutCubic;
 
 /**
  * 地面光污染：脚下一个旋转的法阵——双层外环 + 刻度、正反转的六芒星、一圈小符文环、中心光斑。
@@ -58,10 +60,10 @@ public final class MagicCircle extends Module {
             double gy = NeonPalette.groundY(mc.level, pos.x, pos.y, pos.z, 6);
             if (Double.isNaN(gy)) continue;
             float heightFade = (float) Math.max(0.0, 1.0 - (pos.y - gy) / 5.0);
-            float a = heightFade * this.brightness.getValue() * easeOut(this.appear);
+            float a = heightFade * this.brightness.getValue() * easeOutCubic(this.appear);
             if (a <= 0.01F) continue;
-            // 出现时从小放大
-            double r = this.radius.getValue() * (0.6 + 0.4 * easeOut(this.appear)) * (1.0 + 0.03 * Math.sin(time * 2.4));
+  // 出现时从小放大
+            double r = this.radius.getValue() * (0.6 + 0.4 * easeOutCubic(this.appear)) * (1.0 + 0.03 * Math.sin(time * 2.4));
             draw(pos.x, gy + 0.02, pos.z, r, time, a, pal, (p.getId() % 7) * 0.13F);
          }
       } finally {
@@ -70,16 +72,12 @@ public final class MagicCircle extends Module {
       }
    }
 
-   private static float easeOut(float t) {
-      return 1.0F - (1.0F - t) * (1.0F - t) * (1.0F - t);
-   }
-
    private void draw(double cx, double y, double cz, double r, double time, float a, String pal, float hue) {
-      // 底光
+  // 底光
       NeonPalette.groundBlob(cx, y - 0.004, cz, r * 1.15, r * 1.15, 0, NeonPalette.color(pal, hue, 0.1F, a * 0.18F), 40);
       NeonPalette.groundBlob(cx, y - 0.003, cz, r * 0.35, r * 0.35, 0, NeonPalette.color(pal, hue + 0.5F, 0.1F, a * 0.45F), 24);
 
-      // 双外环 + 刻度（慢转）
+  // 双外环 + 刻度（慢转）
       ring(cx, y, cz, r, 2.4F, a, pal, hue, 72);
       ring(cx, y, cz, r * 0.88, 1.6F, a * 0.8F, pal, hue + 0.1F, 64);
       double rot0 = time * 0.25;
@@ -91,7 +89,7 @@ public final class MagicCircle extends Module {
             cx + Math.cos(ang) * r * 0.985, y, cz + Math.sin(ang) * r * 0.985, 1.4F, c);
       }
 
-      // 星（正转）
+  // 星（正转）
       int pts = this.shape.is("Pentagram") ? 5 : this.shape.is("Octagram") ? 8 : 6;
       int step = pts == 5 ? 2 : pts == 8 ? 3 : 0;
       double rs = r * 0.84;
@@ -102,12 +100,12 @@ public final class MagicCircle extends Module {
       } else {
          star(cx, y, cz, rs, pts, step, rot1, 2.0F, a, pal, hue + 0.2F);
       }
-      // 星内圈（反转）
+  // 星内圈（反转）
       double rIn = rs * (pts == 5 ? 0.38 : 0.5);
       ring(cx, y, cz, rIn, 1.5F, a * 0.85F, pal, hue + 0.6F, 40);
       polygon(cx, y, cz, rIn * 0.86, pts, -time * 0.9, 1.2F, a * 0.7F, pal, hue + 0.7F);
 
-      // 符文环：小圆圈 + 内部一道刻线，绕着反转
+  // 符文环：小圆圈 + 内部一道刻线，绕着反转
       double rr = r * 0.62;
       int runes = 8;
       for (int i = 0; i < runes; i++) {
@@ -123,7 +121,7 @@ public final class MagicCircle extends Module {
       }
    }
 
-   /** 带柔光的环，颜色沿圆周流动。 */
+  /** 带柔光的环，颜色沿圆周流动。 */
    private static void ring(double cx, double y, double cz, double r, float w, float a, String pal, float hue, int seg) {
       double px = cx + r, pz = cz;
       int pc = NeonPalette.color(pal, hue, 0.1F, a);
@@ -131,7 +129,7 @@ public final class MagicCircle extends Module {
          double ang = Math.PI * 2 * i / seg;
          double x = cx + Math.cos(ang) * r, z = cz + Math.sin(ang) * r;
          int c = NeonPalette.color(pal, hue + (float) i / seg, 0.1F, a);
-         Draw3D.line(px, y, pz, x, y, z, w * 3.5F, NeonPalette.withAlpha(pc, a * 0.18F), NeonPalette.withAlpha(c, a * 0.18F));
+         Draw3D.line(px, y, pz, x, y, z, w * 3.5F, ColorUtil.withAlpha(pc, a * 0.18F), ColorUtil.withAlpha(c, a * 0.18F));
          Draw3D.line(px, y, pz, x, y, z, w, pc, c);
          px = x;
          pz = z;
@@ -143,14 +141,14 @@ public final class MagicCircle extends Module {
       star(cx, y, cz, r, n, 1, rot, w, a, pal, hue);
    }
 
-   /** 每隔 step 个顶点连线（step=1 是正多边形，5/2 五角星，8/3 八角星）。 */
+  /** 每隔 step 个顶点连线（step=1 是正多边形，5/2 五角星，8/3 八角星）。 */
    private static void star(double cx, double y, double cz, double r, int n, int step, double rot, float w, float a, String pal, float hue) {
       for (int i = 0; i < n; i++) {
          double a0 = rot + Math.PI * 2 * i / n, a1 = rot + Math.PI * 2 * ((i + step) % n) / n;
          int c0 = NeonPalette.color(pal, hue + (float) i / n * 0.5F, 0.1F, a);
          int c1 = NeonPalette.color(pal, hue + (float) ((i + step) % n) / n * 0.5F, 0.1F, a);
          double x0 = cx + Math.cos(a0) * r, z0 = cz + Math.sin(a0) * r, x1 = cx + Math.cos(a1) * r, z1 = cz + Math.sin(a1) * r;
-         Draw3D.line(x0, y, z0, x1, y, z1, w * 3.5F, NeonPalette.withAlpha(c0, a * 0.18F), NeonPalette.withAlpha(c1, a * 0.18F));
+         Draw3D.line(x0, y, z0, x1, y, z1, w * 3.5F, ColorUtil.withAlpha(c0, a * 0.18F), ColorUtil.withAlpha(c1, a * 0.18F));
          Draw3D.line(x0, y, z0, x1, y, z1, w, c0, c1);
       }
    }

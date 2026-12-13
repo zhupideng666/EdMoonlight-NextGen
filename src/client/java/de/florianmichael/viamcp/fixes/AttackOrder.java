@@ -43,36 +43,40 @@ public class AttackOrder {
       attack(entityIn, target, true, true);
    }
 
-   /**
-    * 1.8 PlayerControllerMP.attackEntityNoPacketEvent: AttackEvent, held item sync, attack packet past PacketEvent,
-    * local attack. 26.2 MultiPlayerGameMode.attack also resets the attack strength ticker; done here too.
-    */
+  /**
+  * 1.8 PlayerControllerMP.attackEntityNoPacketEvent: AttackEvent, held item sync, attack packet past PacketEvent,
+  * local attack. 26.2 MultiPlayerGameMode.attack also resets the attack strength ticker; done here too.
+  */
    public static void attackNoPacketEvent(Player player, Entity target) {
       attack(player, target, false, true);
    }
 
    private static void attack(Player player, Entity target, boolean swing, boolean noEvent) {
       if (wtf.moonlight.util.ClientVisualEntities.isVisual(target)) return;
-      if (Hooks.call(new AttackEvent(target)).isCancelled()) {
-         return;
-      }
       var aura = wtf.moonlight.Client.INSTANCE.getModuleManager().getModule(wtf.moonlight.module.impl.combat.KillAura.class);
       if (aura.isEnabled() && wtf.moonlight.util.player.AuraAttackGuard.isAuraAttack(target) && target instanceof net.minecraft.world.entity.LivingEntity living
          && !aura.canAttackTarget(living)) {
          return;
       }
+  // HitFlick: turn this tick, attack next tick (it fires AttackEvent when it sends the hit)
+      if (!noEvent && wtf.moonlight.module.impl.combat.HitFlick.deferAttack(target)) {
+         return;
+      }
+      if (Hooks.call(new AttackEvent(target)).isCancelled()) {
+         return;
+      }
       mc.gameMode.ensureHasSentCarriedItem();
       var attack = PacketUtils.attackPacket(target);
       if (!wtf.moonlight.util.player.AuraAttackGuard.allowReplay(attack)) return;
-      // Check AttackEvent and the final ray before either animation; an aborted gameMode.attack()
-      // used to leave sendFixedAttack() playing a swing anyway. Keep buffered attacks paired as well.
+  // Check AttackEvent and the final ray before either animation; an aborted gameMode.attack()
+  // used to leave sendFixedAttack() playing a swing anyway. Keep buffered attacks paired as well.
       boolean swingFirst = ProtocolUtil.isOlderThanOrEqual1_8();
       if (swing && swingFirst) sendSwing(noEvent);
       if (noEvent) {
          if (!PacketUtils.trySendPacket(attack, true)) return;
       } else {
-         // A cancelled PacketEvent may mean AutoGapple/Blink owns the packet. Its swing must
-         // follow the same event path so that both are kept in the owner's queue.
+  // A cancelled PacketEvent may mean AutoGapple/Blink owns the packet. Its swing must
+  // follow the same event path so that both are kept in the owner's queue.
          PacketUtils.sendPacket(attack);
       }
       if (swing && !swingFirst) sendSwing(noEvent);

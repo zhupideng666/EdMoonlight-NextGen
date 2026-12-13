@@ -104,8 +104,25 @@ public class StringComponent extends Component {
       }
 
       String text = this.setting.getValue();
+      if (wtf.moonlight.util.render.legacy.LegacyScreen.isKeyComboCtrlV(keyCode)) {
+         StringBuilder out = new StringBuilder(text);
+         String clip = wtf.moonlight.util.render.legacy.LegacyScreen.getClipboardString();
+         for (char c : (clip == null ? "" : clip).toCharArray()) {
+            if (out.length() >= 32) {
+               break;
+            }
+            if (this.allowed(c)) {
+               out.append(c);
+            }
+         }
+         this.setting.setText(out.toString());
+         return;
+      }
+
       if (keyCode == wtf.moonlight.util.input.Keyboard.KEY_BACK) {
-         if (!text.isEmpty()) {
+         if (wtf.moonlight.util.render.legacy.LegacyScreen.isCtrlKeyDown()) {
+            this.setting.setText(""); // same as the search box
+         } else if (!text.isEmpty()) {
             this.setting.setText(text.substring(0, text.length() - 1));
          }
 
@@ -117,13 +134,16 @@ public class StringComponent extends Component {
          return;
       }
 
-      // 文本 HUD 等需要标点；§ 颜色码不允许（ChatAllowedCharacters 已排除）
-      boolean allowed = this.setting.isOnlyNumber()
-         ? Character.isDigit(typedChar) || typedChar == '.' || typedChar == '-'
-         : net.minecraft.util.StringUtil.isAllowedChatCharacter(typedChar);
-      if (allowed && text.length() < 32) {
+  // 文本 HUD 等需要标点；§ 颜色码不允许（ChatAllowedCharacters 已排除）
+      if (this.allowed(typedChar) && text.length() < 32) {
          this.setting.setText(text + typedChar);
       }
+   }
+
+   private boolean allowed(char c) {
+      return this.setting.isOnlyNumber()
+         ? Character.isDigit(c) || c == '.' || c == '-'
+         : net.minecraft.util.StringUtil.isAllowedChatCharacter(c);
    }
 
    @Override

@@ -25,7 +25,7 @@ public final class Mouse {
         return Minecraft.getInstance().getWindow().getScreenHeight() - (int) Minecraft.getInstance().mouseHandler.ypos();
     }
 
-    /** Movement on X since the previous call. */
+  /** Movement on X since the previous call. */
     public static int getDX() {
         double x = Minecraft.getInstance().mouseHandler.xpos();
         double d = Double.isNaN(lastX) ? 0 : x - lastX;
@@ -33,7 +33,7 @@ public final class Mouse {
         return (int) Math.round(d);
     }
 
-    /** Movement on Y (up positive, like LWJGL2) since the previous call. */
+  /** Movement on Y (up positive, like LWJGL2) since the previous call. */
     public static int getDY() {
         double y = Minecraft.getInstance().mouseHandler.ypos();
         double d = Double.isNaN(lastY) ? 0 : lastY - y;
@@ -41,7 +41,7 @@ public final class Mouse {
         return (int) Math.round(d);
     }
 
-    /** Wheel movement since the previous call, in LWJGL2 units (120 per notch). */
+  /** Wheel movement since the previous call, in LWJGL2 units (120 per notch). */
     public static int getDWheel() {
         long value = WHEEL.getAndSet(0L);
         return value > Integer.MAX_VALUE ? Integer.MAX_VALUE : value < Integer.MIN_VALUE ? Integer.MIN_VALUE : (int) value;
@@ -53,7 +53,7 @@ public final class Mouse {
         return true;
     }
 
-    /** 1.8 event coordinates: GLFW has no event queue for the screens' polling code, so these are the current position. */
+  /** 1.8 event coordinates: GLFW has no event queue for the screens' polling code, so these are the current position. */
     public static int getEventX() {
         return getX();
     }
@@ -68,7 +68,7 @@ public final class Mouse {
     private static int eventButton = -1;
     private static boolean eventButtonState;
 
-    /** 1.8 Mouse.getEventButton(): button of the event being dispatched by LegacyScreen, -1 for move/wheel. */
+  /** 1.8 Mouse.getEventButton(): button of the event being dispatched by LegacyScreen, -1 for move/wheel. */
     public static int getEventButton() {
         return eventButton;
     }
@@ -82,7 +82,7 @@ public final class Mouse {
         eventButtonState = pressed;
     }
 
-    /** 1.8 Mouse.getEventDWheel(): wheel of the event being dispatched (LegacyScreen.handleMouseInput), 120 per notch. */
+  /** 1.8 Mouse.getEventDWheel(): wheel of the event being dispatched (LegacyScreen.handleMouseInput), 120 per notch. */
     public static int getEventDWheel() {
         return eventDWheel;
     }
@@ -91,7 +91,7 @@ public final class Mouse {
         eventDWheel = wheel;
     }
 
-    /** Called by the scroll hook with GLFW notches. */
+  /** Called by the scroll hook with GLFW notches. */
     public static void addWheel(double notches) {
         WHEEL.getAndUpdate(current -> current + Math.round(notches * 120.0));
     }

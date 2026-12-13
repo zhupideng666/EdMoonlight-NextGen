@@ -13,7 +13,7 @@ final class FunDraw {
    private int[] colors = new int[128];
    private int quads;
 
-   /** Screen point of a world position {x, y, gui pixels per block}, or null when off screen / behind the camera. */
+  /** Screen point of a world position {x, y, gui pixels per block}, or null when off screen / behind the camera. */
    static float @Nullable [] anchor(double x, double y, double z) {
       float[] p = Projection.project2D(x, y, z);
       if (p == null || p[2] <= 0.0F || p[2] >= 1.0F) {
@@ -53,7 +53,7 @@ final class FunDraw {
       this.quads++;
    }
 
-   /** Rotated rectangle centred on (cx, cy). */
+  /** Rotated rectangle centred on (cx, cy). */
    void rect(float cx, float cy, float halfW, float halfH, float angle, int color) {
       float c = (float)Math.cos(angle);
       float s = (float)Math.sin(angle);
@@ -77,11 +77,11 @@ final class FunDraw {
       this.quad(x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, color);
    }
 
-   /**
-    * Star-shaped polygon (each spike a convex kite from the centre).
-    *
-    * @param radii outer radius of each spike; inner radius is {@code inner} times the mean of its neighbours
-    */
+  /**
+  * Star-shaped polygon (each spike a convex kite from the centre).
+  *
+  * @param radii outer radius of each spike; inner radius is {@code inner} times the mean of its neighbours
+  */
    void star(float cx, float cy, float[] radii, float inner, float angle, int color) {
       int n = radii.length;
       double step = Math.PI * 2.0 / n;
@@ -100,7 +100,7 @@ final class FunDraw {
       }
    }
 
-   /** Submits everything queued so far as one GUI element (keeps the frame linear in the number of pieces). */
+  /** Submits everything queued so far as one GUI element (keeps the frame linear in the number of pieces). */
    void flush() {
       if (this.quads > 0) {
          Draw2D.quads(null, this.xy, new float[this.quads * 8], this.colors, this.quads);
@@ -109,8 +109,4 @@ final class FunDraw {
       this.quads = 0;
    }
 
-   static int alpha(int rgb, float alpha) {
-      int a = Math.round(Math.max(0.0F, Math.min(1.0F, alpha)) * ((rgb >>> 24) & 0xFF));
-      return a << 24 | rgb & 0xFFFFFF;
-   }
 }

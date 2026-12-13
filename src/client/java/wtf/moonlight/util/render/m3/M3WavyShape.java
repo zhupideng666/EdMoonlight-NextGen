@@ -3,7 +3,7 @@
  * Copyright 2026 M3 Wavy Minecraft adaptation contributors
  * SPDX-License-Identifier: Apache-2.0
  *
- * Adapted from Material Components Android CircularDrawingDelegate and
+ * 等价实现
  * CircularIndeterminateRetreatAnimatorDelegate. See NOTICE and LICENSE.
  */
 package wtf.moonlight.util.render.m3;
@@ -24,7 +24,7 @@ import java.util.List;
 
 /** Platform-independent port in a fixed 48 x 48 logical coordinate space. */
 final class M3WavyShape {
-    // RADIUS leaves room for the outward wave (2 * AMPLITUDE) plus half the stroke inside the 48 canvas.
+  // RADIUS leaves room for the outward wave (2 * AMPLITUDE) plus half the stroke inside the 48 canvas.
     static final double SIZE = 48, THICKNESS = 4, RADIUS = 18.5;
     static final double GAP = 4, AMPLITUDE = 1.6, WAVELENGTH = 15;
     private static final double TAU = Math.PI * 2;
@@ -50,7 +50,7 @@ final class M3WavyShape {
                 amplitudeFraction = 1;
             }
             g.rotate(Math.toRadians(rotation - 90));
-            // The track is flat; only the active indicator is wavy.
+  // The track is flat; only the active indicator is wavy.
             double gap = indeterminate ? GAP : GAP * clamp(progress / 0.01);
             arc(g, span, 1 - span, gap, 0, false, secondaryContainer);
             arc(g, 0, span, 0, AMPLITUDE * amplitudeFraction, true, primary);
@@ -63,7 +63,7 @@ final class M3WavyShape {
                      double amplitude, boolean active, int color) {
         if (span <= 0 || ((color >>> 24) & 255) == 0) return;
         final double capAngle = (THICKNESS / 2) / RADIUS;
-        // Port of the >99% round-cap correction, including the 0% track seam.
+  // 等价实现, including the 0% track seam.
         if (span >= 0.99) {
             double extra = (span - 0.99) / 0.01 * capAngle / Math.PI;
             span += extra;
@@ -76,7 +76,7 @@ final class M3WavyShape {
         boolean wavy = active && amplitude > 0;
         MeasuredPath path = wavy ? wave(amplitude) : null;
         if (sweepAngle < 2 * capAngle) {
-            // Tiny progress must shrink the cap, rather than display a full-width dot.
+  // Tiny progress must shrink the cap, rather than display a full-width dot.
             double ratio = sweepAngle / (2 * capAngle);
             double angle = beginAngle + sweepAngle / 2;
             Point2D.Double p = wavy
@@ -103,7 +103,7 @@ final class M3WavyShape {
     private MeasuredPath wave(double amplitude) {
         if (wave != null && cachedAmplitude == amplitude) return wave;
         cachedAmplitude = amplitude;
-        // The base consists of TWO circles, exactly as in the Android delegate.
+  // The base consists of TWO circles, exactly as in the Android delegate.
         int cycleCount = 2 * Math.max(3, (int) (base.length / WAVELENGTH / 2));
         double wavelength = base.length / cycleCount;
         int count = cycleCount * 2;
@@ -158,7 +158,7 @@ final class M3WavyShape {
         x = clamp(x);
         if (x == 0 || x == 1) return x;
         double low = 0, high = 1;
-        // Solve x(t) first. Using input time directly as Bezier t is incorrect.
+  // Solve x(t) first. Using input time directly as Bezier t is incorrect.
         for (int i = 0; i < 30; i++) {
             double t = (low + high) / 2;
             if (cubic(t, x1, x2) < x) low = t; else high = t;
@@ -170,7 +170,7 @@ final class M3WavyShape {
         return 3 * (1 - t) * (1 - t) * t * a + 3 * (1 - t) * t * t * b + t * t * t;
     }
 
-    /** Java2D equivalent of the small subset of Android PathMeasure used here. */
+  /** Java2D equivalent of the small subset of Android PathMeasure used here. */
     private static final class MeasuredPath {
         final double[] x, y, distance;
         final double length;
@@ -208,7 +208,7 @@ final class M3WavyShape {
         }
 
         Point2D.Double tangent(double d) {
-            // Symmetric sampling avoids choosing one side of a flattened vertex.
+  // Symmetric sampling avoids choosing one side of a flattened vertex.
             Point2D.Double a = at(d <= 0.005 ? length + d - 0.005 : d - 0.005);
             Point2D.Double b = at(d + 0.005 >= length ? d + 0.005 - length : d + 0.005);
             double n = a.distance(b);

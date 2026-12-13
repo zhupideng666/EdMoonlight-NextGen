@@ -31,7 +31,7 @@ public final class LoginManager {
       QR_WAITING,
       QR_SCANNED,
       LOGGED_IN,
-      /** 本地有会话但服务端判定已失效；按未登录处理，界面提示重新扫码。 */
+  /** 本地有会话但服务端判定已失效；按未登录处理，界面提示重新扫码。 */
       EXPIRED
    }
 
@@ -50,7 +50,7 @@ public final class LoginManager {
    private volatile QrImage qr;
    private volatile String error;
    private volatile boolean pendingWrite;
-   /** 每次开始/取消扫码都 +1，过期的异步回调据此丢弃。 */
+  /** 每次开始/取消扫码都 +1，过期的异步回调据此丢弃。 */
    private int generation;
    private boolean checking;
    private ScheduledFuture<?> poll;
@@ -88,7 +88,7 @@ public final class LoginManager {
       return this.error;
    }
 
-   // ---------------------------------------------------------------- 扫码
+  // ---------------------------------------------------------------- 扫码
 
    public synchronized void startQrLogin() {
       this.stopPolling();
@@ -134,7 +134,7 @@ public final class LoginManager {
             }
 
             if (ex != null) {
-               // 网络抖动：保留二维码继续轮询
+  // 网络抖动：保留二维码继续轮询
                this.error = "网络异常，正在重试：" + ApiException.unwrap(ex).getMessage();
                this.notifyListeners();
                return;
@@ -155,7 +155,7 @@ public final class LoginManager {
                case QrStatus.WAITING -> {
                }
                default -> {
-                  // 其它码都是服务端拒绝（如 8821 风控）：停止轮询并显示原因，不能当成"等待中"继续轮询
+  // 其它码都是服务端拒绝（如 8821 风控）：停止轮询并显示原因，不能当成"等待中"继续轮询
                   this.stopPolling();
                   this.qr = null;
                   String reason = status.message() == null || status.message().isEmpty() ? "登录被拒绝" : status.message();
@@ -208,9 +208,9 @@ public final class LoginManager {
       }
    }
 
-   // ---------------------------------------------------------------- 恢复
+  // ---------------------------------------------------------------- 恢复
 
-   /** 启动时调用：读本地会话 → account() 校验 → 失败降级为未登录（会话文件保留，下次启动再试）。 */
+  /** 启动时调用：读本地会话 → account() 校验 → 失败降级为未登录（会话文件保留，下次启动再试）。 */
    public CompletableFuture<Void> restore() {
       Map<String, String> saved = this.store.load();
       if (saved == null || saved.isEmpty()) {
@@ -239,9 +239,9 @@ public final class LoginManager {
       });
    }
 
-   // ---------------------------------------------------------------- 续期
+  // ---------------------------------------------------------------- 续期
 
-   /** 同一时刻只跑一次刷新；后来的调用拿到正在跑的那个 future。 */
+  /** 同一时刻只跑一次刷新；后来的调用拿到正在跑的那个 future。 */
    public CompletableFuture<Void> refreshNow() {
       CompletableFuture<Void> mine = new CompletableFuture<>();
       while (true) {
@@ -293,7 +293,7 @@ public final class LoginManager {
    private synchronized void applyRefresh(Map<String, String> changes) {
       String musicU = changes.get("MUSIC_U");
       if (musicU == null || musicU.isEmpty()) {
-         // 没有轮换：旧值仍然有效，什么都不写
+  // 没有轮换：旧值仍然有效，什么都不写
          return;
       }
 
@@ -305,7 +305,7 @@ public final class LoginManager {
             merged.put(k, v);
          }
       });
-      // 先落盘（tmp + rename）再换内存；落盘失败也必须换内存，因为旧 MUSIC_U 已作废，pendingWrite 留到下次补写
+  // 先落盘（tmp + rename）再换内存；落盘失败也必须换内存，因为旧 MUSIC_U 已作废，pendingWrite 留到下次补写
       this.persist(merged);
       this.jar.replaceAll(merged);
    }
@@ -333,7 +333,7 @@ public final class LoginManager {
       }
    }
 
-   /** 任一接口返回 301 时调用。 */
+  /** 任一接口返回 301 时调用。 */
    public void onUnauthorized() {
       if (this.isLoggedIn()) {
          this.refreshNow();

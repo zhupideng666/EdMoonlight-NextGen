@@ -28,10 +28,10 @@ import wtf.moonlight.Client;
  * the vanilla ones (hooks in LivingEntityRenderer.submit). 26.2 depth is reversed (GREATER_THAN_OR_EQUAL = 1.8 LEQUAL).
  */
 public final class EntityFx {
-    /** Flat colour, no lighting (Chams "Color"), drawn through walls / with depth. */
+  /** Flat colour, no lighting (Chams "Color"), drawn through walls / with depth. */
     public static final RenderType CHAMS_FLAT_WALL = chams("flat_wall", false, false);
     public static final RenderType CHAMS_FLAT = chams("flat", false, true);
-    /** Flat colour with the vanilla directional lighting (Chams "CSGO"). */
+  /** Flat colour with the vanilla directional lighting (Chams "CSGO"). */
     public static final RenderType CHAMS_LIT_WALL = chams("lit_wall", true, false);
     public static final RenderType CHAMS_LIT = chams("lit", true, true);
 
@@ -42,7 +42,7 @@ public final class EntityFx {
     private EntityFx() {
     }
 
-    /** Forces class initialisation (pipeline registration) early. */
+  /** Forces class initialisation (pipeline registration) early. */
     public static void bootstrap() {
     }
 
@@ -65,11 +65,11 @@ public final class EntityFx {
         return RenderType.create("moonlight_chams_" + name, RenderSetup.builder(pipeline).createRenderSetup());
     }
 
-    /**
-     * 1.8 {@code glPolygonOffset(1, -1100000)} around the whole entity (Xylitol Chams "Normal"): the same render type
-     * with a huge depth bias towards the camera, so the entity wins the depth test against the world.
-     * (26.2 depth is reversed, so "towards the camera" is a positive constant.)
-     */
+  /**
+  * 1.8 {@code glPolygonOffset(1, -1100000)} around the whole entity (Classic Chams "Normal"): the same render type
+  * with a huge depth bias towards the camera, so the entity wins the depth test against the world.
+  * (26.2 depth is reversed, so "towards the camera" is a positive constant.)
+  */
     public static RenderType throughWalls(RenderType type) {
         return THROUGH_WALLS.computeIfAbsent(type, t -> {
             RenderPipeline biased = BIASED.computeIfAbsent(t.pipeline(), p -> {
@@ -86,7 +86,7 @@ public final class EntityFx {
 
     private static final Map<RenderType, RenderType> WITH_OVERLAY = new HashMap<>();
 
-    /** Same render type whose pipeline also applies the overlay texture (armor is drawn with NO_OVERLAY). */
+  /** Same render type whose pipeline also applies the overlay texture (armor is drawn with NO_OVERLAY). */
     public static RenderType withOverlay(RenderType type) {
         return WITH_OVERLAY.computeIfAbsent(type, t -> {
             RenderPipeline pipeline = t.pipeline();
@@ -99,28 +99,28 @@ public final class EntityFx {
         });
     }
 
-    /** {@code type}'s render setup with another pipeline (NextGen RenderSetup.edWithPipeline). */
+  /** {@code type}'s render setup with another pipeline (NextGen RenderSetup.edWithPipeline). */
     private static RenderSetup withPipeline(RenderType type, RenderPipeline pipeline, boolean forceOverlay) {
         RenderSetup s = type.state;
         return new RenderSetup(pipeline, s.textures, s.useLightmap, s.useOverlay || forceOverlay, s.layeringTransform, s.outputTarget,
                 s.textureTransform, s.outlineProperty, s.affectsCrumbling, s.sortOnUpload);
     }
 
-    /**
-     * The entity outline (glowing / GlowESP mask) of a model whose normal render type was replaced: vanilla draws it
-     * through {@code renderType.outline()} only for the model it submits itself.
-     */
+  /**
+  * The entity outline (glowing / GlowESP mask) of a model whose normal render type was replaced: vanilla draws it
+  * through {@code renderType.outline()} only for the model it submits itself.
+  */
     public static void submitOutline(net.minecraft.client.model.Model model, Object state, com.mojang.blaze3d.vertex.PoseStack pose,
                                      net.minecraft.client.renderer.SubmitNodeCollector collector, RenderType vanilla, int light, int overlay) {
         int outline = state instanceof net.minecraft.client.renderer.entity.state.EntityRenderState s ? s.outlineColor : 0;
         if (outline != 0 && vanilla.outline().isPresent()) {
-            // In 26.2 an outline RenderType suppresses the regular model pass,
-            // but only outlineColor queues it in the outline feature phase.
+  // In 26.2 an outline RenderType suppresses the regular model pass,
+  // but only outlineColor queues it in the outline feature phase.
             collector.submitModel(model, state, pose, vanilla.outline().get(), light, overlay, outline, null, outline, null);
         }
     }
 
-    /** A registered copy of {@code pipeline} with {@code change} applied to its builder; {@code dropFlags} are removed defines. */
+  /** A registered copy of {@code pipeline} with {@code change} applied to its builder; {@code dropFlags} are removed defines. */
     public static RenderPipeline copy(RenderPipeline pipeline, UnaryOperator<RenderPipeline.Builder> change, String... dropFlags) {
         ShaderDefines defines = pipeline.getShaderDefines();
         ShaderDefines.Builder kept = ShaderDefines.builder();

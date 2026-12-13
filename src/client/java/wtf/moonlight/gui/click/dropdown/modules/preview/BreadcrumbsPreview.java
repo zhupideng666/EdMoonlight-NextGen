@@ -13,7 +13,7 @@ import wtf.moonlight.module.values.impl.SliderValue;
  * 镜头默认斜 35°：正后方的轨迹在正视时会竖着穿过身体，斜一点才看得出是“身后的一条路”。
  */
 final class BreadcrumbsPreview extends PlayerPreview {
-   /** 走路每 tick 位移（格）：游戏里每 tick 记一个点，所以就是点间距。 */
+  /** 走路每 tick 位移（格）：游戏里每 tick 记一个点，所以就是点间距。 */
    private static final float STEP = 0.216F;
    private static final float YAW = 35.0F;
    private final Breadcrumbs crumbs;
@@ -25,7 +25,7 @@ final class BreadcrumbsPreview extends PlayerPreview {
       this.angle();
    }
 
-   /** 复位 = 回到斜 35° 的默认机位（Scene 只会回到 0°，这里补一次拖动）。 */
+  /** 复位 = 回到斜 35° 的默认机位（Scene 只会回到 0°，这里补一次拖动）。 */
    private void angle() {
       this.scene.drag(YAW / 1.1F, 0.0F);
    }
@@ -51,20 +51,20 @@ final class BreadcrumbsPreview extends PlayerPreview {
       this.scene.overlay(s, () -> {
          int n = this.count();
          float m = this.scene.motion();
-         // 走路时整条轨迹每 tick 后移一个点距，连续滚动；最远的点渐隐着离开
+  // 走路时整条轨迹每 tick 后移一个点距，连续滚动；最远的点渐隐着离开
          float phase = this.scene.seconds() * 20.0F % 1.0F;
          int color = PreviewUtil.theme(0);
          int rgb = color & 0xFFFFFF;
          for (int i = 0; i < n; i++) {
             float d = (i + phase * m) * STEP;
-            // Still 的弯曲轨迹：从脚后方开始，往身后一侧拐过去
+  // Still 的弯曲轨迹：从脚后方开始，往身后一侧拐过去
             float a = i / (float)Math.max(1, n - 1);
             float sx = (float)Math.sin(a * 1.9F) * 0.55F * Math.min(1.0F, n / 12.0F);
             float sz = -0.25F - i * STEP * 0.85F;
             float lx = sx * (1.0F - m);
             float lz = sz * (1.0F - m) + (-0.15F - d) * m;
             float fade = m > 0.0F && i == n - 1 ? 1.0F - phase * m : 1.0F;
-            // 与模块相同：距离按 getDistance(x, y - 1, z) 算（点在脚底，所以竖直方向恒差 1 格）
+  // 与模块相同：距离按 getDistance(x, y - 1, z) 算（点在脚底，所以竖直方向恒差 1 格）
             float dist = (float)Math.sqrt(lx * lx + lz * lz + 1.0F);
             Fx3D.billboard(lx, 0.02F, lz);
             if (dist < 20.0F) {

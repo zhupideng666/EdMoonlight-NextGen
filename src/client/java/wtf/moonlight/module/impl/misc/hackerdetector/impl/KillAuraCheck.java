@@ -29,7 +29,7 @@ public class KillAuraCheck extends Check {
       double dist = Math.hypot(v.x - a.x, v.z - a.z);
       float need = PlayerUtil.yawTo(a.x, a.z, v.x, v.z);
       if (dist >= 1.5) {
-         // 视角每 2 tick 广播一次且可能比攻击晚到，取命中前后几帧里最接近的
+  // 视角每 2 tick 广播一次且可能比攻击晚到，取命中前后几帧里最接近的
          float best = 180.0F;
          for (int i = 0; i < attacker.size(); i++) {
             PlayerData.Sample s = attacker.get(i);
@@ -44,7 +44,7 @@ public class KillAuraCheck extends Check {
             best = Math.min(best, PlayerUtil.angleDiff(s.yaw, need));
          }
 
-         // 近距离时目标碰撞箱本身就占很大角度
+  // 近距离时目标碰撞箱本身就占很大角度
          float allowed = (float)(45.0 + Math.toDegrees(Math.atan(0.6 / dist)));
          if (best > allowed) {
             if (attacker.addBuffer(this.key("facing"), 1.0) >= 3.0) {

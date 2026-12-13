@@ -30,13 +30,15 @@ import wtf.moonlight.util.render.ColorUtil;
  * 编辑器通过 items() 拿到所有元素（自定义实例 + 内置元素适配器，见 BuiltinHuds）。
  */
 public final class HudManager {
-   /** 可添加的类型（HUD 面板“添加”里的顺序）。 */
+  /** 可添加的类型（HUD 面板“添加”里的顺序）。 */
    public static final List<String> TYPES = Arrays.asList("Watermark", "Text", "Clock", "FPS", "Ping", "Coordinates", "Speed", "Server");
    private static HudManager instance;
    private final Minecraft mc = Minecraft.getInstance();
    private final List<HudInstance> instances = new ArrayList<>();
    public final HudTransform notifications = new HudTransform();
    public final HudTransform arraylist = new HudTransform();
+  /** AutoPlay 胜利横幅（VictoryBanner）：HUD 编辑器里的位置偏移与缩放，缩放范围放宽到 50%–600%。 */
+   public final HudTransform victory = new HudTransform(0.5F, 6.0F);
    private boolean loaded;
    private int nextId = 1;
 
@@ -70,7 +72,7 @@ public final class HudManager {
       return type.equals("Watermark") ? new WatermarkHud(uid) : new InfoHud(uid, type);
    }
 
-   /** 新建实例：同类型第二个起标题带序号（Text 2、Text 3）。 */
+  /** 新建实例：同类型第二个起标题带序号（Text 2、Text 3）。 */
    public HudInstance add(String type) {
       HudInstance hud = this.create(type, "hud" + this.nextId++);
       int same = 0;
@@ -102,7 +104,7 @@ public final class HudManager {
       return null;
    }
 
-   /** 编辑器里的全部元素：自定义实例在前，内置元素在后。 */
+  /** 编辑器里的全部元素：自定义实例在前，内置元素在后。 */
    public List<HudItem> items() {
       List<HudItem> list = new ArrayList<>(this.instances);
       list.addAll(wtf.moonlight.script.ScriptManager.hudItems());
@@ -110,13 +112,13 @@ public final class HudManager {
       return list;
    }
 
-   // ---------------------------------------------------------------- 渲染
+  // ---------------------------------------------------------------- 渲染
 
    private boolean canRender() {
       return this.mc.player != null && this.mc.level != null && !this.mc.debugEntries.isOverlayVisible();
    }
 
-   /** 实例在屏幕上的区域（夹在屏幕内）。 */
+  /** 实例在屏幕上的区域（夹在屏幕内）。 */
    private float[] place(HudInstance hud, ScaledResolution sr) {
       float[] s = hud.size();
       float k = hud.scale.getValue();
@@ -189,12 +191,12 @@ public final class HudManager {
       }
    }
 
-   // ---------------------------------------------------------------- 保存 / 读取
+  // ---------------------------------------------------------------- 保存 / 读取
 
-   /**
-    * 旧配置迁移：第一次运行时按 Watermark 模块原来的样式建一个水印实例。
-    * 为确保用户看到水印，每次打开 HUD 编辑器时都检查：没有水印实例就建一个 EdMoonlight 的。
-    */
+  /**
+  * 旧配置迁移：第一次运行时按 Watermark 模块原来的样式建一个水印实例。
+  * 为确保用户看到水印，每次打开 HUD 编辑器时都检查：没有水印实例就建一个 EdMoonlight 的。
+  */
    private void ensureDefaults() {
       if (this.loaded) {
          return;
@@ -206,7 +208,7 @@ public final class HudManager {
       }
    }
 
-   /** HUD 编辑器打开时调用：没有水印实例就建一个 EdMoonlight 样式的，并开启 Watermark 模块。 */
+  /** HUD 编辑器打开时调用：没有水印实例就建一个 EdMoonlight 样式的，并开启 Watermark 模块。 */
    public void ensureWatermark() {
       boolean hasWatermark = false;
       for (HudInstance i : this.instances) {
@@ -218,14 +220,14 @@ public final class HudManager {
 
       if (!hasWatermark) {
          this.createDefaultWatermark();
-         // 开启 Watermark 模块（总开关）
+  // 开启 Watermark 模块（总开关）
          if (!WatermarkHud.module().isEnabled()) {
             WatermarkHud.module().setEnabled(true);
          }
       }
    }
 
-   /** ClickGUI 的 Watermark Mode ↔ 第一个水印实例的样式；没有实例时在 ClickGUI 里改样式就建一个。 */
+  /** ClickGUI 的 Watermark Mode ↔ 第一个水印实例的样式；没有实例时在 ClickGUI 里改样式就建一个。 */
    private void syncWatermarkStyle() {
       WatermarkHud first = null;
       for (HudInstance i : this.instances) {
@@ -253,7 +255,7 @@ public final class HudManager {
          hud.x = nl == null ? 0.004F : nl.x + 2.0F / sr.getScaledWidth();
          hud.y = nl == null ? 0.008F : nl.y + 0.5F / sr.getScaledHeight();
       } else {
-         // 原样式画在固定坐标，保持原来的位置
+  // 原样式画在固定坐标，保持原来的位置
          float[] box = WatermarkHud.module().styleBounds(style);
          hud.x = box[0] / sr.getScaledWidth();
          hud.y = box[1] / sr.getScaledHeight();
@@ -273,7 +275,7 @@ public final class HudManager {
          o.addProperty("shown", hud.shown);
          JsonObject values = new JsonObject();
          for (Value v : hud.values()) {
-            // nlOptions / edOptions 是模块的值，随模块配置保存
+  // nlOptions / edOptions 是模块的值，随模块配置保存
             if (v != WatermarkHud.module().nlOptions && v != WatermarkHud.module().edOptions) {
                writeValue(values, v);
             }
@@ -286,6 +288,7 @@ public final class HudManager {
       root.add("instances", list);
       root.add("notifications", saveTransform(this.notifications));
       root.add("arraylist", saveTransform(this.arraylist));
+      root.add("victory", saveTransform(this.victory));
       return root;
    }
 
@@ -325,6 +328,7 @@ public final class HudManager {
 
       loadTransform(this.notifications, root.getAsJsonObject("notifications"));
       loadTransform(this.arraylist, root.getAsJsonObject("arraylist"));
+      loadTransform(this.victory, root.getAsJsonObject("victory"));
    }
 
    private static JsonObject saveTransform(HudTransform t) {
@@ -389,7 +393,7 @@ public final class HudManager {
             }
          }
       } catch (Exception var3) {
-         // 类型对不上（旧版本或手改过的文件）时保留默认值
+  // 类型对不上（旧版本或手改过的文件）时保留默认值
       }
    }
 }

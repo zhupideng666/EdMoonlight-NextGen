@@ -12,6 +12,7 @@ import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
 import wtf.moonlight.gui.widget.Widget;
 import wtf.moonlight.module.impl.display.PotionHud;
+import wtf.moonlight.util.render.HudIcon;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.EffectUtil;
 import wtf.moonlight.util.render.RenderUtil;
@@ -37,7 +38,7 @@ public class PotionHUDWidget extends Widget {
       this.width = 80.0F;
       this.height = 14.0F;
       List<String> modes = new ArrayList<>(java.util.Arrays.asList(this.hud().mode.modes));
-      for (String mode : XylitolPotions.MODES) {
+      for (String mode : ClassicPotions.MODES) {
          if (!modes.contains(mode)) {
             modes.add(mode);
          }
@@ -56,9 +57,15 @@ public class PotionHUDWidget extends Widget {
          return;
       }
       String mode = this.hud().mode.getValue();
-      if (XylitolPotions.is(mode)) {
-         XylitolPotions.update();
-         float[] size = XylitolPotions.size();
+      if (JelloPotions.is(mode)) {
+         float[] size = JelloPotions.size();
+         this.width = size[0];
+         this.height = size[1];
+         return;
+      }
+      if (ClassicPotions.is(mode)) {
+         ClassicPotions.update();
+         float[] size = ClassicPotions.size();
          this.width = size[0];
          this.height = size[1];
          return;
@@ -84,22 +91,22 @@ public class PotionHUDWidget extends Widget {
       float leading = mode.equals("NeverLose") || mode.equals("Type 2") ? 15.0F : mode.equals("Sexy") ? 8.0F : 5.0F;
       for (MobEffectInstance potion : this.potions) {
          desiredWidth = Math.max(desiredWidth, leading + font.getStringWidth(name(potion))
-            + 8.0F + durationFont.getStringWidth(EffectUtil.duration(potion)) + 8.0F);
+            + 8.0F + durationFont.getStringWidth(EffectUtil.duration(potion).replaceAll("[0-9]", "0")) + 8.0F); // no wobble as seconds tick
       }
-      this.widthAnimation.animate(Math.min(999.0F, desiredWidth), 18);
+      this.widthAnimation.animate(Math.min(999.0F, desiredWidth), 200);
       this.panelWidth = Math.max(minWidth, this.widthAnimation.getOutput());
       switch (mode) {
          case "Sexy" -> {
-            this.heightAnimation.animate(20.0F + this.potions.size() * 10.0F, 20);
+            this.heightAnimation.animate(20.0F + this.potions.size() * 10.0F, 200);
             this.height = Math.max(20.0F, this.heightAnimation.getOutput());
          }
          case "Type 2" -> {
             float header = Fonts.interBold.get(15.0F).getHeight() + 14.0F;
-            this.heightAnimation.animate(header + this.potions.size() * 13.0F, 18);
+            this.heightAnimation.animate(header + this.potions.size() * 13.0F, 200);
             this.height = Math.max(header, this.heightAnimation.getOutput());
          }
          case "NeverLose" -> {
-            this.heightAnimation.animate(this.potions.size() * 13.0F, 18);
+            this.heightAnimation.animate(this.potions.size() * 13.0F, 200);
             this.listHeight = Math.max(0.0F, this.heightAnimation.getOutput());
             this.height = this.listHeight > 1.0F ? 18.0F + this.listHeight : 14.0F;
          }
@@ -141,14 +148,21 @@ public class PotionHUDWidget extends Widget {
    @Override
    public boolean shouldRender() {
       return this.hud().isEnabled() && mc.player != null && mc.level != null
-         && !this.hud().mode.is("Default") && !this.hud().mode.is("Exhi") && !this.hud().mode.is("Moon") && !this.hud().mode.is("Flux");
+         && !this.hud().mode.is("Default") && !this.hud().mode.is("Exhibition") && !this.hud().mode.is("Moon") && !this.hud().mode.is("Surge");
    }
 
    public void PotionDisplay(boolean shadow) {
       String mode = this.hud().mode.getValue();
-      if (XylitolPotions.is(mode)) {
-         if (shadow) XylitolPotions.shader(this.renderX, this.renderY);
-         else XylitolPotions.render(mode, this.renderX, this.renderY);
+      if (JelloPotions.is(mode)) {
+  // Sigma 的 Jello 药水是纯文字，没有底板，遮罩阶段不用画
+         if (!shadow) {
+            JelloPotions.render(this.renderX, this.renderY);
+         }
+         return;
+      }
+      if (ClassicPotions.is(mode)) {
+         if (shadow) ClassicPotions.shader(this.renderX, this.renderY);
+         else ClassicPotions.render(mode, this.renderX, this.renderY);
          return;
       }
       if (mode.equals("Type 1")) {
@@ -163,7 +177,7 @@ public class PotionHUDWidget extends Widget {
       if (neverLose && this.listHeight > 1.0F) {
          RoundedUtil.drawRound(this.renderX, this.renderY + 18.0F, this.panelWidth, this.listHeight, radius, background);
       }
-      // Mask extraction must never emit text, icons, or step the layout animations.
+  // Mask extraction must never emit text, icons, or step the layout animations.
       if (shadow) {
          return;
       }
@@ -175,7 +189,7 @@ public class PotionHUDWidget extends Widget {
       switch (mode) {
          case "Sexy" -> {
             Fonts.interSemiBold.get(13.0F).drawString("Potions", this.renderX + 8.0F, this.renderY + 9.0F, -1);
-            Fonts.nursultan.get(14.0F).drawString("E", this.renderX + this.panelWidth - 16.0F, this.renderY + 9.0F, this.setting.color());
+            HudIcon.draw(HudIcon.Kind.FLASK, this.renderX + this.panelWidth - 12.0F, this.renderY + 11.0F, 9.0F, this.setting.color() | 0xFF000000);
             rowY = this.renderY + 21.0F;
             rowStep = 10.0F;
             leading = 8.0F;
@@ -187,7 +201,7 @@ public class PotionHUDWidget extends Widget {
             leading = 15.0F;
          }
          default -> {
-            Fonts.nursultan.get(15.0F).drawString("E", this.renderX + 4.0F, this.renderY + 6.0F, NeverLose.iconRGB);
+            HudIcon.draw(HudIcon.Kind.FLASK, this.renderX + 9.0F, this.renderY + 9.0F, 10.0F, NeverLose.iconRGB | 0xFF000000);
             Fonts.interSemiBold.get(15.0F).drawString("Potions Status", this.renderX + 16.0F, this.renderY + 5.5F, NeverLose.textRGB);
             rowY = this.renderY + 22.0F;
             rowStep = 13.0F;
@@ -197,7 +211,9 @@ public class PotionHUDWidget extends Widget {
       float listTop = neverLose ? this.renderY + 18.0F : rowY - 3.0F;
       float clipHeight = this.renderY + this.height - listTop;
       if (clipHeight <= 0.0F) return;
-      RenderUtil.startGlScissor((int)this.renderX, (int)listTop, (int)Math.ceil(this.panelWidth), (int)Math.ceil(clipHeight));
+  // startGlScissor ignores the widget scale; this helper maps the clip through it (rows were cut off at Scale != 1)
+      HudCard.scissor(this, this.renderX, listTop, this.panelWidth, this.renderY + this.height,
+         this.sr != null ? this.sr.getScaleFactor() : 1, this.getScale(), mc.getWindow().getHeight());
       try {
          for (MobEffectInstance potion : this.potions) {
             if (leading == 15.0F) {

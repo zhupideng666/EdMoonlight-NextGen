@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import wtf.moonlight.events.render.Render2DEvent;
 import wtf.moonlight.module.Categor;
@@ -42,7 +43,7 @@ public final class ScreenGlow extends Module {
       float hurt = this.hurtFlash.get() && mc.player.hurtTime > 0 ? mc.player.hurtTime / 10.0F : 0.0F;
       float alphaOut = Math.min(1.0F, a + hurt * 0.4F);
 
-      // 周长上按位置取色：上边 0..0.25，右边 0.25..0.5，下边 0.5..0.75（反向），左边 0.75..1（反向）
+  // 周长上按位置取色：上边 0..0.25，右边 0.25..0.5，下边 0.5..0.75（反向），左边 0.75..1（反向）
       for (int i = 0; i < SEG; i++) {
          float f0 = (float) i / SEG, f1 = (float) (i + 1) / SEG;
          int c0 = tint(NeonPalette.color(pal, f0 * 0.25F, spd * 0.25F, alphaOut), hurt);
@@ -68,6 +69,6 @@ public final class ScreenGlow extends Module {
    private static int tint(int color, float hurt) {
       if (hurt <= 0.0F) return color;
       int alpha = color >>> 24;
-      return (NeonPalette.mix(color, 0xFFFF2040, Math.min(1.0F, hurt)) & 0xFFFFFF) | alpha << 24;
+      return (ColorUtil.mixRgb(color, 0xFFFF2040, Math.min(1.0F, hurt)) & 0xFFFFFF) | alpha << 24;
    }
 }

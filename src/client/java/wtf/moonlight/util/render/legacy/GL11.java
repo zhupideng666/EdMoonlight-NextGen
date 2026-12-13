@@ -190,7 +190,7 @@ public final class GL11 {
         LegacyGL.deleteLists(list, range);
     }
 
-    // state without an equivalent in the 1.21 renderer: accepted and ignored
+  // state without an equivalent in the 1.21 renderer: accepted and ignored
     public static void glBlendFunc(int src, int dst) {
         LegacyGL.blendFunc(src, dst, src, dst);
     }
@@ -289,7 +289,7 @@ public final class GL11 {
         return com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().name();
     }
 
-    // raw textures: the 1.21 renderer has no int texture names; see LegacyTextures
+  // raw textures: the 1.21 renderer has no int texture names; see LegacyTextures
     public static int glGenTextures() {
         return LegacyTextures.gen();
     }

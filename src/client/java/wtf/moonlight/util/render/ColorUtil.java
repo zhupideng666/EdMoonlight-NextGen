@@ -18,6 +18,49 @@ public class ColorUtil {
       return new Color(color.getRed(), color.getGreen(), color.getBlue(), (int)(color.getAlpha() * opacity));
    }
 
+  /** 换掉 alpha：rgb 的低 24 位 + alpha（0..1，夹紧）。 */
+   public static int withAlpha(int rgb, float alpha) {
+      return Math.round(255.0F * MathUtil.clamp01(alpha)) << 24 | rgb & 0xFFFFFF;
+   }
+
+   public static Color withAlpha(Color color, float alpha) {
+      return new Color(color.getRed(), color.getGreen(), color.getBlue(), Math.round(255.0F * MathUtil.clamp01(alpha)));
+   }
+
+  /** 现有 alpha 乘以 factor（0..1，夹紧）。 */
+   public static int scaleAlpha(int argb, float factor) {
+      return Math.round((argb >>> 24) * MathUtil.clamp01(factor)) << 24 | argb & 0xFFFFFF;
+   }
+
+  /** RGB 线性混合（t 夹紧到 0..1），结果不透明。 */
+   public static Color mixRgb(Color from, Color to, float t) {
+      t = MathUtil.clamp01(t);
+      return new Color(
+         Math.round(from.getRed() + (to.getRed() - from.getRed()) * t),
+         Math.round(from.getGreen() + (to.getGreen() - from.getGreen()) * t),
+         Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * t)
+      );
+   }
+
+  /** RGB 线性混合（t 夹紧到 0..1），结果不透明。 */
+   public static int mixRgb(int from, int to, float t) {
+      t = MathUtil.clamp01(t);
+      int r = Math.round((from >> 16 & 0xFF) + ((to >> 16 & 0xFF) - (from >> 16 & 0xFF)) * t);
+      int g = Math.round((from >> 8 & 0xFF) + ((to >> 8 & 0xFF) - (from >> 8 & 0xFF)) * t);
+      int b = Math.round((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * t);
+      return 0xFF000000 | r << 16 | g << 8 | b;
+   }
+
+  /** ARGB 四个通道都线性混合（t 夹紧到 0..1）。 */
+   public static int mixArgb(int from, int to, float t) {
+      t = MathUtil.clamp01(t);
+      int a = Math.round((from >>> 24) + ((to >>> 24) - (from >>> 24)) * t);
+      int r = Math.round((from >> 16 & 0xFF) + ((to >> 16 & 0xFF) - (from >> 16 & 0xFF)) * t);
+      int g = Math.round((from >> 8 & 0xFF) + ((to >> 8 & 0xFF) - (from >> 8 & 0xFF)) * t);
+      int b = Math.round((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * t);
+      return a << 24 | r << 16 | g << 8 | b;
+   }
+
    public static Color applyOpacity3(int color, float opacity) {
       Color old = new Color(color);
       return applyOpacity(old, opacity);

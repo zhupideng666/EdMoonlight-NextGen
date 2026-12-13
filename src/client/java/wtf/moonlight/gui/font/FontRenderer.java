@@ -38,9 +38,9 @@ public class FontRenderer {
    private final boolean antiAlias;
    private final byte[][] charwidth = new byte[256][];
    private final DynamicTexture[] textures = new DynamicTexture[256];
-   /** 由 HUD 渲染在缩放元素期间置 true，结束后复位。 */
+  /** 由 HUD 渲染在缩放元素期间置 true，结束后复位。 */
    public static boolean linearFilter;
-   /** 调用方已自行按像素密度选了字号（DropdownFont）时置 true，跳过自动高清光栅。 */
+  /** 调用方已自行按像素密度选了字号（DropdownFont）时置 true，跳过自动高清光栅。 */
    public static boolean selfRasterized;
    private final FontRenderContext context = new FontRenderContext(new AffineTransform(), true, true);
    private Font font = null;
@@ -48,26 +48,26 @@ public class FontRenderer {
    private float size = 0.0F;
    private int fontWidth = 0;
    private int fontHeight = 0;
-   // 主字体自身的行高（不含 CJK 回退字体的膨胀），getHeight() 只应反映主字体
+  // 主字体自身的行高（不含 CJK 回退字体的膨胀），getHeight() 只应反映主字体
    private int primaryFontHeight = 0;
-   // 纹理内共享基线相对主字体基线的下移量，绘制时要把主字体字形的 quad 往上抬回这个量
+  // 纹理内共享基线相对主字体基线的下移量，绘制时要把主字体字形的 quad 往上抬回这个量
    private int baselineOffset = 0;
-   // 字形格子上下各留的透明行，避免下伸部的最后一行抗锯齿像素落到下一行格子里
+  // 字形格子上下各留的透明行，避免下伸部的最后一行抗锯齿像素落到下一行格子里
    private int cellPad = 0;
    private int textureWidth = 0;
    private int textureHeight = 0;
-   // 纹理格子内（不含 cellPad）共享基线距格子顶部的距离 / 主字体 ascent
+  // 纹理格子内（不含 cellPad）共享基线距格子顶部的距离 / 主字体 ascent
    private int cellBaseline = 0;
    private int primaryAscent = 0;
-   /**
-    * 按实际像素密度光栅化的高清副本（key = 光栅字号）。
-    * 本体只在 1 GUI 单位 = 2 物理像素时纹素与像素 1:1；其它密度直接拉伸会发糊，
-    * 这时改用 size × (像素密度 / 2) 的副本按 1:1 像素绘制。最多保留几份，旧的释放纹理。
-    */
+  /**
+  * 按实际像素密度光栅化的高清副本（key = 光栅字号）。
+  * 本体只在 1 GUI 单位 = 2 物理像素时纹素与像素 1:1；其它密度直接拉伸会发糊，
+  * 这时改用 size × (像素密度 / 2) 的副本按 1:1 像素绘制。最多保留几份，旧的释放纹理。
+  */
    private final LinkedHashMap<Float, FontRenderer> rasters = new LinkedHashMap<>(8, 0.75F, true);
    private final boolean isRaster;
    private long lastRasterCreate = 0L;
-   /** 还没有副本的光栅字号 → {首次请求时间, 最近请求时间}；被持续请求（缩放停下）才生成。 */
+  /** 还没有副本的光栅字号 → {首次请求时间, 最近请求时间}；被持续请求（缩放停下）才生成。 */
    private final Map<Float, long[]> pendingRasters = new LinkedHashMap<>();
    private static final int MAX_RASTERS = 4;
 
@@ -108,19 +108,14 @@ public class FontRenderer {
       this.initBaseline();
    }
 
-   /** 与 generateCharTexture 用同样的渲染提示取 ascent，基线位置在生成纹理之前就能用。 */
+  /** 直接从字体取 ascent，避免 FCL 的无屏幕 AWT 环境在 FontMetrics 中查询默认显示设备。 */
    private void initBaseline() {
-      Graphics2D g = new BufferedImage(1, 1, 2).createGraphics();
-      if (this.antiAlias) {
-         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-      }
-
-      g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-      this.primaryAscent = g.getFontMetrics(this.font).getAscent();
-      this.cellBaseline = Math.max(this.primaryAscent, g.getFontMetrics(this.fallbackFont).getAscent());
+      FontRenderContext baselineContext = new FontRenderContext(new AffineTransform(), this.antiAlias, true);
+  // 与 AWT FontDesignMetrics.getAscent() 使用相同的取整，保持桌面端基线位置。
+      this.primaryAscent = (int)(0.95F + this.font.getLineMetrics("Ag", baselineContext).getAscent());
+      int fallbackAscent = (int)(0.95F + this.fallbackFont.getLineMetrics("Ag", baselineContext).getAscent());
+      this.cellBaseline = Math.max(this.primaryAscent, fallbackAscent);
       this.baselineOffset = this.cellBaseline - this.primaryAscent;
-      g.dispose();
    }
 
    private void initCells(Rectangle2D maxBounds, Rectangle2D fallbackBounds) {
@@ -138,11 +133,11 @@ public class FontRenderer {
    private static Font createCJKFallbackFont(float size, Font primary) {
       String primaryName = primary.getFontName().toLowerCase();
       boolean bold = primaryName.contains("bold") || primaryName.contains("900") || primaryName.contains("black") || primaryName.contains("semi");
-      // 设备中文字体（雅黑 / PingFang / Noto CJK，都没有时用自带的 MiSans），粗细已在 cjkFallbackBase 里处理
+  // 设备中文字体（雅黑 / PingFang / Noto CJK，都没有时用自带的 MiSans），粗细已在 cjkFallbackBase 里处理
       return FontSources.cjkFallbackBase(bold).deriveFont(size * 0.9F);
    }
 
-   /** 字体被替换（下载完成）时释放这个渲染器和它的高清副本的字形纹理。 */
+  /** 字体被替换（下载完成）时释放这个渲染器和它的高清副本的字形纹理。 */
    void dispose() {
       for (FontRenderer raster : this.rasters.values()) {
          if (raster != this) {
@@ -154,7 +149,7 @@ public class FontRenderer {
       this.releaseTextures();
    }
 
-   /** NameHider 开启时替换名字。 */
+  /** NameHider 开启时替换名字。 */
    private static String fakeName(String text) {
       if (!Client.INSTANCE.isLoaded()) {
          return text;
@@ -167,18 +162,18 @@ public class FontRenderer {
       return this.primaryFontHeight / 2;
    }
 
-   /** drawString(.., y, ..) puts the main font's baseline at y + baselineDrop() in GUI units (1.8 FontRenderer.baselineDrop). */
+  /** drawString(.., y, ..) puts the main font's baseline at y + baselineDrop() in GUI units (1.8 FontRenderer.baselineDrop). */
    public final float baselineDrop() {
       return this.primaryAscent / 2.0F - 3.0F;
    }
 
-   // ---- 字形批量绘制 ----
-   // 一个字符串内同一字形页、同一过滤方式的字放进同一个 QuadBatch，换页时提交；drawString 结束时 endBatch。
+  // ---- 字形批量绘制 ----
+  // 一个字符串内同一字形页、同一过滤方式的字放进同一个 QuadBatch，换页时提交；drawString 结束时 endBatch。
    private static Draw2D.QuadBatch batch;
    private static DynamicTexture batchTexture;
    private static boolean batchLinear;
 
-   /** 提交当前字形批次。 */
+  /** 提交当前字形批次。 */
    private static void endBatch() {
       if (batch != null) {
          batch.submit();
@@ -203,12 +198,12 @@ public class FontRenderer {
       return batch;
    }
 
-   /** 在 drawString 的半单位坐标系里（1 局部单位 = 本体 1 纹素）画一个字，返回字宽。 */
+  /** 在 drawString 的半单位坐标系里（1 局部单位 = 本体 1 纹素）画一个字，返回字宽。 */
    protected final int drawChar(char chr, float x, float y, int color) {
       int region = chr >> '\b';
       int id = chr & 255;
       int width = this.getOrGenerateCharWidthMap(region)[id];
-      // 纹理内基线被 CJK 回退字体抬高过，这里把 quad 上移回去，保证主字体字形的位置与未加回退前一致
+  // 纹理内基线被 CJK 回退字体抬高过，这里把 quad 上移回去，保证主字体字形的位置与未加回退前一致
       float drawY = y - (float)this.baselineOffset - (float)this.cellPad;
       this.addGlyph(this.batchFor(region, linearFilter), id, width, x, drawY, width, this.fontHeight, color);
       return width;
@@ -221,22 +216,22 @@ public class FontRenderer {
       float u1 = (float)(xTexCoord + texWidth) / this.textureWidth;
       float v0 = (float)yTexCoord / this.textureHeight;
       float v1 = (float)(yTexCoord + this.fontHeight) / this.textureHeight;
-      // 半单位坐标 → GUI 坐标
+  // 半单位坐标 → GUI 坐标
       quads.add(x * 0.5F, y * 0.5F, (x + w) * 0.5F, (y + h) * 0.5F, u0, v0, u1, v1, color);
    }
 
-   // ---- 高清光栅 ----
-   // beginRaster 成功后的绘制参数：每基础单位多少像素、每光栅纹素多少像素、是否线性过滤、基线原点
+  // ---- 高清光栅 ----
+  // beginRaster 成功后的绘制参数：每基础单位多少像素、每光栅纹素多少像素、是否线性过滤、基线原点
    private static float rDensity;
    private static float rTexel;
    private static boolean rLinear;
    private static float rOriginX;
    private static float rOriginY;
 
-   /**
-    * 半单位坐标系（1 局部单位 = 本体 1 纹素）下，像素密度不是 1 纹素/像素时取按密度光栅化的副本。
-    * 1.21 里密度直接由当前 pose 和 GUI 缩放算出（只处理无旋转、等比缩放）。返回 null 表示用本体。
-    */
+  /**
+  * 半单位坐标系（1 局部单位 = 本体 1 纹素）下，像素密度不是 1 纹素/像素时取按密度光栅化的副本。
+  * 1.21 里密度直接由当前 pose 和 GUI 缩放算出（只处理无旋转、等比缩放）。返回 null 表示用本体。
+  */
    private FontRenderer beginRaster(float x, float y) {
       GuiGraphicsExtractor g = RenderContext.graphics();
       if (this.isRaster || selfRasterized || g == null) {
@@ -263,7 +258,7 @@ public class FontRenderer {
          return null;
       }
 
-      // 光栅字号与理想值只差 0.25 取整误差时按 1 纹素 = 1 像素画（最锐利）；被夹住或借用其他字号时按比例线性缩放
+  // 光栅字号与理想值只差 0.25 取整误差时按 1 纹素 = 1 像素画（最锐利）；被夹住或借用其他字号时按比例线性缩放
       float texel = d * this.size / raster.size;
       if (Math.abs(this.size * d - raster.size) <= 0.13F) {
          texel = 1.0F;
@@ -272,7 +267,7 @@ public class FontRenderer {
       rDensity = d;
       rTexel = texel;
       rLinear = Math.abs(texel - 1.0F) > 0.01F;
-      // 主字体基线在局部坐标里的位置，对齐到整像素
+  // 主字体基线在局部坐标里的位置，对齐到整像素
       float by = y + this.primaryAscent;
       float sx = (pose.m20 + x * 0.5F * m00) * guiScale;
       float sy = (pose.m21 + by * 0.5F * m11) * guiScale;
@@ -283,13 +278,13 @@ public class FontRenderer {
       return raster;
    }
 
-   /** 用副本画一个字，返回本体的字宽（排版宽度保持不变，与 getStringWidth 一致）。 */
+  /** 用副本画一个字，返回本体的字宽（排版宽度保持不变，与 getStringWidth 一致）。 */
    private int drawRasterChar(FontRenderer raster, char chr, int offset, int color) {
       raster.drawGlyphAtBaseline(chr, Math.round(offset * rDensity), rTexel, rLinear, color);
       return this.getOrGenerateCharWidthMap(chr >> '\b')[chr & 255];
    }
 
-   /** 以 rOrigin 为基线原点、1 单位 = 1 像素画字形，左边缘在 px。 */
+  /** 以 rOrigin 为基线原点、1 单位 = 1 像素画字形，左边缘在 px。 */
    private void drawGlyphAtBaseline(char chr, float px, float texel, boolean linear, int color) {
       int region = chr >> '\b';
       int id = chr & 255;
@@ -299,10 +294,10 @@ public class FontRenderer {
       this.addGlyph(this.batchFor(region, linear), id, width, rOriginX + px / d, rOriginY + top / d, width * texel / d, this.fontHeight * texel / d, color);
    }
 
-   /**
-    * 取（必要时生成）指定光栅字号的副本。返回 this 表示该字号生成失败，用本体。
-    * 缩放动画期间密度每帧都在变：同一字号被连续请求 150ms（动画停下）才生成，其余帧借用最接近的已有副本。
-    */
+  /**
+  * 取（必要时生成）指定光栅字号的副本。返回 this 表示该字号生成失败，用本体。
+  * 缩放动画期间密度每帧都在变：同一字号被连续请求 150ms（动画停下）才生成，其余帧借用最接近的已有副本。
+  */
    private FontRenderer getRaster(float rs) {
       FontRenderer raster = this.rasters.get(rs);
       if (raster != null) {
@@ -341,9 +336,9 @@ public class FontRenderer {
       return this.createRaster(rs);
    }
 
-   /**
-    * 预先生成"按 GUI 缩放 scaleFactor 绘制时"会用到的高清副本，并预热 text 的字形。
-    */
+  /**
+  * 预先生成"按 GUI 缩放 scaleFactor 绘制时"会用到的高清副本，并预热 text 的字形。
+  */
    public final void prewarmRaster(int scaleFactor, String text) {
       if (this.isRaster) {
          return;
@@ -374,7 +369,7 @@ public class FontRenderer {
       try {
          raster = new FontRenderer(this.font.deriveFont(rs), this.antiAlias, true);
       } catch (RuntimeException e) {
-         // 字形格子超过 127（极大字号/图标字体）：记成 this，不再每帧重试
+  // 字形格子超过 127（极大字号/图标字体）：记成 this，不再每帧重试
          raster = this;
       }
 
@@ -394,7 +389,7 @@ public class FontRenderer {
       }
    }
 
-   /** 1.8 getName() returned a String; 1.21 returns a Component. */
+  /** 1.8 getName() returned a String; 1.21 returns a Component. */
    public int drawString(net.minecraft.network.chat.Component text, float x, float y, int color) {
       return this.drawString(text.getString(), x, y, color);
    }
@@ -556,11 +551,11 @@ public class FontRenderer {
       return this.size;
    }
 
-   /**
-    * 提前生成这段文字用到的字宽表和字形贴图页（每页 256 个字形，第一次用到时要光栅化、上传）。
-    */
+  /**
+  * 提前生成这段文字用到的字宽表和字形贴图页（每页 256 个字形，第一次用到时要光栅化、上传）。
+  */
    public final void preload(String text) {
-      // 生成贴图要在渲染线程
+  // 生成贴图要在渲染线程
       if (text == null || !RenderSystem.isOnRenderThread()) {
          return;
       }
@@ -582,7 +577,7 @@ public class FontRenderer {
       }
    }
 
-   private DynamicTexture generateCharTexture(int id) {
+   private BufferedImage generateCharImage(int id) {
       int offset = id << 8;
       BufferedImage img = new BufferedImage(this.textureWidth, this.textureHeight, 2);
       Graphics2D g = (Graphics2D)img.getGraphics();
@@ -605,6 +600,11 @@ public class FontRenderer {
       }
 
       g.dispose();
+      return img;
+   }
+
+   private DynamicTexture generateCharTexture(int id) {
+      BufferedImage img = this.generateCharImage(id);
       NativeImage image = new NativeImage(this.textureWidth, this.textureHeight, false);
       int[] argb = img.getRGB(0, 0, this.textureWidth, this.textureHeight, null, 0, this.textureWidth);
       for (int py = 0; py < this.textureHeight; py++) {
@@ -638,7 +638,8 @@ public class FontRenderer {
       for (int i = 0; i < widthmap.length; i++) {
          char chr = (char)(i | offset);
          Font widthFont = this.font.canDisplay(chr) ? this.font : this.fallbackFont;
-         widthmap[i] = (byte)Math.ceil(widthFont.getStringBounds(String.valueOf(chr), this.context).getWidth());
+  // Font.getStringBounds() 内部同样会走 FontDesignMetrics，显式 FRC 也不能避免屏幕查询。
+         widthmap[i] = (byte)Math.ceil(widthFont.createGlyphVector(this.context, String.valueOf(chr)).getLogicalBounds().getWidth());
       }
 
       return widthmap;
@@ -657,7 +658,7 @@ public class FontRenderer {
       this.drawLimitedStringWithAlpha(text, x, y, color, (color >> 24 & 0xFF) / 255.0F, maxWidth);
    }
 
-   /** 1.8 版在 0.5 缩放矩阵里逐字调用 drawString；这里把坐标换回 GUI 单位后逐字画，结果一致。 */
+  /** 1.8 版在 0.5 缩放矩阵里逐字调用 drawString；这里把坐标换回 GUI 单位后逐字画，结果一致。 */
    public final void drawLimitedStringWithAlpha(String text, float x, float y, int color, float alpha, float maxWidth) {
       x *= 2.0F;
       y *= 2.0F;

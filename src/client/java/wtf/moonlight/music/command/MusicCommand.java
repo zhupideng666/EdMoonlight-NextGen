@@ -80,7 +80,7 @@ public final class MusicCommand extends Command {
             if (core.login().isLoggedIn()) {
                this.info("当前已登录：§f" + core.login().account().nickname());
             } else {
-               // 聊天框发送后会自己关掉界面：等下一 tick 再打开扫码页
+  // 聊天框发送后会自己关掉界面：等下一 tick 再打开扫码页
                Minecraft mc = Minecraft.getInstance();
                mc.execute(() -> {
                   wtf.moonlight.gui.click.dropdown.DropdownGUI gui = wtf.moonlight.Client.INSTANCE.getDropdownGUI();

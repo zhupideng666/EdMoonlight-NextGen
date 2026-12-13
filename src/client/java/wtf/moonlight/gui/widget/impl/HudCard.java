@@ -5,6 +5,7 @@ import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.gui.font.Fonts;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RoundedUtil;
+import static wtf.moonlight.util.render.MoonDraw.textOffset;
 
 /**
  * Keybinds / Potions 卡片共用的版式：标题带（图标列 + 标题 + 数量胶囊）、行（图标列 + 名字 + 右侧键帽胶囊）。
@@ -14,10 +15,10 @@ final class HudCard {
    static final float PAD = 6.0F;
    static final float HEADER_H = 18.0F;
    static final float ROW_H = 15.0F;
-   /** 分隔线下、最后一行下的留白（相等，行区内容居中）。 */
+  /** 分隔线下、最后一行下的留白（相等，行区内容居中）。 */
    static final float LIST_PAD = 3.0F;
    static final float RADIUS = 6.0F;
-   /** 图标列宽：图标中心 = x + PAD + ICON_COL / 2，名字/标题起点 = x + PAD + ICON_COL + ICON_GAP。 */
+  /** 图标列宽：图标中心 = x + PAD + ICON_COL / 2，名字/标题起点 = x + PAD + ICON_COL + ICON_GAP。 */
    static final float ICON_COL = 10.0F;
    static final float ICON_GAP = 4.0F;
    static final float TEXT_X = PAD + ICON_COL + ICON_GAP;
@@ -32,19 +33,12 @@ final class HudCard {
    private HudCard() {
    }
 
-   /** 让一行 cap 高度在给定中线上垂直居中时 drawString 需要的 y 偏移（Inter：capTop = -3.01 + 0.131*size，baseline = -3.02 + 0.507*size）。 */
-   static float textOffset(float size) {
-      float capTop = -3.01F + 0.131F * size;
-      float baseline = -3.02F + 0.507F * size;
-      return -(baseline - capTop) / 2.0F - capTop;
-   }
-
    static float approach(float current, float target, float k) {
       float next = current + (target - current) * k;
       return Math.abs(target - next) < 0.01F ? target : next;
    }
 
-   /** 每帧缓动系数；关闭动画时直接到位。lastFrame 由调用方保存。 */
+  /** 每帧缓动系数；关闭动画时直接到位。lastFrame 由调用方保存。 */
    static float factor(long[] lastFrame, boolean animate) {
       long now = System.nanoTime();
       float dt = lastFrame[0] == 0L ? 0.0F : Math.min(0.1F, (now - lastFrame[0]) / 1.0E9F);
@@ -52,7 +46,7 @@ final class HudCard {
       return animate ? 1.0F - (float)Math.exp(-SPEED * dt) : 1.0F;
    }
 
-   /** 列表高度：有 n 行时 = 上留白 + n 行 + 下留白，没有行时 0（只剩标题带）。 */
+  /** 列表高度：有 n 行时 = 上留白 + n 行 + 下留白，没有行时 0（只剩标题带）。 */
    static float listHeight(float rows) {
       return rows > 0.0F ? LIST_PAD * 2.0F + rows * ROW_H : 0.0F;
    }
@@ -73,7 +67,7 @@ final class HudCard {
       return TEXT_X + Fonts.interSemiBold.get(15.0F).getStringWidth(title) + 12.0F + pillWidth(count) + PAD;
    }
 
-   /** 标题带：标题 + 数量胶囊 + 下方分隔线（listH>0 时）。图标由调用方画在 iconCenterX/midY。 */
+  /** 标题带：标题 + 数量胶囊 + 下方分隔线（listH>0 时）。图标由调用方画在 iconCenterX/midY。 */
    static void header(float x, float y, float w, float listH, String title, String count, int accent) {
       float midY = y + HEADER_H / 2.0F;
       Fonts.interSemiBold.get(15.0F).drawString(title, x + TEXT_X, midY + OFF_15, -1);
@@ -100,10 +94,10 @@ final class HudCard {
       return Math.max(CHIP_H, textW + CHIP_PAD * 2.0F);
    }
 
-   /**
-    * 右对齐的键帽胶囊：深色唇边 + 面 + 顶面高光，面和唇边整体以 cy 为中心。
-    * lit 0..1 = 灰 → tint 色（像按下的键）；textColor 已含最终颜色（alpha 由 a 乘）。
-    */
+  /**
+  * 右对齐的键帽胶囊：深色唇边 + 面 + 顶面高光，面和唇边整体以 cy 为中心。
+  * lit 0..1 = 灰 → tint 色（像按下的键）；textColor 已含最终颜色（alpha 由 a 乘）。
+  */
    static void chip(float right, float cy, String text, float textW, float lit, int tint, int textColor, float a) {
       float w = chipWidth(textW);
       float cx = right - w;
@@ -115,7 +109,7 @@ final class HudCard {
       Fonts.interSemiBold.get(12.0F).drawString(text, cx + (w - textW) / 2.0F, top + CHIP_H / 2.0F + OFF_12, ColorUtil.swapAlpha(textColor, 255.0F * a));
    }
 
-   /** 行区裁剪（按 widget 缩放换算到物理像素）。 */
+  /** 行区裁剪（按 widget 缩放换算到物理像素）。 */
    static void scissor(wtf.moonlight.gui.widget.Widget w, float x, float top, float width, float bottom, int factor, float scale, int windowH) {
       float sy = w.getRenderY() + (top - w.getRenderY()) * scale;
       float sh = (bottom - top) * scale;

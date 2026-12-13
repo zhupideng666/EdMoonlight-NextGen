@@ -21,8 +21,8 @@ public final class OptionsHomePage extends OrbitWidgetPage {
    private final String languageLabel = Component.translatable("options.language").getString();
 
    public OptionsHomePage(OptionsScreen screen) {
-      super(screen, new OrbitList("settings"));
-      // from a sub page (camera did not move): the orbit unfolds again
+      super(screen, new OrbitList("settings").singleLine());
+  // from a sub page (camera did not move): the orbit unfolds again
       this.orbit.replay();
    }
 
@@ -47,7 +47,7 @@ public final class OptionsHomePage extends OrbitWidgetPage {
       }
    }
 
-   /** The faint line under an item: the current language for Language…, nothing for the others. */
+  /** The faint line under an item: the current language for Language…, nothing for the others. */
    private String meta(AbstractWidget b) {
       String t = label(b.getMessage().getString());
       if (t.equals(label(this.languageLabel))) {
@@ -69,16 +69,16 @@ public final class OptionsHomePage extends OrbitWidgetPage {
       String text = b.getMessage().getString();
       String meta = this.meta(b);
       float a = (b.active ? 0.55F + 0.45F * emph : 0.25F) * alpha;
-      float tw = Math.min(maxW, MenuStyle.textWidth(text, 16.0F, true));
+      float tw = Math.min(maxW, MenuStyle.textWidth(text, MenuStyle.rowSize(), true));
       if (meta.isEmpty()) {
-         MenuStyle.text(MenuStyle.trim(text, 16.0F, true, maxW), x, cy, 16.0F, true, a);
+         MenuStyle.text(MenuStyle.trim(text, MenuStyle.rowSize(), true, maxW), x, cy, MenuStyle.rowSize(), true, a);
       } else {
-         MenuStyle.text(MenuStyle.trim(text, 16.0F, true, maxW), x, cy - 5.5F, 16.0F, true, a);
-         MenuStyle.text(MenuStyle.trim(meta, 11.0F, false, maxW), x, cy + 7.5F, 11.0F, false, (0.3F + 0.15F * emph) * alpha);
-         tw = Math.max(tw, Math.min(maxW, MenuStyle.textWidth(meta, 11.0F, false)));
+         MenuStyle.text(MenuStyle.trim(text, MenuStyle.rowSize(), true, maxW), x, cy + MenuStyle.ROW_TITLE_DY * MenuStyle.scale(), MenuStyle.rowSize(), true, a);
+         MenuStyle.text(MenuStyle.trim(meta, MenuStyle.metaSize(), false, maxW), x, cy + MenuStyle.ROW_META_DY * MenuStyle.scale(), MenuStyle.metaSize(), false, (0.3F + 0.15F * emph) * alpha);
+         tw = Math.max(tw, Math.min(maxW, MenuStyle.textWidth(meta, MenuStyle.metaSize(), false)));
       }
 
-      // clicks: the dot and the text
+  // clicks: the dot and the text
       this.place(b, x - 18.0F, cy - 12.0F, tw + 22.0F, 24.0F, alpha);
    }
 
@@ -89,7 +89,8 @@ public final class OptionsHomePage extends OrbitWidgetPage {
       }
 
       float x = this.screen.width - 16.0F - 130.0F;
-      this.place(this.fov, x, 14.0F, 130.0F, 16.0F, 1.0F);
-      this.drawWidget(g, this.fov, x, 14.0F, 130.0F, 16.0F, MenuStyle.STYLE_NORMAL, 1.0F, mouseX, mouseY, partialTick);
+      float y = MenuStyle.cornerY();
+      this.place(this.fov, x, y, 130.0F, 16.0F, 1.0F);
+      this.drawWidget(g, this.fov, x, y, 130.0F, 16.0F, MenuStyle.STYLE_NORMAL, 1.0F, mouseX, mouseY, partialTick);
    }
 }

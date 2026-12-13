@@ -17,10 +17,10 @@ import wtf.moonlight.util.render.RenderUtil;
  */
 public final class Scene {
    private static Framebuffer fbo;
-   /** 是否画玩家 / 脚下的柔和投影。 */
+  /** 是否画玩家 / 脚下的柔和投影。 */
    public boolean player = true;
    public boolean floor = true;
-   /** 复位时回到的俯仰（看地上的圈、帽子等效果时略微俯视）。 */
+  /** 复位时回到的俯仰（看地上的圈、帽子等效果时略微俯视）。 */
    public float defaultPitch;
    public float viewYaw;
    public float viewPitch;
@@ -32,7 +32,7 @@ public final class Scene {
    private float age;
    private float walk;
    private float seconds;
-   // 本帧布局
+  // 本帧布局
    public float cx;
    public float feet;
    public float scale;
@@ -48,7 +48,7 @@ public final class Scene {
       return fbo;
    }
 
-   /** GameTest: the shared scene target (null before the first preview). */
+  /** GameTest: the shared scene target (null before the first preview). */
    public static com.mojang.blaze3d.pipeline.RenderTarget debugTarget() {
       return fbo == null ? null : fbo.target().renderTarget();
    }
@@ -64,27 +64,27 @@ public final class Scene {
       this.targetPitch = this.defaultPitch;
    }
 
-   /** 0..1：Still↔Live 过渡中的动作幅度。 */
+  /** 0..1：Still↔Live 过渡中的动作幅度。 */
    public float motion() {
       return Math.max(0.0F, this.motion);
    }
 
-   /** 走路相位（limbSwing），随动作幅度流逝。 */
+  /** 走路相位（limbSwing），随动作幅度流逝。 */
    public float walkPhase() {
       return this.walk;
    }
 
-   /** 预览自己的“tick 时间”（Still 时停）。 */
+  /** 预览自己的“tick 时间”（Still 时停）。 */
    public float age() {
       return this.age;
    }
 
-   /** 场景时钟（秒，始终流逝，做循环效果用）。 */
+  /** 场景时钟（秒，始终流逝，做循环效果用）。 */
    public float seconds() {
       return this.seconds;
    }
 
-   /** 每帧调用一次：视角平滑跟随、动作幅度渐变、时钟推进；并按舞台算布局。blockSize = 1 格多少虚拟单位。 */
+  /** 每帧调用一次：视角平滑跟随、动作幅度渐变、时钟推进；并按舞台算布局。blockSize = 1 格多少虚拟单位。 */
    public void update(Preview.Stage s, boolean live, float blockSize, float feetMargin) {
       long now = System.nanoTime();
       float dt = this.lastNanos == 0L ? 0.0F : Math.min(0.1F, (now - this.lastNanos) / 1.0E9F);
@@ -114,7 +114,7 @@ public final class Scene {
       this.scale = blockSize;
    }
 
-   /** 把当前矩阵变成模型空间（相对 GUI 坐标）。在离屏渲染里和直接画到屏幕上都用它。 */
+  /** 把当前矩阵变成模型空间（相对 GUI 坐标）。在离屏渲染里和直接画到屏幕上都用它。 */
    public void applyModelMatrix() {
       Fx3D.viewYaw = this.viewYaw;
       Fx3D.viewPitch = this.viewPitch;
@@ -127,7 +127,7 @@ public final class Scene {
       GlStateManager.translate(0.0F, -0.9F, 0.0F);
    }
 
-   /** 模型空间点投到舞台上的 {x, y}（与 applyModelMatrix 一致）。 */
+  /** 模型空间点投到舞台上的 {x, y}（与 applyModelMatrix 一致）。 */
    public float[] project(float px, float py, float pz) {
       double yaw = Math.toRadians(this.viewYaw);
       double pitch = Math.toRadians(this.viewPitch);
@@ -138,7 +138,7 @@ public final class Scene {
       return new float[]{this.cx + x1 * this.scale, this.feet - (y2 + 0.9F) * this.scale};
    }
 
-   /** 以 (ox, oy, oz) 为中心、半宽 hw、高度 [y0, y1] 的盒子 8 个角投影后的包围框 {左, 上, 右, 下}。 */
+  /** 以 (ox, oy, oz) 为中心、半宽 hw、高度 [y0, y1] 的盒子 8 个角投影后的包围框 {左, 上, 右, 下}。 */
    public float[] projectBox(float ox, float oz, float hw, float y0, float y1) {
       float[] box = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
       for (int i = 0; i < 8; i++) {
@@ -152,15 +152,15 @@ public final class Scene {
       return box;
    }
 
-   /**
-    * 渲染到共用帧缓冲：投影 → 玩家 → fx（模型空间、深度测试开、光照关，被身体遮挡）。返回帧缓冲，调用方用 {@link SceneComposite} 贴回。
-    * fx 可为 null。fx 里用 {@link Fx3D} 的图元（已设好预乘混合）。
-    */
+  /**
+  * 渲染到共用帧缓冲：投影 → 玩家 → fx（模型空间、深度测试开、光照关，被身体遮挡）。返回帧缓冲，调用方用 {@link SceneComposite} 贴回。
+  * fx 可为 null。fx 里用 {@link Fx3D} 的图元（已设好预乘混合）。
+  */
    public Framebuffer render(Runnable fx) {
       return this.render(fx, null);
    }
 
-   /** {@code remap} replaces the player's render types (Chams preview: lit flat colour). */
+  /** {@code remap} replaces the player's render types (Chams preview: lit flat colour). */
    public Framebuffer render(Runnable fx, java.util.function.UnaryOperator<net.minecraft.client.renderer.rendertype.RenderType> remap) {
       Minecraft mc = Minecraft.getInstance();
       LocalPlayer p = mc.player;
@@ -174,7 +174,7 @@ public final class Scene {
          GlStateManager.depthMask(true);
          Fx3D.alpha = 1.0F;
          if (this.floor) {
-            // 脚下柔和的投影：不写深度，不会挡住之后画的脚和地面效果
+  // 脚下柔和的投影：不写深度，不会挡住之后画的脚和地面效果
             GlStateManager.pushMatrix();
             this.applyModelMatrix();
             Fx3D.begin(true);
@@ -184,7 +184,7 @@ public final class Scene {
          }
 
          if (this.player && p != null) {
-            // 作废颜色缓存再设白色，保证皮肤不被之前画的界面 / 效果颜色染色
+  // 作废颜色缓存再设白色，保证皮肤不被之前画的界面 / 效果颜色染色
             GlStateManager.resetColor();
             GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
             ScenePose.draw(this, p, remap);
@@ -215,11 +215,11 @@ public final class Scene {
       return fb;
    }
 
-   /**
-    * 画在身体之上的 3D 叠加（不被遮挡，例如透视 ESP 线），乘卡片透明度。
-    * 26.2：GUI 的 2D 位姿只有平移 / 缩放 / 绕 z 旋转，视角的俯仰 / 偏航和线宽在那里都不对，
-    * 所以叠加也画进离屏目标（与场景同一套 3D 矩阵），再贴回舞台。
-    */
+  /**
+  * 画在身体之上的 3D 叠加（不被遮挡，例如透视 ESP 线），乘卡片透明度。
+  * 26.2：GUI 的 2D 位姿只有平移 / 缩放 / 绕 z 旋转，视角的俯仰 / 偏航和线宽在那里都不对，
+  * 所以叠加也画进离屏目标（与场景同一套 3D 矩阵），再贴回舞台。
+  */
    public void overlay(Preview.Stage s, Runnable fx) {
       overlayFbo = Framebuffer.ensure(overlayFbo);
       overlayFbo.setFramebufferColor(0.0F, 0.0F, 0.0F, 0.0F);

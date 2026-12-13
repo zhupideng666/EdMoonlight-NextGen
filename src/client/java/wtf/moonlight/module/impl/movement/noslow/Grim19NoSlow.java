@@ -14,10 +14,10 @@ import com.cubk.EventTarget;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.SlowDownEvent;
 import wtf.moonlight.module.impl.movement.NoSlowdown;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.DebugUtil;
 
-/** RiseGrim 礼包 Grim19NoSlow，逻辑未改，仅适配 Moonlight API / ViaVersion 4.x。 */
+/** PrimeGrim 礼包 Grim19NoSlow，逻辑未改，仅适配 Moonlight API / ViaVersion 4.x。 */
 public class Grim19NoSlow extends Mode<NoSlowdown> {
    int useTicks;
 
@@ -31,11 +31,11 @@ public class Grim19NoSlow extends Mode<NoSlowdown> {
          return;
       }
 
-      // Grim 2.3.65 PacketPlayerDigging:39-71：副手为空时只有 1.15+ 客户端版本才会把 slowedByUsingItem 置 false，
-      // 1.9-1.14 下该包无效、仍会被 NoSlowA 判定，因此只在 1.15+ 发
+  // Grim 2.3.65 PacketPlayerDigging:39-71：副手为空时只有 1.15+ 客户端版本才会把 slowedByUsingItem 置 false，
+  // 1.9-1.14 下该包无效、仍会被 NoSlowA 判定，因此只在 1.15+ 发
       if (mc.player.isUsingItem() && ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_15)) {
-         // EdMoonlight: 1.8 客户端经 ViaRewind 直接发 1.9+ 的包；NextGen 客户端本身就是 1.21，直接发原生包
-         // 1.19+ 带 sequence 的 USE_ITEM、1.9~1.18 不带：1.21 包由 ViaFabricPlus 按服务器版本翻译
+  // EdMoonlight: 1.8 客户端经 ViaRewind 直接发 1.9+ 的包；NextGen 客户端本身就是 1.21，直接发原生包
+  // 1.19+ 带 sequence 的 USE_ITEM、1.9~1.18 不带：1.21 包由 ViaFabricPlus 按服务器版本翻译
          PacketUtils.sendPacketNoEvent(PacketUtils.useItemPacket(net.minecraft.world.InteractionHand.OFF_HAND));
 
          this.useTicks++;
@@ -48,7 +48,7 @@ public class Grim19NoSlow extends Mode<NoSlowdown> {
 
    @EventTarget
    public void onSlowDown(SlowDownEvent event) {
-      // 版本不满足时上面的绕过包没发，去减速只会被 NoSlowA 抓，保持原版减速
+  // 版本不满足时上面的绕过包没发，去减速只会被 NoSlowA 抓，保持原版减速
       if (!ProtocolUtil.targetVersion().newerThanOrEqualTo(ProtocolUtil.Version.v1_15)) {
          return;
       }

@@ -17,14 +17,14 @@ public abstract class EntityRendererMixin {
       return Hooks.handler().entityLight(entity, light);
    }
 
-   /** Supplies the per-entity colour used by the entity-outline target. */
+  /** Supplies the per-entity colour used by the entity-outline target. */
    @Inject(method = "extractRenderState", at = @At("TAIL"))
    private void ed$outlineColor(Entity entity, net.minecraft.client.renderer.entity.state.EntityRenderState state,
                                 float partialTicks, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
       state.outlineColor = Hooks.handler().entityOutlineColor(entity, state.outlineColor);
    }
 
-   /** Apply custom-tag cancellation before adding an IRC prefix to any remaining vanilla tag. */
+  /** Apply custom-tag cancellation before adding an IRC prefix to any remaining vanilla tag. */
    @Inject(method = "getNameTag", at = @At("RETURN"), cancellable = true)
    private void ed$ircNameTag(Entity entity, CallbackInfoReturnable<net.minecraft.network.chat.Component> cir) {
       if (Hooks.call(new wtf.moonlight.events.render.RenderNameTagEvent(entity)).isCancelled()) {

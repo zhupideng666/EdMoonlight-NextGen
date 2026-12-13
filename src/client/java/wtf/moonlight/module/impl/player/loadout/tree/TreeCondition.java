@@ -18,11 +18,11 @@ import wtf.moonlight.module.Module;
  */
 public record TreeCondition(Kind kind, String arg, float value, boolean negate) {
    public enum Kind {
-      HEALTH_BELOW("血量低于"),
-      FOOD_BELOW("饥饿低于"),
-      HAS_ITEM("背包里有"),
-      MODULE_ON("模块开着"),
-      SCRIPT("脚本条件");
+      HEALTH_BELOW("Health <"),
+      FOOD_BELOW("Hunger <"),
+      HAS_ITEM("Has item"),
+      MODULE_ON("Module on"),
+      SCRIPT("Script");
 
       private final String zh;
 
@@ -125,7 +125,7 @@ public record TreeCondition(Kind kind, String arg, float value, boolean negate) 
          case MODULE_ON -> this.kind.label() + " " + (this.arg.isEmpty() ? "?" : this.arg);
          case SCRIPT -> this.kind.label() + " " + (this.arg.isEmpty() ? "?" : this.arg);
       };
-      return this.negate ? "非 " + text : text;
+      return this.negate ? "Not " + text : text;
    }
 
    private static String trim(float v) {

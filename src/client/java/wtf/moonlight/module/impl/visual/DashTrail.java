@@ -37,19 +37,15 @@ import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.animations.advanced.Direction;
 import wtf.moonlight.util.render.animations.advanced.impl.SmoothStepAnimation;
+import static wtf.moonlight.util.render.RenderUtil.playerViewX;
 
 @ModuleInfo(
    name = "DashTrail",
    category = Categor.Visual
 )
 public class DashTrail extends Module {
-   /** 1.8 RenderManager.playerViewX: the pitch, not mirrored in front view (the 1.21 camera negates it there). */
-   static float playerViewX() {
-      float pitch = mc.gameRenderer.mainCamera().xRot();
-      return mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_FRONT ? -pitch : pitch;
-   }
 
-   /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
+  /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
    private static Tessellator.WorldRenderer argb(Tessellator.WorldRenderer buffer, int color) {
       return buffer.color(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, color >>> 24 & 0xFF);
    }
@@ -172,7 +168,7 @@ public class DashTrail extends Module {
       try {
          render.run();
       } catch (Throwable ignored) {
-         // 1.8 buffer.reset(): the legacy buffer is cleared by the next begin()
+  // 1.8 buffer.reset(): the legacy buffer is cleared by the next begin()
       } finally {
          GL11.glDepthMask(true);
          GL11.glEnable(2884);
@@ -338,7 +334,7 @@ public class DashTrail extends Module {
    }
 
    private void drawBindedTexture(float x, float y, float x2, float y2, int c, int c2, int c3, int c4) {
-      // EdMoonlight-TODO: the legacy GL world path draws quads untextured with the first vertex colour (Draw3D has no textured pipeline), so the dash / bloom textures are lost
+  // EdMoonlight-TODO: the legacy GL world path draws quads untextured with the first vertex colour (Draw3D has no textured pipeline), so the dash / bloom textures are lost
       this.buffer.begin(9, DefaultVertexFormats.POSITION_TEX_COLOR);
       argb(this.buffer.pos(x, y, 0.0).tex(0.0, 0.0), c).endVertex();
       argb(this.buffer.pos(x, y2, 0.0).tex(0.0, 1.0), c2).endVertex();
@@ -437,12 +433,12 @@ public class DashTrail extends Module {
          this.addDops = addDops;
          if (Math.sqrt(base.motionX * base.motionX + base.motionZ * base.motionZ) < 5.0E-4) {
             this.rotate[0] = (float)(360.0 * Math.random());
-            this.rotate[1] = DashTrail.playerViewX();
+            this.rotate[1] = playerViewX();
          } else {
             float motionYaw = base.getMotionYaw();
             this.rotate[0] = motionYaw - 45.0F - 15.0F - (base.entity.yRotO - base.entity.getYRot()) * 3.0F;
             float yawDiff = RotationUtil.getAngleDifference(motionYaw + 26.3F, base.entity.getYRot());
-            this.rotate[1] = !(yawDiff < 10.0F) && !(yawDiff > 160.0F) ? DashTrail.playerViewX() : -90.0F;
+            this.rotate[1] = !(yawDiff < 10.0F) && !(yawDiff > 160.0F) ? playerViewX() : -90.0F;
          }
       }
 
@@ -499,7 +495,7 @@ public class DashTrail extends Module {
                DashTrail.this.set3dDashPos(renderPos, () -> {
                   float extXY = (float)Math.sqrt(extX * extX + extY * extY);
                   DashTrail.this.drawBindedTexture(-extXY * 2.0F, -extXY * 2.0F, extXY * 2.0F, extXY * 2.0F, DashTrail.this.getColorDashCubic(this, 64));
-               }, new float[]{Module.mc.gameRenderer.mainCamera().yRot(), DashTrail.playerViewX()});
+               }, new float[]{Module.mc.gameRenderer.mainCamera().yRot(), playerViewX()});
             } else {
                DashTrail.this.set3dDashPos(
                   renderPos,

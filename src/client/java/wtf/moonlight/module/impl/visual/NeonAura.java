@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,7 +72,7 @@ public final class NeonAura extends Module {
       ThreadLocalRandom r = ThreadLocalRandom.current();
       int rate = this.sparkRate.getValue().intValue();
       for (Player p : mc.level.players()) {
-         // 第一人称下自己身上的光点也不生成（会糊脸）
+  // 第一人称下自己身上的光点也不生成（会糊脸）
          if (hidden(p) || this.sparkList.size() >= MAX_SPARKS) continue;
          for (int i = 0; i < rate; i++) {
             double a = r.nextDouble() * Math.PI * 2;
@@ -123,12 +124,12 @@ public final class NeonAura extends Module {
          int c0 = NeonPalette.color(pal, o0, spd * 0.3F, 0.55F * bright), c1 = NeonPalette.color(pal, o1, spd * 0.3F, 0.55F * bright);
          int e0 = c0 & 0xFFFFFF, e1 = c1 & 0xFFFFFF;
          double cos0 = Math.cos(a0), sin0 = Math.sin(a0), cos1 = Math.cos(a1), sin1 = Math.sin(a1);
-         // 内圈半透明 → 外圈透明的柔光盘
-         Draw3D.vertex(pos.x + cos0 * outer * 0.15, y, pos.z + sin0 * outer * 0.15, NeonPalette.withAlpha(c0, 0.25F * bright));
+  // 内圈半透明 → 外圈透明的柔光盘
+         Draw3D.vertex(pos.x + cos0 * outer * 0.15, y, pos.z + sin0 * outer * 0.15, ColorUtil.withAlpha(c0, 0.25F * bright));
          Draw3D.vertex(pos.x + cos0 * outer, y, pos.z + sin0 * outer, e0);
          Draw3D.vertex(pos.x + cos1 * outer, y, pos.z + sin1 * outer, e1);
-         Draw3D.vertex(pos.x + cos1 * outer * 0.15, y, pos.z + sin1 * outer * 0.15, NeonPalette.withAlpha(c1, 0.25F * bright));
-         // 亮边
+         Draw3D.vertex(pos.x + cos1 * outer * 0.15, y, pos.z + sin1 * outer * 0.15, ColorUtil.withAlpha(c1, 0.25F * bright));
+  // 亮边
          double r = w * 0.95;
          Draw3D.line(pos.x + cos0 * r, y + 0.005, pos.z + sin0 * r, pos.x + cos1 * r, y + 0.005, pos.z + sin1 * r, 2.5F, c0, c1);
       }
@@ -147,17 +148,17 @@ public final class NeonAura extends Module {
          for (int i = 0; i <= seg; i++) {
             double a = Math.PI * 2 * i / seg;
             double lx = Math.cos(a) * r, lz = Math.sin(a) * r;
-            // 绕 X 轴倾斜，再绕 Y 轴自转
+  // 绕 X 轴倾斜，再绕 Y 轴自转
             double ly = lz * Math.sin(tilt);
             lz = lz * Math.cos(tilt);
             double sx = lx * Math.cos(spin) - lz * Math.sin(spin);
             double sz = lx * Math.sin(spin) + lz * Math.cos(spin);
             double x = pos.x + sx, y = cy + ly, z = pos.z + sz;
-            // 一道"彗星头"：环上一段更亮
+  // 一道"彗星头"：环上一段更亮
             float head = (float) Math.pow(0.5 + 0.5 * Math.cos(a - time * 4.0 * (k % 2 == 0 ? 1 : -1)), 6);
             int c = NeonPalette.color(pal, (float) i / seg + k * 0.33F, spd * 0.4F, (0.45F + 0.55F * head) * bright);
             if (i > 0) {
-               Draw3D.line(prevX, prevY, prevZ, x, y, z, 7.0F, NeonPalette.withAlpha(prevC, ((prevC >>> 24) / 255.0F) * 0.22F), NeonPalette.withAlpha(c, ((c >>> 24) / 255.0F) * 0.22F));
+               Draw3D.line(prevX, prevY, prevZ, x, y, z, 7.0F, ColorUtil.withAlpha(prevC, ((prevC >>> 24) / 255.0F) * 0.22F), ColorUtil.withAlpha(c, ((c >>> 24) / 255.0F) * 0.22F));
                Draw3D.line(prevX, prevY, prevZ, x, y, z, 2.2F, prevC, c);
             }
             prevX = x;
@@ -198,7 +199,7 @@ public final class NeonAura extends Module {
          float alpha = (t < 0.15F ? t / 0.15F : 1.0F - (t - 0.15F) / 0.85F) * bright;
          int c = NeonPalette.color(pal, this.hue, spd * 0.5F, alpha);
          NeonPalette.glowDot(x, y, z, 0.11 * (1.0 - t * 0.5), c);
-         NeonPalette.glowDot(x, y, z, 0.035, NeonPalette.withAlpha(0xFFFFFF, alpha * 0.9F));
+         NeonPalette.glowDot(x, y, z, 0.035, ColorUtil.withAlpha(0xFFFFFF, alpha * 0.9F));
       }
    }
 }

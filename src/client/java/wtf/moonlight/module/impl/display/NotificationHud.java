@@ -21,17 +21,20 @@ import wtf.moonlight.module.values.impl.SliderValue;
 )
 public class NotificationHud extends Module {
    public final ListValue mode = new ListValue(
-      "Mode", new String[]{"Default", "Test", "Type 2", "Type 3", "Type 4", "Type 5", "Test2", "Exhi", "Lettuce (Xylitol)", "Naven", "Southside", "Flux", "Fuliki", "Xylitol (Remix)"}, "Default", this
+      "Mode", new String[]{"Moonlight", "Default", "Test", "Type 2", "Type 3", "Type 4", "Type 5", "Test 2", "Exhibition", "Lettuce (Classic)", "Lumen", "Edge", "Surge", "Fuliki", "Classic (Modern)", "Jello"}, "Default", this
    );
+  // Jello（Sigma 5 Notifications 的 Background Blur / Rounded Corners）
+   public final BoolValue jelloBlur = new BoolValue("Background Blur", true, this, () -> this.mode.is("Jello"));
+   public final BoolValue jelloRounded = new BoolValue("Rounded Corners", true, this, () -> this.mode.is("Jello"));
    public final SliderValue max = new SliderValue("Max Notifications", 5.0F, 1.0F, 10.0F, 1.0F, this);
    public final BoolValue typedIcon = new BoolValue("Typed Icon", true, this, () -> this.mode.is("Default"));
-   public final BoolValue center = new BoolValue("Center", true, this, () -> this.mode.is("Exhi"));
+   public final BoolValue center = new BoolValue("Center", true, this, () -> this.mode.is("Exhibition"));
 
    public NotificationHud() {
       this.setEnabled(true);
    }
 
-   /** 通知区域在 HUD 编辑器里可以拖动、缩放：以原来的出现位置为锚点套一层变换。 */
+  /** 通知区域在 HUD 编辑器里可以拖动、缩放：以原来的出现位置为锚点套一层变换。 */
    private void publish(boolean shader, boolean blur) {
       ScaledResolution sr = new ScaledResolution(mc);
       float[] a = NotificationAnchor.anchor(this, sr);

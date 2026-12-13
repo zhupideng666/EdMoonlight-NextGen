@@ -9,10 +9,10 @@ import wtf.moonlight.Client;
 
 /** 每个作用域都有的 JS 辅助：polyfill（Java 风格的 list.size() / s.equals() ...）和 prelude.js（dump、console、setTimeout、task ...）。 */
 final class ScriptPrelude {
-   /**
-    * Raven 的 Java 脚本习惯写 list.size()、list.get(i)、s.equals("x")：给 JS 的数组 / 字符串补上这些方法（不可枚举）。
-    * 公用作用域和脚本作用域都装（事件参数里的数组可能是公用作用域建的）。
-    */
+  /**
+  * Brisk 的 Java 脚本习惯写 list.size()、list.get(i)、s.equals("x")：给 JS 的数组 / 字符串补上这些方法（不可枚举）。
+  * 公用作用域和脚本作用域都装（事件参数里的数组可能是公用作用域建的）。
+  */
    private static final String POLYFILL = String.join("\n",
       "(function () {",
       "  function d(o, n, f) { if (!Object.prototype.hasOwnProperty.call(o, n)) Object.defineProperty(o, n, {value: f, writable: true, configurable: true, enumerable: false}); }",

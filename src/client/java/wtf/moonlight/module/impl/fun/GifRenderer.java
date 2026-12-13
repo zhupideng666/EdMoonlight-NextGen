@@ -12,7 +12,7 @@ import wtf.moonlight.module.values.impl.StringValue;
 import wtf.moonlight.util.render.AnimatedImageTexture;
 
 /**
- * Remix (NTE) GifRenderer：屏幕上放一张会动的图（默认那只猪），打开聊天栏可拖动。
+ * Modern (NTE) GifRenderer：屏幕上放一张会动的图（默认那只猪），打开聊天栏可拖动。
  * Custom 模式读本地 GIF / PNG / JPG（Choose File 选，或直接填路径）。画面由 GifWidget 负责。
  */
 @ModuleInfo(
@@ -62,7 +62,7 @@ public class GifRenderer extends Module {
       }
    }
 
-   /** 系统文件选择框（tinyfd 会阻塞，放后台线程），选中后切到 Custom。 */
+  /** 系统文件选择框（tinyfd 会阻塞，放后台线程），选中后切到 Custom。 */
    private void chooseFile() {
       Thread t = new Thread(() -> {
          try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {

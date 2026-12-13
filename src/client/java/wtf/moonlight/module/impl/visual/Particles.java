@@ -31,13 +31,14 @@ import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
 import wtf.moonlight.util.render.animations.advanced.impl.SmoothStepAnimation;
+import static wtf.moonlight.util.render.RenderUtil.playerViewX;
 
 @ModuleInfo(
    name = "Particles",
    category = Categor.Visual
 )
 public class Particles extends Module {
-   /** 1.8 client Entity.getSmoothDistanceToCoord: distance from the entity's partial-tick position. */
+  /** 1.8 client Entity.getSmoothDistanceToCoord: distance from the entity's partial-tick position. */
    private static float getSmoothDistanceToCoord(net.minecraft.world.entity.Entity entity, float x, float y, float z) {
       float pTicks = wtf.moonlight.util.MathUtil.partialTicks();
       double xposme = entity.xOld + (entity.getX() - entity.xOld) * pTicks;
@@ -49,19 +50,13 @@ public class Particles extends Module {
       return net.minecraft.util.Mth.sqrt(f * f + f1 * f1 + f2 * f2);
    }
 
-   /** 1.8 RenderManager.playerViewX: the pitch, not mirrored in front view (the 1.21 camera negates it there). */
-   private static float playerViewX() {
-      float pitch = mc.gameRenderer.mainCamera().xRot();
-      return mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_FRONT ? -pitch : pitch;
-   }
-
-   /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
+  /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
    private static Tessellator.WorldRenderer argb(Tessellator.WorldRenderer buffer, int color) {
       return buffer.color(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, color >>> 24 & 0xFF);
    }
 
    private final ListValue physics = new ListValue("Physics", new String[]{"Drop", "Fly"}, "Fly", this);
-   public final ListValue mode = new ListValue("Mode", new String[]{"Bloom", "Stars", "Hearts", "Dollars", "SnowFlake"}, "SnowFlake", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Bloom", "Stars", "Hearts", "Dollars", "Snowflake"}, "Snowflake", this);
    private final BoolValue lime = new BoolValue("Lime", false, this);
    private final BoolValue lighting = new BoolValue("Lighting", false, this);
    private final SliderValue size = new SliderValue("Size", 7.0F, 1.0F, 200.0F, this);
@@ -81,8 +76,8 @@ public class Particles extends Module {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      // ShadowPlayer prediction can fire UpdateEvent recursively. The particle
-      // collection is render-thread state and must not be touched from Netty.
+  // ShadowPlayer prediction can fire UpdateEvent recursively. The particle
+  // collection is render-thread state and must not be touched from Netty.
       if (!mc.isSameThread() || this.updating) {
          return;
       }
@@ -125,13 +120,13 @@ public class Particles extends Module {
       }
    }
 
-   /** Particle with its trail and sparks inside the view frustum (parts spawn all around the player). */
+  /** Particle with its trail and sparks inside the view frustum (parts spawn all around the player). */
    private final List<Particles.FirePart> visible = new ArrayList<>();
 
    private boolean inView(Particles.FirePart part) {
       Vec3 p = part.getPosVec();
       double x0 = p.x, y0 = p.y, z0 = p.z, x1 = p.x, y1 = p.y, z1 = p.z;
-      // oldest and middle trail point: the trail is a short, nearly straight path (scanning all points cost more than the test)
+  // oldest and middle trail point: the trail is a short, nearly straight path (scanning all points cost more than the test)
       int n = part.TRAIL_PARTS.size();
       for (int i = 0; i < 2 && n > 0; i++) {
          Particles.TrailPart t = part.TRAIL_PARTS.get(i == 0 ? 0 : n / 2);
@@ -142,7 +137,7 @@ public class Particles extends Module {
          y1 = Math.max(y1, t.y);
          z1 = Math.max(z1, t.z);
       }
-      // sprite half size (the lighting sprite is 3x) and spark spread
+  // sprite half size (the lighting sprite is 3x) and spark spread
       double r = Math.max(1.5, this.size.getValue() * 0.1 * (this.lighting.get() ? 1.5 : 0.5) + 0.5);
       return wtf.moonlight.util.render.RenderUtil.isBBInFrustum(new net.minecraft.world.phys.AABB(x0 - r, y0 - r, z0 - r, x1 + r, y1 + r, z1 + r));
    }
@@ -165,12 +160,12 @@ public class Particles extends Module {
                case "Dollars":
                   this.bindResource(Client.id("texture/fireflies/dollar.png"));
                   break;
-               case "SnowFlake":
+               case "Snowflake":
                   this.bindResource(Client.id("texture/fireflies/snowflake.png"));
             }
 
-            // all trails / sparks first, then all sprites: Draw3D flushes a batch whenever blend or texture changes, and
-            // drawing part by part switched both twice per particle (one Vulkan render pass each)
+  // all trails / sparks first, then all sprites: Draw3D flushes a batch whenever blend or texture changes, and
+  // drawing part by part switched both twice per particle (one Vulkan render pass each)
             this.visible.clear();
             for (Particles.FirePart part : this.FIRE_PARTS_LIST) {
                if (this.inView(part)) this.visible.add(part);
@@ -198,7 +193,7 @@ public class Particles extends Module {
    }
 
    private void drawBindedTexture(float x, float y, float x2, float y2, int c) {
-      // EdMoonlight-TODO: the legacy GL world path draws quads untextured (Draw3D has no textured pipeline), so the particle textures (star, heart, ...) are lost
+  // EdMoonlight-TODO: the legacy GL world path draws quads untextured (Draw3D has no textured pipeline), so the particle textures (star, heart, ...) are lost
       this.buffer.begin(7, DefaultVertexFormats.POSITION_TEX_COLOR);
       argb(this.buffer.pos(x, y, 0.0).tex(0.0, 0.0), c).endVertex();
       argb(this.buffer.pos(x, y2, 0.0).tex(0.0, 1.0), c).endVertex();
@@ -207,7 +202,7 @@ public class Particles extends Module {
       this.tessellator.draw();
    }
 
-   /** The sprite of one particle (its sparks and trail are drawn before all sprites, see onRender3D). */
+  /** The sprite of one particle (its sparks and trail are drawn before all sprites, see onRender3D). */
    private void drawPart(Particles.FirePart part, float pTicks) {
       Vec3 pos = part.getRenderPosVec(pTicks);
       GlStateManager.pushMatrix();
@@ -242,7 +237,7 @@ public class Particles extends Module {
          GL11.glPointSize(
             1.5F
                + 6.0F
-                  * Mth.clamp(
+  * Mth.clamp(
                      1.0F
                         - (
                               getSmoothDistanceToCoord(
@@ -279,7 +274,7 @@ public class Particles extends Module {
       double glZ = Draw3D.cameraPos().z;
       GlStateManager.pushMatrix();
       GlStateManager.tryBlendFuncSeparate(770, 1, 1, 0);
-      // 1.8 entityRenderer.disableLightmap(): the client world pipeline has no lightmap
+  // 1.8 entityRenderer.disableLightmap(): the client world pipeline has no lightmap
       GL11.glEnable(3042);
       GL11.glLineWidth(1.0F);
       GL11.glEnable(3553);
@@ -295,7 +290,7 @@ public class Particles extends Module {
          try {
             partsRender.run();
          } catch (Throwable ignored) {
-            // 1.8 buffer.reset(): the legacy buffer is cleared by the next begin()
+  // 1.8 buffer.reset(): the legacy buffer is cleared by the next begin()
          }
 
          GlStateManager.translate(glX, glY, glZ);
@@ -318,7 +313,7 @@ public class Particles extends Module {
          GL11.glLineWidth(
             1.0E-5F
                + 8.0F
-                  * Mth.clamp(
+  * Mth.clamp(
                      1.0F
                         - (
                               getSmoothDistanceToCoord(
@@ -417,7 +412,7 @@ public class Particles extends Module {
          }
 
          if (!this.TRAIL_PARTS.isEmpty()) {
-            // 拖尾点原来从不衰减（age 恒为 30），每个粒子一生攒下几百个点、每帧全部重画；按设计只保留最近 30 tick
+  // 拖尾点原来从不衰减（age 恒为 30），每个粒子一生攒下几百个点、每帧全部重画；按设计只保留最近 30 tick
             for (Particles.TrailPart trailPart : this.TRAIL_PARTS) {
                trailPart.age--;
             }

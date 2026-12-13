@@ -30,7 +30,7 @@ public final class DropdownSpring {
       float dt = this.lastNanos == 0L ? 0.0F : Math.min(0.05F, (now - this.lastNanos) / 1.0E9F);
       this.lastNanos = now;
       if (dt > 0.0F && (Math.abs(this.value - this.target) > 1.0E-4F || Math.abs(this.velocity) > 1.0E-4F)) {
-         // 半隐式欧拉，按 4ms 子步推进，低帧率下也稳定
+  // 半隐式欧拉，按 4ms 子步推进，低帧率下也稳定
          int steps = Math.max(1, (int)Math.ceil(dt / 0.004F));
          float h = dt / steps;
          for (int i = 0; i < steps; i++) {
@@ -48,7 +48,7 @@ public final class DropdownSpring {
       return Math.max(0.0F, Math.min(1.02F, this.value));
    }
 
-   /** 直接跳到 value（速度清零），用于在新位置重新开始动画。 */
+  /** 直接跳到 value（速度清零），用于在新位置重新开始动画。 */
    public void reset(float value) {
       this.value = value;
       this.velocity = 0.0F;

@@ -9,7 +9,7 @@ public final class Easing {
    private Easing() {
    }
 
-   /** 名字 → id：0 线性，1 阶跃，其余 = 2 + family*3 + (in=0, out=1, inout=2)。未知按线性。 */
+  /** 名字 → id：0 线性，1 阶跃，其余 = 2 + family*3 + (in=0, out=1, inout=2)。未知按线性。 */
    public static int id(String name) {
       if (name == null) {
          return LINEAR;
@@ -44,7 +44,7 @@ public final class Easing {
       return LINEAR;
    }
 
-   /** arg：back 的回弹量 / elastic 的弹性（NaN = 默认）。 */
+  /** arg：back 的回弹量 / elastic 的弹性（NaN = 默认）。 */
    public static double apply(int id, double t, double arg) {
       t = Math.max(0.0, Math.min(1.0, t));
       if (id == LINEAR) {
@@ -80,7 +80,7 @@ public final class Easing {
                yield t;
             }
 
-            // 标准 easeInElastic（周期 1/3），bounciness 越大振荡越密
+  // 标准 easeInElastic（周期 1/3），bounciness 越大振荡越密
             double c4 = 2.0 * Math.PI / 3.0 * (Double.isNaN(arg) ? 1.0 : Math.max(0.1, arg));
             yield -Math.pow(2.0, 10.0 * t - 10.0) * Math.sin((t * 10.0 - 10.75) * c4);
          }

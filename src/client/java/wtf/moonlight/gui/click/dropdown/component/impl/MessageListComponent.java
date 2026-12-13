@@ -1,4 +1,5 @@
 package wtf.moonlight.gui.click.dropdown.component.impl;
+import wtf.moonlight.gui.click.dropdown.modules.Widgets;
 import net.minecraft.client.Minecraft;
 
 import net.minecraft.client.gui.screens.Screen;
@@ -16,6 +17,7 @@ import wtf.moonlight.gui.click.dropdown.DropdownStyle;
 import wtf.moonlight.module.values.impl.MessageListValue;
 import wtf.moonlight.util.render.animations.advanced.Direction;
 import wtf.moonlight.util.render.animations.advanced.impl.EaseOutSine;
+import static wtf.moonlight.gui.click.dropdown.modules.Widgets.inside;
 
 /**
  * 消息列表（KillSay 连杀消息）：一行一条「序号 + 文本」，悬停出现 ↑ ↓ ×（上移 / 下移只交换文本，序号不动；× 点两次删除）。
@@ -40,7 +42,7 @@ public class MessageListComponent extends Component {
    private static final Color DANGER = new Color(235, 87, 87);
    private static final Color WARN = new Color(242, 190, 80);
 
-   /** 正在输入的列表：DropdownGUI 用它决定 Esc 先退出输入、输入时暂停 InvMove */
+  /** 正在输入的列表：DropdownGUI 用它决定 Esc 先退出输入、输入时暂停 InvMove */
    private static MessageListComponent typing;
 
    private final MessageListValue setting;
@@ -80,15 +82,15 @@ public class MessageListComponent extends Component {
       return typing != null;
    }
 
-   /** Esc：放弃这次输入 */
+  /** Esc：放弃这次输入 */
    public static void cancelTyping() {
       if (typing != null) {
          typing.cancel();
       }
    }
-   // ───────────── 数据 ─────────────
+  // ───────────── 数据 ─────────────
 
-   /** 不在输入时每秒对一次文件（loader 自己按修改时间判断要不要重读），内容变了才重建行 */
+  /** 不在输入时每秒对一次文件（loader 自己按修改时间判断要不要重读），内容变了才重建行 */
    private void sync(boolean force) {
       long now = System.currentTimeMillis();
       if (this.editing != null || !force && this.synced != null && now - this.lastSync < 1000L) {
@@ -139,7 +141,7 @@ public class MessageListComponent extends Component {
       return null;
    }
 
-   // ───────────── 输入 ─────────────
+  // ───────────── 输入 ─────────────
 
    private void start(Row row, boolean key) {
       if (typing != null && typing != this) {
@@ -162,7 +164,7 @@ public class MessageListComponent extends Component {
       }
    }
 
-   /** 结束输入并保存：序号与别的行相同时两行互换文本；文本清空的新行直接丢掉，旧行清空视为撤销 */
+  /** 结束输入并保存：序号与别的行相同时两行互换文本；文本清空的新行直接丢掉，旧行清空视为撤销 */
    public void commit() {
       Row row = this.editing;
       if (row == null) {
@@ -211,7 +213,7 @@ public class MessageListComponent extends Component {
       }
    }
 
-   /** 文本框之外的点击 / 切页 / 关闭界面：提交输入 */
+  /** 文本框之外的点击 / 切页 / 关闭界面：提交输入 */
    public void blur() {
       this.commit();
    }
@@ -237,7 +239,7 @@ public class MessageListComponent extends Component {
       return System.currentTimeMillis() - this.presetArmedAt < ARM_MS;
    }
 
-   /** 导入预设会替换整个列表：列表不为空时第一次点击只"上膛" */
+  /** 导入预设会替换整个列表：列表不为空时第一次点击只"上膛" */
    private void importPreset() {
       this.commit();
       if (!this.rows.isEmpty() && !this.presetArmed()) {
@@ -256,7 +258,7 @@ public class MessageListComponent extends Component {
       this.persist();
    }
 
-   /** 和相邻一行交换文本（dir = -1 上移，1 下移） */
+  /** 和相邻一行交换文本（dir = -1 上移，1 下移） */
    private void move(Row row, int dir) {
       this.commit();
       int a = this.rows.indexOf(row);
@@ -289,7 +291,7 @@ public class MessageListComponent extends Component {
    private boolean armed(Row row) {
       return this.armedRow == row && System.currentTimeMillis() - this.armedRowAt <= ARM_MS;
    }
-   // ───────────── 布局 ─────────────
+  // ───────────── 布局 ─────────────
 
    private float left() {
       return this.getX() + DropdownStyle.SET_PAD - 2.0F;
@@ -307,7 +309,7 @@ public class MessageListComponent extends Component {
       return this.keyX() + KEY_W + 4.0F;
    }
 
-   /** 编辑时文本占满整行；平时给右侧三个图标让位 */
+  /** 编辑时文本占满整行；平时给右侧三个图标让位 */
    private float textMaxW(boolean edit) {
       return this.right() - 3.0F - this.textX() - (edit ? 0.0F : ICON_STEP * 3.0F + 1.0F);
    }
@@ -316,7 +318,7 @@ public class MessageListComponent extends Component {
       return this.right() - 4.0F - ICON_STEP * (2 - which) - 3.0F;
    }
 
-   /** 按字符宽度换行（中文没有空格可断） */
+  /** 按字符宽度换行（中文没有空格可断） */
    private static List<String> wrap(DropdownFont font, String text, float maxW) {
       List<String> lines = new ArrayList<>();
       StringBuilder line = new StringBuilder();
@@ -344,7 +346,7 @@ public class MessageListComponent extends Component {
          return ROW_H;
       }
 
-      // 文本行 + 一行预览
+  // 文本行 + 一行预览
       return 3.0F + this.editLines().size() * LINE_H + LINE_H + 2.0F;
    }
 
@@ -369,7 +371,7 @@ public class MessageListComponent extends Component {
       return Arrays.asList("+ Add", "Renumber", this.presetArmed() ? "Replace?" : "Preset", "Reload");
    }
 
-   /** Chips.layout 的 y 是标题行的顶部，这里把标题高度减回去，让芯片直接接在列表下面 */
+  /** Chips.layout 的 y 是标题行的顶部，这里把标题高度减回去，让芯片直接接在列表下面 */
    private List<float[]> chipRects() {
       return Chips.layout(this.chipLabels(), this.getX(), this.footerY() - Chips.LABEL_H, this.getWidth());
    }
@@ -381,7 +383,7 @@ public class MessageListComponent extends Component {
       float[] last = chips.get(chips.size() - 1);
       return last[1] + last[3] + Chips.BOTTOM - this.getY();
    }
-   // ───────────── 绘制 ─────────────
+  // ───────────── 绘制 ─────────────
 
    @Override
    public void drawScreen(int mouseX, int mouseY) {
@@ -424,7 +426,7 @@ public class MessageListComponent extends Component {
       DropdownFont small = DropdownStyle.small();
       float firstCy = y + ROW_H / 2.0F;
 
-      // 序号小胶囊
+  // 序号小胶囊
       boolean keyEdit = edit && this.editingKey;
       float kx = this.keyX();
       float ky = firstCy - KEY_H / 2.0F;
@@ -460,7 +462,7 @@ public class MessageListComponent extends Component {
          return;
       }
 
-      // 悬停：↑ ↓ ×
+  // 悬停：↑ ↓ ×
       String[] glyphs = {"↑", "↓", this.armed(row) ? "!" : "×"};
       boolean[] enabled = {index > 0, index < this.rows.size() - 1, true};
 
@@ -482,7 +484,7 @@ public class MessageListComponent extends Component {
 
    private void drawPreview(float x, float y, float maxW) {
       if (!this.buffer.equals(this.previewSource)) {
-         // <Random> 每次都不一样：只在文本变了时重新生成，避免预览闪烁
+  // <Random> 每次都不一样：只在文本变了时重新生成，避免预览闪烁
          this.previewSource = this.buffer;
          this.previewText = this.setting.preview(this.buffer, SAMPLE_NAME);
          this.previewWorst = this.setting.preview(this.buffer, WORST_NAME).length();
@@ -500,21 +502,17 @@ public class MessageListComponent extends Component {
 
    private void caret(float x, float cy, Color color) {
       if (!this.editingKey) {
-         // 局内输入法只接消息文本（序号只收数字，不开输入法）
+  // 局内输入法只接消息文本（序号只收数字，不开输入法）
          wtf.moonlight.ingameime.TextInputs.report(this, x, cy - 3.5F);
       }
 
       if (System.currentTimeMillis() / 530L % 2L == 0L) {
-         // 细光标用普通矩形；圆角着色器在过细的形状上会变淡
+  // 细光标用普通矩形；圆角着色器在过细的形状上会变淡
          DropdownStyle.rect(x, cy - 3.5F, 0.75F, 7.0F, color.getRGB());
          GlStateManager.resetColor();
       }
    }
-   // ───────────── 鼠标 / 键盘 ─────────────
-
-   private static boolean inside(float x, float y, float w, float h, int mouseX, int mouseY) {
-      return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-   }
+  // ───────────── 鼠标 / 键盘 ─────────────
 
    @Override
    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
@@ -527,7 +525,7 @@ public class MessageListComponent extends Component {
       List<float[]> rects = this.chipRects();
 
       for (int i = 0; i < labels.size(); i++) {
-         if (Chips.inside(rects.get(i), mouseX, mouseY)) {
+         if (Widgets.inside(rects.get(i), mouseX, mouseY)) {
             switch (i) {
                case 0 -> this.add();
                case 1 -> this.renumber();
@@ -558,7 +556,7 @@ public class MessageListComponent extends Component {
             }
 
             if (row != this.editing && mouseY <= y + ROW_H) {
-               // 图标只在悬停时出现，点击时鼠标一定在这一行上
+  // 图标只在悬停时出现，点击时鼠标一定在这一行上
                if (i > 0 && inside(this.iconX(0) - 1.0F, y, ICON_STEP, ROW_H, mouseX, mouseY)) {
                   this.move(row, -1);
                   return;
@@ -605,7 +603,7 @@ public class MessageListComponent extends Component {
       }
 
       if (keyCode == Keyboard.KEY_TAB) {
-         // Tab：序号 ⇄ 文本
+  // Tab：序号 ⇄ 文本
          Row row = this.editing;
          boolean toKey = !this.editingKey;
          this.commit();
@@ -620,7 +618,7 @@ public class MessageListComponent extends Component {
       if (keyCode == Keyboard.KEY_BACK) {
          if (!this.buffer.isEmpty()) {
             if (Minecraft.getInstance().hasControlDown()) {
-               // Ctrl+退格：删到上一个空格
+  // Ctrl+退格：删到上一个空格
                String trimmed = this.buffer.replaceAll("\\s+$", "");
                int cut = trimmed.lastIndexOf(' ');
                this.buffer = cut < 0 ? "" : trimmed.substring(0, cut + 1);

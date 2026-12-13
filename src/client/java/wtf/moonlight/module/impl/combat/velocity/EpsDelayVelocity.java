@@ -20,13 +20,13 @@ import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.combat.Velocity;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
- * eps-plus（Epsilon）Velocity Delay：吃到击退后（距上次回弹/爆炸 ≥100ms）把之后收到的包压 Delay Ticks 个 tick，
+ * （Epsilon）Velocity Delay：吃到击退后（距上次回弹/爆炸 ≥100ms）把之后收到的包压 Delay Ticks 个 tick，
  * 到点按原顺序一次放出；击退包本身照常处理。Jump Reset：受击那 tick（hurtTime 9）在地面上就起跳。
  * 与 eps 的差别：KeepAlive / Respawn / Disconnect 不压。
  */

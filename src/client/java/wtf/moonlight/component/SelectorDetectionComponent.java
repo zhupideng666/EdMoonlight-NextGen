@@ -45,13 +45,13 @@ public final class SelectorDetectionComponent implements InstanceAccess {
    }
 
    public int getItemIndex() {
-      // EdMoonlight-TODO: 1.21 没有 1.8 自定义背包的 alternativeSlot/breakNotNative/alternativeCurrentItem 字段；需由背包任务提供等价状态。
+  // EdMoonlight-TODO: 1.21 没有 1.8 自定义背包的 alternativeSlot/breakNotNative/alternativeCurrentItem 字段；需由背包任务提供等价状态。
       return mc.player.getInventory().getSelectedSlot();
    }
 
    public static String trueName(ItemStack itemStack) {
       String name = Component.translatable(itemStack.getItem().getDescriptionId()).getString().trim();
-      // EdMoonlight-TODO: 1.21 刷怪蛋不再使用旧 EntityList 元数据命名，实体类型由物品组件决定。
+  // EdMoonlight-TODO: 1.21 刷怪蛋不再使用旧 EntityList 元数据命名，实体类型由物品组件决定。
       return name;
    }
 }

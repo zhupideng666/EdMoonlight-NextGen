@@ -17,7 +17,7 @@ import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.values.impl.ListValue;
 
 /**
- * NightX Client Jesus 的 NCP / Vanilla 模式：
+ * Legacy Client Jesus 的 NCP / Vanilla 模式：
  * 脚下液体当整格方块碰撞（人在液体里或潜行时不生效），身体泡在液体里而眼睛在空气中时 motionY = 0.08 浮上来；
  * NCP 额外在站在液面上时每隔一个移动包把 Y 压低 0.001（让 NCP 认为在液体里）。
  */
@@ -26,13 +26,13 @@ import wtf.moonlight.module.values.impl.ListValue;
    category = Categor.Movement
 )
 public class Jesus extends Module {
-   private final ListValue mode = new ListValue("Mode", new String[]{"NCP", "Vanilla", "Vulcan 2.9.1", "Cryptix"}, "NCP", this);
-   private final wtf.moonlight.module.rise.ModeHost riseModes = wtf.moonlight.module.rise.ModeHost.of(this, this.mode);
+   private final ListValue mode = new ListValue("Mode", new String[]{"NCP", "Vanilla", "Vulcan 2.9.1", "Retro"}, "NCP", this);
+   private final wtf.moonlight.module.submode.ModeHost riseModes = wtf.moonlight.module.submode.ModeHost.of(this, this.mode);
    {
-      // LiquidBounce (CCBlueX) LiquidWalkVulcan291
+  //  (CCBlueX) LiquidWalkVulcan291
       this.riseModes.add(new wtf.moonlight.module.impl.movement.jesus.VulcanJesus("Vulcan 2.9.1", this));
-      // Cryptix 2.7 Jesus（BlocksMC / Vulcan）
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.jesus.CryptixJesus("Cryptix", this));
+  // Retro 2.7 Jesus（BlocksMC / Vulcan）
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.jesus.RetroJesus("Retro", this));
    }
    private boolean nextTick;
 
@@ -84,12 +84,12 @@ public class Jesus extends Module {
       }
    }
 
-   /** 1.8 isInsideOfMaterial(Material.air)：眼睛所在方块是空气。 */
+  /** 1.8 isInsideOfMaterial(Material.air)：眼睛所在方块是空气。 */
    private boolean eyesInAir() {
       return mc.level.getBlockState(BlockPos.containing(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ())).isAir();
    }
 
-   /** LiquidBounce BlockUtils.collideBlock：碰撞箱底面 Y 那一层覆盖到的所有方块都满足条件。 */
+  /**  BlockUtils.collideBlock：碰撞箱底面 Y 那一层覆盖到的所有方块都满足条件。 */
    private static boolean collideBlock(AABB box, Predicate<Block> collide) {
       int y = Mth.floor(box.minY);
       for (int x = Mth.floor(box.minX); x < Mth.floor(box.maxX) + 1; x++) {

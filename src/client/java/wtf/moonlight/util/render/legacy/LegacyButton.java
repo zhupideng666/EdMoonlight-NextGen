@@ -25,7 +25,7 @@ public class LegacyButton {
    public boolean visible = true;
    protected boolean hovered;
    private float hoverAnim;
-   /** 世界外的画法（MenuStyle.STYLE_*）和不透明度：设置页把按钮排到轨道上时每帧设置 */
+  /** 世界外的画法（MenuStyle.STYLE_*）和不透明度：设置页把按钮排到轨道上时每帧设置 */
    public int orbitStyle;
    public float orbitAlpha = 1.0F;
    private long lastHoverFrame;
@@ -56,7 +56,7 @@ public class LegacyButton {
 
    public void drawButton(Minecraft mc, int mouseX, int mouseY) {
       if (this.visible && wtf.moonlight.gui.main.MenuSky.active()) {
-         // 世界外：没有框的"点 + 文字"（选项是"名称 … 值"一行），底下一条细线；滑块的旋钮由 mouseDragged 紧接着画在细线上
+  // 世界外：没有框的"点 + 文字"（选项是"名称 … 值"一行），底下一条细线；滑块的旋钮由 mouseDragged 紧接着画在细线上
          this.hovered = mouseX >= this.xPosition && mouseY >= this.yPosition && mouseX < this.xPosition + this.width && mouseY < this.yPosition + this.height;
          long now = System.nanoTime();
          float dt = this.lastHoverFrame == 0L ? 1.0F : Math.min(0.1F, (now - this.lastHoverFrame) / 1.0E9F);

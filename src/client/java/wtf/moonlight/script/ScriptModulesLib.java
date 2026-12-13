@@ -72,7 +72,7 @@ final class ScriptModulesLib {
             return false;
          }
       });
-      // list([category]) -> {{name, category, enabled, key, hidden, script}, ...}
+  // list([category]) -> {{name, category, enabled, key, hidden, script}, ...}
       Js.def(t, "list", a -> {
          String cat = a.s(1, null);
          List<Object> out = new ArrayList<>();
@@ -95,7 +95,7 @@ final class ScriptModulesLib {
          return Js.arr(out);
       });
       Js.def(t, "info", a -> info(module(a.arg1())));
-      // get("KillAura", "Range") / set("KillAura", "Range", 3.5)
+  // get("KillAura", "Range") / set("KillAura", "Range", 3.5)
       Js.def(t, "get", a -> {
          Module m = module(a.arg1());
          return ScriptValues.get(value(m.getValues(), m.getName(), a.str(2)));
@@ -116,7 +116,7 @@ final class ScriptModulesLib {
       Js.defProc(t, "setKey", a -> module(a.arg1()).setKeyBind(a.nil(2) ? 0 : ScriptInputLib.key(a.arg(2))));
       Js.defProc(t, "setHidden", a -> module(a.arg1()).setHidden(a.b(2, true)));
       Js.def(t, "tag", a -> module(a.arg1()).getTag());
-      // raw("KillAura") -> 模块对象本身（内置模块的公有字段 / 方法都能用）
+  // raw("KillAura") -> 模块对象本身（内置模块的公有字段 / 方法都能用）
       Js.def(t, "raw", a -> module(a.arg1()));
       return t;
    }
@@ -162,7 +162,7 @@ final class ScriptModulesLib {
       Js.defProc(t, "setVisible", a -> item(a.str(1)).setVisible(a.b(2, true)));
       Js.defProc(t, "show", a -> item(a.str(1)).setVisible(true));
       Js.defProc(t, "hide", a -> item(a.str(1)).setVisible(false));
-      // move(id, x, y)：左上角移到屏幕坐标（缩放后的 GUI 像素）
+  // move(id, x, y)：左上角移到屏幕坐标（缩放后的 GUI 像素）
       Js.defProc(t, "move", a -> item(a.str(1)).moveTo(a.f(2, 0), a.f(3, 0)));
       Js.def(t, "bounds", a -> {
          float[] b = item(a.str(1)).bounds();
@@ -193,7 +193,7 @@ final class ScriptModulesLib {
 
          return Js.arr(out);
       });
-      // vanilla("hotbar", false) 隐藏原版快捷栏；vanilla("hotbar") 查询；脚本卸载时自动恢复
+  // vanilla("hotbar", false) 隐藏原版快捷栏；vanilla("hotbar") 查询；脚本卸载时自动恢复
       Js.def(t, "vanilla", a -> {
          String part = a.str(1);
          if (a.n() >= 2) {

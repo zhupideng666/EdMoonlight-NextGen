@@ -18,7 +18,7 @@ import wtf.moonlight.module.impl.combat.CrystalOptimizer;
 /** CrystalOptimizer: keep a crystal once our hit breaks it (Marlow port, MIT); track crystal places. */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class CrystalGameModeMixin {
-    /** A hit on a crystal we already broke does nothing on the server: no attack packet for it. */
+  /** A hit on a crystal we already broke does nothing on the server: no attack packet for it. */
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     private void ed$crystalSkipKept(Player player, Entity entity, CallbackInfo ci) {
         if (entity instanceof EndCrystal) {
@@ -28,7 +28,7 @@ public abstract class CrystalGameModeMixin {
             }
         }
     }
-    /** With crystals in hand, a click on obsidian / bedrock is a crystal click, not mining. */
+  /** With crystals in hand, a click on obsidian / bedrock is a crystal click, not mining. */
     @Inject(method = {"startDestroyBlock", "continueDestroyBlock"}, at = @At("HEAD"), cancellable = true)
     private void ed$crystalNoBaseMining(net.minecraft.core.BlockPos pos, net.minecraft.core.Direction direction, CallbackInfoReturnable<Boolean> cir) {
         CrystalOptimizer module = CrystalOptimizer.active();

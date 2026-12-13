@@ -18,7 +18,7 @@ public final class RenderContext {
         return graphics;
     }
 
-    /** Sets the current graphics and returns the previous one, so callers can restore it. */
+  /** Sets the current graphics and returns the previous one, so callers can restore it. */
     public static @Nullable GuiGraphicsExtractor push(@Nullable GuiGraphicsExtractor g) {
         GuiGraphicsExtractor previous = graphics;
         graphics = g;

@@ -32,7 +32,7 @@ public class PacketUtils implements InstanceAccess {
       Submission(Packet<?> packet) { this.packet = packet; }
    }
 
-   /** True only if this send passed all outgoing guards and buffers; not a remote acknowledgement. */
+  /** True only if this send passed all outgoing guards and buffers; not a remote acknowledgement. */
    public static boolean trySendPacket(Packet<?> packet, boolean noEvent) {
       Submission previous = SUBMISSION.get();
       Submission attempt = new Submission(packet);
@@ -72,10 +72,10 @@ public class PacketUtils implements InstanceAccess {
       }
    }
 
-   /**
-    * 对应 Rise {@code PacketUtil.receive}：把服务端包当作刚收到的包重新走一遍
-    * INCOMING PacketEvent（可被其他模块取消），未取消则交给 NetHandler 处理。
-    */
+  /**
+  * 对应 Prime {@code PacketUtil.receive}：把服务端包当作刚收到的包重新走一遍
+  * INCOMING PacketEvent（可被其他模块取消），未取消则交给 NetHandler 处理。
+  */
    public static void receive(Packet<?> packet) {
       if (packet != null && mc.getConnection() != null) {
          PacketListener handler = mc.getConnection().getConnection().getPacketListener();
@@ -90,9 +90,9 @@ public class PacketUtils implements InstanceAccess {
       }
    }
 
-   // ---- 26.2 packet shapes (1.8 C02PacketUseEntity / C03PacketPlayer / S08 / S12 helpers) ----
+  // ---- 26.2 packet shapes (1.8 C02PacketUseEntity / C03PacketPlayer / S08 / S12 helpers) ----
 
-   /** 1.8 new C02PacketUseEntity(entity, ATTACK): 26.2 has its own attack packet. */
+  /** 1.8 new C02PacketUseEntity(entity, ATTACK): 26.2 has its own attack packet. */
    public static ServerboundAttackPacket attackPacket(Entity target) {
       ServerboundAttackPacket packet = new ServerboundAttackPacket(target.getId());
       var manager = Client.INSTANCE.getModuleManager();
@@ -103,11 +103,11 @@ public class PacketUtils implements InstanceAccess {
       return packet;
    }
 
-   /**
-    * 1.8 new C02PacketUseEntity(entity, INTERACT): 26.2 merged INTERACT/INTERACT_AT into one packet that always
-    * carries a location relative to the entity; use the point where the look ray hits the entity box
-    * (vanilla does the same), the box centre when the ray misses.
-    */
+  /**
+  * 1.8 new C02PacketUseEntity(entity, INTERACT): 26.2 merged INTERACT/INTERACT_AT into one packet that always
+  * carries a location relative to the entity; use the point where the look ray hits the entity box
+  * (vanilla does the same), the box centre when the ray misses.
+  */
    public static ServerboundInteractPacket interactPacket(Entity target, boolean sneaking, InteractionHand hand) {
       Vec3 eye = mc.player.getEyePosition(1.0F);
       Vec3 look = mc.player.getViewVector(1.0F);
@@ -116,12 +116,12 @@ public class PacketUtils implements InstanceAccess {
       return new ServerboundInteractPacket(target.getId(), hand, hit.subtract(target.getX(), target.getY(), target.getZ()), sneaking);
    }
 
-   /** 1.8 C02PacketUseEntity with action ATTACK. */
+  /** 1.8 C02PacketUseEntity with action ATTACK. */
    public static boolean isAttack(Packet<?> packet) {
       return packet instanceof ServerboundAttackPacket;
    }
 
-   /** Entity id of a C02 (attack or interact), -1 for other packets. */
+  /** Entity id of a C02 (attack or interact), -1 for other packets. */
    public static int useEntityId(Packet<?> packet) {
       if (packet instanceof ServerboundAttackPacket attack) {
          return attack.entityId();
@@ -132,13 +132,13 @@ public class PacketUtils implements InstanceAccess {
       return -1;
    }
 
-   /** 1.8 C02PacketUseEntity: attack or interact. */
+  /** 1.8 C02PacketUseEntity: attack or interact. */
    public static boolean isUseEntity(Packet<?> packet) {
       return packet instanceof ServerboundAttackPacket || packet instanceof ServerboundInteractPacket;
    }
 
    public static boolean isClientPacket(Packet<?> packet) {
-      // 26.2: every packet knows its direction (NetworkAPI.serverbound is a fixed list that misses new packets such as ServerboundAttackPacket)
+  // 26.2: every packet knows its direction (NetworkAPI.serverbound is a fixed list that misses new packets such as ServerboundAttackPacket)
       return packet.type().flow() == PacketFlow.SERVERBOUND;
    }
 
@@ -160,7 +160,7 @@ public class PacketUtils implements InstanceAccess {
       }
    }
 
-   /** 1.8 C08PacketPlayerBlockPlacement(stack) / (pos -1, face 255): "use item" — the 1.21 packet, with a fresh sequence. */
+  /** 1.8 C08PacketPlayerBlockPlacement(stack) / (pos -1, face 255): "use item" — the 1.21 packet, with a fresh sequence. */
    public static ServerboundUseItemPacket useItemPacket(InteractionHand hand) {
       float[] rotation = rotationSnapshot();
       try (var prediction = predictionHandler().startPredicting()) {
@@ -168,7 +168,7 @@ public class PacketUtils implements InstanceAccess {
       }
    }
 
-   /** 1.8 C08PacketPlayerBlockPlacement(pos, face, stack, hitX, hitY, hitZ): place against a block face (hit vector relative to the block). */
+  /** 1.8 C08PacketPlayerBlockPlacement(pos, face, stack, hitX, hitY, hitZ): place against a block face (hit vector relative to the block). */
    public static ServerboundUseItemOnPacket useItemOnPacket(net.minecraft.core.BlockPos pos, int face, float hitX, float hitY, float hitZ) {
       net.minecraft.core.Direction direction = net.minecraft.core.Direction.from3DDataValue(face);
       BlockHitResult hit = new BlockHitResult(new net.minecraft.world.phys.Vec3(pos.getX() + hitX, pos.getY() + hitY, pos.getZ() + hitZ), direction, pos, false);

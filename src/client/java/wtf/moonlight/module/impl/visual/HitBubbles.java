@@ -24,20 +24,21 @@ import wtf.moonlight.module.impl.combat.KillAura;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.util.render.ColorUtil;
 import wtf.moonlight.util.render.RenderUtil;
+import static wtf.moonlight.util.render.RenderUtil.playerViewX;
 
 @ModuleInfo(
    name = "HitBubbles",
    category = Categor.Visual
 )
 public class HitBubbles extends Module {
-   /** 1.8 RenderUtil.customRotatedObject2D on the GL matrix (the 1.21 RenderUtil version only rotates the GUI pose). */
+  /** 1.8 RenderUtil.customRotatedObject2D on the GL matrix (the 1.21 RenderUtil version only rotates the GUI pose). */
    private static void customRotatedObject2D(float oXpos, float oYpos, float oWidth, float oHeight, double rotate) {
       GlStateManager.translate(oXpos + oWidth / 2.0F, oYpos + oHeight / 2.0F, 0.0F);
       GlStateManager.rotate((float)rotate, 0.0F, 0.0F, 1.0F);
       GlStateManager.translate(-oXpos - oWidth / 2.0F, -oYpos - oHeight / 2.0F, 0.0F);
    }
 
-   /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
+  /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
    private static Tessellator.WorldRenderer argb(Tessellator.WorldRenderer buffer, int color) {
       return buffer.color(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, color >>> 24 & 0xFF);
    }
@@ -76,14 +77,8 @@ public class HitBubbles extends Module {
    }
 
    private static void addBubble(Vec3 addToCoord) {
-      // 1.8: Bubble(manager.playerViewX, -manager.playerViewY, ...)
+  // 1.8: Bubble(manager.playerViewX, -manager.playerViewY, ...)
       bubbles.add(new HitBubbles.Bubble(playerViewX(), -mc.gameRenderer.mainCamera().yRot(), addToCoord));
-   }
-
-   /** 1.8 RenderManager.playerViewX: the pitch, not mirrored in front view (the 1.21 camera negates it there). */
-   private static float playerViewX() {
-      float pitch = mc.gameRenderer.mainCamera().xRot();
-      return mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT ? -pitch : pitch;
    }
 
    private void setupDrawsBubbles3D(Runnable render) {
@@ -141,7 +136,7 @@ public class HitBubbles extends Module {
       int speedRotate = 3;
       float III = (float)(System.currentTimeMillis() % (3600 / speedRotate)) / 10.0F * speedRotate;
       customRotatedObject2D(-1.0F, -1.0F, 2.0F, 2.0F, -III);
-      // EdMoonlight-TODO: the legacy GL world path draws quads untextured (Draw3D has no textured pipeline), so the bubble texture is lost
+  // EdMoonlight-TODO: the legacy GL world path draws quads untextured (Draw3D has no textured pipeline), so the bubble texture is lost
       this.buffer.begin(7, DefaultVertexFormats.POSITION_TEX_COLOR);
       argb(this.buffer.pos(0.0, 0.0, 0.0).tex(0.0, 0.0), ColorUtil.applyOpacity(this.getModule(Interface.class).color(0), alphaPC)).endVertex();
       argb(this.buffer.pos(0.0, r, 0.0).tex(0.0, 1.0), ColorUtil.applyOpacity(this.getModule(Interface.class).color(90), alphaPC)).endVertex();

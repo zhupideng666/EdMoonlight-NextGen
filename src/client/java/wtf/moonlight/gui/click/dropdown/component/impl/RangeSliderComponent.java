@@ -51,8 +51,11 @@ public class RangeSliderComponent extends Component {
       float trackY = this.getY() + SliderComponent.TRACK_Y;
       float lowTarget = trackW * this.fraction(this.setting.getLow());
       float highTarget = trackW * this.fraction(this.setting.getHigh());
-      this.animLow = this.animLow < 0.0F ? lowTarget : RenderUtil.animate(this.animLow, lowTarget, 18.0F);
-      this.animHigh = this.animHigh < 0.0F ? highTarget : RenderUtil.animate(this.animHigh, highTarget, 18.0F);
+  // the handle being dragged follows the mouse exactly (like the normal slider)
+      boolean dragLow = this.dragging && this.dragHandle == HANDLE_LOW;
+      boolean dragHigh = this.dragging && this.dragHandle == HANDLE_HIGH;
+      this.animLow = this.animLow < 0.0F || dragLow ? lowTarget : RenderUtil.animate(this.animLow, lowTarget, 18.0F);
+      this.animHigh = this.animHigh < 0.0F || dragHigh ? highTarget : RenderUtil.animate(this.animHigh, highTarget, 18.0F);
       float increment = this.setting.getIncrement();
       String value = DropdownStyle.format(this.setting.getLow(), increment) + " - " + DropdownStyle.format(this.setting.getHigh(), increment);
       SliderComponent.drawRow(this, this.setting.getName(), value, hover, this.dragging);
@@ -64,8 +67,8 @@ public class RangeSliderComponent extends Component {
       }
 
       float cy = trackY + SliderComponent.TRACK_H / 2.0F;
-      SliderComponent.drawKnob(lowX, cy, this.dragging && this.dragHandle == HANDLE_LOW);
-      SliderComponent.drawKnob(highX, cy, this.dragging && this.dragHandle == HANDLE_HIGH);
+      SliderComponent.drawKnob(lowX, cy, hover && !dragHigh);
+      SliderComponent.drawKnob(highX, cy, hover && !dragLow);
    }
 
    private float fraction(float value) {
@@ -96,7 +99,7 @@ public class RangeSliderComponent extends Component {
          float lowX = this.trackX() + this.trackW() * this.fraction(this.setting.getLow());
          float highX = this.trackX() + this.trackW() * this.fraction(this.setting.getHigh());
          if (Math.abs(highX - lowX) < 0.5F) {
-            // 两个把手重合时按点击方向决定拖哪一个
+  // 两个把手重合时按点击方向决定拖哪一个
             this.dragHandle = mouseX < lowX ? HANDLE_LOW : HANDLE_HIGH;
          } else {
             this.dragHandle = Math.abs(mouseX - lowX) <= Math.abs(mouseX - highX) ? HANDLE_LOW : HANDLE_HIGH;

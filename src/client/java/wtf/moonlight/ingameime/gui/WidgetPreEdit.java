@@ -56,7 +56,7 @@ public class WidgetPreEdit extends Widget {
             this.Width = this.Height = 0;
          }
 
-         // 与原版输入框的文字行对齐（offsetY 是输入框文字顶边）
+  // 与原版输入框的文字行对齐（offsetY 是输入框文字顶边）
          ScaledResolution sr = new ScaledResolution(Minecraft.getInstance());
          this.X = Math.max(0, Math.min(this.offsetX - (int)PAD_X, sr.getScaledWidth() - this.Width));
          this.Y = Math.max(0, Math.min(this.offsetY - 1, sr.getScaledHeight() - this.Height));
@@ -94,10 +94,10 @@ public class WidgetPreEdit extends Widget {
          f.drawString(this.CachedBefore, tx, ty, 0xFF000000 | ImeStyle.PREEDIT);
          float caretX = tx + this.beforeW;
          f.drawString(this.CachedAfter, caretX + 1.0F, ty, 0xFF000000 | ImeStyle.PREEDIT);
-         // 下划线：整段组合串
+  // 下划线：整段组合串
          float underY = Math.min(y + ROW_H - 1.0F, ImeStyle.baseline(ty) + 1.0F);
          Draw2D.rect(tx, underY, this.beforeW + this.afterW + 1.0F, Math.max(ImeStyle.hair, 0.5F), ImeStyle.argb(ImeStyle.PREEDIT, 0.85F));
-         // 光标：前 0.5s 常亮，之后平滑明暗
+  // 光标：前 0.5s 常亮，之后平滑明暗
          float t = (System.currentTimeMillis() - this.blinkStart) / 1000.0F;
          float blink = t < 0.5F ? 1.0F : 0.55F + 0.45F * (float)Math.cos((t - 0.5F) * Math.PI * 2.0);
          Draw2D.rect(caretX, y + 1.5F, Math.max(ImeStyle.hair, 0.5F), ROW_H - 3.0F, ImeStyle.argb(ImeStyle.PREEDIT, blink));

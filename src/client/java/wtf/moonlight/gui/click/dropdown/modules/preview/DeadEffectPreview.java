@@ -25,10 +25,10 @@ final class DeadEffectPreview extends PlayerPreview {
    DeadEffectPreview(DeadEffect m) {
       super(m, 6.0F);
       this.effect = m;
-      // 鬼影要往上飘，人略缩小、给头顶留出空间
+  // 鬼影要往上飘，人略缩小、给头顶留出空间
       this.blockSize = 42.0F;
       this.feetMargin = 18.0F;
-      // 投影另外画：否则会被剪影一起着色、跟着飘上去
+  // 投影另外画：否则会被剪影一起着色、跟着飘上去
       this.scene.floor = false;
    }
 
@@ -61,12 +61,12 @@ final class DeadEffectPreview extends PlayerPreview {
       this.cycleStart = -1.0F;
    }
 
-   /** 鬼影阶段时长（秒）。 */
+  /** 鬼影阶段时长（秒）。 */
    private float duration() {
       return Math.max(1.2F, Math.min(3.5F, this.effect.speed.getValue() * 0.04F));
    }
 
-   /** 预览里的上升高度（格）：≤1 格照原值，之上渐近 2.4。 */
+  /** 预览里的上升高度（格）：≤1 格照原值，之上渐近 2.4。 */
    private float rise() {
       float o = this.effect.maxOffset.getValue();
       return o <= 1.0F ? o : 1.0F + 1.4F * (1.0F - (float)Math.exp(-(o - 1.0F) / 1.4F));
@@ -74,7 +74,7 @@ final class DeadEffectPreview extends PlayerPreview {
 
    @Override
    protected void composite(Stage s, Framebuffer fb) {
-      // 脚下投影（不进帧缓冲，免得被鬼影着色）
+  // 脚下投影（不进帧缓冲，免得被鬼影着色）
       this.scene.overlay(s, () -> Fx3D.disc(0.0F, 0.002F, 0.0F, 0.62F, 0x70000000, 0x00000000));
       SceneComposite.draw(s, fb);
       float t = this.scene.seconds();
@@ -106,7 +106,7 @@ final class DeadEffectPreview extends PlayerPreview {
       }
 
       Framebuffer src = live && ghost != null ? ghost : fb;
-      // 与模块一致：alpha 180 → 0 线性、高度线性上升
+  // 与模块一致：alpha 180 → 0 线性、高度线性上升
       float alpha = 180.0F / 255.0F * (1.0F - k);
       float[] foot = this.scene.project(0.0F, 0.0F, 0.0F);
       float[] up = this.scene.project(0.0F, this.rise() * k, 0.0F);
@@ -121,7 +121,7 @@ final class DeadEffectPreview extends PlayerPreview {
       }
    }
 
-   /** 把场景帧缓冲原样复制一份（鬼影定格用）。 */
+  /** 把场景帧缓冲原样复制一份（鬼影定格用）。 */
    private void copy(Framebuffer src) {
       ghost = Framebuffer.ensure(ghost);
       ghost.setFramebufferColor(0.0F, 0.0F, 0.0F, 0.0F);

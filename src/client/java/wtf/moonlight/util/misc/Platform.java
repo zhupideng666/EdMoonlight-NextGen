@@ -28,7 +28,7 @@ public final class Platform {
       }
 
       try {
-         // 启动器专有的环境变量（FCL / Pojav / Zalith / Boat）
+  // 启动器专有的环境变量（FCL / Pojav / Zalith / Boat）
          String[] envs = {"FCL_NATIVEDIR", "FCL_VERSION_CODE", "POJAV_NATIVEDIR", "POJAV_RENDERER", "BOAT_NATIVEDIR", "ANDROID_ROOT", "ANDROID_DATA"};
          for (String env : envs) {
             if (System.getenv(env) != null) {
@@ -55,7 +55,7 @@ public final class Platform {
       return OS.contains("mac");
    }
 
-   /** 安卓 Java 启动器（FCL、PojavLauncher 等）。 */
+  /** 安卓 Java 启动器（FCL、PojavLauncher 等）。 */
    public static boolean isAndroid() {
       return ANDROID;
    }
@@ -64,15 +64,15 @@ public final class Platform {
       return ARCH.contains("aarch64") || ARCH.contains("arm");
    }
 
-   /**
-    * GL 由翻译层实现（gl4es / Zink / ANGLE / VirGL / Mesa llvmpipe 等）：
-    * GL 调用要转换，glGet* 和立即模式代价大，GLSL 兼容性差。需要在 GL 上下文创建后调用。
-    */
+  /**
+  * GL 由翻译层实现（gl4es / Zink / ANGLE / VirGL / Mesa llvmpipe 等）：
+  * GL 调用要转换，glGet* 和立即模式代价大，GLSL 兼容性差。需要在 GL 上下文创建后调用。
+  */
    public static boolean isTranslatedGL() {
       if (glTranslated == null) {
-         // Minecraft 26.2 can run without an OpenGL context (for example on Vulkan).
-         // Do not call GL11.glGetString until the active device and thread capabilities
-         // prove that this is an OpenGL context.
+  // Minecraft 26.2 can run without an OpenGL context (for example on Vulkan).
+  // Do not call GL11.glGetString until the active device and thread capabilities
+  // prove that this is an OpenGL context.
          try {
             var device = RenderSystem.tryGetDevice();
             if (device == null || !device.getDeviceInfo().backendName().toLowerCase(Locale.ROOT).contains("opengl")
@@ -105,7 +105,7 @@ public final class Platform {
       return glRenderer;
    }
 
-   /** True only when Minecraft has selected OpenGL and this thread has an active LWJGL GL context. */
+  /** True only when Minecraft has selected OpenGL and this thread has an active LWJGL GL context. */
    public static boolean isOpenGLContext() {
       try {
          var device = RenderSystem.tryGetDevice();
@@ -117,10 +117,10 @@ public final class Platform {
       }
    }
 
-   /**
-    * 低配模式：手机/翻译层上自动开启。开启后默认关掉全屏模糊、降低菜单帧率和着色器分辨率等。
-    * -Dmoonlight.lowend=true/false 强制开关。
-    */
+  /**
+  * 低配模式：手机/翻译层上自动开启。开启后默认关掉全屏模糊、降低菜单帧率和着色器分辨率等。
+  * -Dmoonlight.lowend=true/false 强制开关。
+  */
    public static boolean isLowEnd() {
       String forced = System.getProperty("moonlight.lowend");
       if (forced != null) {

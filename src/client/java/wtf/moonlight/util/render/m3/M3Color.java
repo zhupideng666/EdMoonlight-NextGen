@@ -18,44 +18,44 @@ public final class M3Color {
     public static final int ERROR_CONTAINER = 0xFF8C1D18;
     public static final int ON_ERROR_CONTAINER = 0xFFF9DEDC;
 
-    // Shape scale (dp == GUI pixels here).
+  // Shape scale (dp == GUI pixels here).
     public static final float SHAPE_EXTRA_SMALL = 4, SHAPE_SMALL = 8, SHAPE_MEDIUM = 12, SHAPE_LARGE = 16;
 
     private M3Color() {
     }
 
-    /** Dark-scheme primary: tone 80. */
+  /** Dark-scheme primary: tone 80. */
     public static int primary(int seed) {
         return tone(seed, 80, 1);
     }
 
-    /** Dark-scheme primaryContainer: tone 30. */
+  /** Dark-scheme primaryContainer: tone 30. */
     public static int primaryContainer(int seed) {
         return tone(seed, 30, 1);
     }
 
-    /** Dark-scheme onPrimaryContainer: tone 90. */
+  /** Dark-scheme onPrimaryContainer: tone 90. */
     public static int onPrimaryContainer(int seed) {
         return tone(seed, 90, 1);
     }
 
-    /** Dark-scheme secondaryContainer: tone 30 of a low-chroma variant of the seed hue. */
+  /** Dark-scheme secondaryContainer: tone 30 of a low-chroma variant of the seed hue. */
     public static int secondaryContainer(int seed) {
         return tone(seed, 30, 0.35);
     }
 
-    /** Dark-scheme onSecondaryContainer: tone 90 at low chroma. */
+  /** Dark-scheme onSecondaryContainer: tone 90 at low chroma. */
     public static int onSecondaryContainer(int seed) {
         return tone(seed, 90, 0.35);
     }
 
-    /** Multiplies the colour's alpha by {@code opacity}. */
+  /** Multiplies the colour's alpha by {@code opacity}. */
     public static int alpha(int color, float opacity) {
         int a = Math.round(((color >>> 24) & 255) * Math.max(0, Math.min(1, opacity)));
         return a << 24 | color & 0xFFFFFF;
     }
 
-    /** MD3 state layer / tonal overlay: {@code layer} drawn over {@code base} at {@code opacity}. */
+  /** MD3 state layer / tonal overlay: {@code layer} drawn over {@code base} at {@code opacity}. */
     public static int overlay(int base, int layer, float opacity) {
         float t = Math.max(0, Math.min(1, opacity));
         int r = Math.round(((base >> 16) & 255) * (1 - t) + ((layer >> 16) & 255) * t);
@@ -64,10 +64,10 @@ public final class M3Color {
         return base & 0xFF000000 | r << 16 | g << 8 | b;
     }
 
-    /**
-     * Re-maps {@code color} to CIELAB lightness {@code tone} with the same hue. Chroma is scaled by
-     * {@code chroma} and then reduced until the colour fits in sRGB.
-     */
+  /**
+  * Re-maps {@code color} to CIELAB lightness {@code tone} with the same hue. Chroma is scaled by
+  * {@code chroma} and then reduced until the colour fits in sRGB.
+  */
     public static int tone(int color, double tone, double chroma) {
         double[] lab = lab(color);
         double a = lab[1] * chroma, b = lab[2] * chroma;
@@ -90,7 +90,7 @@ public final class M3Color {
         return new double[] {116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)};
     }
 
-    /** Returns packed RGB, or -1 when the Lab colour is outside sRGB. */
+  /** Returns packed RGB, or -1 when the Lab colour is outside sRGB. */
     private static int rgb(double l, double a, double b) {
         double fy = (l + 16) / 116, fx = fy + a / 500, fz = fy - b / 200;
         double x = finv(fx) * 0.95047, y = finv(fy), z = finv(fz) * 1.08883;

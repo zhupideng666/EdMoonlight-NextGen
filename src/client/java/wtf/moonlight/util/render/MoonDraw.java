@@ -4,6 +4,7 @@ import java.awt.Color;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
+import wtf.moonlight.gui.font.FontRenderer;
 import wtf.moonlight.util.render.engine.Draw2D;
 
 /**
@@ -16,18 +17,34 @@ public final class MoonDraw {
    private MoonDraw() {
    }
 
-   /** Inter 字形：让 cap 高度在 centerY 上垂直居中时 drawString 需要的 y 偏移（y = centerY + 返回值）。 */
+  /** Inter 字形：让 cap 高度在 centerY 上垂直居中时 drawString 需要的 y 偏移（y = centerY + 返回值）。 */
    public static float textOffset(float size) {
-      float capTop = -3.01F + 0.131F * size;
-      float baseline = -3.02F + 0.507F * size;
-      return -(baseline - capTop) / 2.0F - capTop;
+      float capTop = capTop(size);
+      return -(capBottom(size) - capTop) / 2.0F - capTop;
+   }
+
+  /** Inter 字形：大写字母顶边 / 基线相对 drawString 的 y 的偏移。 */
+   public static float capTop(float size) {
+      return -3.01F + 0.131F * size;
+   }
+
+   public static float capBottom(float size) {
+      return -3.02F + 0.507F * size;
+   }
+
+   public static float capTop(FontRenderer font) {
+      return capTop(font.getSize());
+   }
+
+   public static float capBottom(FontRenderer font) {
+      return capBottom(font.getSize());
    }
 
    private static int color(Color c, float alphaMul) {
       return Math.round(Math.max(0.0F, Math.min(1.0F, c.getAlpha() / 255.0F * alphaMul)) * 255.0F) << 24 | c.getRGB() & 0xFFFFFF;
    }
 
-   /** 实心圆，半径 r 处的羽化带跨在边缘两侧。 */
+  /** 实心圆，半径 r 处的羽化带跨在边缘两侧。 */
    public static void disc(float cx, float cy, float r, Color c, float pixel) {
       if (r <= 0.0F || c.getAlpha() <= 0) {
          return;
@@ -49,11 +66,11 @@ public final class MoonDraw {
       }
    }
 
-   /**
-    * 月相区域：圆内每一行（半弦长 c）取 x ∈ [t0·c, t1·c] 的部分，t ∈ [-1, 1]。
-    * t = ±1 是圆周，中间值是明暗分界线（椭圆弧）。例：t0=-1, t1=k 为左侧的月牙/凸月。
-    * 左右边界做水平羽化；区域窄于一个羽化宽度时两侧收拢到中线、峰值 alpha 按宽度缩小，月牙尖自然变细。
-    */
+  /**
+  * 月相区域：圆内每一行（半弦长 c）取 x ∈ [t0·c, t1·c] 的部分，t ∈ [-1, 1]。
+  * t = ±1 是圆周，中间值是明暗分界线（椭圆弧）。例：t0=-1, t1=k 为左侧的月牙/凸月。
+  * 左右边界做水平羽化；区域窄于一个羽化宽度时两侧收拢到中线、峰值 alpha 按宽度缩小，月牙尖自然变细。
+  */
    public static void phase(float cx, float cy, float r, float t0, float t1, Color c, float pixel) {
       if (t1 <= t0 || r <= 0.0F || c.getAlpha() <= 0) {
          return;
@@ -89,7 +106,7 @@ public final class MoonDraw {
       }
    }
 
-   /** Activity 风格圆环：从 12 点方向顺时针扫过 progress，两端圆头。 */
+  /** Activity 风格圆环：从 12 点方向顺时针扫过 progress，两端圆头。 */
    public static void ring(float cx, float cy, float r, float stroke, float progress, Color c, float pixel) {
       float sweep = 360.0F * Math.max(0.0F, Math.min(1.0F, progress));
       if (sweep <= 0.0F || c.getAlpha() <= 0) {
@@ -119,7 +136,7 @@ public final class MoonDraw {
       }
    }
 
-   /** 圆形头像（脸 + 帽子层），hurt ∈ [0,1] 时偏红。 */
+  /** 圆形头像（脸 + 帽子层），hurt ∈ [0,1] 时偏红。 */
    public static void face(Player player, float cx, float cy, float r, float hurt, float alpha, float pixel) {
       if (!(player instanceof AbstractClientPlayer clientPlayer)) {
          return;
@@ -134,7 +151,7 @@ public final class MoonDraw {
       }
    }
 
-   /** 圆角方形头像：UV 按位置映射到皮肤 8x8 区域。 */
+  /** 圆角方形头像：UV 按位置映射到皮肤 8x8 区域。 */
    public static void roundedFace(Player player, float x, float y, float size, float radius, float hurt, float alpha, float pixel) {
       if (!(player instanceof AbstractClientPlayer clientPlayer)) {
          return;

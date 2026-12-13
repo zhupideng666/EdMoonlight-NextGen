@@ -118,11 +118,11 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void startGlScissor(int x, int y, int width, int height) {
-      // 1.8 glScissor: screen coordinates, the model-view matrix does not apply
+  // 1.8 glScissor: screen coordinates, the model-view matrix does not apply
       Draw2D.pushClipScreen(x, y, width, height);
    }
 
-   // 直接以物理像素（GL 坐标，原点在左下）开启裁剪；与 startGlScissor 共用同一个嵌套栈，用 stopGlScissor 结束
+  // 直接以物理像素（GL 坐标，原点在左下）开启裁剪；与 startGlScissor 共用同一个嵌套栈，用 stopGlScissor 结束
    public static void startGlScissorPhysical(int px, int py, int pw, int ph) {
       int scale = MC.getWindow().getGuiScale();
       Draw2D.pushClipScreen((float)px / scale, (float)(MC.getWindow().getHeight() - py - ph) / scale,
@@ -152,7 +152,7 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void drawEntityServerESP(Entity entity, float red, float green, float blue, float alpha, float lineAlpha, float lineWidth) {
-      // 1.8 serverPosX/Y/Z: the last position the server sent, kept by the entity's position codec
+  // 1.8 serverPosX/Y/Z: the last position the server sent, kept by the entity's position codec
       Vec3 server = entity.getPositionCodec().getBase();
       double d0 = server.x;
       double d2 = server.y;
@@ -168,6 +168,12 @@ public class RenderUtil implements InstanceAccess {
          otherDrawOutlinedBoundingBox(entity, x, y, z, entity.getBbWidth() - 0.2F, entity.getBbHeight() + 0.1F);
       }
       resetColor();
+   }
+
+  /** 面向相机的公告板用的俯仰角：第三人称正面视角时相机朝反方向，取反。 */
+   public static float playerViewX() {
+      float pitch = mc.gameRenderer.mainCamera().xRot();
+      return mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_FRONT ? -pitch : pitch;
    }
 
    public static boolean isHovering(float x, float y, float width, float height, int mouseX, int mouseY) {
@@ -202,7 +208,7 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void bindTexture(int texture) {
-      // EdMoonlight-TODO: 1.21 的 TextureSetup 需要 GpuTextureView，不能由旧裸 GL 纹理 id 还原。
+  // EdMoonlight-TODO: 1.21 的 TextureSetup 需要 GpuTextureView，不能由旧裸 GL 纹理 id 还原。
       wtf.moonlight.util.render.legacy.LegacyTextures.bind(texture);
    }
 
@@ -223,7 +229,7 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void setAlphaLimit(float limit) {
-      // 1.21 的 alpha 剪裁由 RenderPipeline/着色器管理，Draw2D 始终按 ARGB 输出。
+  // 1.21 的 alpha 剪裁由 RenderPipeline/着色器管理，Draw2D 始终按 ARGB 输出。
    }
 
    public static RenderTarget createFrameBuffer(RenderTarget framebuffer) {
@@ -276,10 +282,10 @@ public class RenderUtil implements InstanceAccess {
       drawImageBlended(x, y, z, width, height, color1, color2, color3, color4);
    }
 
-   /**
-    * 同 drawImage，但不查询/恢复混合开关（结束时混合保持开启）。
-    * 连续画很多张时由调用方在循环外查一次 glIsEnabled 并自行恢复，免得每张一次同步 glGet。
-    */
+  /**
+  * 同 drawImage，但不查询/恢复混合开关（结束时混合保持开启）。
+  * 连续画很多张时由调用方在循环外查一次 glIsEnabled 并自行恢复，免得每张一次同步 glGet。
+  */
    public static void drawImageBlended(double x, double y, double z, double width, double height, int color1, int color2, int color3, int color4) {
       if (wtf.moonlight.util.render.legacy.LegacyGL.texture() != null) {
          Draw2D.texture(wtf.moonlight.util.render.legacy.LegacyGL.texture(), (float)x, (float)y, (float)width, (float)height, 0.0F, 0.0F, 1.0F, 0.99F, color1);
@@ -343,7 +349,7 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static boolean isBBInFrustum(AABB aabb) {
-      // 26.2: the culling frustum of the last extracted frame lives in the camera render state
+  // 26.2: the culling frustum of the last extracted frame lives in the camera render state
       Frustum frustum = MC.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.cullFrustum;
       if (frustum != null) {
          return frustum.isVisible(aabb);
@@ -386,7 +392,7 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void setupOrientationMatrix(double x, double y, double z) {
-      // Draw3D 接收绝对世界坐标并自行减去相机位置。
+  // Draw3D 接收绝对世界坐标并自行减去相机位置。
    }
 
    public static void renderBlock(BlockPos blockPos, int color, boolean outline, boolean shade) {
@@ -468,7 +474,7 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void enableRender2D() {
-      // Draw2D 自动管理 2D 管线状态。
+  // Draw2D 自动管理 2D 管线状态。
    }
 
    public static void disableRender2D() {
@@ -476,7 +482,7 @@ public class RenderUtil implements InstanceAccess {
    }
 
    public static void drawRoundedRect(float x, float y, float width, float height, float radius, int color) {
-      // 1.8 drew this one at scale(0.5) with x/y doubled but the radius not: the radius is in half units
+  // 1.8 drew this one at scale(0.5) with x/y doubled but the radius not: the radius is in half units
       Draw2D.round(x, y, width, height, Math.min(radius / 2.0F, Math.min(width, height) / 2.0F), color);
    }
 
@@ -721,8 +727,8 @@ public class RenderUtil implements InstanceAccess {
                                         float mouseX, float mouseY, LivingEntity entity) {
       GuiGraphicsExtractor graphics = RenderContext.graphics();
       if (graphics == null || entity == null) return;
-      // Entity picture-in-picture states use absolute GUI coordinates and do not capture graphics.pose().
-      // Apply the caller's HUD position and scale before submitting the preview, including opening animations.
+  // Entity picture-in-picture states use absolute GUI coordinates and do not capture graphics.pose().
+  // Apply the caller's HUD position and scale before submitting the preview, including opening animations.
       var pose = graphics.pose();
       float ax = pose.m00() * x0 + pose.m10() * y0 + pose.m20();
       float ay = pose.m01() * x0 + pose.m11() * y0 + pose.m21();
@@ -738,7 +744,7 @@ public class RenderUtil implements InstanceAccess {
       int bottom = Math.round(Math.max(Math.max(ay, by), Math.max(cy, dy)));
       float previewScale = size * (float)Math.sqrt(Math.abs(pose.determinant()));
       if (!Float.isFinite(previewScale) || previewScale < 0.5F || right <= left || bottom <= top) return;
-      // Keep the same look direction when the widget is resized or moved.
+  // Keep the same look direction when the widget is resized or moved.
       float lookX = (left + right) / 2.0F - ((x0 + x1) / 2.0F - mouseX);
       float lookY = (top + bottom) / 2.0F - ((y0 + y1) / 2.0F - mouseY);
       InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left, top, right, bottom,
@@ -943,13 +949,13 @@ public class RenderUtil implements InstanceAccess {
       }
    }
 
-   /** 1.8 FontRenderer.drawString(text, x, y, color, shadow) with the vanilla font, at float coordinates. Returns the end x like 1.8. */
+  /** 1.8 FontRenderer.drawString(text, x, y, color, shadow) with the vanilla font, at float coordinates. Returns the end x like 1.8. */
    public static int drawVanillaString(net.minecraft.client.gui.Font font, String text, float x, float y, int color, boolean shadow) {
       net.minecraft.client.gui.GuiGraphicsExtractor g = wtf.moonlight.util.render.engine.RenderContext.graphics();
       if (g == null || text == null) {
          return (int) x;
       }
-      // 1.8: alpha 0 counted as opaque
+  // 1.8: alpha 0 counted as opaque
       if ((color & 0xFC000000) == 0) {
          color |= 0xFF000000;
       }
@@ -976,7 +982,7 @@ public class RenderUtil implements InstanceAccess {
       return drawVanillaString(font, text, x, y, color, false);
    }
 
-   /** 1.8 {@code IChatComponent.getFormattedText()}: the component as a §-coded string for the client font. */
+  /** 1.8 {@code IChatComponent.getFormattedText()}: the component as a §-coded string for the client font. */
    public static String legacyText(net.minecraft.network.chat.Component component) {
       if (component == null) {
          return "";
@@ -1017,10 +1023,10 @@ public class RenderUtil implements InstanceAccess {
       return best;
    }
 
-   /**
-    * 1.8 {@code GuiInventory.drawEntityOnScreen(posX, posY, scale, mouseX, mouseY, entity)}: entity standing on (posX, posY),
-    * looking towards the offset (mouseX, mouseY) relative to it. 1.21 renders into a box and derives the look from a mouse position.
-    */
+  /**
+  * 1.8 {@code GuiInventory.drawEntityOnScreen(posX, posY, scale, mouseX, mouseY, entity)}: entity standing on (posX, posY),
+  * looking towards the offset (mouseX, mouseY) relative to it. 1.21 renders into a box and derives the look from a mouse position.
+  */
    public static void drawEntityOnScreen(float posX, float posY, float scale, float mouseX, float mouseY, net.minecraft.world.entity.LivingEntity entity) {
       int s = Math.max(1, Math.round(scale));
       int x1 = Math.round(posX - s), x2 = Math.round(posX + s);

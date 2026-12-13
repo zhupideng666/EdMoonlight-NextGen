@@ -27,7 +27,7 @@ import wtf.moonlight.util.misc.InstanceAccess;
 import wtf.moonlight.util.render.legacy.LegacyTextures;
 
 /**
- * Remix (NTE) AnimatedImageTexture 移植：后台线程用 ImageIO 解码 GIF / PNG / JPG（按 GIF 的偏移与 disposal 合成整帧），
+ * Modern (NTE) AnimatedImageTexture 对齐：后台线程用 ImageIO 解码 GIF / PNG / JPG（按 GIF 的偏移与 disposal 合成整帧），
  * 主线程按帧时长把当前帧写进一张 DynamicTexture。限制 500 帧、单帧 16M 像素、总计 64M 像素。
  */
 public final class AnimatedImageTexture implements InstanceAccess, AutoCloseable {

@@ -9,10 +9,10 @@ public interface LanguageScreenExt {
 
    void ed$done();
 
-   /** Selects a list entry (an element of {@link #ed$list()}). */
+  /** Selects a list entry (an element of {@link #ed$list()}). */
    void ed$select(Object entry);
 
-   /** Language code of a list entry. */
+  /** Language code of a list entry. */
    static String code(Object entry) {
       return ((net.minecraft.client.gui.screens.options.LanguageSelectScreen.LanguageSelectionList.Entry)entry).code;
    }

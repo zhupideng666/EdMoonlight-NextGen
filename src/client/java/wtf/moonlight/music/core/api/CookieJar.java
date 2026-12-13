@@ -31,7 +31,7 @@ public final class CookieJar {
       });
    }
 
-   /** 合并 Set-Cookie 的结果；值为空串表示服务端要求删除。 */
+  /** 合并 Set-Cookie 的结果；值为空串表示服务端要求删除。 */
    public synchronized void apply(Map<String, String> changes) {
       changes.forEach((k, v) -> {
          if (v == null || v.isEmpty()) {

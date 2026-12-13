@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public class EventManager {
+  /** Gametest only: told which handler cancelled an event. Null (off) in normal play. */
+   public static volatile java.util.function.BiConsumer<Event, Method> CANCEL_TRACE;
    private final Map<Method, Class<?>> registeredMethodMap = new ConcurrentHashMap<>();
    private final Map<Method, Object> methodObjectMap = new ConcurrentHashMap<>();
    private final Map<Class<? extends Event>, List<Method>> priorityMethodMap = new ConcurrentHashMap<>();
@@ -38,7 +40,7 @@ public class EventManager {
                Class<? extends Event> eventClass = method.getParameterTypes()[0].asSubclass(Event.class);
                method.setAccessible(true);
                List<Method> methodList = this.priorityMethodMap.computeIfAbsent(eventClass, k -> new CopyOnWriteArrayList<>());
-               // 重复注册不再叠加同一个方法，否则一个事件会被同一模块处理多次，且 unregister 只能去掉一份
+  // 重复注册不再叠加同一个方法，否则一个事件会被同一模块处理多次，且 unregister 只能去掉一份
                if (!methodList.contains(method)) {
                   methodList.add(method);
                   methodList.sort(EVENT_HANDLER_COMPARATOR);
@@ -71,12 +73,17 @@ public class EventManager {
       if (methods != null && !methods.isEmpty()) {
          for (Method method : methods) {
             Object obj = this.methodObjectMap.get(method);
-            // the module was unregistered (disabled) while this event was being dispatched from another thread
+  // the module was unregistered (disabled) while this event was being dispatched from another thread
             if (obj == null) {
                continue;
             }
             try {
+               boolean before = CANCEL_TRACE != null && event instanceof com.cubk.impl.Cancellable c && c.isCancelled();
                method.invoke(obj, event);
+               java.util.function.BiConsumer<Event, Method> trace = CANCEL_TRACE;
+               if (trace != null && !before && event instanceof com.cubk.impl.Cancellable c && c.isCancelled()) {
+                  trace.accept(event, method);
+               }
             } catch (Exception var8) {
                logHandlerException(eventClass, method, var8);
             }

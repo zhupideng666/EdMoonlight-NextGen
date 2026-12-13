@@ -65,7 +65,7 @@ public class ProjectileUtil implements InstanceAccess {
       public double predictZ;
       public double minMotionY;
       public double maxMotionY;
-      /** 出手时的眼高（主线程采样）；NaN 表示每次实时读取玩家眼高。 */
+  /** 出手时的眼高（主线程采样）；NaN 表示每次实时读取玩家眼高。 */
       private final float eyeHeight;
 
       public EnderPearlPredictor(double predictX, double predictY, double predictZ, double minMotionY, double maxMotionY) {
@@ -100,7 +100,7 @@ public class ProjectileUtil implements InstanceAccess {
          rotation.y = Mth.clamp(rotation.y, -90.0F, 90.0F);
          double posX = this.predictX - Mth.cos(rotation.x / 180.0F * (float)Math.PI) * 0.16F;
          double posY = this.predictY + (Float.isNaN(this.eyeHeight) ? InstanceAccess.mc.player.getEyeHeight() : this.eyeHeight) - 0.1F;
-         // 与 EntityThrowable 构造一致：出手点 Z 偏移用 yaw（原代码误用 pitch）
+  // 与 EntityThrowable 构造一致：出手点 Z 偏移用 yaw（原代码误用 pitch）
          double posZ = this.predictZ - Mth.sin(rotation.x / 180.0F * (float)Math.PI) * 0.16F;
          double motionX = -Mth.sin(rotation.x / 180.0F * (float)Math.PI) * Mth.cos(rotation.y / 180.0F * (float)Math.PI) * 0.4;
          double motionY = -Mth.sin(rotation.y / 180.0F * (float)Math.PI) * 0.4;
@@ -113,19 +113,19 @@ public class ProjectileUtil implements InstanceAccess {
          try {
             projectileHit = ProjectileUtil.predict(posX, posY, posZ, motionX, motionY, motionZ, 0.99F, 0.25, 0.03F, false);
          } catch (RuntimeException e) {
-            // 在后台线程读世界时可能撞上主线程修改实体/区块列表（CME 等）：该方向按无效处理，不让整次搜索失败
+  // 在后台线程读世界时可能撞上主线程修改实体/区块列表（CME 等）：该方向按无效处理，不让整次搜索失败
             return 0.05;
          }
          if (!projectileHit.hasLanded || !(projectileHit.landingPosition instanceof BlockHitResult blockHit)) return 0.05;
          Direction facing = blockHit.getDirection();
          BlockPos landPos = blockHit.getBlockPos().relative(facing);
          return (facing != Direction.UP && facing != Direction.DOWN ? this.assessSideBlockPos(landPos, facing) : this.assessPlainBlockPos(landPos))
-            * this.distanceFunction(new Vec3(this.predictX, this.predictY, this.predictZ).distanceTo(new Vec3(projectileHit.posX, projectileHit.posY, projectileHit.posZ)));
+  * this.distanceFunction(new Vec3(this.predictX, this.predictY, this.predictZ).distanceTo(new Vec3(projectileHit.posX, projectileHit.posY, projectileHit.posZ)));
       }
 
       private double assessPlainBlockPos(BlockPos pos) {
          double mul = Math.pow(this.assessSingleBlockPos(pos), 2.0) * this.assessSingleBlockPos(pos.east()) * this.assessSingleBlockPos(pos.west())
-            * this.assessSingleBlockPos(pos.south()) * this.assessSingleBlockPos(pos.north());
+  * this.assessSingleBlockPos(pos.south()) * this.assessSingleBlockPos(pos.north());
          return Math.pow(mul, 0.16666666666666666);
       }
 

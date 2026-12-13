@@ -27,15 +27,15 @@ public final class Draw2D {
     private static final float[] NO_UV = new float[8];
     private static final float[] FULL_UV = {0, 0, 0, 1, 1, 1, 1, 0};
 
-    /** Rounded clip regions (shader based, anti-aliased), in post-pose GUI coordinates. */
+  /** Rounded clip regions (shader based, anti-aliased), in post-pose GUI coordinates. */
     private static final Deque<float[]> CLIPS = new ArrayDeque<>();
-    /** Colour remapper used by gradient masks (1.8 applyGradient*). */
+  /** Colour remapper used by gradient masks (1.8 applyGradient*). */
     private static final Deque<ColorMapper> COLOR_MAPPERS = new ArrayDeque<>();
 
-    /**
-     * Shader2DEvent passes of the 1.8 client. In BLUR / SHADOW / GLOW passes, filled shapes drawn by handlers are
-     * turned into a frosted-blur backdrop, a soft shadow or an additive glow of the same shape; text is skipped.
-     */
+  /**
+  * Shader2DEvent passes of the 1.8 client. In BLUR / SHADOW / GLOW passes, filled shapes drawn by handlers are
+  * turned into a frosted-blur backdrop, a soft shadow or an additive glow of the same shape; text is skipped.
+  */
     public enum Pass {
         NORMAL, BLUR, SHADOW, GLOW
     }
@@ -55,9 +55,9 @@ public final class Draw2D {
         return pass;
     }
 
-    // ---------------------------------------------------------------- blur
+  // ---------------------------------------------------------------- blur
 
-    /** Frosted glass: the blurred scene behind this rounded rectangle. */
+  /** Frosted glass: the blurred scene behind this rounded rectangle. */
     public static void blur(float x, float y, float w, float h, float radius, float alpha) {
         GuiGraphicsExtractor g = RenderContext.graphics();
         TextureSetup texture = BlurEngine.texture();
@@ -86,17 +86,17 @@ public final class Draw2D {
 
     @FunctionalInterface
     public interface ColorMapper {
-        /** @param x,y post-pose GUI position of the vertex */
+  /** @param x,y post-pose GUI position of the vertex */
         int map(int argb, float x, float y);
     }
 
-    // ---------------------------------------------------------------- rectangles
+  // ---------------------------------------------------------------- rectangles
 
     public static void rect(float x, float y, float w, float h, int color) {
         quadShape(x, y, w, h, color, color, color, color, 0, 0, 0, MODE_PLAIN);
     }
 
-    /** Four-corner gradient: top-left, top-right, bottom-left, bottom-right. */
+  /** Four-corner gradient: top-left, top-right, bottom-left, bottom-right. */
     public static void gradient(float x, float y, float w, float h, int tl, int tr, int bl, int br) {
         quadShape(x, y, w, h, tl, tr, bl, br, 0, 0, 0, MODE_PLAIN);
     }
@@ -117,6 +117,39 @@ public final class Draw2D {
         quadShape(x, y, w, h, tl, tr, bl, br, radius, 0, 0, MODE_FILL);
     }
 
+  /**
+  * Vertical gradient bars as one GUI element. Each bar is x, y, width, height, radius;
+  * the used part of the array is copied because GUI vertices are built after HUD extraction.
+  */
+    public static void roundGradientBars(float[] bars, int count, int top, int bottom) {
+        GuiGraphicsExtractor g = RenderContext.graphics();
+        if (g == null || count <= 0) return;
+        if (pass != Pass.NORMAL || maskCapture != null || !COLOR_MAPPERS.isEmpty()) {
+            for (int i = 0; i < count; i++) {
+                int o = i * 5;
+                roundGradient(bars[o], bars[o + 1], bars[o + 2], bars[o + 3], bars[o + 4], top, top, bottom, bottom);
+            }
+            return;
+        }
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (int i = 0; i < count; i++) {
+            int o = i * 5;
+            minX = Math.min(minX, bars[o] - 1.0F);
+            minY = Math.min(minY, bars[o + 1] - 1.0F);
+            maxX = Math.max(maxX, bars[o] + bars[o + 2] + 1.0F);
+            maxY = Math.max(maxY, bars[o + 1] + bars[o + 3] + 1.0F);
+        }
+        Matrix3x2f pose = new Matrix3x2f(g.pose());
+        ScreenRectangle scissor = g.scissorStack.peek();
+        ScreenRectangle bounds = bounds(new float[]{minX, minX, maxX, maxX}, new float[]{minY, maxY, maxY, minY}, pose, scissor);
+        if (bounds == null) return;
+        float[] clip = CLIPS.peek();
+        g.guiRenderState.addGuiElement(new RoundGradientBatchElement(MoonPipelines.SHAPE, TextureSetup.noTexture(), pose,
+                java.util.Arrays.copyOf(bars, count * 5), count, top, bottom,
+                clip != null ? clip[0] : 0, clip != null ? clip[1] : 0, clip != null ? clip[2] : 0, clip != null ? clip[3] : 0,
+                clip != null ? clip[4] : 0, scissor, bounds));
+    }
+
     public static void roundOutline(float x, float y, float w, float h, float radius, float width, int color) {
         quadShape(x, y, w, h, color, color, color, color, radius, width, 0, MODE_OUTLINE);
     }
@@ -125,7 +158,7 @@ public final class Draw2D {
         quadShape(x, y, w, h, tl, tr, bl, br, radius, width, 0, MODE_OUTLINE);
     }
 
-    /** Soft shadow / glow around a rounded rectangle, fading out over {@code softness} pixels. */
+  /** Soft shadow / glow around a rounded rectangle, fading out over {@code softness} pixels. */
     public static void shadow(float x, float y, float w, float h, float radius, float softness, int color) {
         quadShape(x, y, w, h, color, color, color, color, radius, 0, softness, MODE_SHADOW);
     }
@@ -135,7 +168,7 @@ public final class Draw2D {
                 radius, 0, softness, MODE_SHADOW, 0, 0);
     }
 
-    // ---------------------------------------------------------------- circles
+  // ---------------------------------------------------------------- circles
 
     public static void circle(float cx, float cy, float r, int color) {
         quadShape(cx - r, cy - r, r * 2, r * 2, color, color, color, color, r, 0, 0, MODE_FILL);
@@ -145,9 +178,9 @@ public final class Draw2D {
         quadShape(cx - r, cy - r, r * 2, r * 2, color, color, color, color, r, width, 0, MODE_OUTLINE);
     }
 
-    /**
-     * Ring segment. Angles in degrees, clockwise from 12 o'clock; {@code r} is the outer radius.
-     */
+  /**
+  * Ring segment. Angles in degrees, clockwise from 12 o'clock; {@code r} is the outer radius.
+  */
     public static void arc(float cx, float cy, float r, float thickness, float startDeg, float endDeg, int color) {
         float start = (float) Math.toRadians(Math.min(startDeg, endDeg));
         float end = (float) Math.toRadians(Math.max(startDeg, endDeg));
@@ -155,7 +188,7 @@ public final class Draw2D {
                 r, thickness, 0, MODE_ARC, start, end);
     }
 
-    // ---------------------------------------------------------------- textures
+  // ---------------------------------------------------------------- textures
 
     public static void texture(TextureSetup texture, float x, float y, float w, float h, float u0, float v0, float u1, float v1, int color) {
         textureRound(texture, x, y, w, h, u0, v0, u1, v1, 0, color);
@@ -168,7 +201,7 @@ public final class Draw2D {
                 radius, 0, 0, radius > 0 ? MODE_FILL : MODE_PLAIN, 0, 0);
     }
 
-    /** Textured rect on another textured pipeline of {@link MoonPipelines} (premultiplied, tint …); honours the clip stack. */
+  /** Textured rect on another textured pipeline of {@link MoonPipelines} (premultiplied, tint …); honours the clip stack. */
     public static void texture(RenderPipeline pipeline, TextureSetup texture, float x, float y, float w, float h, float u0, float v0, float u1, float v1, int color) {
         float[] uv = {u0, v0, u0, v1, u1, v1, u1, v0};
         submitShape(pipeline, texture, x, y, w, h, color, color, color, color, uv, 0, 0, 0, MODE_PLAIN, 0, 0);
@@ -178,9 +211,9 @@ public final class Draw2D {
         texture(texture, x, y, w, h, 0, 0, 1, 1, color);
     }
 
-    // ---------------------------------------------------------------- free-form
+  // ---------------------------------------------------------------- free-form
 
-    /** Arbitrary convex quad, corners in order. */
+  /** Arbitrary convex quad, corners in order. */
     public static void quad(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3, int c0, int c1, int c2, int c3) {
         GuiGraphicsExtractor g = RenderContext.graphics();
         if (g == null) return;
@@ -190,7 +223,7 @@ public final class Draw2D {
         submit(g, MoonPipelines.SHAPE, TextureSetup.noTexture(), xs, ys, colors, NO_UV, 0, 0, 1, 1, 0, 0, 0, MODE_PLAIN, 0, 0);
     }
 
-    /** Arbitrary textured quad (corners in order, each with uv and colour). */
+  /** Arbitrary textured quad (corners in order, each with uv and colour). */
     public static void texturedQuad(TextureSetup texture,
                                     float x0, float y0, float u0, float v0, int c0,
                                     float x1, float y1, float u1, float v1, int c1,
@@ -202,11 +235,11 @@ public final class Draw2D {
                 new int[]{c0, c1, c2, c3}, new float[]{u0, v0, u1, v1, u2, v2, u3, v3}, 0, 0, 1, 1, 0, 0, 0, MODE_PLAIN, 0, 0);
     }
 
-    /**
-     * Many free-form quads (4 corners each: xy[8 per quad], uv[8 per quad], colors[4 per quad]) as one GUI element.
-     * GuiRenderState.addGuiElement scans every element already in the layer, so one element per triangle made
-     * a frame with many legacy-GL arcs quadratic. Blur/shadow/glow passes and mask capture keep the per-quad path.
-     */
+  /**
+  * Many free-form quads (4 corners each: xy[8 per quad], uv[8 per quad], colors[4 per quad]) as one GUI element.
+  * GuiRenderState.addGuiElement scans every element already in the layer, so one element per triangle made
+  * a frame with many legacy-GL arcs quadratic. Blur/shadow/glow passes and mask capture keep the per-quad path.
+  */
     public static void quads(@org.jspecify.annotations.Nullable TextureSetup texture, float[] xy, float[] uv, int[] colors, int quadCount) {
         GuiGraphicsExtractor g = RenderContext.graphics();
         if (g == null || quadCount <= 0) return;
@@ -266,22 +299,22 @@ public final class Draw2D {
         quad(x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, c0, c0, c1, c1);
     }
 
-    /** Convex polygon as a triangle fan. */
+  /** Convex polygon as a triangle fan. */
     public static void polygon(float[] xs, float[] ys, int color) {
         for (int i = 1; i + 1 < xs.length; i++) {
             triangle(xs[0], ys[0], xs[i], ys[i], xs[i + 1], ys[i + 1], color);
         }
     }
 
-    // ---------------------------------------------------------------- clipping / colour masks
+  // ---------------------------------------------------------------- clipping / colour masks
 
-    /** Starts a rounded clip region; everything drawn until {@link #popClip()} is masked to it. */
+  /** Starts a rounded clip region; everything drawn until {@link #popClip()} is masked to it. */
     public static void pushClip(float x, float y, float w, float h, float radius) {
         GuiGraphicsExtractor g = RenderContext.graphics();
         pushClip(x, y, w, h, radius, g != null ? new Matrix3x2f(g.pose()) : new Matrix3x2f());
     }
 
-    /** Clip in screen (GUI) coordinates, ignoring the current pose: 1.8 glScissor. */
+  /** Clip in screen (GUI) coordinates, ignoring the current pose: 1.8 glScissor. */
     public static void pushClipScreen(float x, float y, float w, float h) {
         pushClip(x, y, w, h, 0.0F, new Matrix3x2f());
     }
@@ -300,8 +333,8 @@ public final class Draw2D {
         }
         CLIPS.push(clip);
         if (g != null) {
-            // coarse scissor as well, so vanilla elements (items, vanilla text) are cut too
-            // clip is already in screen space; enableScissor would transform it by the pose again
+  // coarse scissor as well, so vanilla elements (items, vanilla text) are cut too
+  // clip is already in screen space; enableScissor would transform it by the pose again
             g.pose().pushMatrix();
             g.pose().identity();
             g.enableScissor((int) Math.floor(clip[0]), (int) Math.floor(clip[1]), (int) Math.ceil(clip[2]), (int) Math.ceil(clip[3]));
@@ -309,32 +342,32 @@ public final class Draw2D {
         }
     }
 
-    /** Rounded clip in screen (GUI) coordinates (StencilUtil masks are already transformed). */
+  /** Rounded clip in screen (GUI) coordinates (StencilUtil masks are already transformed). */
     public static void pushClipScreenRounded(float x, float y, float w, float h, float radius) {
         pushClip(x, y, w, h, radius, new Matrix3x2f());
     }
 
-    // ---------------------------------------------------------------- 1.8 stencil masks (StencilUtil)
+  // ---------------------------------------------------------------- 1.8 stencil masks (StencilUtil)
 
-    /** Non-null while StencilUtil records a mask: {minX, minY, maxX, maxY, radius, shapes}. */
+  /** Non-null while StencilUtil records a mask: {minX, minY, maxX, maxY, radius, shapes}. */
     private static float @org.jspecify.annotations.Nullable [] maskCapture;
 
     public static void beginMaskCapture() {
         maskCapture = new float[]{Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, 0.0F, 0.0F};
     }
 
-    /** Ends recording; returns {minX, minY, maxX, maxY, radius} in screen coordinates, or null when nothing was drawn. */
+  /** Ends recording; returns {minX, minY, maxX, maxY, radius} in screen coordinates, or null when nothing was drawn. */
     public static float @org.jspecify.annotations.Nullable [] endMaskCapture() {
         float[] m = maskCapture;
         maskCapture = null;
         if (m == null || m[5] == 0.0F) {
             return null;
         }
-        // several shapes: their union is not one rounded rect, keep the rectangle
+  // several shapes: their union is not one rounded rect, keep the rectangle
         return new float[]{m[0], m[1], m[2], m[3], m[5] == 1.0F ? m[4] : 0.0F};
     }
 
-    /** True when the shape was taken as mask geometry (not drawn). */
+  /** True when the shape was taken as mask geometry (not drawn). */
     private static boolean captureMask(float[] xs, float[] ys, Matrix3x2f pose, float radius) {
         float[] m = maskCapture;
         if (m == null) {
@@ -348,7 +381,7 @@ public final class Draw2D {
             m[2] = Math.max(m[2], p.x);
             m[3] = Math.max(m[3], p.y);
         }
-        // radius in screen units (uniform GUI scale)
+  // radius in screen units (uniform GUI scale)
         float scale = (float) Math.sqrt(Math.abs(pose.m00 * pose.m11 - pose.m01 * pose.m10));
         m[4] = Math.max(m[4], radius * scale);
         m[5]++;
@@ -370,15 +403,15 @@ public final class Draw2D {
         COLOR_MAPPERS.poll();
     }
 
-    /** Clears per-frame state; called by the hooks at the start of each GUI frame. */
+  /** Clears per-frame state; called by the hooks at the start of each GUI frame. */
     public static void resetFrame() {
         CLIPS.clear();
         COLOR_MAPPERS.clear();
     }
 
-    // ---------------------------------------------------------------- batched textured quads (text)
+  // ---------------------------------------------------------------- batched textured quads (text)
 
-    /** Collects axis-aligned textured quads sharing one texture, submitted as a single element. */
+  /** Collects axis-aligned textured quads sharing one texture, submitted as a single element. */
     public static final class QuadBatch {
         private final TextureSetup texture;
         private float[] xy = new float[64];
@@ -423,7 +456,7 @@ public final class Draw2D {
         public void submit() {
             if (this.quads == 0) return;
             if (pass != Pass.NORMAL) {
-                // text and images are not part of blur/shadow/glow passes
+  // text and images are not part of blur/shadow/glow passes
                 this.quads = 0;
                 return;
             }
@@ -461,7 +494,7 @@ public final class Draw2D {
         }
     }
 
-    // ---------------------------------------------------------------- internals
+  // ---------------------------------------------------------------- internals
 
     private static void quadShape(float x, float y, float w, float h, int tl, int tr, int bl, int br,
                                   float radius, float outline, float softness, float mode) {
@@ -490,12 +523,12 @@ public final class Draw2D {
             }
             return;
         }
-        // room for anti-aliasing / the shadow falloff; plain quads are drawn exactly
+  // room for anti-aliasing / the shadow falloff; plain quads are drawn exactly
         float grow = mode == MODE_SHADOW ? softness : mode == MODE_PLAIN ? 0.0f : 1.0f;
         float x0 = x - grow, y0 = y - grow, x1 = x + w + grow, y1 = y + h + grow;
         float[] uvs = uv;
         if (uv != NO_UV && grow > 0) {
-            // extend texture coordinates with the grown quad so the image is not stretched
+  // extend texture coordinates with the grown quad so the image is not stretched
             float du = (uv[4] - uv[0]) / w * grow, dv = (uv[2] - uv[1]) / h * grow;
             uvs = new float[]{uv[0] - du, uv[1] - dv, uv[2] - du, uv[3] + dv, uv[4] + du, uv[5] + dv, uv[6] + du, uv[7] - dv};
         }
@@ -510,7 +543,7 @@ public final class Draw2D {
                                float softness, float mode, float arcStart, float arcEnd) {
         Matrix3x2f pose = new Matrix3x2f(g.pose());
         if (maskCapture != null && pass == Pass.NORMAL) {
-            // shapes inside the AA margin: take the unexpanded quad
+  // shapes inside the AA margin: take the unexpanded quad
             float gx = (xs[2] - xs[0]) / 2.0F - halfW, gy = (ys[1] - ys[0]) / 2.0F - halfH;
             captureMask(new float[]{xs[0] + gx, xs[2] - gx}, new float[]{ys[0] + gy, ys[1] - gy}, pose, radius);
             return;
@@ -524,8 +557,8 @@ public final class Draw2D {
             }
         }
         if (pass == Pass.BLUR && MaskCapture.collecting()) {
-            // glass mask: faint panels still count as glass (old composite multiplied the mask alpha by 4); boosting per
-            // shape keeps the anti-aliased edge, so the composite can use the coverage as is
+  // glass mask: faint panels still count as glass (old composite multiplied the mask alpha by 4); boosting per
+  // shape keeps the anti-aliased edge, so the composite can use the coverage as is
             for (int i = 0; i < 4; i++) {
                 int al = colors[i] >>> 24;
                 colors[i] = Math.min(255, al * 4) << 24 | colors[i] & 0xFFFFFF;
@@ -540,25 +573,25 @@ public final class Draw2D {
                 clip != null ? clip[0] : 0, clip != null ? clip[1] : 0, clip != null ? clip[2] : 0, clip != null ? clip[3] : 0,
                 clip != null ? clip[4] : 0, 0, 0, 0, scissor, bounds);
         if (pass == Pass.BLUR && MaskCapture.collecting()) {
-            // 1.8 Liquid Glass: BLUR shapes go into the glass mask framebuffer
+  // 1.8 Liquid Glass: BLUR shapes go into the glass mask framebuffer
             MaskCapture.record(element);
             return;
         }
         if (pass == Pass.SHADOW && ShadowEngine.collecting()) {
-            // 1.8 drew the SHADOW pass into the silhouette framebuffer, not onto the screen
+  // 1.8 drew the SHADOW pass into the silhouette framebuffer, not onto the screen
             ShadowEngine.record(element);
             return;
         }
         g.guiRenderState.addGuiElement(element);
     }
 
-    // ---------------------------------------------------------------- custom shader quads
+  // ---------------------------------------------------------------- custom shader quads
 
-    /**
-     * Quad drawn with a client fragment shader (see {@link MoonPipelines#custom}). The shader receives
-     * {@code localPos} = pixel offset from the quad's top-left corner (0..w, 0..h), {@code texCoord} = the given uv rect and 16 free parameters:
-     * shapeA = params[0..3], shapeB = params[4..7], clipRect = params[8..11], extra = params[12..15].
-     */
+  /**
+  * Quad drawn with a client fragment shader (see {@link MoonPipelines#custom}). The shader receives
+  * {@code localPos} = pixel offset from the quad's top-left corner (0..w, 0..h), {@code texCoord} = the given uv rect and 16 free parameters:
+  * shapeA = params[0..3], shapeB = params[4..7], clipRect = params[8..11], extra = params[12..15].
+  */
     public static void customQuad(RenderPipeline pipeline, TextureSetup texture, float x, float y, float w, float h,
                                   float u0, float v0, float u1, float v1, int color, float[] params) {
         GuiGraphicsExtractor g = RenderContext.graphics();

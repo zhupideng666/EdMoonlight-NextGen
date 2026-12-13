@@ -10,14 +10,14 @@ import java.util.List;
 import wtf.moonlight.events.misc.TickEvent;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.module.impl.movement.Phase;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.PlayerUtil;
 
 /**
- * RiseGrim 礼包 GrimPhase，逻辑未改，仅适配 Moonlight API。
+ * PrimeGrim 礼包 GrimPhase，逻辑未改，仅适配 Moonlight API。
  * 混淆映射：PlayerUtil.vk() = insideBlock()，pl = rotationYaw。原空的 PreMotion / S08 监听已省略。
  */
 public class GrimPhase extends Mode<Phase> {

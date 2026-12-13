@@ -31,7 +31,7 @@ public final class ScriptModes {
       }
    }
 
-   /** 一种可扩展的模式列表：哪个模块、哪个 ListValue、原有的模式。 */
+  /** 一种可扩展的模式列表：哪个模块、哪个 ListValue、原有的模式。 */
    static final class Slot {
       final Module module;
       final ListValue list;
@@ -100,7 +100,7 @@ public final class ScriptModes {
       return chestClicks;
    }
 
-   /** animations.block(name, fn) / scaffold.counter(name, fn)：返回模式句柄（可以加设置）。 */
+  /** animations.block(name, fn) / scaffold.counter(name, fn)：返回模式句柄（可以加设置）。 */
    static Scriptable register(Script s, Slot slot, Args a, String what) {
       String name = a.str(1);
       Object fn = a.fn(2);
@@ -130,7 +130,7 @@ public final class ScriptModes {
       });
       slot.entries.put(name, e);
       s.modes.add(new Object[]{slot, e});
-      // 新加的设置：只在选中这个模式时显示，保存的值读回来
+  // 新加的设置：只在选中这个模式时显示，保存的值读回来
       for (String m : new String[]{"slider", "bool", "mode", "text", "color", "multi", "range"}) {
          Object inner = Js.get(e.handle, m);
          Js.def(e.handle, m, b -> {
@@ -157,7 +157,7 @@ public final class ScriptModes {
       slot.entries.remove(e.name);
    }
 
-   /** 脚本卸载：去掉它的模式和设置（当前选中的模式会记住，脚本重新加载后自动选回来）。 */
+  /** 脚本卸载：去掉它的模式和设置（当前选中的模式会记住，脚本重新加载后自动选回来）。 */
    static void release(Script s) {
       for (Object[] o : s.modes) {
          Slot slot = (Slot)o[0];
@@ -171,21 +171,21 @@ public final class ScriptModes {
       s.modes.clear();
    }
 
-   // ---------------------------------------------------------------- 防砍动画
+  // ---------------------------------------------------------------- 防砍动画
 
-   /** 第一人称渲染（Animations / FirstPersonAnimations）给脚本 ctx:transform() / ctx:block() 用的原版摆放。 */
+  /** 第一人称渲染（Animations / FirstPersonAnimations）给脚本 ctx:transform() / ctx:block() 用的原版摆放。 */
    public interface BlockAnimHost {
-      /** 1.8 ItemRenderer.transformFirstPersonItem(equip, swing)。 */
+  /** 1.8 ItemRenderer.transformFirstPersonItem(equip, swing)。 */
       void transformFirstPersonItem(float equipProgress, float swingProgress);
 
-      /** 1.8 ItemRenderer.doBlockTransformations()。 */
+  /** 1.8 ItemRenderer.doBlockTransformations()。 */
       void doBlockTransformations();
    }
 
-   /**
-    * 第一人称防砍时（Block Anim 的 default 分支），选中的是脚本模式就调用它（已经做过 Block-X/Y/Z 偏移）。
-    * 脚本的变换直接作用在 {@code pose} 上；返回 false：不是脚本模式或者脚本出错（pose 已恢复），调用方按 NightX / 原版画。
-    */
+  /**
+  * 第一人称防砍时（Block Anim 的 default 分支），选中的是脚本模式就调用它（已经做过 Block-X/Y/Z 偏移）。
+  * 脚本的变换直接作用在 {@code pose} 上；返回 false：不是脚本模式或者脚本出错（pose 已恢复），调用方按 Legacy / 原版画。
+  */
    public static boolean blockAnim(BlockAnimHost r, com.mojang.blaze3d.vertex.PoseStack pose, float equip, float swing, float partialTicks) {
       Slot slot = blockAnims;
       Entry e = slot == null ? null : slot.selected();
@@ -198,7 +198,7 @@ public final class ScriptModes {
          ctx = e.ctx = ScriptModeCtx.blockAnim();
       }
 
-      // 1.8 是 pushMatrix，失败时 popMatrix；这里记下当前矩阵，失败时还原
+  // 1.8 是 pushMatrix，失败时 popMatrix；这里记下当前矩阵，失败时还原
       com.mojang.blaze3d.vertex.PoseStack.Pose before = pose.last().copy();
       ScriptModeCtx.updateBlock(ctx, r, pose, equip, swing, partialTicks);
       Object res;
@@ -216,12 +216,12 @@ public final class ScriptModes {
       return true;
    }
 
-   // ---------------------------------------------------------------- Silent Chest View
+  // ---------------------------------------------------------------- Silent Chest View
 
-   /**
-    * ChestStealer 弹出窗口每帧：View Animation 选了脚本模式就让脚本算 {进度, 透明度, 缩放, x 偏移, y 偏移}；否则 null。
-    * 脚本返回 nil 也按内置动画。
-    */
+  /**
+  * ChestStealer 弹出窗口每帧：View Animation 选了脚本模式就让脚本算 {进度, 透明度, 缩放, x 偏移, y 偏移}；否则 null。
+  * 脚本返回 nil 也按内置动画。
+  */
    public static float[] chestView(float value, float alpha, boolean opening, float time, float lidX, float lidY) {
       Slot slot = chestViews;
       Entry e = slot == null ? null : slot.selected();
@@ -246,7 +246,7 @@ public final class ScriptModes {
          return null;
       }
 
-      // 返回 {value, alpha, scale, x, y}（都可省略）或数组 [value, alpha, scale, x, y]
+  // 返回 {value, alpha, scale, x, y}（都可省略）或数组 [value, alpha, scale, x, y]
       boolean arr = Js.isArr(r);
       float progress = arr ? num(Js.get(r, 0), value) : Js.f(r, "value", value);
       float a = arr ? num(Js.get(r, 1), alpha) : Js.f(r, "alpha", alpha);
@@ -256,7 +256,7 @@ public final class ScriptModes {
       return new float[]{Math.max(0.0F, progress), Math.max(0.0F, Math.min(1.0F, a)), Math.max(0.0F, scale), dx, dy};
    }
 
-   /** Click Effect 选了脚本模式就让脚本画这个槽的点击效果，返回 true；否则 false（调用方画内置 Ripple / 不画）。 */
+  /** Click Effect 选了脚本模式就让脚本画这个槽的点击效果，返回 true；否则 false（调用方画内置 Ripple / 不画）。 */
    public static boolean chestClick(int slotIndex, float cx, float cy, float size, float progress, long elapsed, float popupAlpha, net.minecraft.world.item.ItemStack stack) {
       Slot slot = chestClicks;
       Entry e = slot == null ? null : slot.selected();
@@ -291,12 +291,12 @@ public final class ScriptModes {
       return v instanceof Number n ? n.floatValue() : def;
    }
 
-   // ---------------------------------------------------------------- 方块计数
+  // ---------------------------------------------------------------- 方块计数
 
    private static float counterAnim;
    private static long counterLast;
 
-   /** ScriptEvents.onRender2D 里调用：选中的是脚本计数器就画它（Scaffold 开着时，关掉后淡出）。 */
+  /** ScriptEvents.onRender2D 里调用：选中的是脚本计数器就画它（Scaffold 开着时，关掉后淡出）。 */
    static void drawCounter(wtf.moonlight.util.render.ScaledResolution sr, float partialTicks) {
       Slot slot = counters;
       Entry e = slot == null ? null : slot.selected();
@@ -309,7 +309,7 @@ public final class ScriptModes {
       long now = System.nanoTime();
       float dt = counterLast == 0L ? 0.0F : Math.min(0.1F, (now - counterLast) / 1.0E9F);
       counterLast = now;
-      // 约 0.2 秒淡入 / 淡出
+  // 约 0.2 秒淡入 / 淡出
       counterAnim = Math.max(0.0F, Math.min(1.0F, counterAnim + (on ? dt : -dt) * 5.0F));
       if (counterAnim <= 0.0F) {
          return;

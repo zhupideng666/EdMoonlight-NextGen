@@ -34,18 +34,18 @@ import wtf.moonlight.util.render.animations.advanced.impl.SmoothStepAnimation;
    category = Categor.Visual
 )
 public class LineGlyphs extends Module {
-   /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
+  /** 1.8 client {@code WorldRenderer.color(int argb)} overload (the legacy buffer only has the 4-component versions). */
    private static Tessellator.WorldRenderer argb(Tessellator.WorldRenderer buffer, int color) {
       return buffer.color(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, color >>> 24 & 0xFF);
    }
 
-   /** 1.8 RenderManager.viewerPosX/Y/Z (= renderPosX/Y/Z): the view entity's partial-tick position. */
+  /** 1.8 RenderManager.viewerPosX/Y/Z (= renderPosX/Y/Z): the view entity's partial-tick position. */
    private static Vec3 viewerPos() {
       Entity view = mc.getCameraEntity() != null ? mc.getCameraEntity() : mc.player;
       return view.getPosition(MathUtil.partialTicks());
    }
 
-   /** 1.8 client Vec3i.distanceTo(Vec3). */
+  /** 1.8 client Vec3i.distanceTo(Vec3). */
    private static double distanceTo(Vec3i vec3i, Vec3 vec) {
       double dx = vec3i.getX() - vec.x;
       double dy = vec3i.getY() - vec.y;
@@ -53,7 +53,7 @@ public class LineGlyphs extends Module {
       return Math.sqrt(dx * dx + dy * dy + dz * dz);
    }
 
-   /** 1.8 client Vec3.getDistanceAtEyeByVec(self, x, y, z). */
+  /** 1.8 client Vec3.getDistanceAtEyeByVec(self, x, y, z). */
    private static double getDistanceAtEyeByVec(Vec3 vec, Entity self, double x, double y, double z) {
       double d0 = vec.x - x;
       double d1 = vec.y + (self == null ? 0.0F : self.getEyeHeight()) - y;
@@ -162,7 +162,7 @@ public class LineGlyphs extends Module {
       int randXOff = (int)(-(Math.sin(radianYaw) * dst));
       int randYOff = this.RAND.nextInt(-spawnRanges[2], spawnRanges[3]);
       int randZOff = (int)(Math.cos(radianYaw) * dst);
-      // 1.8 RenderManager.viewerPos = interpolated position of the view entity; 1.8 Vec3i(double...) floored
+  // 1.8 RenderManager.viewerPos = interpolated position of the view entity; 1.8 Vec3i(double...) floored
       Vec3 viewerPos = viewerPos();
       return new Vec3i(Mth.floor(viewerPos.x + randXOff), Mth.floor(viewerPos.y + randYOff), Mth.floor(viewerPos.z + randZOff));
    }
@@ -196,7 +196,7 @@ public class LineGlyphs extends Module {
 
             for (LineGlyphs.GliphsVecGen filteredGen : filteredGens) {
                ++colorIndex;
-               // glyphs spawn ahead of the player but stay where they are when the camera turns: skip the ones out of view
+  // glyphs spawn ahead of the player but stay where they are when the camera turns: skip the ones out of view
                if (!inView(filteredGen)) continue;
                LineGlyphs.GliphVecRenderer.clientColoredBegin(filteredGen, colorIndex, (float)filteredGen.animation.getOutput(), pTicks);
             }
@@ -243,7 +243,7 @@ public class LineGlyphs extends Module {
          GL11.glPointSize(1.0F);
          GL11.glEnable(2832);
          GL11.glDisable(3553);
-         // 1.8 entityRenderer.disableLightmap(): the client world pipeline has no lightmap
+  // 1.8 entityRenderer.disableLightmap(): the client world pipeline has no lightmap
          GL11.glDisable(2896);
          GL11.glShadeModel(7425);
          GL11.glAlphaFunc(516, 0.003921569F);
@@ -269,9 +269,9 @@ public class LineGlyphs extends Module {
       }
 
       private static float calcLineWidth(LineGlyphs.GliphsVecGen gliphVecGen) {
-         // 1.8 RenderManager.renderPos = interpolated position of the view entity (feet)
+  // 1.8 RenderManager.renderPos = interpolated position of the view entity (feet)
          Vec3 cameraPos = viewerPos();
-         // the farthest point (was a sorted stream per glyph per frame)
+  // the farthest point (was a sorted stream per glyph per frame)
          Vec3i pos = new Vec3i(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
          double farthest = -1.0;
          for (Vec3i v : gliphVecGen.vecGens) {
@@ -289,7 +289,7 @@ public class LineGlyphs extends Module {
          if (gliphVecGen.vecGens.size() >= 2) {
             float lineWidth = calcLineWidth(gliphVecGen);
             GL11.glLineWidth(lineWidth);
-            // positions and colours once for both the line strip and the points
+  // positions and colours once for both the line strip and the points
             List<Vec3> points = gliphVecGen.getPosVectors(pTicks);
             Interface ui = Client.INSTANCE.getModuleManager().getModule(Interface.class);
             int alpha = (int)(alphaPC * 255.0F);

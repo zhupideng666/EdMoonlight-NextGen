@@ -12,14 +12,14 @@
  * the Software, and to permit persons to whom the Software is furnished to do so,
  * subject to the following conditions:
  * - The above copyright notice and this permission notice shall be included in
- *   all copies or substantial portions of the Software.
+ *  all copies or substantial portions of the Software.
  * - The Software is provided "as is", without warranty of any kind, express or
- *   implied, including but not limited to the warranties of merchantability,
- *   fitness for a particular purpose and noninfringement. In no event shall the
- *   authors or copyright holders be liable for any claim, damages or other
- *   liability, whether in an action of contract, tort or otherwise, arising from,
- *   out of or in connection with the Software or the use or other dealings in the
- *   Software.
+ *  implied, including but not limited to the warranties of merchantability,
+ *  fitness for a particular purpose and noninfringement. In no event shall the
+ *  authors or copyright holders be liable for any claim, damages or other
+ *  liability, whether in an action of contract, tort or otherwise, arising from,
+ *  out of or in connection with the Software or the use or other dealings in the
+ *  Software.
  */
 
 package wtf.moonlight.music.core.auth.qr;
@@ -40,14 +40,14 @@ import java.util.Objects;
  * from 1 to 40, all 4 error correction levels, and 4 character encoding modes.</p>
  * <p>Ways to create a QR Code object:</p>
  * <ul>
- *   <li><p>High level: Take the payload data and call {@link QrCode#encodeText(CharSequence,Ecc)}
- *     or {@link QrCode#encodeBinary(byte[],Ecc)}.</p></li>
- *   <li><p>Mid level: Custom-make the list of {@link QrSegment segments}
- *     and call {@link QrCode#encodeSegments(List,Ecc)} or
- *     {@link QrCode#encodeSegments(List,Ecc,int,int,int,boolean)}</p></li>
- *   <li><p>Low level: Custom-make the array of data codeword bytes (including segment headers and
- *     final padding, excluding error correction codewords), supply the appropriate version number,
- *     and call the {@link QrCode#QrCode(int,Ecc,byte[],int) constructor}.</p></li>
+ *  <li><p>High level: Take the payload data and call {@link QrCode#encodeText(CharSequence,Ecc)}
+ *  or {@link QrCode#encodeBinary(byte[],Ecc)}.</p></li>
+ *  <li><p>Mid level: Custom-make the list of {@link QrSegment segments}
+ *  and call {@link QrCode#encodeSegments(List,Ecc)} or
+ *  {@link QrCode#encodeSegments(List,Ecc,int,int,int,boolean)}</p></li>
+ *  <li><p>Low level: Custom-make the array of data codeword bytes (including segment headers and
+ *  final padding, excluding error correction codewords), supply the appropriate version number,
+ *  and call the {@link QrCode#QrCode(int,Ecc,byte[],int) constructor}.</p></li>
  * </ul>
  * <p>(Note that all ways require supplying the desired error correction level.)</p>
  * @see QrSegment
@@ -327,7 +327,7 @@ public final class QrCode {
 		int numAlign = alignPatPos.length;
 		for (int i = 0; i < numAlign; i++) {
 			for (int j = 0; j < numAlign; j++) {
-				// Don't draw on the three finder corners
+	 // Don't draw on the three finder corners
 				if (!(i == 0 && j == 0 || i == 0 && j == numAlign - 1 || i == numAlign - 1 && j == 0))
 					drawAlignmentPattern(alignPatPos[i], alignPatPos[j]);
 			}
@@ -456,7 +456,7 @@ public final class QrCode {
 		byte[] result = new byte[rawCodewords];
 		for (int i = 0, k = 0; i < blocks[0].length; i++) {
 			for (int j = 0; j < blocks.length; j++) {
-				// Skip the padding byte in short blocks
+	 // Skip the padding byte in short blocks
 				if (i != shortBlockLen - blockEccLen || j >= numShortBlocks) {
 					result[k] = blocks[j][i];
 					k++;
@@ -488,8 +488,8 @@ public final class QrCode {
 						modules[y][x] = getBit(data[i >>> 3], 7 - (i & 7));
 						i++;
 					}
-					// If this QR Code has any remainder bits (0 to 7), they were assigned as
-					// 0/false/light by the constructor and are left unchanged by this method
+	 // If this QR Code has any remainder bits (0 to 7), they were assigned as
+	 // 0/false/light by the constructor and are left unchanged by this method
 				}
 			}
 		}
@@ -646,7 +646,7 @@ public final class QrCode {
 			int numAlign = ver / 7 + 2;
 			result -= (numAlign - 1) * (numAlign - 1) * 25;  // Subtract alignment patterns not overlapping with timing patterns
 			result -= (numAlign - 2) * 2 * 20;  // Subtract alignment patterns that overlap with timing patterns
-			// The two lines above are equivalent to: result -= (25 * numAlign - 10) * numAlign - 55;
+	 // The two lines above are equivalent to: result -= (25 * numAlign - 10) * numAlign - 55;
 			if (ver >= 7)
 				result -= 6 * 3 * 2;  // Subtract version information
 		}
@@ -670,7 +670,7 @@ public final class QrCode {
 		// Note that r = 0x02, which is a generator element of this field GF(2^8/0x11D).
 		int root = 1;
 		for (int i = 0; i < degree; i++) {
-			// Multiply the current product by (x - r^i)
+	 // Multiply the current product by (x - r^i)
 			for (int j = 0; j < result.length; j++) {
 				result[j] = (byte)reedSolomonMultiply(result[j] & 0xFF, root);
 				if (j + 1 < result.length)
@@ -719,7 +719,7 @@ public final class QrCode {
 	static int getNumDataCodewords(int ver, Ecc ecl) {
 		return getNumRawDataModules(ver) / 8
 			- ECC_CODEWORDS_PER_BLOCK    [ecl.ordinal()][ver]
-			* NUM_ERROR_CORRECTION_BLOCKS[ecl.ordinal()][ver];
+	 * NUM_ERROR_CORRECTION_BLOCKS[ecl.ordinal()][ver];
 	}
 	
 	
@@ -779,7 +779,7 @@ public final class QrCode {
 	
 	private static final byte[][] ECC_CODEWORDS_PER_BLOCK = {
 		// Version: (note that index 0 is for padding, and is set to an illegal value)
-		//0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40    Error correction level
+		//0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40  Error correction level
 		{-1,  7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30},  // Low
 		{-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28},  // Medium
 		{-1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30},  // Quartile
@@ -788,7 +788,7 @@ public final class QrCode {
 	
 	private static final byte[][] NUM_ERROR_CORRECTION_BLOCKS = {
 		// Version: (note that index 0 is for padding, and is set to an illegal value)
-		//0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40    Error correction level
+		//0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40  Error correction level
 		{-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4,  4,  4,  4,  4,  6,  6,  6,  6,  7,  8,  8,  9,  9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25},  // Low
 		{-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5,  5,  8,  9,  9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49},  // Medium
 		{-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8,  8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68},  // Quartile

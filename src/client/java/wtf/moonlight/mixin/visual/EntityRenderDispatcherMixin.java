@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.impl.fun.MorePig;
 
-/** Fun > MorePig：提取玩家渲染状态时换成同步了位置/朝向/动画的猪替身（Remix NTE MixinEntityRenderManager）。 */
+/** Fun > MorePig：提取玩家渲染状态时换成同步了位置/朝向/动画的猪替身（Modern NTE MixinEntityRenderManager）。 */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
    @Unique
@@ -35,7 +35,7 @@ public abstract class EntityRenderDispatcherMixin {
       try {
          cir.setReturnValue(((EntityRenderDispatcher)(Object)this).extractEntity(morePig.getPigProxy(player), partialTicks));
       } catch (Throwable t) {
-         // 替身出错就照常画玩家，不让一帧崩掉；只记一次
+  // 替身出错就照常画玩家，不让一帧崩掉；只记一次
          if (!ed$warned) {
             ed$warned = true;
             org.apache.logging.log4j.LogManager.getLogger("EdMoonlight MorePig").error("pig proxy failed", t);

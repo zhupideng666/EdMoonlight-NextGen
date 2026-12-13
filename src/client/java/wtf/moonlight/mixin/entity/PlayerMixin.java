@@ -27,7 +27,7 @@ public abstract class PlayerMixin {
         return (Object) this == Minecraft.getInstance().player;
     }
 
-    /** SafeWalkEvent (fired every move like the 1.8 client; cancelled = stay on the edge like sneaking). */
+  /** SafeWalkEvent (fired every move like the 1.8 client; cancelled = stay on the edge like sneaking). */
     @Inject(method = "maybeBackOffFromEdge", at = @At("HEAD"))
     private void ed$safeWalkEvent(Vec3 delta, MoverType moverType, CallbackInfoReturnable<Vec3> cir) {
         this.ed$safeWalk = this.ed$isLocalPlayer() && Hooks.call(new SafeWalkEvent()).isCancelled();
@@ -38,7 +38,7 @@ public abstract class PlayerMixin {
         return staying || this.ed$safeWalk;
     }
 
-    /** KeepSprintEvent: cancelled = no 0.6 slowdown / sprint stop after a knockback hit (26.2 moved it into causeExtraKnockback). */
+  /** KeepSprintEvent: cancelled = no 0.6 slowdown / sprint stop after a knockback hit (26.2 moved it into causeExtraKnockback). */
     @WrapWithCondition(method = "causeExtraKnockback", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
     private boolean ed$keepSprintMotion(Player self, Vec3 motion) {
         this.ed$slowAfterAttack = !this.ed$isLocalPlayer() || !Hooks.call(new KeepSprintEvent()).isCancelled();

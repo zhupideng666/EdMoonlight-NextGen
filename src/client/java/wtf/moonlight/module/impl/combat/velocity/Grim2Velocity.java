@@ -10,14 +10,14 @@ import com.cubk.EventTarget;
 import java.util.Random;
 import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.module.impl.combat.Velocity;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.DebugUtil;
 
 /**
- * RiseGrim 礼包 Grim2Velocity，逻辑未改，仅适配 Moonlight API。
- * Rise 用 setPacket 换成同类型的新 C05/C06；Moonlight 的发包路径不读 setPacket，
+ * PrimeGrim 礼包 Grim2Velocity，逻辑未改，仅适配 Moonlight API。
+ * Prime 用 setPacket 换成同类型的新 C05/C06；Moonlight 的发包路径不读 setPacket，
  * 因此改为原地修改该包的 yaw/pitch（包类型与坐标不变，发出的内容等价）。
  */
 public final class Grim2Velocity extends Mode<Velocity> {
@@ -25,7 +25,6 @@ public final class Grim2Velocity extends Mode<Velocity> {
    private final BoolValue fakeS08 = this.bool("Fake S08", true);
    private final BoolValue cancelVelocity = this.bool("Cancel Velocity", true);
    private final SliderValue up = this.number("Rotation Noise", 0.001, 0.0, 0.1, 0.001);
-   private final BoolValue debugLog = this.bool("Debug Log", false);
    private final Random random = new Random();
 
    public Grim2Velocity(String name, Velocity velocity) {
@@ -43,7 +42,7 @@ public final class Grim2Velocity extends Mode<Velocity> {
                float f3 = f + (this.random.nextBoolean() ? 1 : -1) * f2;
                float f4 = f1 + (this.random.nextBoolean() ? 1 : -1) * f2;
                c03packetplayer.yRot = f3;
-               // pitch 噪声可能把 ±90 推到 90.001，Grim 2.3.65 BadPacketsD 判定越界
+  // pitch 噪声可能把 ±90 推到 90.001，Grim 2.3.65 BadPacketsD 判定越界
                      c03packetplayer.xRot = Mth.clamp(f4, -90.0F, 90.0F);
                this.debug("Full rotation bypass");
             }
@@ -79,7 +78,7 @@ public final class Grim2Velocity extends Mode<Velocity> {
    }
 
    private void debug(String var1) {
-      if (this.debugLog.get()) {
+      if (wtf.moonlight.module.impl.misc.Debug.on(wtf.moonlight.module.impl.misc.Debug.Channel.VELOCITY_GRIM2)) {
          DebugUtil.sendMessage("§8[§cGrimVelocity2§8] §7" + var1);
       }
    }

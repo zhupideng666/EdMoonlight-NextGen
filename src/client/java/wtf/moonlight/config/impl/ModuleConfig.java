@@ -14,16 +14,19 @@ import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.values.Value;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ColorValue;
+import wtf.moonlight.module.values.impl.KeyValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.MultiBoolValue;
 import wtf.moonlight.module.values.impl.RangeValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.module.values.impl.StringValue;
 import wtf.moonlight.util.render.ColorUtil;
+import wtf.moonlight.util.KeyUtil;
+import static wtf.moonlight.util.JsonUtil.str;
 
 public class ModuleConfig extends Config {
    private static final Map<String, String> LEGACY_MODULE_NAMES = Collections.singletonMap("KillSay", "KillSults");
-   /** 26.2 用 GLFW 键码。没有这个字段的配置是 1.8（LWJGL2 键码），读取时转换。 */
+  /** 26.2 用 GLFW 键码。没有这个字段的配置是 1.8（LWJGL2 键码），读取时转换。 */
    private static final String KEYBIND_VERSION = "$keybindVersion";
    private static final int GLFW_KEYBIND_VERSION = 2;
 
@@ -34,7 +37,7 @@ public class ModuleConfig extends Config {
    @Override
    public void loadConfig(JsonObject object) {
       boolean legacyKeybinds = !object.has(KEYBIND_VERSION);
-      // version 1 saved the @ModuleInfo defaults unconverted (Speed on '/', ClickGUI unbound)
+  // version 1 saved the @ModuleInfo defaults unconverted (Speed on '/', ClickGUI unbound)
       boolean rawDefaults = object.has(KEYBIND_VERSION) && object.get(KEYBIND_VERSION).getAsInt() < 2;
       for (Module module : Client.INSTANCE.getModuleManager().getModules()) {
          JsonObject moduleObject = null;
@@ -60,7 +63,7 @@ public class ModuleConfig extends Config {
                   key = lwjgl2ToGlfw(info.key());
                   if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT && module instanceof wtf.moonlight.module.impl.visual.ClickGUI
                      && wtf.moonlight.util.LunarCompat.isLunar()) {
-                     // 同 ClickGUI 构造：Lunar 下默认键让出右 Shift
+  // 同 ClickGUI 构造：Lunar 下默认键让出右 Shift
                      key = org.lwjgl.glfw.GLFW.GLFW_KEY_INSERT;
                   }
                } else if (legacyKeybinds) {
@@ -77,9 +80,36 @@ public class ModuleConfig extends Config {
             if (moduleObject.has("Values")) {
                JsonObject valuesObject = moduleObject.get("Values").getAsJsonObject();
 
+  // Scaffold：几个引擎已合并成一个（Edge 核心），Mode 现在是放置风格
+               if (module instanceof wtf.moonlight.module.impl.movement.Scaffold) {
+                  migrateScaffold(valuesObject);
+               }
+
+  // Speed：Watchdog 的三种子模式已展开成 Mode 里的独立条目（Watchdog + Fast -> Watchdog Fast）
+               if (module instanceof wtf.moonlight.module.impl.movement.Speed
+                  && valuesObject.has("Mode") && valuesObject.get("Mode").isJsonPrimitive()
+                  && "Watchdog".equals(valuesObject.get("Mode").getAsString())) {
+                  String variant = valuesObject.has("Watchdog Mode") && valuesObject.get("Watchdog Mode").isJsonPrimitive()
+                     ? valuesObject.get("Watchdog Mode").getAsString()
+                     : "Fast";
+                  valuesObject.addProperty("Mode", "Watchdog " + variant);
+                  valuesObject.remove("Watchdog Mode");
+               }
+
                for (Value value : module.getValues()) {
-                  if (valuesObject.has(value.getName())) {
-                     applyValue(module, value, valuesObject.get(value.getName()));
+                  JsonElement saved = valuesObject.get(value.getName());
+                  if (saved == null) {
+  // 选择器改过名：按旧键继续读，旧配置不丢
+                     for (String legacyName : wtf.moonlight.module.values.ModeNames.legacySelectorKeys(value.getName())) {
+                        if (valuesObject.has(legacyName)) {
+                           saved = valuesObject.get(legacyName);
+                           break;
+                        }
+                     }
+                  }
+
+                  if (saved != null) {
+                     applyValue(module, value, saved);
                   } else if (module instanceof wtf.moonlight.module.impl.combat.KillAura
                      && value.getName().equals("Swing Range") && valuesObject.has("Attack Range")) {
                      applyValue(module, value, valuesObject.get("Attack Range"));
@@ -91,7 +121,7 @@ public class ModuleConfig extends Config {
                }
                if (module instanceof wtf.moonlight.module.impl.player.ChestStealer stealer
                   && !valuesObject.has("Mode") && valuesObject.has("Silent") && valuesObject.get("Silent").isJsonPrimitive()) {
-                  // 旧配置的 Silent 开关 -> Mode
+  // 旧配置的 Silent 开关 -> Mode
                   stealer.silent.set(valuesObject.get("Silent").getAsBoolean());
                }
                if (module instanceof wtf.moonlight.module.impl.combat.KillAura aura
@@ -105,10 +135,11 @@ public class ModuleConfig extends Config {
       }
 
       migrateAutoPearl(object);
+      migrateAntiFall(object);
       migrateInterfaceElements(object);
    }
 
-   /** 把配置里的一个值写进 value；类型对不上（存档后改过类型）时保留默认。 */
+  /** 把配置里的一个值写进 value；类型对不上（存档后改过类型）时保留默认。 */
    private static void applyValue(Module module, Value value, JsonElement theValue) {
       try {
          if (value instanceof RangeValue rangeValue) {
@@ -131,13 +162,13 @@ public class ModuleConfig extends Config {
             boolValue.set(theValue.getAsBoolean());
          }
 
-         if (value instanceof ListValue modeValue) {
+         if (value instanceof ListValue list) {
             String mode = theValue.getAsString();
             if (module instanceof ProgressBarHud && value.getName().equals("Style") && mode.equals("Moonlight")) {
                mode = "EdMoonlight";
             }
 
-            modeValue.setValue(mode);
+            list.setValue(mode);
          }
 
          if (value instanceof MultiBoolValue multiBoolValue) {
@@ -165,24 +196,31 @@ public class ModuleConfig extends Config {
 
          if (value instanceof StringValue textValue) {
             String text = theValue.getAsString();
-            // 改名迁移：旧配置里保存的是旧默认名，换成新名；用户自定义的名字原样保留
+  // 改名迁移：旧配置里保存的是旧默认名，换成新名；用户自定义的名字原样保留
             if (module instanceof Interface && value.getName().equals("Client Name") && text.equals("Moonlight")) {
                text = Client.INSTANCE.clientName;
             }
 
             textValue.setText(text);
          }
+
+         if (value instanceof KeyValue keyValue && theValue.isJsonPrimitive()) {
+  // 旧配置里按键存的是文本（"m3"、"v"、"NONE"），新格式直接存编码
+            keyValue.set(theValue.getAsJsonPrimitive().isString()
+               ? KeyUtil.parseText(theValue.getAsString())
+               : theValue.getAsInt());
+         }
       } catch (RuntimeException e) {
-         // Value type changed since the config was saved (e.g. bool -> slider): keep the default
+  // Value type changed since the config was saved (e.g. bool -> slider): keep the default
          Client.LOGGER.warn("Skipping config value {}.{}: {}", module.getName(), value.getName(), e.toString());
       }
    }
 
-   /**
-    * Interface 里的 HUD 元素已拆成 Display 下的独立模块。旧配置（Interface 里还有 "Elements"）且新模块还没有自己的配置时：
-    * 模块开关 = 旧 Interface 开着且勾了该元素（Progress Bar 原来不受 Elements 控制，保持开启），设置按旧名搬过去。
-    * 格式：{新模块名, 旧元素名（null = 不受 Elements 控制）, 新设置名, 旧设置名, ...}
-    */
+  /**
+  * Interface 里的 HUD 元素已拆成 Display 下的独立模块。旧配置（Interface 里还有 "Elements"）且新模块还没有自己的配置时：
+  * 模块开关 = 旧 Interface 开着且勾了该元素（Progress Bar 原来不受 Elements 控制，保持开启），设置按旧名搬过去。
+  * 格式：{新模块名, 旧元素名（null = 不受 Elements 控制）, 新设置名, 旧设置名, ...}
+  */
    private static final String[][] INTERFACE_SPLIT = {
       {"Island", "Island", "Style", "Island Style", "Bounce", "Island Bounce", "Offset", "Island Offset"},
       {"Key Bind", "Key Bind", "Mode", "Key Bind Mode"},
@@ -253,10 +291,10 @@ public class ModuleConfig extends Config {
       }
    }
 
-   /**
-    * AutoPearl 已合并进 Clutch（Pearl 选项）。旧配置里只开了 AutoPearl 时：打开 Clutch 的 Pearl；
-    * 若旧配置的 Clutch 本身是关的，则只启用珍珠自救（Block 关），保持与旧行为一致。
-    */
+  /**
+  * AutoPearl 已合并进 Clutch（Pearl 选项）。旧配置里只开了 AutoPearl 时：打开 Clutch 的 Pearl；
+  * 若旧配置的 Clutch 本身是关的，则只启用珍珠自救（Block 关），保持与旧行为一致。
+  */
    private static void migrateAutoPearl(JsonObject object) {
       if (!object.has("AutoPearl") || !object.get("AutoPearl").isJsonObject()) {
          return;
@@ -287,7 +325,50 @@ public class ModuleConfig extends Config {
       Client.LOGGER.info("Migrated legacy AutoPearl config into Clutch (Pearl).");
    }
 
-   /** 1.8 LWJGL2 键码 → GLFW 键码（1.8 配置和 @ModuleInfo 默认键）。 */
+  /**
+  * AntiFall 已合并进 NoFall。旧配置里开着 AntiFall 而 NoFall 是关的：把旧的模式、阈值搬过来并打开 NoFall；
+  * 两个都开着就保留 NoFall 自己的设置。两个模块的阈值滑块现在共用一个 "Fall Distance"
+  * （旧键 "Min Distance" 走 ModeNames 回退）。
+  */
+   private static void migrateAntiFall(JsonObject object) {
+      if (!object.has("AntiFall") || !object.get("AntiFall").isJsonObject()) {
+         return;
+      }
+
+      JsonObject legacy = object.getAsJsonObject("AntiFall");
+      if (!legacy.has("State") || !legacy.get("State").getAsBoolean()) {
+         return;
+      }
+
+      Module noFall = Client.INSTANCE.getModuleManager().getModule("NoFall");
+      if (noFall == null) {
+         return;
+      }
+
+  // 两个模块都开着：NoFall 自己的设置优先，保持原样
+      if (noFall.isEnabled()) {
+         Client.LOGGER.info("AntiFall is merged into NoFall; keeping the NoFall settings that were already active.");
+         return;
+      }
+
+      if (legacy.has("Values") && legacy.get("Values").isJsonObject()) {
+         JsonObject values = legacy.getAsJsonObject("Values");
+         Value mode = noFall.getValue("Mode");
+         if (mode != null && values.has("Mode") && values.get("Mode").isJsonPrimitive()) {
+            applyValue(noFall, mode, values.get("Mode"));
+         }
+
+         Value distance = noFall.getValue("Fall Distance");
+         if (distance != null && values.has("Fall Distance") && values.get("Fall Distance").isJsonPrimitive()) {
+            applyValue(noFall, distance, values.get("Fall Distance"));
+         }
+      }
+
+      noFall.setEnabled(true);
+      Client.LOGGER.info("Migrated legacy AntiFall config into NoFall.");
+   }
+
+  /** 1.8 LWJGL2 键码 → GLFW 键码（1.8 配置和 @ModuleInfo 默认键）。 */
    public static int lwjgl2ToGlfw(int key) {
       return switch (key) {
          case 1 -> 256;
@@ -430,8 +511,8 @@ public class ModuleConfig extends Config {
                valuesObject.addProperty(value.getName(), boolValue.get());
             }
 
-            if (value instanceof ListValue modeValue) {
-               valuesObject.addProperty(value.getName(), modeValue.getSavedValue());
+            if (value instanceof ListValue mode) {
+               valuesObject.addProperty(value.getName(), mode.getSavedValue());
             }
 
             if (value instanceof MultiBoolValue multiBoolValue) {
@@ -448,6 +529,10 @@ public class ModuleConfig extends Config {
             if (value instanceof StringValue textValue) {
                valuesObject.addProperty(value.getName(), textValue.getText());
             }
+
+            if (value instanceof KeyValue keyValue && keyValue.isOwned()) {
+               valuesObject.addProperty(value.getName(), keyValue.get());
+            }
          }
 
          moduleObject.add("Values", valuesObject);
@@ -455,5 +540,99 @@ public class ModuleConfig extends Config {
       }
 
       return object;
+   }
+
+  /**
+  * Scaffold 旧存档迁移。认得四种：Engine + Mode(风格)、Mode = "Edge Telly"、Mode = 引擎名 + Style、
+  * 以及合并前各引擎自己的设置（Elowen / Brisk B4 / Polar / Retro 前缀键），换算成 Mode / Rotation Mode / Rotation Smoothing / Tower Mode。
+  * Mode 已经是放置风格（Telly / Snap / Normal / Keep Y）的新存档不动。
+  */
+   static void migrateScaffold(JsonObject v) {
+      migrateScaffoldEngines(v);
+  // 2026-11-30 Rotation Mode 换成 old.jar 的整套转头 + On Tick + Brisk：
+  // Strict (Brisk) / Simple 并进 Brisk 引擎（它自己的 Brisk Rotation Mode 有 Strict / Simple），
+  // Quiet / Side 没有了，清掉让它回到默认 Normal；Rotation Smoothing 换成 old.jar 的 Custom Rotation Setting
+  // 2026-12-01 Brisk 引擎整个换成 Swift 的 Scaffold（Rotation Mode = Swift），旧存档里的 Brisk 一并迁过去
+  // 2026-12-01 Heypixel 恢复（连同 RotationTick / Snap / Heypixel UpTelly / Safe Mode 等设置），不再清掉
+      String rot = str(v, "Rotation Mode", str(v, "Rotations", null));
+      v.remove("Rotations");
+      if ("Strict (Brisk)".equals(rot) || "Simple".equals(rot) || "Brisk".equals(rot)) {
+         v.addProperty("Rotation Mode", "Swift");
+      } else if ("Quiet".equals(rot) || "Side".equals(rot)) {
+         v.remove("Rotation Mode");
+      } else if (rot != null) {
+         v.addProperty("Rotation Mode", rot);
+      }
+      for (String key : new String[]{"Rotation Smoothing", "Rotation Speed", "Quiet Rotation Speed", "Quiet Jitter"}) {
+         v.remove(key);
+      }
+   }
+
+   private static void migrateScaffoldEngines(JsonObject v) {
+  // 2026-11-29 的一版把 Brisk 放在 Mode 里：改成 Rotation Mode = Swift（Brisk 引擎已被  替换）
+      if ("Brisk".equals(str(v, "Mode", null))) {
+         v.addProperty("Mode", "Normal");
+         v.addProperty("Rotation Mode", "Swift");
+         return;
+      }
+  // Rotation Mode = ACA 已删除：换成它原本借用转头的 Heypixel（Heypixel 斜搭时用的就是 ACA 那套背身转头）
+      if ("ACA".equals(str(v, "Rotation Mode", null))) {
+         v.addProperty("Rotation Mode", "Heypixel");
+      }
+      v.remove("ACA Legit Pace");
+      v.remove("ACA UpTelly");
+      v.remove("ACA Double Lane");
+      String engine = null;
+      String style = str(v, "Style", "Telly");
+      if (v.has("Engine")) {
+         engine = str(v, "Engine", "Edge");
+         style = str(v, "Mode", style);
+      } else {
+         String mode = str(v, "Mode", null);
+         if (mode == null) {
+            return;
+         }
+         if (mode.startsWith("Edge ")) {
+            engine = "Edge";
+            style = mode.substring("Edge ".length());
+         } else if (mode.equals("Edge") || mode.equals("Elowen") || mode.equals("Brisk B4") || mode.equals("Polar") || mode.equals("Retro")) {
+            engine = mode;
+         }
+      }
+      v.remove("Engine");
+      v.remove("Style");
+      if (engine == null) {
+         return;
+      }
+
+      switch (engine) {
+         case "Elowen" -> {
+            String place = str(v, "Elowen Mode", "Normal");
+            v.addProperty("Mode", place.equals("Telly Bridge") ? "Telly" : place);
+            String rot = str(v, "Elowen Rotation Mode", "Linear");
+            v.addProperty("Rotation Mode", rot.equals("Heypixel") || rot.equals("ACA") ? "Heypixel" : "Simple");
+         }
+         case "Brisk B4" -> {
+  // Brisk B4 引擎 = Rotation Mode Swift（2026-12-01 起 Brisk 引擎换成  的 Scaffold）
+            v.addProperty("Mode", "Normal");
+            v.addProperty("Rotation Mode", "Swift");
+         }
+         case "Polar" -> {
+            v.addProperty("Mode", "Normal");
+            v.addProperty("Rotation Mode", "God Bridge");
+         }
+         case "Retro" -> {
+            String sprint = str(v, "Retro Sprint", "None");
+            boolean keepY = sprint.startsWith("Keep Y") || sprint.equals("BlocksMC") || sprint.equals("Hypixel");
+            v.addProperty("Mode", keepY ? "Keep Y" : "Normal");
+            String rot = str(v, "Retro Rotation Mode", str(v, "Retro Rotations", "Simple"));
+            v.addProperty("Rotation Mode", rot.startsWith("Side") || rot.equals("Hypixel") ? "Side" : "Simple");
+            String tower = str(v, "Retro Tower", "None");
+            if (!tower.equals("None")) {
+               v.addProperty("Tower Mode", tower);
+            }
+         }
+         default -> v.addProperty("Mode", style);
+      }
    }
 }

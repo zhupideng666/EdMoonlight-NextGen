@@ -26,7 +26,7 @@ final class TargetEspPreview extends PlayerPreview {
    private static final Identifier TRIANGLE_STAPPLE = Client.id("texture/targetesp/trianglestapple.png");
    private static final Identifier TRIANGLE_STIPPLE = Client.id("texture/targetesp/trianglestipple.png");
    private final TargetESP esp;
-   /** Circle 模式的相位：按真实时间 × 当前 Circle Speed 累加（改速度不会跳相位）。 */
+  /** Circle 模式的相位：按真实时间 × 当前 Circle Speed 累加（改速度不会跳相位）。 */
    private double circleStep;
    private float lastSeconds = -1.0F;
 
@@ -69,7 +69,7 @@ final class TargetEspPreview extends PlayerPreview {
       switch (this.mode()) {
          case "Points" -> this.points(now);
          case "Ghost" -> this.ghost(now);
-         case "Exhi" -> this.exhi(now);
+         case "Exhibition" -> this.exhi(now);
          case "Circle" -> this.circle();
          default -> {
          }
@@ -83,11 +83,11 @@ final class TargetEspPreview extends PlayerPreview {
       }
    }
 
-   /**
-    * Points：与模块 points() 相同——三层（每层高 0.45 格）沿 90° 弧排开的发光点，层间反向旋转、大小渐变；
-    * 每个点在“正对镜头”的平面里偏移 (cos·0.6, plY - 0.7, sin·0.6)，所以看起来是一圈绕身体转、前后被身体遮挡的光点。
-    * 游戏里朝向矩阵的 x、z 与预览的公告板相反（x 镜像、z 朝镜头），这里换算过来。
-    */
+  /**
+  * Points：与模块 points() 相同——三层（每层高 0.45 格）沿 90° 弧排开的发光点，层间反向旋转、大小渐变；
+  * 每个点在“正对镜头”的平面里偏移 (cos·0.6, plY - 0.7, sin·0.6)，所以看起来是一圈绕身体转、前后被身体遮挡的光点。
+  * 游戏里朝向矩阵的 x、z 与预览的公告板相反（x 镜像、z 朝镜头），这里换算过来。
+  */
    private void points(float now) {
       double ms = now * 1000.0;
       float time = (float)(ms / 1500.0 + Math.sin(ms / 1500.0) / 10.0);
@@ -111,7 +111,7 @@ final class TargetEspPreview extends PlayerPreview {
                   float plY = layer + (float)(Math.sin(radians * 1.2F) * 0.1F);
                   float q = (!far ? 0.25F : 0.15F) * (Math.max(far ? 0.25F : 0.15F, far ? dc : (1.0F + (0.4F - dc)) / 2.0F) + 0.45F);
                   float size = q * (2.0F + (0.5F - alpha) * 2.0F);
-                  // 游戏里的点：左上角 (cos·rf - size/2, plY - 0.7)，深度 sin·rf
+  // 游戏里的点：左上角 (cos·rf - size/2, plY - 0.7)，深度 sin·rf
                   float gx = (float)Math.cos(radians) * 0.6F;
                   float gz = (float)Math.sin(radians) * 0.6F;
                   GlStateManager.pushMatrix();
@@ -130,7 +130,7 @@ final class TargetEspPreview extends PlayerPreview {
       }
    }
 
-   /** Ghost：腰上方 1.25 格处正对镜头的平面里，三条按时间错开 19ms 的 20 点光尾，各自沿不同的 (sin, cos) 组合绕转。 */
+  /** Ghost：腰上方 1.25 格处正对镜头的平面里，三条按时间错开 19ms 的 20 点光尾，各自沿不同的 (sin, cos) 组合绕转。 */
    private void ghost(float now) {
       double radius = 0.67;
       float size = 0.4F;
@@ -145,7 +145,7 @@ final class TargetEspPreview extends PlayerPreview {
                   double angle = 0.15F * (ms - i * 19.0) / 45.0F;
                   double sn = Math.sin(angle) * radius;
                   double cs = Math.cos(angle) * radius;
-                  // 模块里三条光尾的偏移：(s, c, -c) / (-s, s, -c) / (-s, -s, c)；这里同样换算 x 镜像、z 反向
+  // 模块里三条光尾的偏移：(s, c, -c) / (-s, s, -c) / (-s, -s, c)；这里同样换算 x 镜像、z 反向
                   double[] o = switch (arm) {
                      case 0 -> new double[]{sn, cs, -cs};
                      case 1 -> new double[]{-sn, sn, -cs};
@@ -164,10 +164,10 @@ final class TargetEspPreview extends PlayerPreview {
       }
    }
 
-   /**
-    * Exhi：碰撞箱外扩 0.1（顶 +0.2）的透视方框，填充 + 描边同色 alpha 75，颜色随目标 hurtTime 变（>3 黄绿、=3 白、<3 红）。
-    * 预览里每 1.2 秒“挨一下”，hurtTime 10 → 0 按 tick 走完，能看到三种颜色的切换。
-    */
+  /**
+  * Exhi：碰撞箱外扩 0.1（顶 +0.2）的透视方框，填充 + 描边同色 alpha 75，颜色随目标 hurtTime 变（>3 黄绿、=3 白、<3 红）。
+  * 预览里每 1.2 秒“挨一下”，hurtTime 10 → 0 按 tick 走完，能看到三种颜色的切换。
+  */
    private void exhi(float now) {
       float cycle = now % 1.2F;
       int hurt = Math.max(0, 10 - (int)(cycle * 20.0F));
@@ -182,7 +182,7 @@ final class TargetEspPreview extends PlayerPreview {
       }
    }
 
-   /** Circle：宽 = 身宽 × 0.8 的光环在脚底与眼高之间按 |1 + sin| / 2 上下扫，身后拖一段渐隐的光幕（透视，主色）。 */
+  /** Circle：宽 = 身宽 × 0.8 的光环在脚底与眼高之间按 |1 + sin| / 2 上下扫，身后拖一段渐隐的光幕（透视，主色）。 */
    private void circle() {
       float eye = Minecraft.getInstance().player.getEyeHeight();
       float r = Minecraft.getInstance().player.getBbWidth() * 0.8F;
@@ -218,17 +218,17 @@ final class TargetEspPreview extends PlayerPreview {
       }
    }
 
-   /**
-    * Image：游戏里是 HUD 层、画在目标腰部投影点上的旋转贴图（四角 color 0/90/180/270，加色），所以这里直接画在屏幕上、盖在身体前面。
-    * 角度 / 缩放 / 旋转公式与 drawTargetESP2D 相同；大小按“6 格外看目标”时贴图约比身体略宽来定。
-    */
+  /**
+  * Image：游戏里是 HUD 层、画在目标腰部投影点上的旋转贴图（四角 color 0/90/180/270，加色），所以这里直接画在屏幕上、盖在身体前面。
+  * 角度 / 缩放 / 旋转公式与 drawTargetESP2D 相同；大小按“6 格外看目标”时贴图约比身体略宽来定。
+  */
    private void image() {
       long millis = System.currentTimeMillis() + 3 * 400L;
       String im = this.imageMode();
       double angle = Math.max(0.0, Math.min(30.0, (Math.sin(millis / 150.0) + 1.0) / 2.0 * 30.0));
       double scaled = Math.max(0.8, Math.min(1.0, (Math.sin(millis / 500.0) + 1.0) / 2.0));
       double rotate = Math.max(0.0, Math.min(360.0, (Math.sin(millis / 1000.0) + 1.0) / 2.0 * 360.0));
-      rotate = (im.equals("QuadStapple") ? 45 : 0) - (angle - 15.0) + rotate;
+      rotate = (im.equals("Quad Stapple") ? 45 : 0) - (angle - 15.0) + rotate;
       final float rot = (float)(45.0 - (angle - 15.0) + rotate);
       Interface ui = ui();
       int c1 = ui.color(0);
@@ -237,16 +237,16 @@ final class TargetEspPreview extends PlayerPreview {
       int c4 = ui.color(270);
       float size = 1.5F * (float)scaled;
       Identifier tex = switch (im) {
-         case "QuadStapple" -> QUAD_STAPPLE;
-         case "TriangleStapple" -> TRIANGLE_STAPPLE;
-         case "TriangleStipple" -> TRIANGLE_STIPPLE;
+         case "Quad Stapple" -> QUAD_STAPPLE;
+         case "Triangle Stapple" -> TRIANGLE_STAPPLE;
+         case "Triangle Stipple" -> TRIANGLE_STIPPLE;
          default -> RECTANGLE;
       };
       float y = Minecraft.getInstance().player.getBbHeight() / 2.0F;
       FxQuad.beginGlow();
       try {
          Fx3D.billboard(0.0F, y, 0.0F);
-         // HUD 里 y 向下、顺时针为正；公告板 y 向上，角度取反。四角色与 RenderUtil.drawImage 的顶点顺序一致
+  // HUD 里 y 向下、顺时针为正；公告板 y 向上，角度取反。四角色与 RenderUtil.drawImage 的顶点顺序一致
          FxQuad.withTexture(tex, () -> FxQuad.quad(0.0F, 0.0F, size, -rot, c4, c1, c2, c3));
          Fx3D.endBillboard();
       } finally {

@@ -25,8 +25,8 @@ public class GuiMicrosoftAuth extends LegacyScreen {
    private final Screen previousScreen;
    private ExecutorService executor = null;
    private CompletableFuture<Void> task = null;
-   /** 世界外：当前步骤排在月亮右侧的轨道上 */
-   private final wtf.moonlight.gui.main.OrbitList orbit = new wtf.moonlight.gui.main.OrbitList("altForm");
+  /** 世界外：当前步骤排在月亮右侧的轨道上 */
+   private final wtf.moonlight.gui.main.OrbitList orbit = new wtf.moonlight.gui.main.OrbitList("altForm").plain();
 
    public GuiMicrosoftAuth(Screen previousScreen) {
       this.previousScreen = previousScreen;
@@ -114,7 +114,7 @@ public class GuiMicrosoftAuth extends LegacyScreen {
    @Override
    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
       if (wtf.moonlight.gui.main.MenuSky.active()) {
-         // 世界外：左上角标题；当前步骤是月亮轨道上唯一的一项，进行中时后面三颗依次亮起的小点，出错时下面一行原因
+  // 世界外：左上角标题；当前步骤是月亮轨道上唯一的一项，进行中时后面三颗依次亮起的小点，出错时下面一行原因
          wtf.moonlight.gui.main.MenuSky.drawScene(this.width, this.height);
          wtf.moonlight.gui.main.MenuStyle.formHeader("Microsoft Login", null);
          this.orbit.layout(1, this.width, this.height, 52.0F, this.height - 40.0F, mouseX, mouseY);

@@ -61,7 +61,7 @@ public class AutoClicker extends Module {
    private final SliderValue cooldownCharge = new SliderValue("Cooldown Charge", 0.95F, 0.5F, 1.0F, 0.05F, this, this.attackCooldown::get);
    private final BoolValue pauseOnUse = new BoolValue("Pause On Use", true, this);
 
-   // 挖方块：准星对着方块时按住攻击键（原版只有按住才会累积挖掘进度，连点无法破坏方块）
+  // 挖方块：准星对着方块时按住攻击键（原版只有按住才会累积挖掘进度，连点无法破坏方块）
    private final BoolValue mineBlocks = new BoolValue("Mine Blocks", true, this);
    private final SliderValue breakDelay = new SliderValue("Break Delay", 3.0F, 0.0F, 20.0F, 1.0F, this, this.mineBlocks::get);
    private final SliderValue jitter = new SliderValue("Rotation Jitter", 0.0F, 0.0F, 2.0F, 0.1F, this);
@@ -72,10 +72,10 @@ public class AutoClicker extends Module {
    private boolean holdingAttack;
    private String lastTag = "";
 
-   /**
-    * The coordinator's in-game smoke test runs in a window that never takes focus and never grabs the mouse, so the
-    * activation gate is skipped there; only the test sets this.
-    */
+  /**
+  * The coordinator's in-game smoke test runs in a window that never takes focus and never grabs the mouse, so the
+  * activation gate is skipped there; only the test sets this.
+  */
    public static boolean testBypassActivation;
 
    @Override
@@ -116,7 +116,7 @@ public class AutoClicker extends Module {
          return;
       }
       if (mc.missTime > 0) {
-         // vanilla drops a click while its miss cooldown runs, so queueing one here would only be consumed unused
+  // vanilla drops a click while its miss cooldown runs, so queueing one here would only be consumed unused
          return;
       }
       if (this.attackCooldown.get() && mc.hitResult instanceof EntityHitResult && !this.cooldownReady()) {
@@ -125,10 +125,10 @@ public class AutoClicker extends Module {
       this.click();
    }
 
-   /**
-    * Queues this tick's clicks and returns how many. {@code KeyMapping.click} only increments the vanilla click count;
-    * {@code Minecraft.handleKeybinds} drains it with {@code startAttack()} later in the same tick.
-    */
+  /**
+  * Queues this tick's clicks and returns how many. {@code KeyMapping.click} only increments the vanilla click count;
+  * {@code Minecraft.handleKeybinds} drains it with {@code startAttack()} later in the same tick.
+  */
    public int click() {
       int clicks = this.scheduler.next(
          Math.max(1, (int)this.cps.getLow()),
@@ -147,7 +147,7 @@ public class AutoClicker extends Module {
 
    @EventTarget
    public void onPacket(PacketEvent event) {
-      // a finished block records when the clicker may resume, so the next swing does not eat the fresh destroy delay
+  // a finished block records when the clicker may resume, so the next swing does not eat the fresh destroy delay
       if (event.getState() == PacketEvent.State.OUTGOING
          && event.getPacket() instanceof ServerboundPlayerActionPacket action
          && action.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
@@ -155,7 +155,7 @@ public class AutoClicker extends Module {
       }
    }
 
-   /** Crosshair, screens, gamemode, item and the physical hold the user configured. */
+  /** Crosshair, screens, gamemode, item and the physical hold the user configured. */
    private boolean isActive() {
       if (mc.player.isSpectator() || !mc.player.isAlive() || mc.gui.screen() != null || mc.gui.overlay() != null) {
          return false;
@@ -172,7 +172,7 @@ public class AutoClicker extends Module {
       return !this.requireHold.get() || Keys.isPhysicallyDown(mc.options.keyAttack);
    }
 
-   /** The block under the crosshair that is actually breakable by holding the attack key, or null. */
+  /** The block under the crosshair that is actually breakable by holding the attack key, or null. */
    private BlockHitResult crosshairBlock() {
       if (!(mc.hitResult instanceof BlockHitResult hit) || mc.player.isHandsBusy()) {
          return null;
@@ -181,7 +181,7 @@ public class AutoClicker extends Module {
    }
 
    private void mine() {
-      // vanilla accumulates destroy progress in continueAttack only while keyAttack is down
+  // vanilla accumulates destroy progress in continueAttack only while keyAttack is down
       this.holdAttack();
       if (this.jitter.getValue() > 0.0F && this.tick % 4 == 0) {
          this.applyJitter();
@@ -210,10 +210,10 @@ public class AutoClicker extends Module {
       mc.player.setXRot(Mth.clamp(mc.player.getXRot() + pitch, -90.0F, 90.0F));
    }
 
-   /**
-    * Holds the attack key by hand. With Attack in its Toggle mode a press flips the state instead of setting it, so the
-    * key is only flipped here, and only when it was not already down.
-    */
+  /**
+  * Holds the attack key by hand. With Attack in its Toggle mode a press flips the state instead of setting it, so the
+  * key is only flipped here, and only when it was not already down.
+  */
    private void holdAttack() {
       if (!mc.options.keyAttack.isDown()) {
          mc.options.keyAttack.setDown(true);
@@ -221,7 +221,7 @@ public class AutoClicker extends Module {
       }
    }
 
-   /** Only undoes a hold this module started, and leaves a button the user is still holding down. */
+  /** Only undoes a hold this module started, and leaves a button the user is still holding down. */
    private void releaseAttack() {
       if (!this.holdingAttack) {
          return;

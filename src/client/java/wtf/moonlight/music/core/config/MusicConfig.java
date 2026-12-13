@@ -23,7 +23,7 @@ public final class MusicConfig {
    public enum IslandMode {
       OFF,
       MINI,
-      /** 迷你条 + 切歌时弹出大卡（M4）。 */
+  /** 迷你条 + 切歌时弹出大卡（M4）。 */
       AUTO_CARD
    }
 
@@ -32,7 +32,7 @@ public final class MusicConfig {
       TIME
    }
 
-   /** 快捷键动作名 → 键码（26.2：GLFW 键码，0 = 未绑定；keybindVersion 缺失的是 1.8 的 LWJGL2 键码，读取时转换）。 */
+  /** 快捷键动作名 → 键码（26.2：GLFW 键码，0 = 未绑定；keybindVersion 缺失的是 1.8 的 LWJGL2 键码，读取时转换）。 */
    public static final String OPEN_PANEL = "openPanel";
    public static final String TOGGLE_PLAY = "togglePlay";
    public static final String NEXT = "next";
@@ -40,7 +40,7 @@ public final class MusicConfig {
    public static final String VOL_UP = "volUp";
    public static final String VOL_DOWN = "volDown";
    private static final int KEY_M = org.lwjgl.glfw.GLFW.GLFW_KEY_M;
-   /** 1 = hotkeys are GLFW codes. 1.8 saved LWJGL2 codes (M = 50, which is '2' in GLFW). */
+  /** 1 = hotkeys are GLFW codes. 1.8 saved LWJGL2 codes (M = 50, which is '2' in GLFW). */
    private static final int GLFW_KEYBIND_VERSION = 1;
    private static final Logger LOGGER = LogManager.getLogger("MoonlightMusic");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -54,7 +54,7 @@ public final class MusicConfig {
    public boolean hotkeysEnabled = true;
    public boolean openPanelKeyEnabled = true;
    public Map<String, Integer> hotkeys = defaultHotkeys();
-   /** Missing (0) in configs written by 1.8 or before this fix: hotkeys are LWJGL2 codes. */
+  /** Missing (0) in configs written by 1.8 or before this fix: hotkeys are LWJGL2 codes. */
    public int keybindVersion = GLFW_KEYBIND_VERSION;
 
    private transient Path file;

@@ -17,6 +17,8 @@ accessible field net/minecraft/client/player/ClientInput moveVector Lnet/minecra
 accessible field net/minecraft/client/Minecraft rightClickDelay I
 accessible field net/minecraft/client/Minecraft missTime I
 accessible field net/minecraft/client/multiplayer/MultiPlayerGameMode destroyProgress F
+# PacketBreak: vanilla sequenced local block prediction and STOP must share a window.
+accessible method net/minecraft/client/multiplayer/ClientLevel getBlockStatePredictionHandler ()Lnet/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler;
 accessible method net/minecraft/client/multiplayer/MultiPlayerGameMode ensureHasSentCarriedItem ()V
 accessible field net/minecraft/client/KeyMapping key Lcom/mojang/blaze3d/platform/InputConstants$Key;
 accessible field net/minecraft/world/level/Level random Lnet/minecraft/util/RandomSource;

@@ -17,7 +17,7 @@ import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.movement.fly.Grim191181Flight;
 import wtf.moonlight.module.impl.movement.fly.Grim2Flight;
 import wtf.moonlight.module.impl.movement.fly.Grim3Flight;
-import wtf.moonlight.module.rise.ModeHost;
+import wtf.moonlight.module.submode.ModeHost;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
@@ -30,7 +30,7 @@ import wtf.moonlight.util.player.MovementUtil;
    category = Categor.Movement
 )
 public class Fly extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Miniblox", "Grim Timer", "CancelS08", "Grim 2", "Grim 3", "Grim 1.9-1.18.1", "Cubecraft", "Cubecraft 2", "Sentinel", "NCP (NightX)", "Vulcan 2.7.7", "Vulcan Ghost", "Vulcan Ghost 1.8", "Vulcan Teleport 1.8", "Cryptix"}, "Vanilla", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Miniblox", "Grim Timer", "Cancel C08", "Grim 2", "Grim 3", "Grim 1.9-1.18.1", "CubeCraft", "CubeCraft 2", "Sentinel", "NCP (Legacy)", "Vulcan 2.7.7", "Vulcan Ghost", "Vulcan Ghost 1.8", "Vulcan Teleport 1.8", "Retro", "Grim (Edge)"}, "Vanilla", this);
    private final SliderValue moveSpeed = new SliderValue("Speed", 2.0F, 1.0F, 10.0F, 0.1F, this, () -> this.mode.is("Vanilla") || this.mode.is("Miniblox"));
    private final SliderValue upSpeed = new SliderValue("Up Speed", 2.0F, 0.1F, 5.0F, 0.1F, this, () -> this.mode.is("Vanilla") || this.mode.is("Miniblox"));
    private final SliderValue downSpeed = new SliderValue("Down Speed", 2.0F, 0.1F, 5.0F, 0.1F, this, () -> this.mode.is("Vanilla") || this.mode.is("Miniblox"));
@@ -46,25 +46,27 @@ public class Fly extends Module {
       "Slow Wait Ticks", 25.0F, 5.0F, 100.0F, 1.0F, this, () -> this.mode.is("Miniblox") && this.slow.get()
    );
    private final SliderValue slowAmount = new SliderValue("Slow Amount", 2.0F, 1.0F, 3.0F, 0.1F, this, () -> this.mode.is("Miniblox") && this.slow.get());
-   // RiseGrim 子模式（须声明在所有自有设置之后，保证设置项重名检测与 GUI 顺序）
+  // PrimeGrim 子模式（须声明在所有自有设置之后，保证设置项重名检测与 GUI 顺序）
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new Grim2Flight("Grim 2", this));
       this.riseModes.add(new Grim3Flight("Grim 3", this));
       this.riseModes.add(new Grim191181Flight("Grim 1.9-1.18.1", this));
-      // Remix 1.6.3 移植
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.CubecraftFlight("Cubecraft", this));
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.Cubecraft2Flight("Cubecraft 2", this));
+  // Modern 1.6.3 对齐
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.CubeCraftFlight("CubeCraft", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.CubeCraft2Flight("CubeCraft 2", this));
       this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.SentinelFlight("Sentinel", this));
-      // NightX Client 移植
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.NightXNCPFlight("NCP (NightX)", this));
-      // LiquidBounce (CCBlueX) Vulcan 模式
+  // Legacy Client 对齐
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.LegacyNCPFlight("NCP (Legacy)", this));
+  //  (CCBlueX) Vulcan 模式
       this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.VulcanGlideFlight("Vulcan 2.7.7", this));
       this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.VulcanGhostFlight("Vulcan Ghost", this));
       this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.VulcanGhost18Flight("Vulcan Ghost 1.8", this));
       this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.VulcanTeleportFlight("Vulcan Teleport 1.8", this));
-      // Cryptix 2.7 Fly（BlocksMC / Experimental 弓 / Verus）
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.CryptixFlight("Cryptix", this));
+  // Retro 2.7 Fly（BlocksMC / Experimental 弓 / Verus）
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.RetroFlight("Retro", this));
+  // Edge 3.0.0 ShiftRecode GrimFly: ping hold until setback + START_FALL_FLYING every 2nd tick
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.fly.EdgeGrimFlight("Grim (Edge)", this));
    }
    private int ticksUntilStart;
    private double motionX;
@@ -87,7 +89,7 @@ public class Fly extends Module {
    @Override
    public void onDisable() {
       this.ticksUntilStart = 0;
-      // Rise Flight.onDisable 会无条件重置 timer；这里仅对 Grim Timer 与 Rise 子模式重置，不影响其他模式
+  // Prime Flight.onDisable 会无条件重置 timer；这里仅对 Grim Timer 与 Prime 子模式重置，不影响其他模式
       if (this.mode.is("Grim Timer") || this.riseModes.isAnySelected()) {
          GameTimer.setSpeed(1.0F);
       }
@@ -219,7 +221,7 @@ public class Fly extends Module {
                      new ServerboundMovePlayerPacket.PosRot(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.yRot, mc.player.xRot, mc.player.onGround(), mc.player.horizontalCollision)
                   );
                }
-            case "CancelS08":
+            case "Cancel C08":
                if (packet instanceof ClientboundPlayerPositionPacket s08 && mc.player.zza != 0.0F) {
                   event.setCancelled(true);
                   mc.player.absSnapTo(s08.change().position().x, s08.change().position().y, s08.change().position().z, s08.change().yRot(), s08.change().xRot());

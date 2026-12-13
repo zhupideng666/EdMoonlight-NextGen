@@ -32,7 +32,7 @@ public abstract class AvatarRendererMixin {
         }
     }
 
-    /** Filter before the two-handed pose fallback, which otherwise restores ITEM for a hidden shield. */
+  /** Filter before the two-handed pose fallback, which otherwise restores ITEM for a hidden shield. */
     @WrapOperation(method = "getArmPose(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/world/entity/HumanoidArm;)Lnet/minecraft/client/model/HumanoidModel$ArmPose;",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Avatar;getItemInHand(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack;"))
     private static ItemStack ed$hideOffhandPose(Avatar avatar, InteractionHand hand, Operation<ItemStack> original) {

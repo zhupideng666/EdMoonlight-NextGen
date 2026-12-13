@@ -18,8 +18,8 @@ public final class GuiAltCracked extends LegacyScreen {
    private final Screen previousScreen;
    private AltLoginThread thread;
    private LegacyTextField username;
-   /** 世界外：两个输入框排在月亮右侧的轨道上 */
-   private final wtf.moonlight.gui.main.OrbitList orbit = new wtf.moonlight.gui.main.OrbitList("altForm");
+  /** 世界外：两个输入框排在月亮右侧的轨道上 */
+   private final wtf.moonlight.gui.main.OrbitList orbit = new wtf.moonlight.gui.main.OrbitList("altForm").plain();
 
    public GuiAltCracked(Screen previousScreen) {
       this.previousScreen = previousScreen;
@@ -40,7 +40,7 @@ public final class GuiAltCracked extends LegacyScreen {
    @Override
    public void drawScreen(int x2, int y2, float partialTicks) {
       if (wtf.moonlight.gui.main.MenuSky.active()) {
-         // 世界外：夜空场景，左上角标题和登录状态，中间一列输入框（上方是"点 + 字段名"），底部是"点 + 文字"操作
+  // 世界外：夜空场景，左上角标题和登录状态，中间一列输入框（上方是"点 + 字段名"），底部是"点 + 文字"操作
          wtf.moonlight.gui.main.MenuSky.drawScene(this.width, this.height);
          wtf.moonlight.gui.main.MenuStyle.formHeader("Alt Login", this.thread == null ? "Idle..." : this.thread.getStatus());
          this.orbit.layout(2, this.width, this.height, 52.0F, this.height - 40.0F, x2, y2);
@@ -79,11 +79,11 @@ public final class GuiAltCracked extends LegacyScreen {
          wtf.moonlight.gui.main.MenuStyle.OrbitAction login = new wtf.moonlight.gui.main.MenuStyle.OrbitAction(0, "Login");
          wtf.moonlight.gui.main.MenuStyle.OrbitAction back = new wtf.moonlight.gui.main.MenuStyle.OrbitAction(1, "Back");
          login.primary = true;
-         // Login 必须是 buttonList 的第一个：回车键取的是 buttonList.get(0)
+  // Login 必须是 buttonList 的第一个：回车键取的是 buttonList.get(0)
          this.buttonList.add(login);
          this.buttonList.add(back);
          wtf.moonlight.gui.main.MenuStyle.layoutActions(back, new wtf.moonlight.gui.main.MenuStyle.OrbitAction[]{login}, this.width, this.height);
-         // 位置每帧由轨道给出（MenuStyle.orbitField），这里先放在屏幕外
+  // 位置每帧由轨道给出（MenuStyle.orbitField），这里先放在屏幕外
          this.username = new LegacyTextField(0, Minecraft.getInstance().font, -10000, 0, 220, 18);
          this.password = new PasswordField(20, Minecraft.getInstance().font, -10000, 0, 220, 18);
          this.orbit.reset();

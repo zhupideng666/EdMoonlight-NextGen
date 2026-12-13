@@ -292,6 +292,9 @@ public class MovementUtil implements InstanceAccess {
       if (isMoving()) b(increase, (float)Math.toDegrees(getDirection()));
    }
 
+  /** Scaffold trace: last movement input, raw forward/strafe > final forward/strafe, J = jump, S = sprint key. */
+   public static String traceInput = "-";
+
    public static void fixMovement(MoveInputEvent event, float yaw) {
       float forward = event.getForward();
       float strafe = event.getStrafe();
@@ -337,7 +340,7 @@ public class MovementUtil implements InstanceAccess {
 
    public static double[] moveFlying(float strafe, float forward, boolean onGround, float yaw, boolean sprinting) {
       float friction = 0.02F;
-      // 1.8 EntityLivingBase.getAIMoveSpeed = movement speed attribute
+  // 1.8 EntityLivingBase.getAIMoveSpeed = movement speed attribute
       float playerWalkSpeed = (float)mc.player.getAttributeValue(Attributes.MOVEMENT_SPEED);
       if (onGround) {
          friction = playerWalkSpeed / 2.0F * 0.9999998F;

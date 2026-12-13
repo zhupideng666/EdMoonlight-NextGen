@@ -1,5 +1,6 @@
 package wtf.moonlight.gui.click.dropdown.modules.preview;
 
+import wtf.moonlight.util.MathUtil;
 import net.minecraft.client.Minecraft;
 
 import java.util.Random;
@@ -18,7 +19,7 @@ final class DamageParticlesPreview extends PlayerPreview {
    private static final float INTERVAL = 1.5F;
    private static final float LIFE = 21.0F / 20.0F;
    private static final float FADE = 0.25F;
-   /** {文字颜色 RGB, 数值}：普通 / 暴击 / 普通 / 暴击 / 回血。 */
+  /** {文字颜色 RGB, 数值}：普通 / 暴击 / 普通 / 暴击 / 回血。 */
    private static final float[][] HITS = {{0xFFFF55, 1.5F}, {0xFF5555, 3.0F}, {0xFFFF55, 2.0F}, {0xFF5555, 4.5F}, {0x55FF55, 1.0F}};
    private final DropdownFont font = new DropdownFont(Fonts.interSemiBold, 15.0F);
 
@@ -35,7 +36,7 @@ final class DamageParticlesPreview extends PlayerPreview {
          return;
       }
 
-      // 模块：location.y += ticks × 0.005（ticks = 1..10），连续化 = 0.0025 × t × (t + 1)
+  // 模块：location.y += ticks × 0.005（ticks = 1..10），连续化 = 0.0025 × t × (t + 1)
       float ticks = Math.min(10.0F, age * 20.0F);
       float rise = 0.0025F * ticks * (ticks + 1.0F);
       Random r = new Random(k * 31L + 7L);
@@ -45,13 +46,13 @@ final class DamageParticlesPreview extends PlayerPreview {
       float[] hit = HITS[Math.floorMod(k, HITS.length)];
       int rgb = (int)hit[0];
       String text = String.valueOf(DamageParticles.roundToPlace(hit[1], 1));
-      float a = FxQuad.clamp01((LIFE - age) / FADE);
+      float a = MathUtil.clamp01((LIFE - age) / FADE);
       if (a < 0.03F) {
          return;
       }
 
       float[] p = this.scene.project(x, y, z);
-      // 游戏里文字底边贴在点上（y = −(FONT_HEIGHT − 1) 像素）：字高 8 像素 × 0.03 格
+  // 游戏里文字底边贴在点上（y = −(FONT_HEIGHT − 1) 像素）：字高 8 像素 × 0.03 格
       float textH = 0.24F * this.scene.scale;
       float w = this.font.getStringWidth(text);
       float tx = p[0] - w / 2.0F;
@@ -60,7 +61,7 @@ final class DamageParticlesPreview extends PlayerPreview {
       float prev = DropdownStyle.alpha();
       DropdownStyle.setAlpha(prev * a);
       try {
-         // MC drawStringWithShadow：投影色 = (rgb & 0xFCFCFC) >> 2，右下偏 1 像素
+  // MC drawStringWithShadow：投影色 = (rgb & 0xFCFCFC) >> 2，右下偏 1 像素
          this.font.drawString(text, tx + shadow, DropdownStyle.textY(this.font, cy) + shadow, 0xFF000000 | (rgb & 0xFCFCFC) >> 2);
          this.font.drawString(text, tx, DropdownStyle.textY(this.font, cy), 0xFF000000 | rgb);
       } finally {

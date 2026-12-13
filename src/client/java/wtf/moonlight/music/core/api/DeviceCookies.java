@@ -34,12 +34,12 @@ public final class DeviceCookies {
    private DeviceCookies() {
    }
 
-   /** 读 file；不存在或损坏就生成一套新的并保存（保存失败也返回生成的值，只是下次启动会换）。file 为 null 时只生成不保存。 */
+  /** 读 file；不存在或损坏就生成一套新的并保存（保存失败也返回生成的值，只是下次启动会换）。file 为 null 时只生成不保存。 */
    public static Map<String, String> loadOrCreate(Path file) {
       if (file != null && Files.isRegularFile(file)) {
          try {
             Map<String, String> saved = GSON.fromJson(new String(Files.readAllBytes(file), StandardCharsets.UTF_8), MAP_TYPE);
-            // 旧版本生成的带 os=pc，那一套会被风控拒绝：视为无效重新生成
+  // 旧版本生成的带 os=pc，那一套会被风控拒绝：视为无效重新生成
             if (saved != null && saved.containsKey("_ntes_nuid") && saved.containsKey("NMTID") && !saved.containsKey("os")) {
                return new TreeMap<>(saved);
             }
@@ -76,7 +76,7 @@ public final class DeviceCookies {
       return new TreeMap<>(c);
    }
 
-   /** PC 客户端的额外 cookie；deviceId 由 _ntes_nuid 派生，同一台机器始终一致，不用另外存。 */
+  /** PC 客户端的额外 cookie；deviceId 由 _ntes_nuid 派生，同一台机器始终一致，不用另外存。 */
    public static Map<String, String> pcClient(Map<String, String> device) {
       Map<String, String> c = new TreeMap<>();
       c.put("os", "pc");

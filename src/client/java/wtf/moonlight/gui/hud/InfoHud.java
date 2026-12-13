@@ -34,8 +34,8 @@ public final class InfoHud extends HudInstance {
    private final BoolValue hours24 = new BoolValue("24 Hour", true);
    private final BoolValue seconds = new BoolValue("Seconds", false);
    private final BoolValue coordsLabel = new BoolValue("XYZ Labels", true);
-   // Coordinates 的样式：Xylitol 的 Information（坐标 + FPS）/ Debug（血量、坐标、速度、受击、朝向）
-   private final ListValue coordsStyle = new ListValue("Style", new String[]{"Capsule", "Information (Xylitol)", "Debug (Xylitol)", "Flux"}, "Capsule", null);
+  // Coordinates 的样式：Classic 的 Information（坐标 + FPS）/ Debug（血量、坐标、速度、受击、朝向）
+   private final ListValue coordsStyle = new ListValue("Style", new String[]{"Capsule", "Information (Classic)", "Debug (Classic)", "Surge"}, "Capsule", null);
 
    public InfoHud(String uid, String type) {
       super(uid, type);
@@ -74,7 +74,7 @@ public final class InfoHud extends HudInstance {
       return Client.INSTANCE.getModuleManager().getModule(Interface.class);
    }
 
-   /** {数值, 单位}；单位可为空。 */
+  /** {数值, 单位}；单位可为空。 */
    private String[] parts() {
       switch (this.type) {
          case "Text":
@@ -115,17 +115,17 @@ public final class InfoHud extends HudInstance {
       }
    }
 
-   /** Coordinates 选了 Xylitol 样式时返回样式名，否则 null。 */
-   private String xylitolStyle() {
-      return this.type.equals("Coordinates") && !this.coordsStyle.is("Capsule") && !this.coordsStyle.is("Flux") ? this.coordsStyle.getValue() : null;
+  /** Coordinates 选了 Classic 样式时返回样式名，否则 null。 */
+   private String classicStyle() {
+      return this.type.equals("Coordinates") && !this.coordsStyle.is("Capsule") && !this.coordsStyle.is("Surge") ? this.coordsStyle.getValue() : null;
    }
 
-   private boolean flux() {
-      return this.type.equals("Coordinates") && this.coordsStyle.is("Flux");
+   private boolean surge() {
+      return this.type.equals("Coordinates") && this.coordsStyle.is("Surge");
    }
 
-   /** Flux-NG HudRenderer.drawPosition：{"XYZ: ", 坐标, "bl/sec: ", 速度}。 */
-   private static String[] fluxParts() {
+  /** Surge-NG HudRenderer.drawPosition：{"XYZ: ", 坐标, "bl/sec: ", 速度}。 */
+   private static String[] surgeParts() {
       if (mc.player == null) {
          return new String[]{"XYZ: ", "0 0 0", "bl/sec: ", "0.0"};
       }
@@ -140,19 +140,20 @@ public final class InfoHud extends HudInstance {
 
    @Override
    public float[] size() {
-      if (this.flux()) {
-         String[] p = fluxParts();
-         wtf.moonlight.module.impl.display.FluxHud.Font f = wtf.moonlight.module.impl.display.FluxHud.font();
+      if (this.surge()) {
+         String[] p = surgeParts();
+         wtf.moonlight.module.impl.display.SurgeHud.Font f = wtf.moonlight.module.impl.display.SurgeHud.font();
          return new float[]{f.width(p[0] + " " + p[1] + " ") + f.width(p[2] + p[3]) + 2.0F, f.height() + 1.0F};
       }
 
-      String xy = this.xylitolStyle();
+      String xy = this.classicStyle();
       if (xy != null) {
-         return XylitolInfo.size(xy);
+         return ClassicInfo.size(xy);
       }
 
       String[] p = this.parts();
-      float w = PAD + valueFont().getStringWidth(p[0]) + (p[1].isEmpty() ? 0.0F : 3.0F + unitFont().getStringWidth(p[1])) + PAD;
+  // digits are proportional in Inter: measure them as "0" so FPS / speed / coordinates do not change the width every update
+      float w = PAD + valueFont().getStringWidth(p[0].replaceAll("[0-9]", "0")) + (p[1].isEmpty() ? 0.0F : 3.0F + unitFont().getStringWidth(p[1])) + PAD;
       return new float[]{w, H};
    }
 
@@ -166,10 +167,10 @@ public final class InfoHud extends HudInstance {
 
    @Override
    public void draw() {
-      if (this.flux()) {
-         String[] p = fluxParts();
-         wtf.moonlight.module.impl.display.FluxHud.Font f = wtf.moonlight.module.impl.display.FluxHud.font();
-         int hudCol = wtf.moonlight.module.impl.display.FluxHud.color(0);
+      if (this.surge()) {
+         String[] p = surgeParts();
+         wtf.moonlight.module.impl.display.SurgeHud.Font f = wtf.moonlight.module.impl.display.SurgeHud.font();
+         int hudCol = wtf.moonlight.module.impl.display.SurgeHud.color(0);
          f.draw(p[0], 0.0F, 0.0F, 0xFFAAAAAA, true);
          f.draw(p[1], f.width(p[0]), 0.0F, hudCol, true);
          float bpsX = f.width(p[0] + " " + p[1] + " ");
@@ -178,9 +179,9 @@ public final class InfoHud extends HudInstance {
          return;
       }
 
-      String xy = this.xylitolStyle();
+      String xy = this.classicStyle();
       if (xy != null) {
-         XylitolInfo.draw(xy);
+         ClassicInfo.draw(xy);
          return;
       }
 
@@ -200,8 +201,8 @@ public final class InfoHud extends HudInstance {
 
    @Override
    public void drawMask(boolean blurPass) {
-      // Xylitol 的 Information / Debug、Flux 都没有 onShader，不画遮罩
-      if (this.xylitolStyle() != null || this.flux()) {
+  // Classic 的 Information / Debug、Surge 都没有 onShader，不画遮罩
+      if (this.classicStyle() != null || this.surge()) {
          return;
       }
 

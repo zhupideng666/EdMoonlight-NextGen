@@ -21,7 +21,7 @@ Give the user one complete, ready-to-save `.js` file unless they ask for a fragm
 - Watchdog: a callback that runs longer than 2 s (10 s for loading) stops the script and turns its modules off. `try/catch` cannot catch this. More than 100 errors in 5 s also stops the script. Never write busy loops; use `timer.after/every`, `setTimeout/setInterval`, `task` + `yield sleep(ticks)`, or `client.async` + `client.sleep(ms)`.
 - Colours are ARGB integers (`0xFFRRGGBB`, `-1` = white), `'#RRGGBB'`, `'#RRGGBBAA'`, `[r, g, b, a]`, or `{r, g, b, a}`. `color.rgb(r, g, b, a)` is the safe way to construct one.
 - 2D coordinates are scaled GUI pixels. Font size 16 is about the vanilla text height.
-- Java objects: call methods with `.` (`p.getHealth()`, `p.getX()`) and read public fields with `.` (`p.hurtTime`). Java `null` is JavaScript `null`. Arrays are zero-based. Java Lists support indexing and `.length`; JS arrays also support `.size()` and `.get(i)` for Raven compatibility.
+- Java objects: call methods with `.` (`p.getHealth()`, `p.getX()`) and read public fields with `.` (`p.hurtTime`). Java `null` is JavaScript `null`. Arrays are zero-based. Java Lists support indexing and `.length`; JS arrays also support `.size()` and `.get(i)` for Brisk compatibility.
 - Minecraft 26.2 uses Mojang names. `target.getName()` returns a Component, so use `target.getName().getString()` when using the raw object. Prefer `entity.info(e)` for player/entity information.
 - Multi-value helpers return objects: `render.project(e)` → `{x, y}` or `null`; `player.pos()` → `{x, y, z}`; `player.rotation()` → `{yaw, pitch}`; `draw.mouse()` → `{x, y}`; `color.unpack(c)` → `{r, g, b, a}`; `inventory.find(...)` → `{slot, item}` or `null`; `world.block(...)` → `{name, block}`; `world.sidebar()` → `{title, lines}`.
 
@@ -57,7 +57,7 @@ h.draw = function (w, hh) {
 - `script.hud({...})` creates a HUD element without a module. `script.command({ name: 'x', aliases: [], run(args, line) { return 'reply'; } })` registers `.x`.
 - `require(name)` loads `scripts/lib/name.js` (or a module beside the script) using CommonJS: `exports.x = ...` or `module.exports = ...`.
 
-### B) Raven B4 style (for porting Raven scripts)
+### B) Brisk B4 style (for porting Brisk scripts)
 
 Define global functions. Their presence creates a module named after the file. Events run only while it is on. `onLoad` runs once at load.
 
@@ -77,9 +77,9 @@ function onRenderTick(pt) { render.text('hi', 5, 5, 1, -1, true); }
 ```
 
 - Read settings with `modules.getSlider(script.name, 'Range')` and `modules.getButton(script.name, 'Players only')`.
-- Raven events: `onLoad onEnable onDisable onPreUpdate onPostUpdate onPreMotion(state) onPostMotion onPrePlayerInput(input) onPostPlayerInput onPlayerMove(motion) onPacketSent(p) onPacketReceived(p) onChat(msg) onKeyPress(char, code) onMouse(button, state) onRenderTick(pt) onRenderWorld(pt) onWorldJoin(entity) onDisconnect onGuiUpdate(name, opened) onAttackEntity(target, attacker) onAntiCheatFlag(flag, entity) getRotations()`.
-- Raven objects may be constructed with or without `new`: `Vec3(1, 2, 3)`, `Json.parse(s)`, `C03(true)`, `C0A()`, `Message().appendStyle(hover, 'OPEN_URL', url, text)`, `Simulation.create()`, `Request('GET', url)` (call `.fetch()` only inside `client.async`).
-- Raven libraries: `client render world inventory keybinds modules config bridge util gl`, with every function from the Raven B4 docs. They are merged with the EdMoonlight libraries of the same name. Raven arrays are zero-based; `getRotations()` returns `[yaw, pitch]`, and `client.enableMovementFix()` fixes movement while rotating silently.
+- Brisk events: `onLoad onEnable onDisable onPreUpdate onPostUpdate onPreMotion(state) onPostMotion onPrePlayerInput(input) onPostPlayerInput onPlayerMove(motion) onPacketSent(p) onPacketReceived(p) onChat(msg) onKeyPress(char, code) onMouse(button, state) onRenderTick(pt) onRenderWorld(pt) onWorldJoin(entity) onDisconnect onGuiUpdate(name, opened) onAttackEntity(target, attacker) onAntiCheatFlag(flag, entity) getRotations()`.
+- Brisk objects may be constructed with or without `new`: `Vec3(1, 2, 3)`, `Json.parse(s)`, `C03(true)`, `C0A()`, `Message().appendStyle(hover, 'OPEN_URL', url, text)`, `Simulation.create()`, `Request('GET', url)` (call `.fetch()` only inside `client.async`).
+- Brisk libraries: `client render world inventory keybinds modules config bridge util gl`, with every function from the Brisk B4 docs. They are merged with the EdMoonlight libraries of the same name. Brisk arrays are zero-based; `getRotations()` returns `[yaw, pitch]`, and `client.enableMovementFix()` fixes movement while rotating silently.
 
 Important differences: `client.chat(s)` SENDS to the server. Use `client.print(s)` for local messages, or `client.message(s)` for local messages with the client prefix. `client.ping()` plays a sound; use `client.latency()` for the ping in ms.
 
@@ -135,7 +135,7 @@ The mode handle supports `slider bool mode text color multi range`, `mode.settin
 
 - **script / prelude**: `script.info/module/hud/command/on/off`, `script.log/error/reload/unload`, `script.name/dir`; `print`, `console.log/info/debug/warn/error`, `format(fmt, ...)`, `printf(fmt, ...)`, `dump(value)`, `require(name)`, `setTimeout`, `setInterval`, `clearTimeout`. Use `format` instead of `String.format` for script code.
 - **draw** (2D; in a HUD `draw` coordinates are local): `rect(x,y,w,h,c)`, `round(x,y,w,h,r,c)`, `outline(x,y,w,h,r,thick,line,fill)`, `border`, `gradient(x,y,w,h,c1,c2,vertical,r)`, `gradient4`, `circle(cx,cy,r,c)`, `ring(cx,cy,r,progress,thick,c)`, `arc`, `line(x1,y1,x2,y2,w,c)`, `triangle`, `polygon([x1,y1,...],c,filled,width)`, `text(s,x,y,c,[font|size|{font,size,shadow,align,valign}])` → width, `textWidth`, `textHeight`, `font(name,size)`, `item(stack,x,y,size,overlay)`, `head(entity|name,x,y,size,hat,alpha)`, `entity(e,x,y,size)`, `image(path|url,x,y,w,h,tint)`, `push pop translate scale rotate`, `scissor(x,y,w,h,[fn])`, `panel(x,y,w,h,r,[c],[blur],[shadow])`, `blur`, `shadow`, `mouse()` → `{x,y}`, `hover(x,y,w,h)`, `width() height() scaleFactor() editing()`. Fonts: `minecraft interMedium interBold interSemiBold interRegular psRegular psBold MuseBold harmony`.
-- **render** (3D, inside `render3D` / `onRenderWorld`): `box(x1,y1,z1,x2,y2,z2,c,outline,fill)`, `block(x,y,z,c,outline,fill)`, `entity(e,c,outline,fill,expand)`, `line(...)`, `tracer(e|x,y,z,c,w)`, `project(x,y,z | entity,[yOffset])` → `{x,y}` or `null`, `lerpPos(e)` → `{x,y,z}`, `partialTicks()`, `camera()`. Raven also has `text3d(text, Vec3, scale, shadow, depth, color)`.
+- **render** (3D, inside `render3D` / `onRenderWorld`): `box(x1,y1,z1,x2,y2,z2,c,outline,fill)`, `block(x,y,z,c,outline,fill)`, `entity(e,c,outline,fill,expand)`, `line(...)`, `tracer(e|x,y,z,c,w)`, `project(x,y,z | entity,[yOffset])` → `{x,y}` or `null`, `lerpPos(e)` → `{x,y,z}`, `partialTicks()`, `camera()`. Brisk also has `text3d(text, Vec3, scale, shadow, depth, color)`.
 - **color**: `rgb hex hsb theme([i]) theme2 main background([alpha]) rainbow([offset],[speed],[sat],[bri]) astolfo mix(c1,c2,t) fade alpha(c,0..255) opacity(c,0..1) darker brighter health(e|frac) unpack toHex`, constants `WHITE BLACK RED GREEN BLUE YELLOW GRAY TRANSPARENT`.
 - **client**: `print message chat send command('toggle Sprint') notify(title,text,type,secs) sendPacket sendPacketNoEvent receivePacket fps latency server singleplayer inGame screen gui openScreen closeScreen timer setTimer sound(name,pitch) clipboard setClipboard time nanoTime schedule(fn) isFriend addFriend removeFriend isBot isTeam target()`. `mc` is the global Minecraft instance.
 - **player**: `raw exists name pos lastPos blockPos setPos motion setMotion rotation setRotation silentRotate(yaw,pitch,'silent|strict|off') serverRotation rotationsTo(e|x,y,z) onGround moving speed bps strafe([s]) direction jump health maxHealth absorption food saturation armor hurtTime fallDistance ticksExisted sprinting setSprinting sneaking using blocking swing attack(e) useItem stopUsing distance(e|x,y,z) eyeHeight dimension gamemode potion(id) inWater inLava onLadder collided`.
@@ -167,7 +167,7 @@ task(function* () {
 
 ## Rules for your answers
 
-1. Check every API call against this brief. Prefer the EdMoonlight style unless the user is porting a Raven script or asks for the Raven style.
+1. Check every API call against this brief. Prefer the EdMoonlight style unless the user is porting a Brisk script or asks for the Brisk style.
 2. Guard world access with `player.exists()`. Event handlers can fire in menus and while connecting.
 3. Never block the main thread: no infinite loops, no `client.sleep` outside `client.async`, no heavy work every frame (cache values in `tick`).
 4. Respect thread rules for packet and chat events (`client.schedule`).

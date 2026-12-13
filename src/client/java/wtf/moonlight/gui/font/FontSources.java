@@ -26,10 +26,10 @@ import wtf.moonlight.util.net.MirrorDownload;
  */
 public final class FontSources {
    private static final Logger LOGGER = LogManager.getLogger("EdMoonlight/Fonts");
-   /** 保底的中文字体（Xylitol 的 MiSans-Edit），所有平台都有。 */
-   static final String BUNDLED_CJK = "xylitol/font";
+  /** 保底的中文字体（Classic 的 MiSans-Edit），所有平台都有。 */
+   static final String BUNDLED_CJK = "classic/font";
 
-   /** 从 npm 包 source-han-sans-cn@1.0.0 下载（Adobe 官方 SubsetOTF CN，SIL OFL）。哈希 = npm integrity。 */
+  /** 从 npm 包 source-han-sans-cn@1.0.0 下载（Adobe 官方 SubsetOTF CN，SIL OFL）。哈希 = npm integrity。 */
    public record Remote(String file, String label, long size, String sha512) {
       List<String> urls() {
          List<String> urls = new ArrayList<>();
@@ -51,14 +51,14 @@ public final class FontSources {
       }
    }
 
-   /**
-    * 不随 jar 打包的字体。
-    *
-    * @param systemNames 设备上同款字体的名字（AWT 全名，不区分大小写）
-    * @param systemFiles 设备上同款字体文件的绝对路径（安卓 / Linux，AWT 不一定认得系统字体）
-    * @param remote 可以下载的来源，没有就只用设备字体
-    * @param bold 退回到通用中文字体时是否加粗
-    */
+  /**
+  * 不随 jar 打包的字体。
+  *
+  * @param systemNames 设备上同款字体的名字（AWT 全名，不区分大小写）
+  * @param systemFiles 设备上同款字体文件的绝对路径（安卓 / Linux，AWT 不一定认得系统字体）
+  * @param remote 可以下载的来源，没有就只用设备字体
+  * @param bold 退回到通用中文字体时是否加粗
+  */
    public record Spec(List<String> systemNames, List<String> systemFiles, Remote remote, boolean bold) {
    }
 
@@ -75,14 +75,14 @@ public final class FontSources {
       "c5857ca924a5ca440af875605fe70e69ebc009a3994b4d9358a828bdf0088f77ab56116deefa54ce8abd4dce7288d4d353e83dff8f727c54cea0bbc2c1b6c928"
    );
 
-   // 公共 CDN 单连接限速约 140 KB/s，几个字体并行下
+  // 公共 CDN 单连接限速约 140 KB/s，几个字体并行下
    private static final ExecutorService DOWNLOADS = Executors.newFixedThreadPool(3, r -> {
       Thread t = new Thread(r, "EdMoonlight font download");
       t.setDaemon(true);
       t.setPriority(Thread.MIN_PRIORITY);
       return t;
    });
-   /** 每个下载只跑一次；启动下载界面和第一次使用共用同一个结果。 */
+  /** 每个下载只跑一次；启动下载界面和第一次使用共用同一个结果。 */
    private static final Map<Remote, CompletableFuture<Font>> PENDING = new ConcurrentHashMap<>();
    private static volatile Font cjkRegular;
    private static volatile Font cjkBold;
@@ -90,10 +90,10 @@ public final class FontSources {
    private FontSources() {
    }
 
-   /**
-    * 立即能用的字体（缓存 / 设备同款 / 通用中文字体）。如果只能先用通用中文字体顶着，返回值的 provisional 为 true，
-    * 并在后台下载，下载好后在渲染线程调用 onReady。
-    */
+  /**
+  * 立即能用的字体（缓存 / 设备同款 / 通用中文字体）。如果只能先用通用中文字体顶着，返回值的 provisional 为 true，
+  * 并在后台下载，下载好后在渲染线程调用 onReady。
+  */
    static Resolved resolve(String key, Spec spec, Consumer<Font> onReady) {
       if (spec.remote() != null) {
          Font cached = loadFile(cacheFile(spec.remote()).toFile(), null);
@@ -128,12 +128,12 @@ public final class FontSources {
       return PROGRESS.computeIfAbsent(remote, r -> new MirrorDownload.Progress(r.size()));
    }
 
-   /** 已经下好（缓存里有这个文件；内容在加载时再校验）。 */
+  /** 已经下好（缓存里有这个文件；内容在加载时再校验）。 */
    public static boolean cached(Remote remote) {
       return Files.isRegularFile(cacheFile(remote));
    }
 
-   /** 下载并解析；同一个字体只下一次。失败时结果为 null，之后再调用会重新下载。 */
+  /** 下载并解析；同一个字体只下一次。失败时结果为 null，之后再调用会重新下载。 */
    public static CompletableFuture<Font> download(Remote remote) {
       return PENDING.compute(remote, (r, old) -> old != null && !(old.isDone() && old.getNow(null) == null) ? old
          : CompletableFuture.supplyAsync(() -> {
@@ -153,7 +153,7 @@ public final class FontSources {
       return new File(Client.INSTANCE.getMainDir(), "fonts").toPath().resolve(remote.file());
    }
 
-   /** 字号 1 的设备中文字体，给 FontRenderer 当缺字回退，也给下载中的字体当替身。 */
+  /** 字号 1 的设备中文字体，给 FontRenderer 当缺字回退，也给下载中的字体当替身。 */
    public static Font cjkFallbackBase(boolean bold) {
       Font f = bold ? cjkBold : cjkRegular;
       if (f != null) {
@@ -202,12 +202,12 @@ public final class FontSources {
    }
 
    static Font findSystem(List<String> names, List<String> files) {
-      // 先按字体全名精确匹配（避免按家族名拿到别的字重），再按家族名
+  // 先按字体全名精确匹配（避免按家族名拿到别的字重），再按家族名
       for (int pass = 0; pass < 2; pass++) {
          for (String name : names) {
             try {
                Font f = new Font(name, Font.PLAIN, 1);
-               // 没有这个字体时 AWT 给的是 Dialog，名字对不上
+  // 没有这个字体时 AWT 给的是 Dialog，名字对不上
                boolean match = pass == 0
                   ? f.getFontName(Locale.ROOT).equalsIgnoreCase(name) || f.getFontName().equalsIgnoreCase(name)
                   : f.getFamily(Locale.ROOT).equalsIgnoreCase(name) || f.getFamily().equalsIgnoreCase(name);
@@ -232,7 +232,7 @@ public final class FontSources {
       return null;
    }
 
-   /** 读 TTF/OTF/TTC；TTC 里优先选名字含 prefer 的那个（Noto CJK 的 SC）。 */
+  /** 读 TTF/OTF/TTC；TTC 里优先选名字含 prefer 的那个（Noto CJK 的 SC）。 */
    private static Font loadFile(File file, String prefer) {
       if (!file.isFile()) {
          return null;

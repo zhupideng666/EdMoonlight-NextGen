@@ -19,7 +19,7 @@ public interface Engine {
 
    long positionMs();
 
-   /** 正在出声的那段音频的频谱电平；不支持时为 null。 */
+  /** 正在出声的那段音频的频谱电平；不支持时为 null。 */
    default Spectrum spectrum() {
       return null;
    }

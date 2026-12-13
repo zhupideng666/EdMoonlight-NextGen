@@ -6,6 +6,7 @@ import org.joml.Vector3f;
 import wtf.moonlight.Client;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.util.render.engine.Draw3D;
+import static wtf.moonlight.util.render.ColorUtil.mixRgb;
 
 /** 光污染系列（NeonAura / NeonTrail / NeonBlock / ScreenGlow）共用的配色和发光点。纯渲染，不碰移动/包。 */
 public final class NeonPalette {
@@ -14,7 +15,7 @@ public final class NeonPalette {
    private NeonPalette() {
    }
 
-   /** offset 0..1 沿几何体分布（环一圈、拖尾一段），speed 是每秒转几圈色相。alpha 0..1。 */
+  /** offset 0..1 沿几何体分布（环一圈、拖尾一段），speed 是每秒转几圈色相。alpha 0..1。 */
    public static int color(String mode, float offset, float speed, float alpha) {
       float t = (float) ((System.currentTimeMillis() % 100000L) / 1000.0 * speed);
       float p = fract(offset + t);
@@ -42,7 +43,7 @@ public final class NeonPalette {
       return (h & 0xFFFFFF) / 16777215.0F;
    }
 
-   /** 平滑二维值噪声 0..1。 */
+  /** 平滑二维值噪声 0..1。 */
    public static float noise(double x, double z) {
       int x0 = (int) Math.floor(x), z0 = (int) Math.floor(z);
       float fx = (float) (x - x0), fz = (float) (z - z0);
@@ -51,39 +52,27 @@ public final class NeonPalette {
       return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
    }
 
-   /** 梦核：奶白偏粉/蓝/薄荷/鹅黄/淡紫，饱和度低、亮度高。 */
+  /** 梦核：奶白偏粉/蓝/薄荷/鹅黄/淡紫，饱和度低、亮度高。 */
    public static final int[] DREAM = {0xFFFFC8E8, 0xFFC8E4FF, 0xFFCFFFEA, 0xFFFFF4C8, 0xFFE4D2FF};
 
    public static int lerpN(int[] cs, float p) {
       float s = p * cs.length;
       int i = (int) Math.floor(s) % cs.length;
-      return mix(cs[i], cs[(i + 1) % cs.length], s - (float) Math.floor(s));
+      return mixRgb(cs[i], cs[(i + 1) % cs.length], s - (float) Math.floor(s));
    }
 
-   /** 三色循环：a→b→c→a。 */
+  /** 三色循环：a→b→c→a。 */
    private static int lerp3(int a, int b, int c, float p) {
       float s = p * 3.0F;
-      if (s < 1.0F) return mix(a, b, s);
-      if (s < 2.0F) return mix(b, c, s - 1.0F);
-      return mix(c, a, s - 2.0F);
+      if (s < 1.0F) return mixRgb(a, b, s);
+      if (s < 2.0F) return mixRgb(b, c, s - 1.0F);
+      return mixRgb(c, a, s - 2.0F);
    }
 
-   public static int mix(int a, int b, float t) {
-      int r = (int) (((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
-      int g = (int) (((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
-      int bl = (int) ((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
-      return 0xFF000000 | r << 16 | g << 8 | bl;
-   }
-
-   public static int withAlpha(int color, float alpha) {
-      int a = Math.max(0, Math.min(255, (int) (alpha * 255.0F)));
-      return (color & 0xFFFFFF) | a << 24;
-   }
-
-   /**
-    * 从 (x, y, z) 往下最多 depth 格找第一个有碰撞的方块顶面高度；找不到返回 NaN。
-    * 地面特效用：贴在台阶/半砖/雪层顶上，而不是方块格子底。
-    */
+  /**
+  * 从 (x, y, z) 往下最多 depth 格找第一个有碰撞的方块顶面高度；找不到返回 NaN。
+  * 地面特效用：贴在台阶/半砖/雪层顶上，而不是方块格子底。
+  */
    public static double groundY(net.minecraft.world.level.Level level, double x, double y, double z, int depth) {
       net.minecraft.core.BlockPos.MutableBlockPos m = new net.minecraft.core.BlockPos.MutableBlockPos();
       int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
@@ -100,10 +89,10 @@ public final class NeonPalette {
       return Double.NaN;
    }
 
-   /**
-    * 周围一圈地面的中位高度（脚下 + 半径 ring 上 8 个点）。雾层用：站在塔顶/高台上时雾仍贴着下面的地，
-    * 不会跟着人升到高台上把整个视野糊白；单个坑洞也拉不低。找不到地面返回 NaN。
-    */
+  /**
+  * 周围一圈地面的中位高度（脚下 + 半径 ring 上 8 个点）。雾层用：站在塔顶/高台上时雾仍贴着下面的地，
+  * 不会跟着人升到高台上把整个视野糊白；单个坑洞也拉不低。找不到地面返回 NaN。
+  */
    public static double surroundGroundY(net.minecraft.world.level.Level level, double x, double y, double z, double ring, int depth) {
       double[] hs = new double[9];
       int n = 0;
@@ -122,7 +111,7 @@ public final class NeonPalette {
       return hs[n / 2];
    }
 
-   /** 平躺在地面上的柔光椭圆：中心 color，边缘透明。yaw 弧度，rx 沿朝向，rz 横向。 */
+  /** 平躺在地面上的柔光椭圆：中心 color，边缘透明。yaw 弧度，rx 沿朝向，rz 横向。 */
    public static void groundBlob(double cx, double y, double cz, double rx, double rz, double yaw, int color, int segments) {
       int edge = color & 0xFFFFFF;
       double fx = -Math.sin(yaw), fz = Math.cos(yaw), sx = -fz, sz = fx;
@@ -136,11 +125,11 @@ public final class NeonPalette {
       }
    }
 
-   // 镜头朝向的发光点：中心亮、边缘透明的菱形八边形扇（加色混合下看起来像柔光点）
+  // 镜头朝向的发光点：中心亮、边缘透明的菱形八边形扇（加色混合下看起来像柔光点）
    private static final Vector3f RIGHT = new Vector3f();
    private static final Vector3f UP = new Vector3f();
 
-   /** 每帧调用一次，取镜头右/上方向。 */
+  /** 每帧调用一次，取镜头右/上方向。 */
    public static void beginBillboards(Quaternionf cameraRotation) {
       cameraRotation.transform(RIGHT.set(1, 0, 0));
       cameraRotation.transform(UP.set(0, 1, 0));
@@ -150,7 +139,7 @@ public final class NeonPalette {
       int edge = color & 0xFFFFFF;
       int seg = 8;
       for (int i = 0; i < seg; i += 2) {
-         // 每个四边形 = 中心 + 三个外圈点（覆盖两段）
+  // 每个四边形 = 中心 + 三个外圈点（覆盖两段）
          double a0 = Math.PI * 2 * i / seg, a1 = Math.PI * 2 * (i + 1) / seg, a2 = Math.PI * 2 * (i + 2) / seg;
          Draw3D.vertex(x, y, z, color);
          ring(x, y, z, size, a0, edge);
@@ -159,7 +148,7 @@ public final class NeonPalette {
       }
    }
 
-   /** 镜头平面上偏移 (u, v) 的一个顶点（需先 beginBillboards）。 */
+  /** 镜头平面上偏移 (u, v) 的一个顶点（需先 beginBillboards）。 */
    public static void billboardVertex(double x, double y, double z, double u, double v, int color) {
       Draw3D.vertex(x + RIGHT.x * u + UP.x * v, y + RIGHT.y * u + UP.y * v, z + RIGHT.z * u + UP.z * v, color);
    }

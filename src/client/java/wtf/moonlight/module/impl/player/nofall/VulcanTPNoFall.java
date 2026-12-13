@@ -5,11 +5,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.MoveInputEvent;
 import wtf.moonlight.module.impl.player.NoFall;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.SliderValue;
 
 /**
- * LiquidBounce NoFallVulcanTP（Vulcan 2.8.8）：摔落距离 2.5~50 格且下方（到 Void Level 为止）有方块时，
+ *  NoFallVulcanTP（Vulcan 2.8.8）：摔落距离 2.5~50 格且下方（到 Void Level 为止）有方块时，
  * 移动包报“在地面”，Y 速度设成 -99.887575 下一 tick 直接落到地面，并按一下潜行。下方是虚空时不触发。
  */
 public class VulcanTPNoFall extends Mode<NoFall> {

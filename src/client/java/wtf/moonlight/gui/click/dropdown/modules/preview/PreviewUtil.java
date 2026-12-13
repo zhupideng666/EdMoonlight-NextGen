@@ -21,7 +21,7 @@ public final class PreviewUtil {
       return Client.INSTANCE.getModuleManager().getModule(c);
    }
 
-   /** Interface 的主题色（随 Color Mode 变化）；counter 用于渐变 / 彩虹的偏移。 */
+  /** Interface 的主题色（随 Color Mode 变化）；counter 用于渐变 / 彩虹的偏移。 */
    public static int theme(int counter) {
       return module(Interface.class).color(counter);
    }
@@ -35,14 +35,14 @@ public final class PreviewUtil {
       return Math.max(0, Math.min(255, Math.round(al * a))) << 24 | argb & 0xFFFFFF;
    }
 
-   /** GL 颜色（乘整体透明度）。 */
+  /** GL 颜色（乘整体透明度）。 */
    public static void color(int argb, float alpha) {
       GlStateManager.color((argb >> 16 & 255) / 255.0F, (argb >> 8 & 255) / 255.0F, (argb & 255) / 255.0F, (argb >>> 24) / 255.0F * alpha);
    }
 
-   /**
-    * 舞台底：上浅下深的夜空 + 十几颗缓慢闪烁的星（位置按序号固定，不随机抖动）。克制：星很小、很淡。
-    */
+  /**
+  * 舞台底：上浅下深的夜空 + 十几颗缓慢闪烁的星（位置按序号固定，不随机抖动）。克制：星很小、很淡。
+  */
    public static void drawNightStage(float x, float y, float w, float h, long now) {
       Color accent = DropdownStyle.accent();
       DropdownStyle.gradientRound(x, y, w, h, 6.0F,
@@ -63,7 +63,7 @@ public final class PreviewUtil {
       return v - (float)Math.floor(v);
    }
 
-   /** 每个预览画完后复位常用 GL 状态，防止某个预览漏恢复影响后面的界面。 */
+  /** 每个预览画完后复位常用 GL 状态，防止某个预览漏恢复影响后面的界面。 */
    static void resetState() {
       GlStateManager.enableTexture2D();
       GlStateManager.enableBlend();
@@ -76,20 +76,20 @@ public final class PreviewUtil {
       GlStateManager.enableCull();
       GL11.glShadeModel(GL11.GL_FLAT);
       GL11.glLineWidth(1.0F);
-      // 先作废颜色缓存再设白色：预览里复用的模块代码 / Tessellator 顶点色会改 GL 当前色而不经过缓存
+  // 先作废颜色缓存再设白色：预览里复用的模块代码 / Tessellator 顶点色会改 GL 当前色而不经过缓存
       GlStateManager.resetColor();
       GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
    }
 
-   /** 虚拟坐标 → HUD（ScaledResolution）坐标的比例。 */
+  /** 虚拟坐标 → HUD（ScaledResolution）坐标的比例。 */
    public static float hudScale(DropdownGUI gui) {
       return gui.getPixelScale() / new ScaledResolution(Minecraft.getInstance()).getScaleFactor();
    }
 
-   /**
-    * 在 HUD 坐标系里画原生 HUD（水印、TargetHUD 等现成的绘制代码）：内容原点 (0,0) 落在虚拟坐标 (vx, vy)，
-    * 再整体缩放 fit 倍（1 = 与游戏里同样大小）。这些绘制不吃卡片透明度，配合 {@link Preview.Stage#solid()} 使用。
-    */
+  /**
+  * 在 HUD 坐标系里画原生 HUD（水印、TargetHUD 等现成的绘制代码）：内容原点 (0,0) 落在虚拟坐标 (vx, vy)，
+  * 再整体缩放 fit 倍（1 = 与游戏里同样大小）。这些绘制不吃卡片透明度，配合 {@link Preview.Stage#solid()} 使用。
+  */
    public static void inHud(DropdownGUI gui, float vx, float vy, float fit, Runnable draw) {
       float k = hudScale(gui);
       GlStateManager.pushMatrix();

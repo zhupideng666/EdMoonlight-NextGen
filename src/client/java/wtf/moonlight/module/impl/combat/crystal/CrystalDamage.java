@@ -7,7 +7,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 
-/** Whether a hit with the main hand item breaks an end crystal (weakness can cancel it). Port of Marlow's AttackDamage. */
+/** 主手武器的一击能不能打爆末地水晶（虚弱效果可以抵消）。 */
 public final class CrystalDamage {
    private static final int STRENGTH_ENDING_TICKS = 30;
 

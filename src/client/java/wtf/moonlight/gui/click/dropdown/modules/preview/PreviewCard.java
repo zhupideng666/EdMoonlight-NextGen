@@ -26,7 +26,7 @@ public final class PreviewCard {
       this.preview = preview;
    }
 
-   /** 模块的预览卡；没有预览的模块返回 null。 */
+  /** 模块的预览卡；没有预览的模块返回 null。 */
    public static PreviewCard of(Module module) {
       Preview p = Previews.create(module);
       return p == null ? null : new PreviewCard(p);
@@ -105,7 +105,7 @@ public final class PreviewCard {
       }
    }
 
-   /** 点击：胶囊 → 舞台左键拖动 / 右键复位。返回是否消费。 */
+  /** 点击：胶囊 → 舞台左键拖动 / 右键复位。返回是否消费。 */
    public boolean mouseClicked(int mx, int my, int button) {
       for (int i = 0; i < this.chipRects.length; i++) {
          float[] r = this.chipRects[i];

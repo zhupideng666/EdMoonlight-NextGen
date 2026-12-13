@@ -52,10 +52,10 @@ import wtf.moonlight.util.vector.Vector3d;
 /**
  * 统一自救模块（原 Clutch + AutoPearl 合并）：
  * <ul>
- *    <li>方块自救（移植自 OpenRise Clutch）：坠落中向最近的支撑面静默转头并放置方块。
- *        整合了「本世纪最强无敌自救」的思路：落点预测（Predict Ticks）、每次坠落的放置上限、放置后停止移动输入、自动触发模式。</li>
- *    <li>珍珠自救（原 AutoPearl）：虚空上空坠落、方块自救无可用落点时，冻结（Stuck）后用模拟退火算出投掷角，
- *        静默旋转 + 静默切槽投出珍珠；客户端视角与手持槽位都不变。</li>
+ *  <li>方块自救（Clutch）：坠落中向最近的支撑面静默转头并放置方块。
+ *  整合了「本世纪最强无敌自救」的思路：落点预测（Predict Ticks）、每次坠落的放置上限、放置后停止移动输入、自动触发模式。</li>
+ *  <li>珍珠自救（原 AutoPearl）：虚空上空坠落、方块自救无可用落点时，冻结（Stuck）后用模拟退火算出投掷角，
+ *  静默旋转 + 静默切槽投出珍珠；客户端视角与手持槽位都不变。</li>
  * </ul>
  * 选择顺序：方块自救有可放置目标时优先方块（不消耗珍珠）；方块不可用（没方块 / 够不着支撑面 / 超出放置上限）
  * 且满足虚空条件时才降级到珍珠；两者由同一状态机互斥，不会同 tick 抢旋转/槽位。
@@ -65,7 +65,7 @@ import wtf.moonlight.util.vector.Vector3d;
    category = Categor.Player
 )
 public class Clutch extends Module {
-   // ---- 方块自救 ----
+  // ---- 方块自救 ----
    private final BoolValue block = new BoolValue("Block", true, this);
    private final ListValue trigger = new ListValue("Trigger", new String[]{"Sneak", "Auto"}, "Sneak", this, this.block::get);
    private final RangeValue rotationSpeed = new RangeValue("Rotation Speed", 5.0F, 10.0F, 0.0F, 10.0F, 1.0F, this, this.block::get);
@@ -73,24 +73,23 @@ public class Clutch extends Module {
    private final SliderValue predictTicks = new SliderValue("Predict Ticks", 0.0F, 0.0F, 5.0F, 1.0F, this, this.block::get);
    private final SliderValue maxPlaces = new SliderValue("Max Places", 8.0F, 1.0F, 20.0F, 1.0F, this, this.block::get);
    private final BoolValue stopMove = new BoolValue("Stop Move", true, this, this.block::get);
-   // ---- 珍珠自救（原 AutoPearl）----
+  // ---- 珍珠自救（原 AutoPearl）----
    private final BoolValue pearl = new BoolValue("Pearl", true, this);
    private final SliderValue pearlFallDistance = new SliderValue("Pearl Fall Distance", 10.0F, 3.0F, 30.0F, 1.0F, this, this.pearl::get);
-   private final BoolValue debug = new BoolValue("Debug", false, this);
 
-   /** 模拟退火最低可接受的落点评分：低于此值说明所有采样方向都落不到实体方块上，不浪费珍珠。 */
+  /** 模拟退火最低可接受的落点评分：低于此值说明所有采样方向都落不到实体方块上，不浪费珍珠。 */
    private static final double MIN_PEARL_ENERGY = 0.1;
-   /** 计算超过该 tick 数先通知 job 收敛，再超过 PEARL_CALC_ABORT_TICKS 直接放弃。 */
+  /** 计算超过该 tick 数先通知 job 收敛，再超过 PEARL_CALC_ABORT_TICKS 直接放弃。 */
    private static final int PEARL_CALC_STOP_TICKS = 25;
    private static final int PEARL_CALC_ABORT_TICKS = 40;
-   /** 珍珠投出后等待 S08 传送的最长 tick 数（珍珠打空 / 被吞时解除冻结，避免永久卡住）。 */
+  /** 珍珠投出后等待 S08 传送的最长 tick 数（珍珠打空 / 被吞时解除冻结，避免永久卡住）。 */
    private static final int PEARL_LAND_TIMEOUT_TICKS = 100;
-   /** 方块自救一直有目标但连续这么多 tick 没放上（贴墙下落、转不到面等），允许珍珠接管。 */
+  /** 方块自救一直有目标但连续这么多 tick 没放上（贴墙下落、转不到面等），允许珍珠接管。 */
    private static final int BLOCK_STALL_TICKS = 10;
 
    private enum PearlState {
       IDLE,
-      /** 已决定扔珍珠，等本 tick 位置包发出后（MotionEvent POST）再冻结，保证冻结位置 = 服务器位置。 */
+  /** 已决定扔珍珠，等本 tick 位置包发出后（MotionEvent POST）再冻结，保证冻结位置 = 服务器位置。 */
       PENDING_FREEZE,
       CALCULATING,
       THROWN
@@ -104,11 +103,11 @@ public class Clutch extends Module {
    private int ticksOnAir;
    private int toggle;
    private int slot = -1;
-   /** 服务器当前被我们静默切到的槽位；-1 表示服务器手持 = 客户端 currentItem（没有在欺骗）。 */
+  /** 服务器当前被我们静默切到的槽位；-1 表示服务器手持 = 客户端 currentItem（没有在欺骗）。 */
    private int spoofedSlot = -1;
-   /** 本次坠落已成功放置的方块数（落地清零）。 */
+  /** 本次坠落已成功放置的方块数（落地清零）。 */
    private int placedThisFall;
-   /** 方块自救有目标却没放成功的连续 tick 数。 */
+  /** 方块自救有目标却没放成功的连续 tick 数。 */
    private int stallTicks;
    private PearlState pearlState = PearlState.IDLE;
    private boolean pearlAttempted;
@@ -149,7 +148,7 @@ public class Clutch extends Module {
 
    @EventTarget
    public void onWorld(WorldEvent event) {
-      // 换世界：Stuck 会自己关闭；新的 MultiPlayerGameMode 槽位重新同步，旧欺骗状态作废
+  // 换世界：Stuck 会自己关闭；新的 MultiPlayerGameMode 槽位重新同步，旧欺骗状态作废
       this.resetPearl();
       this.pearlAttempted = false;
       this.spoofedSlot = -1;
@@ -161,8 +160,8 @@ public class Clutch extends Module {
 
    @EventTarget
    public void onPacket(PacketEvent event) {
-      // 走事件管线的 C09（玩家滚轮 / MultiPlayerGameMode.syncCurrentPlayItem / 其他模块）会覆盖服务器手持，
-      // 据此更新欺骗状态，下一次 spoofSlot 才会重新发包，而不是以为服务器还拿着方块/珍珠。
+  // 走事件管线的 C09（玩家滚轮 / MultiPlayerGameMode.syncCurrentPlayItem / 其他模块）会覆盖服务器手持，
+  // 据此更新欺骗状态，下一次 spoofSlot 才会重新发包，而不是以为服务器还拿着方块/珍珠。
       if (event.getState() == PacketEvent.State.OUTGOING && event.getPacket() instanceof ServerboundSetCarriedItemPacket packet) {
          this.spoofedSlot = packet.getSlot() == mc.player.getInventory().getSelectedSlot() ? -1 : packet.getSlot();
       }
@@ -177,8 +176,8 @@ public class Clutch extends Module {
          }
       }
 
-      // 珍珠流程进行中：方块自救让位（释放方块槽、不转头不放置），但对外仍报告 working，
-      // 让 KillAura / Scaffold / AutoProjectile / InvManager / ChestStealer / AutoGapple 不去抢旋转和手持槽位。
+  // 珍珠流程进行中：方块自救让位（释放方块槽、不转头不放置），但对外仍报告 working，
+  // 让 KillAura / Scaffold / AutoProjectile / InvManager / ChestStealer / AutoGapple 不去抢旋转和手持槽位。
       if (this.pearlState != PearlState.IDLE) {
          working = true;
          clutching = false;
@@ -198,7 +197,7 @@ public class Clutch extends Module {
          this.stopWorking();
       }
 
-      // 方块自救本 tick 找到了可放置目标就不扔珍珠；否则（没方块 / 够不着 / 超出上限 / 未按潜行）满足虚空条件时降级到珍珠
+  // 方块自救本 tick 找到了可放置目标就不扔珍珠；否则（没方块 / 够不着 / 超出上限 / 未按潜行）满足虚空条件时降级到珍珠
       if ((!clutching || this.stallTicks > BLOCK_STALL_TICKS) && this.shouldPearl()) {
          this.startPearl();
       }
@@ -212,7 +211,7 @@ public class Clutch extends Module {
       }
 
       boolean falling = mc.player.ed().offGroundTicks > 3 && !PlayerUtil.isBlockUnder(10);
-      // Auto：只在真正下落时触发（被击退上抛的上升段不提前转头）；Sneak 保持原 OpenRise 行为
+  // Auto：只在真正下落时触发（被击退上抛的上升段不提前转头）；Sneak 保持原  行为
       if (falling && (this.trigger.is("Sneak") || mc.player.getDeltaMovement().y < 0.0)) {
          this.toggle = 10;
       }
@@ -228,14 +227,14 @@ public class Clutch extends Module {
          return;
       }
 
-      // 脚下是空气才累计 ticksOnAir，用于 Place Delay 判断
+  // 脚下是空气才累计 ticksOnAir，用于 Place Delay 判断
       if (mc.level.getBlockState(wtf.moonlight.core.ext.BlockPosExt.of(mc.player).below()).canBeReplaced()) {
          this.ticksOnAir++;
       } else {
          this.ticksOnAir = 0;
       }
 
-      // 落点预测：按当前速度外推 N tick，优先选择预测落脚点附近的放置格（距离过滤仍以当前位置为准，保证可达）
+  // 落点预测：按当前速度外推 N tick，优先选择预测落脚点附近的放置格（距离过滤仍以当前位置为准，保证可达）
       int predict = this.predictTicks.getValue().intValue();
       double offsetX = mc.player.getDeltaMovement().x * predict;
       double offsetZ = mc.player.getDeltaMovement().z * predict;
@@ -252,11 +251,11 @@ public class Clutch extends Module {
          return;
       }
 
-      // 有目标才进入工作状态：此前（没方块 / 无落点）不占用旋转，也给珍珠自救让路
+  // 有目标才进入工作状态：此前（没方块 / 无落点）不占用旋转，也给珍珠自救让路
       working = true;
       clutching = true;
-      // 等价于 OpenRise Slot.setSlot(SlotUtil.findBlock()) 的静默切槽：服务器手持切到方块槽，客户端视觉槽位不变。
-      // 只在槽位变化时发 C09（之前每 tick 重复发同一槽位，会触发 BadPackets 重复切槽检测）。
+  // 等价于  Slot.setSlot(SlotUtil.findBlock()) 的静默切槽：服务器手持切到方块槽，客户端视觉槽位不变。
+  // 只在槽位变化时发 C09（之前每 tick 重复发同一槽位，会触发 BadPackets 重复切槽检测）。
       this.spoofSlot(this.slot);
       this.stallTicks++;
       BlockPos position = BlockPos.containing(this.targetBlock.x, this.targetBlock.y, this.targetBlock.z);
@@ -289,14 +288,14 @@ public class Clutch extends Module {
 
    @EventTarget
    public void onMoveInput(MoveInputEvent event) {
-      // 本次坠落已经垫上方块：停掉水平输入，避免惯性/按键把自己带出刚放的方块边缘
+  // 本次坠落已经垫上方块：停掉水平输入，避免惯性/按键把自己带出刚放的方块边缘
       if (this.stopMove.get() && this.placedThisFall > 0 && !mc.player.onGround()) {
          event.setForward(0.0F);
          event.setStrafe(0.0F);
       }
    }
 
-   // ================= 珍珠自救 =================
+  // ================= 珍珠自救 =================
 
    private boolean shouldPearl() {
       return this.pearl.get()
@@ -314,17 +313,17 @@ public class Clutch extends Module {
          );
    }
 
-   /**
-    * Fly 开着且真的在飞时不扔珍珠。Grim 3 只在空中发 1.9+ START_FALL_FLYING，本地照常下落，不算在飞；
-    * 之前直接判 Fly 开关，常驻开 Grim 3 Fly 时珍珠自救永远不触发。
-    */
+  /**
+  * Fly 开着且真的在飞时不扔珍珠。Grim 3 只在空中发 1.9+ START_FALL_FLYING，本地照常下落，不算在飞；
+  * 之前直接判 Fly 开关，常驻开 Grim 3 Fly 时珍珠自救永远不触发。
+  */
    private boolean isFlying() {
       Fly fly = this.getModule(Fly.class);
       return fly != null && fly.isEnabled() && !fly.mode.is("Grim 3");
    }
 
    private void startPearl() {
-      // 每次坠落只尝试一次（落地才重置），无论成功与否，避免重复扔珍珠
+  // 每次坠落只尝试一次（落地才重置），无论成功与否，避免重复扔珍珠
       this.pearlAttempted = true;
       FallDistanceComponent.distance = 0.0F;
       this.pearlSlot = this.findPearl();
@@ -341,7 +340,7 @@ public class Clutch extends Module {
 
    @EventTarget
    public void onMotion(MotionEvent event) {
-      // POST：本 tick 的 C03 已经发出，此时冻结的位置正好是服务器认为的位置，也是珍珠的出手点
+  // POST：本 tick 的 C03 已经发出，此时冻结的位置正好是服务器认为的位置，也是珍珠的出手点
       if (event.isPost() && this.pearlState == PearlState.PENDING_FREEZE) {
          this.getModule(Stuck.class).setEnabled(true);
          this.pearlJob = new PearlJob(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getEyeHeight());
@@ -355,7 +354,7 @@ public class Clutch extends Module {
       this.pearlTicks++;
       switch (this.pearlState) {
          case PENDING_FREEZE:
-            // MotionEvent PRE 被别的模块取消时不会有 POST，别一直卡在这里占着 working
+  // MotionEvent PRE 被别的模块取消时不会有 POST，别一直卡在这里占着 working
             if (this.pearlTicks > 2) {
                this.debug("pearl: no post-motion to freeze on, aborted");
                this.finishPearl();
@@ -412,10 +411,10 @@ public class Clutch extends Module {
             }
             break;
          case THROWN:
-            // 投掷后的下一 tick 才把服务器手持切回来，避免同 tick C09-C08-C09
+  // 投掷后的下一 tick 才把服务器手持切回来，避免同 tick C09-C08-C09
             this.releaseSlot();
             if (!this.isEnabled(Stuck.class)) {
-               // Stuck 收到 S08（珍珠传送）后自行关闭
+  // Stuck 收到 S08（珍珠传送）后自行关闭
                this.debug("pearl: teleported");
                this.finishPearl();
             } else if (this.pearlTicks > PEARL_LAND_TIMEOUT_TICKS) {
@@ -429,11 +428,11 @@ public class Clutch extends Module {
       }
    }
 
-   /**
-    * 静默投掷：只向服务器发送旋转（C05）+ 静默切槽（C09）+ 使用（C08），不改 rotationYaw/rotationPitch 和 currentItem。
-    * 冻结期间 StuckComponent 会取消常规 C03，所以旋转必须自己发；发出后同步 RotationUtil.serverRotation
-    * 与 StuckComponent.rotation，保证后续 GCD 计算基准一致、Stuck 不会补发重复的 C05。
-    */
+  /**
+  * 静默投掷：只向服务器发送旋转（C05）+ 静默切槽（C09）+ 使用（C08），不改 rotationYaw/rotationPitch 和 currentItem。
+  * 冻结期间 StuckComponent 会取消常规 C03，所以旋转必须自己发；发出后同步 RotationUtil.serverRotation
+  * 与 StuckComponent.rotation，保证后续 GCD 计算基准一致、Stuck 不会补发重复的 C05。
+  */
    private boolean throwPearl(PearlSolution solution) {
       ItemStack stack = mc.player.getInventory().getItem(this.pearlSlot);
       if (stack == null || !(stack.getItem() instanceof EnderpearlItem)) {
@@ -491,16 +490,16 @@ public class Clutch extends Module {
       this.pearlTicks = 0;
    }
 
-   // ================= 旋转 / 槽位工具 =================
+  // ================= 旋转 / 槽位工具 =================
 
    public void calculateRotations() {
       if (this.ticksOnAir > 0 && !this.overBlock(this.currentRotation(), this.enumFacing.getEnumFacing(), this.blockFace, true)) {
          this.getRotations();
       }
 
-      // OpenRise 内部把 0~10 的速度换算成 0~360°/tick 的限幅直线转动；
-      // 这里改用 Moonlight RotationUtil 自带的 Slerp 平滑（speed/180 为每 tick 比例，不会过冲），
-      // 把 0~10 映射到 0~180°/tick 的等效域。旋转走 RotationUtil 统一管线（静默：只改发包，不改本地视角）。
+  //  内部把 0~10 的速度换算成 0~360°/tick 的限幅直线转动；
+  // 这里改用 Moonlight RotationUtil 自带的 Slerp 平滑（speed/180 为每 tick 比例，不会过冲），
+  // 把 0~10 映射到 0~180°/tick 的等效域。旋转走 RotationUtil 统一管线（静默：只改发包，不改本地视角）。
       float minSpeed = this.rotationSpeed.getLow() * 18.0F;
       float maxSpeed = this.rotationSpeed.getHigh() * 18.0F;
       if (maxSpeed > 0.0F) {
@@ -544,7 +543,7 @@ public class Clutch extends Module {
          }
       }
 
-      // 兜底旋转：直接朝向 blockFace 中心 + 放置面方向
+  // 兜底旋转：直接朝向 blockFace 中心 + 放置面方向
       Vector2f rotations = RotationUtil.calculate(
          new Vector3d(this.blockFace.getX(), this.blockFace.getY(), this.blockFace.getZ()), this.enumFacing.getEnumFacing()
       );
@@ -558,7 +557,7 @@ public class Clutch extends Module {
          : new float[]{mc.player.getYRot(), mc.player.getXRot()};
    }
 
-   /** 等价于 OpenRise RayCastUtil.overBlock：当前（静默）旋转的视线是否落在 pos 的 facing 面上。 */
+  /** 等价于  RayCastUtil.overBlock：当前（静默）旋转的视线是否落在 pos 的 facing 面上。 */
    private boolean overBlock(float[] rotation, Direction facing, BlockPos pos, boolean strict) {
       HitResult movingObjectPosition = mc.player.rayTraceCustom(4.5, rotation[0], rotation[1]);
       return movingObjectPosition != null
@@ -566,12 +565,12 @@ public class Clutch extends Module {
          && (!strict || movingObjectPosition.getDirection() == facing);
    }
 
-   /**
-    * 1.8 PlayerControllerMP.onPlayerRightClick(player, world, stack, ...) predicted the placement with the given stack.
-    * 1.21 MultiPlayerGameMode.useItemOn predicts with the main-hand item (the real selected slot, not the spoofed one),
-    * so the spoofed stack is put into the selected slot for the duration of the call (client side only, no packets:
-    * ensureHasSentCarriedItem compares slot indices, which are unchanged) and swapped back afterwards.
-    */
+  /**
+  * 1.8 PlayerControllerMP.onPlayerRightClick(player, world, stack, ...) predicted the placement with the given stack.
+  * 1.21 MultiPlayerGameMode.useItemOn predicts with the main-hand item (the real selected slot, not the spoofed one),
+  * so the spoofed stack is put into the selected slot for the duration of the call (client side only, no packets:
+  * ensureHasSentCarriedItem compares slot indices, which are unchanged) and swapped back afterwards.
+  */
    private boolean rightClickWithStack(ItemStack stack, BlockPos pos, Direction side, Vec3 hitVec) {
       Inventory inventory = mc.player.getInventory();
       int selected = inventory.getSelectedSlot();
@@ -590,7 +589,7 @@ public class Clutch extends Module {
       }
    }
 
-   /** 静默切槽：只在服务器手持与目标不同时发一次无事件 C09，客户端 currentItem（视觉/本地）不变。 */
+  /** 静默切槽：只在服务器手持与目标不同时发一次无事件 C09，客户端 currentItem（视觉/本地）不变。 */
    private void spoofSlot(int slot) {
       int serverSlot = this.spoofedSlot != -1 ? this.spoofedSlot : mc.player.getInventory().getSelectedSlot();
       if (slot != serverSlot) {
@@ -616,7 +615,7 @@ public class Clutch extends Module {
    }
 
    private void debug(String message) {
-      if (this.debug.get()) {
+      if (wtf.moonlight.module.impl.misc.Debug.on(wtf.moonlight.module.impl.misc.Debug.Channel.CLUTCH)) {
          DebugUtil.sendMessage("[Clutch] " + message);
       }
    }
@@ -632,7 +631,7 @@ public class Clutch extends Module {
    private record PearlSolution(float yaw, float pitch, double energy, int iterations, long timeMs) {
    }
 
-   /** 原 AutoPearl 的模拟退火投掷角搜索（后台线程）；起点固定为冻结位置，结果回到主线程再发包/输出日志。 */
+  /** 原 AutoPearl 的模拟退火投掷角搜索（后台线程）；起点固定为冻结位置，结果回到主线程再发包/输出日志。 */
    private static class PearlJob implements Callable<PearlSolution> {
       private static final long MAX_TIME_MS = 1000L;
       private final ProjectileUtil.EnderPearlPredictor predictor;
@@ -664,8 +663,8 @@ public class Clutch extends Module {
             rotation.y = Math.max(-90.0F, Math.min(90.0F, rotation.y));
             double assessment = this.predictor.assessRotation(rotation);
             double deltaE = assessment - energy;
-            // Metropolis 准则：变差（deltaE < 0）时以 exp(deltaE * 10 / T) 的概率接受。
-            // 原 AutoPearl 写成 exp(-deltaE / T * 100)，对变差的解恒 > 1，退化成纯随机游走。
+  // Metropolis 准则：变差（deltaE < 0）时以 exp(deltaE * 10 / T) 的概率接受。
+  // 原 AutoPearl 写成 exp(-deltaE / T * 100)，对变差的解恒 > 1，退化成纯随机游走。
             if (deltaE >= 0.0 || MathUtil.randomizeDouble(0.0, 1.0) < Math.exp(deltaE * 10.0 / temperature)) {
                energy = assessment;
                current = rotation;

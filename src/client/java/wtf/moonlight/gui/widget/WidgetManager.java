@@ -26,6 +26,8 @@ public class WidgetManager implements InstanceAccess {
 
    public WidgetManager() {
       INSTANCE.getEventManager().register(this);
+  // 全屏歌词频谱最先画：在其它 HUD 元素下面
+      this.register(new wtf.moonlight.gui.widget.impl.LyricsBackdropWidget());
       this.register(new HotKeyWidget());
       this.register(new KeyBindWidget());
       this.register(new PlayerListWidget());
@@ -33,13 +35,14 @@ public class WidgetManager implements InstanceAccess {
       this.register(new TargetHUDWidget());
       this.register(new PotionHUDWidget());
       this.register(new ArmorStatusWidget());
+      this.register(new wtf.moonlight.gui.widget.impl.InventoryWidget());
       this.register(new ProgressBarWidget());
       this.register(new wtf.moonlight.gui.widget.impl.BlockRateWidget());
       this.register(new wtf.moonlight.gui.widget.impl.GifWidget());
       this.register(new wtf.moonlight.gui.widget.impl.ScoreboardWidget());
       this.register(new wtf.moonlight.gui.widget.impl.KeystrokesWidget());
       this.register(new wtf.moonlight.gui.widget.impl.LyricsWidget());
-      // HUD 实例管理（自定义 HUD、通知/ArrayList 的位置），在读取 elements.json 之前创建并注册事件
+  // HUD 实例管理（自定义 HUD、通知/ArrayList 的位置），在读取 elements.json 之前创建并注册事件
       wtf.moonlight.gui.hud.HudManager.get();
    }
 
@@ -89,9 +92,9 @@ public class WidgetManager implements InstanceAccess {
       }
    }
 
-   // HUD 元素的拖动已移到 ClickGUI（Dropdown）的 HUD 编辑器里，聊天栏不再负责拖动，见 gui.click.dropdown.HudEditor
+  // HUD 元素的拖动已移到 ClickGUI（Dropdown）的 HUD 编辑器里，聊天栏不再负责拖动，见 gui.click.dropdown.HudEditor
 
-   /** 按 Scale 以元素左上角为原点缩放；缩放时字体改用线性过滤。 */
+  /** 按 Scale 以元素左上角为原点缩放；缩放时字体改用线性过滤。 */
    private static void begin(Widget widget) {
       float scale = widget.getScale();
       if (Math.abs(scale - 1.0F) > 1.0E-3F) {

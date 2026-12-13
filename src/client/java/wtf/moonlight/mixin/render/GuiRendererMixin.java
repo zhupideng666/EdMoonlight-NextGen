@@ -57,12 +57,12 @@ public abstract class GuiRendererMixin {
 
     @Unique private final List<Integer> ed$cutDraws = new ArrayList<>();
     @Unique private final List<Runnable> ed$cutActions = new ArrayList<>();
-    /** Set while ed$draw drew the segments: the rest of vanilla draw() is skipped. */
+  /** Set while ed$draw drew the segments: the rest of vanilla draw() is skipped. */
     @Unique private boolean ed$handled;
-    /** GUI target of the draw in progress (Lunar's HUD cache target instead of the main one when it caches). */
+  /** GUI target of the draw in progress (Lunar's HUD cache target instead of the main one when it caches). */
     @Unique private @Nullable RenderTarget ed$target;
 
-    /** Replaces both vanilla mesh passes (before / after blur) with one pass per segment. */
+  /** Replaces both vanilla mesh passes (before / after blur) with one pass per segment. */
     @Redirect(method = "prepare", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/render/GuiRenderer;addElementsToMeshes(Lnet/minecraft/client/renderer/state/gui/GuiRenderState$TraverseRange;)V"))
     private void ed$addElementsToMeshes(GuiRenderer self, GuiRenderState.TraverseRange range) {
@@ -111,15 +111,15 @@ public abstract class GuiRendererMixin {
         state.ed$forEachElement(this::addElementToMesh, from, to);
     }
 
-    /**
-     * Vanilla draw() with the segment cuts (vanilla: one range before and one after the blur).
-     *
-     * <p>Runs in the middle of vanilla draw(), after it resolved the GUI render target and the transform slice, instead of
-     * cancelling at HEAD: Lunar Client's HUD caching swaps that target (its mixin on the {@code mainRenderTarget()} call in
-     * draw) and finishes its cache at draw's return. A HEAD cancel drew the GUI straight to the main target and skipped
-     * both, so the whole GUI flickered between the cached and the fresh frame. The vanilla draws, depth clear and blur after
-     * this point are skipped with {@link #ed$handled}; the method then returns normally.</p>
-     */
+  /**
+  * Vanilla draw() with the segment cuts (vanilla: one range before and one after the blur).
+  *
+  * <p>Runs in the middle of vanilla draw(), after it resolved the GUI render target and the transform slice, instead of
+  * cancelling at HEAD: Lunar Client's HUD caching swaps that target (its mixin on the {@code mainRenderTarget()} call in
+  * draw) and finishes its cache at draw's return. A HEAD cancel drew the GUI straight to the main target and skipped
+  * both, so the whole GUI flickered between the cached and the fresh frame. The vanilla draws, depth clear and blur after
+  * this point are skipped with {@link #ed$handled}; the method then returns normally.</p>
+  */
     @Inject(method = "draw", at = @At(value = "FIELD", opcode = org.objectweb.asm.Opcodes.GETFIELD, ordinal = 0,
             target = "Lnet/minecraft/client/gui/render/GuiRenderer;firstDrawIndexAfterBlur:I"))
     private void ed$draw(CallbackInfo ci, @com.llamalad7.mixinextras.sugar.Local RenderTarget target,
@@ -128,7 +128,7 @@ public abstract class GuiRendererMixin {
         this.ed$drawSegments(target, dynamicTransforms);
     }
 
-    /** Vanilla returns at the top when there are no draws; the client split actions still have to run then. */
+  /** Vanilla returns at the top when there are no draws; the client split actions still have to run then. */
     @Inject(method = "draw", at = @At("HEAD"))
     private void ed$drawEmpty(CallbackInfo ci) {
         if (!this.draws.isEmpty() || this.ed$cutActions.isEmpty()) {
@@ -152,7 +152,7 @@ public abstract class GuiRendererMixin {
                     this.executeDrawRange(() -> "GUI", target, dynamicTransforms, start, end);
                 }
                 this.ed$cutActions.get(k).run();
-                // client actions may change the projection (offscreen passes); restore the GUI one
+  // client actions may change the projection (offscreen passes); restore the GUI one
                 RenderSystem.setProjectionMatrix(this.guiProjectionMatrixBuffer.getBuffer(this.guiProjection), ProjectionType.ORTHOGRAPHIC);
                 start = Math.max(start, end);
             }
@@ -160,7 +160,7 @@ public abstract class GuiRendererMixin {
                 this.executeDrawRange(() -> "GUI", target, dynamicTransforms, start, this.draws.size());
             }
         } finally {
-            // the cuts stay until the next prepare(): a wrapper that runs draw() again (Lunar) gets the same segments
+  // the cuts stay until the next prepare(): a wrapper that runs draw() again (Lunar) gets the same segments
             this.ed$target = null;
         }
     }

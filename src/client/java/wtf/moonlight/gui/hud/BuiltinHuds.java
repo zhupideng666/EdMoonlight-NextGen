@@ -20,6 +20,8 @@ import wtf.moonlight.module.impl.display.PlayerListHud;
 import wtf.moonlight.module.impl.display.PotionHud;
 import wtf.moonlight.module.impl.display.ProgressBarHud;
 import wtf.moonlight.module.impl.display.ScoreboardMod;
+import wtf.moonlight.module.impl.misc.AutoPlay;
+import wtf.moonlight.module.impl.misc.VictoryBanner;
 import wtf.moonlight.module.impl.visual.RealHandItemOverlay;
 import wtf.moonlight.module.impl.visual.TargetHUD;
 import wtf.moonlight.module.values.Value;
@@ -41,7 +43,7 @@ final class BuiltinHuds {
       }
 
       float k = w.getScale();
-      // 没内容时（比如没有药水效果）给一个能点到的最小框
+  // 没内容时（比如没有药水效果）给一个能点到的最小框
       return new float[]{w.getRenderX(), w.getRenderY(), Math.max(24.0F, w.width * k), Math.max(12.0F, w.height * k)};
    }
 
@@ -91,7 +93,7 @@ final class BuiltinHuds {
       }
    }
 
-   /** 基于 Widget 的内置元素：Widget 自带位置，缩放由 Widget.scaleValue 控制。 */
+  /** 基于 Widget 的内置元素：Widget 自带位置，缩放由 Widget.scaleValue 控制。 */
    private static HudItem widgetItem(
       String id, String title, String subtitle, String widgetName, Supplier<Boolean> visible, java.util.function.Consumer<Boolean> setVisible, Value... extra
    ) {
@@ -136,7 +138,7 @@ final class BuiltinHuds {
       };
    }
 
-   /** Display 分类里的单个 HUD 模块：显示 = 模块开关，设置 = Widget 缩放 + 模块自己的设置。 */
+  /** Display 分类里的单个 HUD 模块：显示 = 模块开关，设置 = Widget 缩放 + 模块自己的设置。 */
    private static HudItem moduleItem(String id, String title, String subtitle, String widgetName, Class<? extends Module> type) {
       HudItem base = widgetItem(id, title, subtitle, widgetName, () -> module(type), v -> setModule(type, v));
       return new Builtin(id, title, subtitle, () -> {
@@ -179,18 +181,20 @@ final class BuiltinHuds {
       list.add(moduleItem("player-list", "Player List", "Nearby players", "PlayerList", PlayerListHud.class));
       list.add(new PotionItem());
       list.add(moduleItem("armor", "Armor HUD", "Armor durability", "Armor HUD", ArmorHud.class));
+      list.add(moduleItem("inventory", "Inventory HUD", "Backpack items", "Inventory HUD", wtf.moonlight.module.impl.display.InventoryHud.class));
       list.add(new TargetItem());
       list.add(new ArraylistItem(manager.arraylist));
       list.add(new NotificationItem(manager.notifications));
       list.add(new RealHandItem());
       list.add(moduleItem("progress-bar", "Progress Bar", "Shows while Timer / Blink…", "Progress Bar", ProgressBarHud.class));
       list.add(new AutoItem("block-rate", "Block Rate", "Shows during KillAura block", "Block Rate"));
+      list.add(new VictoryItem(manager.victory));
       list.add(new IslandItem());
       list.add(new ScoreboardItem());
       return list;
    }
 
-   // ---------------------------------------------------------------- 各元素
+  // ---------------------------------------------------------------- 各元素
 
    private static final class PotionItem extends Builtin {
       PotionItem() {
@@ -213,9 +217,9 @@ final class BuiltinHuds {
 
       @Override
       public boolean movable() {
-         // Default / Exhi / Moon are drawn by PotionHud at their original
-         // fixed positions; only widget-owned styles can be moved here.
-         return !hud().mode.is("Default") && !hud().mode.is("Exhi") && !hud().mode.is("Moon");
+  // Default / Exhi / Moon / Surge are drawn by PotionHud at their original
+  // fixed positions; only widget-owned styles can be moved here.
+         return !hud().mode.is("Default") && !hud().mode.is("Exhibition") && !hud().mode.is("Moon") && !hud().mode.is("Surge");
       }
 
       @Override
@@ -257,7 +261,7 @@ final class BuiltinHuds {
 
       @Override
       public float[] bounds() {
-         // Target HUD 自带 Scale（模块设置），宽高已经乘过
+  // Target HUD 自带 Scale（模块设置），宽高已经乘过
          Widget w = widget("Target HUD");
          return w == null ? null : new float[]{w.getRenderX(), w.getRenderY(), Math.max(24.0F, w.width), Math.max(12.0F, w.height)};
       }
@@ -301,7 +305,7 @@ final class BuiltinHuds {
          setModule(ArrayListMod.class, v);
       }
 
-      /** 原始（未平移缩放）的列表区域，锚点在屏幕右上角。 */
+  /** 原始（未平移缩放）的列表区域，锚点在屏幕右上角。 */
       private float[] base(ScaledResolution sr) {
          ArrayListMod m = mod();
          float w = Math.max(40.0F, m.lastListWidth);
@@ -337,7 +341,7 @@ final class BuiltinHuds {
       }
    }
 
-   /** 通知区域：原本固定在右下角（Default/Exhi 居中），现在整体可以拖动、缩放。 */
+  /** 通知区域：原本固定在右下角（Default/Exhi 居中），现在整体可以拖动、缩放。 */
    private static final class NotificationItem extends Builtin {
       private final HudTransform transform;
 
@@ -426,7 +430,7 @@ final class BuiltinHuds {
       }
    }
 
-   /** 自动出现的元素：不能手动开关，编辑时显示预览以便定位。 */
+  /** 自动出现的元素：不能手动开关，编辑时显示预览以便定位。 */
    private static final class AutoItem extends Builtin {
       private final String widgetName;
 
@@ -470,6 +474,49 @@ final class BuiltinHuds {
       }
    }
 
+  /**
+  * AutoPlay 的胜利横幅（VictoryBanner）：新版式画在屏幕中上方，这里给它接上拖动与缩放。
+  * 显示 = AutoPlay 里的 Victory Animation 开关（不看模块总开关，方便先摆位置）；位置和 Scale 存在 HudTransform 里
+  * （elements.json 的 "victory"）。编辑器打开时 VictoryBanner 会自己画一帧静态预览，所以即使还没赢过也能直接拖到位。
+  */
+   private static final class VictoryItem extends Builtin {
+      private final HudTransform transform;
+
+      VictoryItem(HudTransform transform) {
+         super("victory", "Victory Animation", "AutoPlay MVP banner", () -> Arrays.asList(transform.scale));
+         this.transform = transform;
+      }
+
+      private static AutoPlay autoplay() {
+         return Client.INSTANCE.getModuleManager().getModule(AutoPlay.class);
+      }
+
+      @Override
+      public boolean visible() {
+         AutoPlay autoPlay = autoplay();
+  // 只看胜利动画自己的开关：AutoPlay 整个模块关掉时也能先摆好位置，不需要为了拖动去开自动截图/自动发言
+         return autoPlay != null && autoPlay.isVictoryAnimationEnabled();
+      }
+
+      @Override
+      public void setVisible(boolean v) {
+         AutoPlay autoPlay = autoplay();
+         if (autoPlay != null) {
+            autoPlay.setVictoryAnimationEnabled(v);
+         }
+      }
+
+      @Override
+      public float[] bounds() {
+         return VictoryBanner.INSTANCE.editorBounds();
+      }
+
+      @Override
+      public void moveTo(float x, float y) {
+         VictoryBanner.INSTANCE.editorMoveTo(x, y);
+      }
+   }
+
    private static final class IslandItem extends Builtin {
       IslandItem() {
          super("island", "Island", "Fixed at top center", () -> new ArrayList<>(Client.INSTANCE.getModuleManager().getModule(IslandHud.class).getValues()));
@@ -496,7 +543,7 @@ final class BuiltinHuds {
       }
    }
 
-   /** 侧边栏记分板：ScoreboardWidget 画，默认在原版位置（右侧居中），可拖动/缩放。没有记分板时编辑器里画示例。 */
+  /** 侧边栏记分板：ScoreboardWidget 画，默认在原版位置（右侧居中），可拖动/缩放。没有记分板时编辑器里画示例。 */
    private static final class ScoreboardItem extends Builtin {
       ScoreboardItem() {
          super("scoreboard", "Scoreboard", "Sidebar", () -> {

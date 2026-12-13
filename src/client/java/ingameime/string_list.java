@@ -170,7 +170,7 @@ public class string_list extends AbstractSequentialList<String> {
       return new string_list.Iterator(IngameIMEJNI.string_list_remove(this.swigCPtr, this, string_list.Iterator.getCPtr(pos), pos), true);
    }
 
-   // Java 21 的 SequencedCollection 要求 removeLast/removeFirst 返回元素（SWIG 生成时是 void）
+  // Java 21 的 SequencedCollection 要求 removeLast/removeFirst 返回元素（SWIG 生成时是 void）
    @Override
    public String removeLast() {
       String last = this.getLast();

@@ -23,7 +23,7 @@ public final class FFmpegNatives {
    private static final Logger LOGGER = LogManager.getLogger("EdMoonlight/FFmpeg");
    private static final String JAVACPP = "1.5.10";
    private static final String FFMPEG = "6.1.1-1.5.10";
-   /** 平台 → {javacpp jar SHA-1, ffmpeg jar SHA-1}（repo1.maven.org 上的 .sha1）。 */
+  /** 平台 → {javacpp jar SHA-1, ffmpeg jar SHA-1}（repo1.maven.org 上的 .sha1）。 */
    private static final Map<String, String[]> SHA1 = Map.of(
       "windows-x86_64", new String[]{"74b7b5dffb083c2ca322ddbff86b710db95abf6b", "36756dcfedb5cda1f31e273d02c3246ca5cae611"},
       "linux-x86_64", new String[]{"3648159c3165fd41b65229e6c20e47a021b0d24b", "c1163b90f929ecb7645eb2fd5b1b37b7dbf7fd54"},
@@ -38,7 +38,7 @@ public final class FFmpegNatives {
       "https://repo.huaweicloud.com/repository/maven/",
       "https://repo1.maven.org/maven2/"
    };
-   /** 两个 jar 的下载进度（启动下载界面读）；预计大小在拿到 Content-Length 前用 */
+  /** 两个 jar 的下载进度（启动下载界面读）；预计大小在拿到 Content-Length 前用 */
    public static final wtf.moonlight.util.net.MirrorDownload.Progress JAVACPP_PROGRESS = new wtf.moonlight.util.net.MirrorDownload.Progress(500_000L);
    public static final wtf.moonlight.util.net.MirrorDownload.Progress FFMPEG_PROGRESS = new wtf.moonlight.util.net.MirrorDownload.Progress(22_000_000L);
    private static volatile Throwable failure;
@@ -47,7 +47,7 @@ public final class FFmpegNatives {
    private FFmpegNatives() {
    }
 
-   /** 在第一次碰 FFmpeg 类之前调用（音频线程，可能下载约 25 MB）。失败时抛出，音乐功能随之禁用。 */
+  /** 在第一次碰 FFmpeg 类之前调用（音频线程，可能下载约 25 MB）。失败时抛出，音乐功能随之禁用。 */
    public static synchronized void ensure() throws Throwable {
       if (ready) {
          return;
@@ -66,14 +66,14 @@ public final class FFmpegNatives {
 
          if (platform.startsWith("android")) {
             System.setProperty("org.bytedeco.javacpp.platform", platform);
-            // android-* 的本地库在 jar 的 lib/<abi>/ 下（给 APK 打包用），JavaCPP 只有 pathsFirst 才会去
-            // platform.library.path 里找，否则直接 System.loadLibrary 失败（no jniavutil in java.library.path）
+  // android-* 的本地库在 jar 的 lib/<abi>/ 下（给 APK 打包用），JavaCPP 只有 pathsFirst 才会去
+  // platform.library.path 里找，否则直接 System.loadLibrary 失败（no jniavutil in java.library.path）
             System.setProperty("org.bytedeco.javacpp.pathsFirst", "true");
          }
 
          File dir = dir();
-         // JavaCPP 默认解到 ~/.javacpp/cache；安卓上 user.home 不一定可写，
-         // 而且 /storage/emulated/0 挂载为 noexec，.so 必须解到应用私有目录才能 System.load
+  // JavaCPP 默认解到 ~/.javacpp/cache；安卓上 user.home 不一定可写，
+  // 而且 /storage/emulated/0 挂载为 noexec，.so 必须解到应用私有目录才能 System.load
          System.setProperty("org.bytedeco.javacpp.cachedir", cacheDir(dir, platform).getAbsolutePath());
          Path[] jars = download(platform, sha);
          Path javacpp = jars[0];
@@ -98,7 +98,7 @@ public final class FFmpegNatives {
       return new File(Client.INSTANCE.getMainDir(), "natives");
    }
 
-   /** JavaCPP 解压 .so 的目录。安卓：应用私有目录（/data/...），外部存储不能加载本地库。 */
+  /** JavaCPP 解压 .so 的目录。安卓：应用私有目录（/data/...），外部存储不能加载本地库。 */
    private static File cacheDir(File dir, String platform) {
       File fallback = new File(dir, "cache");
       if (!platform.startsWith("android")) {
@@ -108,7 +108,7 @@ public final class FFmpegNatives {
       List<String> candidates = new java.util.ArrayList<>();
       candidates.add(System.getProperty("java.io.tmpdir"));
       candidates.add(System.getenv("TMPDIR"));
-      // java.home 形如 /data/user/0/com.tungsten.fcl/app_runtime/java/jre25 → 取应用数据根目录
+  // java.home 形如 /data/user/0/com.tungsten.fcl/app_runtime/java/jre25 → 取应用数据根目录
       java.util.regex.Pattern appRoot = java.util.regex.Pattern.compile("^(/data/(?:user/\\d+|data)/[^/]+)");
       for (String p : new String[]{System.getProperty("java.home"), System.getProperty("user.home"), System.getProperty("java.library.path")}) {
          if (p != null) {
@@ -136,7 +136,7 @@ public final class FFmpegNatives {
       return fallback;
    }
 
-   /** Loader 若在设置系统属性前已初始化，pathsFirst 静态字段不会再读属性，这里直接改字段。 */
+  /** Loader 若在设置系统属性前已初始化，pathsFirst 静态字段不会再读属性，这里直接改字段。 */
    private static void forcePathsFirst() {
       try {
          Class<?> loader = Class.forName("org.bytedeco.javacpp.Loader", true, FFmpegNatives.class.getClassLoader());
@@ -148,19 +148,19 @@ public final class FFmpegNatives {
       }
    }
 
-   /** 当前平台有没有可下载的本地库。 */
+  /** 当前平台有没有可下载的本地库。 */
    public static boolean supported() {
       return SHA1.containsKey(platform());
    }
 
-   /** 两个 jar 都已在缓存里（内容在 ensure 时再校验）。 */
+  /** 两个 jar 都已在缓存里（内容在 ensure 时再校验）。 */
    public static boolean cached() {
       String platform = platform();
       File dir = dir();
       return new File(dir, "javacpp-" + JAVACPP + "-" + platform + ".jar").isFile() && new File(dir, "ffmpeg-" + FFMPEG + "-" + platform + ".jar").isFile();
    }
 
-   /** 只下载（启动下载界面用），不加载。 */
+  /** 只下载（启动下载界面用），不加载。 */
    public static synchronized void download() throws Exception {
       String platform = platform();
       String[] sha = SHA1.get(platform);

@@ -4,10 +4,10 @@ import com.cubk.EventTarget;
 import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.WallClimb;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 
 /**
- * LiquidBounce SpiderVulcan288（Vulcan 2.8.8）：贴墙（非梯子）时等 2 tick，Y 速度 9.6599696 一下冲上去，
+ *  SpiderVulcan288（Vulcan 2.8.8）：贴墙（非梯子）时等 2 tick，Y 速度 9.6599696 一下冲上去，
  * 再等 2 tick 把速度设成 (0, 0.0001, 0) 停住；离开墙时 Y 速度清零。
  */
 public class VulcanWallClimb extends Mode<WallClimb> {

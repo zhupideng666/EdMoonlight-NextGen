@@ -2,6 +2,8 @@ package wtf.moonlight.gui.click.dropdown.modules.preview;
 
 
 
+import wtf.moonlight.util.render.ColorUtil;
+import wtf.moonlight.util.MathUtil;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -43,7 +45,7 @@ final class HitParticlesPreview extends PlayerPreview {
 
    @Override
    public String subtitle() {
-      return this.hit.modeValue.getValue();
+      return this.hit.mode.getValue();
    }
 
    @Override
@@ -52,7 +54,7 @@ final class HitParticlesPreview extends PlayerPreview {
       this.particles.clear();
    }
 
-   /** 模块 onUpdate：for (i = 1; i < Amount; i++) 生成一个。 */
+  /** 模块 onUpdate：for (i = 1; i < Amount; i++) 生成一个。 */
    private void spawn(float now) {
       float a = this.amount.getValue();
       for (int i = 1; i < a; i++) {
@@ -72,7 +74,7 @@ final class HitParticlesPreview extends PlayerPreview {
          }
       }
 
-      // 粒子按固定 60 帧 / 秒推进（与游戏里“每帧一次”同样的步长），渲染时在两帧之间插值
+  // 粒子按固定 60 帧 / 秒推进（与游戏里“每帧一次”同样的步长），渲染时在两帧之间插值
       float dt = this.lastSeconds < 0.0F ? 0.0F : Math.min(0.25F, Math.max(0.0F, now - this.lastSeconds));
       this.lastSeconds = now;
       this.frameAcc += dt;
@@ -97,7 +99,7 @@ final class HitParticlesPreview extends PlayerPreview {
          return;
       }
 
-      boolean triangle = this.hit.modeValue.getValue().equals("Triangle");
+      boolean triangle = this.hit.mode.getValue().equals("Triangle");
       Interface ui = PreviewUtil.module(Interface.class);
       int i = 0;
       int count = 0;
@@ -106,22 +108,22 @@ final class HitParticlesPreview extends PlayerPreview {
          float x = p.px + (p.x - p.px) * pt;
          float y = p.py + (p.y - p.py) * pt;
          float z = p.pz + (p.z - p.pz) * pt;
-         // 攻击者脚底在 (0, 0, 3)：与模块 getDistance(x, y - 1, z) 相同
+  // 攻击者脚底在 (0, 0, 3)：与模块 getDistance(x, y - 1, z) 相同
          float dist = (float)Math.sqrt(x * x + (y - 1.0F) * (y - 1.0F) + (z - 3.0F) * (z - 3.0F));
          if (i % 10 != 0 && dist > 25.0F || i % 3 == 0 && dist > 15.0F) {
             continue;
          }
 
-         float fade = FxQuad.clamp01((LIFE - (now - p.born)) / FADE);
+         float fade = MathUtil.clamp01((LIFE - (now - p.born)) / FADE);
          int rgb = ui.color(count) & 0xFFFFFF;
          Fx3D.billboard(x, y, z);
-         this.shape(triangle, FxTicker.argb(rgb, fade));
+         this.shape(triangle, ColorUtil.withAlpha(rgb, fade));
          if (dist < 4.0F) {
-            this.shape(triangle, FxTicker.argb(rgb, 50.0F / 255.0F * fade));
+            this.shape(triangle, ColorUtil.withAlpha(rgb, 50.0F / 255.0F * fade));
          }
 
          if (dist < 20.0F) {
-            this.shape(triangle, FxTicker.argb(rgb, 30.0F / 255.0F * fade));
+            this.shape(triangle, ColorUtil.withAlpha(rgb, 30.0F / 255.0F * fade));
          }
 
          Fx3D.endBillboard();
@@ -129,10 +131,10 @@ final class HitParticlesPreview extends PlayerPreview {
       }
    }
 
-   /**
-    * 游戏里的局部坐标与名字牌相同（x 屏幕右、y 屏幕下，×0.04）：三角 (0,−1.5) (−1,0) (1,0) = 尖朝上；圆 = drawFilledCircleNoGL(0.7)。
-    * 公告板 y 朝上，所以 y 取反。
-    */
+  /**
+  * 游戏里的局部坐标与名字牌相同（x 屏幕右、y 屏幕下，×0.04）：三角 (0,−1.5) (−1,0) (1,0) = 尖朝上；圆 = drawFilledCircleNoGL(0.7)。
+  * 公告板 y 朝上，所以 y 取反。
+  */
    private void shape(boolean triangle, int argb) {
       if (triangle) {
          Fx3D.color(argb);
@@ -146,7 +148,7 @@ final class HitParticlesPreview extends PlayerPreview {
       }
    }
 
-   /** 模块 AttackParticle（模型空间；地面 = y 0 以下是方块，身边没有墙）。 */
+  /** 模块 AttackParticle（模型空间；地面 = y 0 以下是方块，身边没有墙）。 */
    private static final class Particle {
       private final float born;
       private float x;

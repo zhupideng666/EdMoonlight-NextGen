@@ -23,7 +23,7 @@ public final class WearableRenderer {
    private WearableRenderer() {
    }
 
-   /** 已加载返回模型，加载中 / 失败返回 null。path 相对 wearable/models/。只在渲染线程调用。 */
+  /** 已加载返回模型，加载中 / 失败返回 null。path 相对 wearable/models/。只在渲染线程调用。 */
    public static WearableModel model(String path) {
       CompletableFuture<WearableModel> f = MODELS.get(path);
       if (f == null) {
@@ -51,11 +51,11 @@ public final class WearableRenderer {
       return f != null && f.isDone() && f.getNow(null) == null;
    }
 
-   /** 按 display.head 变换后绘制（调用方已处在“头部物品”坐标系，见 AccessoryLayer）。 */
+  /** 按 display.head 变换后绘制（调用方已处在“头部物品”坐标系，见 AccessoryLayer）。 */
    public static void drawHead(WearableModel m, PoseStack pose, SubmitNodeCollector collector, int light) {
       pose.pushPose();
       pose.translate(m.translation[0], m.translation[1], m.translation[2]);
-      // 原版 ItemTransform：Quaternion.rotationXYZ，等价于依次绕 X、Y、Z 旋转矩阵
+  // 原版 ItemTransform：Quaternion.rotationXYZ，等价于依次绕 X、Y、Z 旋转矩阵
       pose.mulPose(Axis.XP.rotationDegrees(m.rotation[0]));
       pose.mulPose(Axis.YP.rotationDegrees(m.rotation[1]));
       pose.mulPose(Axis.ZP.rotationDegrees(m.rotation[2]));
@@ -65,14 +65,14 @@ public final class WearableRenderer {
       pose.popPose();
    }
 
-   /**
-    * 画全部四边形（不做 display 变换）。开背面剔除：薄片元素正反两面共面，不剔除会互相 z-fight。
-    * <p>
-    * 26.2：每个纹理组一次 submitCustomGeometry，RenderType = entityTranslucentCullItemTarget（剔除 + 透明混合 + alpha &gt; 0.1，
-    * 对应 1.8 的 GL_CULL_FACE + blend(770,771) + alphaFunc(GREATER, 0.1)）。
-    * shade=false 的组：1.8 临时关 GL_LIGHTING（无方向光，仍受光照贴图影响）；26.2 实体着色器总是按法线算方向光，
-    * 改为给这些顶点一个不经姿态变换的朝上法线（接近原版平光照），光照贴图照常。
-    */
+  /**
+  * 画全部四边形（不做 display 变换）。开背面剔除：薄片元素正反两面共面，不剔除会互相 z-fight。
+  * <p>
+  * 26.2：每个纹理组一次 submitCustomGeometry，RenderType = entityTranslucentCullItemTarget（剔除 + 透明混合 + alpha &gt; 0.1，
+  * 对应 1.8 的 GL_CULL_FACE + blend(770,771) + alphaFunc(GREATER, 0.1)）。
+  * shade=false 的组：1.8 临时关 GL_LIGHTING（无方向光，仍受光照贴图影响）；26.2 实体着色器总是按法线算方向光，
+  * 改为给这些顶点一个不经姿态变换的朝上法线（接近原版平光照），光照贴图照常。
+  */
    public static void draw(WearableModel m, PoseStack pose, SubmitNodeCollector collector, int light) {
       for (WearableModel.Group g : m.groups) {
          StripTexture tex = TEXTURES.get("wearable/textures/" + g.texture + ".png");
@@ -101,7 +101,7 @@ public final class WearableRenderer {
       }
    }
 
-   /** 纹理都已就绪（缩略图用来决定是否显示加载占位）。 */
+  /** 纹理都已就绪（缩略图用来决定是否显示加载占位）。 */
    public static boolean ready(WearableModel m) {
       for (WearableModel.Group g : m.groups) {
          if (TEXTURES.get("wearable/textures/" + g.texture + ".png") == null && !TEXTURES.failed("wearable/textures/" + g.texture + ".png")) {

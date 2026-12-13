@@ -41,6 +41,8 @@ public class RotationUtil implements InstanceAccess {
    public static float[] currentRotation = null;
    public static volatile float[] serverRotation = new float[0];
    public static float[] previousRotation = null;
+   private static float[] returnRotationOrigin;
+   private static float[] returnedRotation;
    public static MovementCorrection currentCorrection = MovementCorrection.OFF;
    private static boolean enabled;
    private static int keepLength;
@@ -95,7 +97,7 @@ public class RotationUtil implements InstanceAccess {
 
    public static void setRotation(float[] rotation, MovementCorrection correction) {
       naturalReturn = false;
-      currentRotation = applyGCDFix(serverRotation, rotation);
+      setExplicitRotation(applyGCDFix(serverRotation, rotation));
       currentCorrection = correction;
       smoothlyReset = false;
       enabled = true;
@@ -107,7 +109,7 @@ public class RotationUtil implements InstanceAccess {
 
    public static void setRotation(float[] rotation, MovementCorrection correction, int keepLength, boolean applyGCD) {
       naturalReturn = false;
-      currentRotation = applyGCD ? applyGCDFix(serverRotation, rotation) : rotation;
+      setExplicitRotation(applyGCD ? applyGCDFix(serverRotation, rotation) : rotation);
       currentCorrection = correction;
       smoothlyReset = false;
       RotationUtil.keepLength = keepLength;
@@ -116,13 +118,13 @@ public class RotationUtil implements InstanceAccess {
 
    public static void setRotation(float[] rotation, MovementCorrection correction, boolean applyGCD) {
       naturalReturn = false;
-      currentRotation = applyGCD ? applyGCDFix(serverRotation, rotation) : rotation;
+      setExplicitRotation(applyGCD ? applyGCDFix(serverRotation, rotation) : rotation);
       currentCorrection = correction;
       smoothlyReset = false;
       enabled = true;
    }
 
-   /** Natural aim keeps its turn limits when it yields back to the player's camera. */
+  /** Natural aim keeps its turn limits when it yields back to the player's camera. */
    public static void setNaturalRotation(float[] rotation, MovementCorrection correction, int keepLength,
                                          float speed, float acceleration) {
       setRotation(rotation, correction, keepLength, false);
@@ -162,7 +164,7 @@ public class RotationUtil implements InstanceAccess {
       boolean smoothlyReset
    ) {
       naturalReturn = false;
-      currentRotation = smooth(
+      setExplicitRotation(smooth(
          serverRotation,
          rotation,
          mode,
@@ -178,7 +180,7 @@ public class RotationUtil implements InstanceAccess {
          bezierP7,
          elasticity,
          dampingFactor
-      );
+      ));
       currentCorrection = correction;
       RotationUtil.smoothlyReset = smoothlyReset;
       cachedMinYawRotSpeed = minYawRotSpeed;
@@ -221,7 +223,7 @@ public class RotationUtil implements InstanceAccess {
       boolean smoothlyReset
    ) {
       naturalReturn = false;
-      currentRotation = smooth(
+      setExplicitRotation(smooth(
          serverRotation,
          rotation,
          mode,
@@ -237,7 +239,7 @@ public class RotationUtil implements InstanceAccess {
          bezierP7,
          elasticity,
          dampingFactor
-      );
+      ));
       currentCorrection = correction;
       RotationUtil.smoothlyReset = smoothlyReset;
       cachedMinYawRotSpeed = minYawRotSpeed;
@@ -256,6 +258,52 @@ public class RotationUtil implements InstanceAccess {
       RotationUtil.elasticity = elasticity;
       RotationUtil.dampingFactor = dampingFactor;
       RotationUtil.keepLength = keepLength;
+      enabled = true;
+   }
+
+  /**
+  * 调用方自己已经按 mode 平滑好了这一 tick 的转头（还要拿它做放块射线）：原样发出去，只登记平滑参数，
+  * 不再转的时候 smoothlyReset 用同一套参数转回视角（同上面那个重载的收尾）。
+  */
+   public static void setSmoothedRotation(
+      float[] rotation,
+      MovementCorrection correction,
+      String mode,
+      float minYawRotSpeed,
+      float maxYawRotSpeed,
+      float minPitchRotSpeed,
+      float maxPitchRotSpeed,
+      float bezierP0,
+      float bezierP1,
+      float bezierP2,
+      float bezierP3,
+      float bezierP4,
+      float bezierP5,
+      float bezierP6,
+      float bezierP7,
+      float elasticity,
+      float dampingFactor,
+      boolean smoothlyReset
+   ) {
+      naturalReturn = false;
+      setExplicitRotation(rotation);
+      currentCorrection = correction;
+      RotationUtil.smoothlyReset = smoothlyReset;
+      cachedMinYawRotSpeed = minYawRotSpeed;
+      cachedMaxYawRotSpeed = maxYawRotSpeed;
+      cachedMinPitchRotSpeed = minPitchRotSpeed;
+      cachedMaxPitchRotSpeed = maxPitchRotSpeed;
+      cachedMode = mode;
+      RotationUtil.bezierP0 = bezierP0;
+      RotationUtil.bezierP1 = bezierP1;
+      RotationUtil.bezierP2 = bezierP2;
+      RotationUtil.bezierP3 = bezierP3;
+      RotationUtil.bezierP4 = bezierP4;
+      RotationUtil.bezierP5 = bezierP5;
+      RotationUtil.bezierP6 = bezierP6;
+      RotationUtil.bezierP7 = bezierP7;
+      RotationUtil.elasticity = elasticity;
+      RotationUtil.dampingFactor = dampingFactor;
       enabled = true;
    }
 
@@ -282,7 +330,7 @@ public class RotationUtil implements InstanceAccess {
          }
 
          if (distanceToPlayerRotation > 0.0) {
-            currentRotation = smooth(
+            setReturningRotation(smooth(
                Objects.requireNonNullElse(currentRotation, serverRotation),
                new float[]{mc.player.yRot, mc.player.xRot},
                cachedMode,
@@ -298,7 +346,7 @@ public class RotationUtil implements InstanceAccess {
                bezierP7,
                elasticity,
                dampingFactor
-            );
+            ));
          }
       }
    }
@@ -306,9 +354,38 @@ public class RotationUtil implements InstanceAccess {
    @EventTarget
    @EventPriority(Integer.MAX_VALUE)
    public void onNaturalReturn(UpdateEvent event) {
-      // Choose the angle after the aim owners update, but before input, jumping and travel use it.
-      // Changing it from PRE motion instead mixes old-yaw physics with new-yaw movement packets.
+  // Choose the angle after the aim owners update, but before input, jumping and travel use it.
+  // Changing it from PRE motion instead mixes old-yaw physics with new-yaw movement packets.
+      movedWithRotation = false;
       if (naturalReturn && !enabled && currentRotation != null) returnNaturally();
+   }
+
+  /** Yaw that moved the player this tick (move fix / strafe), or null when the camera yaw moved it. */
+   private static boolean movedWithRotation;
+   private static float movedYaw;
+   private static int lateChangeLogs;
+
+  /**
+  * Grim simulates this tick's movement with the yaw of this tick's movement packet. A module that changes the
+  * rotation after travel (MotionEvent PRE, or two modules taking turns) would send a yaw the movement never used:
+  * a Simulation setback on every turn. The yaw that moved the player is kept; the late pitch still goes out.
+  * Called once from sendPosition before the rotation is read.
+  */
+   public static Float consumeMovementYaw() {
+      if (!movedWithRotation) return null;
+      movedWithRotation = false;
+      float yaw = movedYaw;
+      float[] current = currentRotation;
+      if (current != null && current.length >= 2 && current[0] != yaw) {
+         if (lateChangeLogs < 10) {
+            lateChangeLogs++;
+            Client.LOGGER.info("[Rotation] rotation changed after movement (moved {} -> sent {}); keeping the movement yaw",
+               yaw, current[0]);
+         }
+  // Same owner as before: ownsRotation(old) stays true.
+         setReturningRotation(new float[]{yaw, current[1]});
+      }
+      return yaw;
    }
 
    @EventTarget
@@ -323,6 +400,8 @@ public class RotationUtil implements InstanceAccess {
    private void onStrafe(StrafeEvent event) {
       if (shouldRotate() && (currentCorrection == MovementCorrection.STRICT || currentCorrection == MovementCorrection.SILENT)) {
          event.setYaw(currentRotation[0]);
+         movedWithRotation = true;
+         movedYaw = currentRotation[0];
       }
    }
 
@@ -340,15 +419,15 @@ public class RotationUtil implements InstanceAccess {
          && !isServerCorrection()
          && event.getPacket() instanceof ServerboundMovePlayerPacket packetPlayer) {
          if (currentRotation != null) {
-            // 1.8: yaw/pitch set and rotating = true (a C04 becomes a C06). 26.2: the packet class decides what is
-            // written, so a position-only / ground-only packet is replaced by its rotating variant.
+  // 1.8: yaw/pitch set and rotating = true (a C04 becomes a C06). 26.2: the packet class decides what is
+  // written, so a position-only / ground-only packet is replaced by its rotating variant.
             packetPlayer = withRotation(packetPlayer, currentRotation[0], currentRotation[1]);
             event.setPacket(packetPlayer);
          }
       }
    }
 
-   /** Called after event buffers have drained: they may have changed the last submitted rotation. */
+  /** Called after event buffers have drained: they may have changed the last submitted rotation. */
    public static net.minecraft.network.protocol.Packet<?> prepareDispatch(net.minecraft.network.protocol.Packet<?> packet) {
       float[] sent = serverRotation;
       if (!isServerCorrection() && currentRotation != null
@@ -361,7 +440,7 @@ public class RotationUtil implements InstanceAccess {
       return packet;
    }
 
-   /** Commit only the final, uncancelled packet; also covers NoEvent and buffered replay. */
+  /** Commit only the final, uncancelled packet; also covers NoEvent and buffered replay. */
    public static void onPacketDispatched(net.minecraft.network.protocol.Packet<?> packet) {
       if (packet instanceof ServerboundMovePlayerPacket move && move.hasRot) {
          GrimRotation.onRotationSent(serverRotation, move.yRot, move.xRot);
@@ -405,7 +484,7 @@ public class RotationUtil implements InstanceAccess {
             }
 
             if (distanceToPlayerRotation > 0.0) {
-               currentRotation = smooth(
+               setReturningRotation(smooth(
                   Objects.requireNonNullElse(currentRotation, serverRotation),
                   new float[]{mc.player.yRot, mc.player.xRot},
                   cachedMode,
@@ -421,16 +500,39 @@ public class RotationUtil implements InstanceAccess {
                   bezierP7,
                   elasticity,
                   dampingFactor
-               );
+               ));
             }
          }
       }
    }
 
+  /** Internal return steps retain the explicit setter's owner without changing any old frame arrays. */
+   public static boolean ownsRotation(float[] ownedRotation) {
+      return ownedRotation != null && (currentRotation == ownedRotation
+         || currentRotation == returnedRotation && returnRotationOrigin == ownedRotation);
+   }
+
+  /** Release only the caller's rotation, including its internal return; another module may have taken over. */
+   public static void releaseRotation(float[] ownedRotation) {
+      if (ownsRotation(ownedRotation)) resetRotation();
+   }
+
+   private static void setExplicitRotation(float[] rotation) {
+      currentRotation = rotation;
+      returnRotationOrigin = null;
+      returnedRotation = null;
+   }
+
+   private static void setReturningRotation(float[] rotation) {
+      if (currentRotation != returnedRotation) returnRotationOrigin = currentRotation;
+      currentRotation = rotation;
+      returnedRotation = rotation;
+   }
+
    private static void resetRotation() {
       keepLength = 0;
       enabled = false;
-      currentRotation = null;
+      setExplicitRotation(null);
       currentCorrection = MovementCorrection.OFF;
       naturalReturn = false;
    }
@@ -442,8 +544,8 @@ public class RotationUtil implements InstanceAccess {
       double step = sensitivityStep();
       if (Math.abs(yawError) <= step * 0.5 + 1.0E-4 && Math.abs(pitchError) <= step * 0.5 + 1.0E-4
          && Math.abs(returnYawVelocity) <= returnAcceleration && Math.abs(returnPitchVelocity) <= returnAcceleration * 0.75F) {
-         // Align the camera's remaining fraction of a mouse count before releasing the spoof.
-         // Keep yaw unwrapped so the next vanilla packet cannot jump by a whole revolution.
+  // Align the camera's remaining fraction of a mouse count before releasing the spoof.
+  // Keep yaw unwrapped so the next vanilla packet cannot jump by a whole revolution.
          mc.player.yRotO += base[0] - mc.player.getYRot();
          mc.player.xRotO += base[1] - mc.player.getXRot();
          mc.player.setYRot(base[0]);
@@ -453,8 +555,8 @@ public class RotationUtil implements InstanceAccess {
       }
       returnYawVelocity = approachTurn(returnYawVelocity, yawError, returnSpeed, returnAcceleration);
       returnPitchVelocity = approachTurn(returnPitchVelocity, pitchError, returnSpeed * 0.75F, returnAcceleration * 0.75F);
-      currentRotation = applyGCDFix(base, new float[]{base[0] + returnYawVelocity, base[1] + returnPitchVelocity});
-      // Proportional easing can round to zero just outside the final half-count tolerance.
+      setReturningRotation(applyGCDFix(base, new float[]{base[0] + returnYawVelocity, base[1] + returnPitchVelocity}));
+  // Proportional easing can round to zero just outside the final half-count tolerance.
       if (currentRotation[0] == base[0] && Math.abs(yawError) > step * 0.5 && returnYawVelocity * yawError >= 0.0F)
          currentRotation[0] = applySensitivityCounts(base[0], yawError > 0.0F ? 1 : -1);
       if (currentRotation[1] == base[1] && Math.abs(pitchError) > step * 0.5 && returnPitchVelocity * pitchError >= 0.0F)
@@ -466,8 +568,8 @@ public class RotationUtil implements InstanceAccess {
    }
 
    public static float approachTurn(float velocity, float error, float speed, float acceleration, float ease) {
-      // Brake before reaching the target. Reversing direction must decelerate through zero;
-      // resetting velocity or clipping the final step to the error bypasses the acceleration limit.
+  // Brake before reaching the target. Reversing direction must decelerate through zero;
+  // resetting velocity or clipping the final step to the error bypasses the acceleration limit.
       float braking = (float)((Math.sqrt(acceleration * acceleration + 8.0 * acceleration * Math.abs(error)) - acceleration) * 0.5);
       float goal = Math.copySign(Math.min(speed, Math.min(Math.abs(error) * ease, braking)), error);
       return velocity + Mth.clamp(goal - velocity, -acceleration, acceleration);
@@ -615,13 +717,25 @@ public class RotationUtil implements InstanceAccess {
    }
 
    public static float[] applyGCDFix(float[] prevRotation, float[] currentRotation) {
-      if (prevRotation == null || prevRotation.length < 2) {
-         prevRotation = new float[]{mc.player.getYRot(), mc.player.getXRot()};
+      if (!validRotation(prevRotation)) {
+         prevRotation = mc.player == null ? null : new float[]{mc.player.getYRot(), mc.player.getXRot()};
+         if (!validRotation(prevRotation)) prevRotation = new float[]{0.0F, 0.0F};
       }
+      float baseYaw = prevRotation[0];
+      float basePitch = Mth.clamp(prevRotation[1], -90.0F, 90.0F);
+      if (!validRotation(currentRotation)) return new float[]{baseYaw, basePitch};
       double gcd = sensitivityStep();
-      float yaw = applySensitivityCounts(prevRotation[0], (int)Math.round((currentRotation[0] - prevRotation[0]) / gcd));
-      float pitch = applySensitivityCounts(prevRotation[1], (int)Math.round((currentRotation[1] - prevRotation[1]) / gcd));
+      if (!Double.isFinite(gcd) || gcd <= 0.0) return new float[]{baseYaw, basePitch};
+  // Keep the sent yaw continuous across +/-180 and quantize the shortest turn.
+      double yawDelta = Mth.wrapDegrees((double)currentRotation[0] - baseYaw);
+      float targetPitch = Mth.clamp(currentRotation[1], -90.0F, 90.0F);
+      float yaw = applySensitivityCounts(baseYaw, (int)Math.round(yawDelta / gcd));
+      float pitch = applySensitivityCounts(basePitch, (int)Math.round((targetPitch - basePitch) / gcd));
       return new float[]{yaw, Mth.clamp(pitch, -90.0F, 90.0F)};
+   }
+
+   private static boolean validRotation(float[] rotation) {
+      return rotation != null && rotation.length >= 2 && Float.isFinite(rotation[0]) && Float.isFinite(rotation[1]);
    }
 
    public static double sensitivityStep() {
@@ -629,7 +743,7 @@ public class RotationUtil implements InstanceAccess {
       return f * f * f * 8.0 * 0.15F;
    }
 
-   /** Match MouseHandler.turnPlayer -> Entity.turn, including both float conversions. */
+  /** Match MouseHandler.turnPlayer -> Entity.turn, including both float conversions. */
    public static float applySensitivityCounts(float angle, int counts) {
       double f = mc.options.sensitivity().get() * 0.6F + 0.2F;
       return angle + (float)(counts * (f * f * f * 8.0)) * 0.15F;
@@ -732,7 +846,7 @@ public class RotationUtil implements InstanceAccess {
       Vec3 vec3 = mc.player.getEyePosition(partialTicks);
       Vec3 vec31 = mc.player.getLookCustom(rot[0], rot[1]);
       Vec3 vec32 = vec3.add(vec31.x * blockReachDistance, vec31.y * blockReachDistance, vec31.z * blockReachDistance);
-      // 1.8 returned null on a miss (callers then threw an NPE inside the event); 26.2 returns the MISS result
+  // 1.8 returned null on a miss (callers then threw an NPE inside the event); 26.2 returns the MISS result
       return WorldUtil.rayTraceBlocks(mc.level, vec3, vec32, false, false, true);
    }
 
@@ -740,7 +854,7 @@ public class RotationUtil implements InstanceAccess {
       Vec3 vec3 = mc.player.getEyePosition(partialTicks);
       Vec3 vec31 = mc.player.getLookCustom(serverRotation[0], serverRotation[1]);
       Vec3 vec32 = vec3.add(vec31.x * blockReachDistance, vec31.y * blockReachDistance, vec31.z * blockReachDistance);
-      // 1.8 returned null on a miss (callers then threw an NPE inside the event); 26.2 returns the MISS result
+  // 1.8 returned null on a miss (callers then threw an NPE inside the event); 26.2 returns the MISS result
       return WorldUtil.rayTraceBlocks(mc.level, vec3, vec32, false, false, true);
    }
 
@@ -849,7 +963,7 @@ public class RotationUtil implements InstanceAccess {
       Entity entity = mc.getCameraEntity();
       if (entity != null && mc.level != null) {
          Entity pointedEntity = null;
-         // 1.8 PlayerControllerMP.getBlockReachDistance: 4.5 (5 in creative)
+  // 1.8 PlayerControllerMP.getBlockReachDistance: 4.5 (5 in creative)
          double d0 = mc.player.blockInteractionRange();
          objectMouseOver = rayTraceCustom(entity, d0, partialTicks, rots[0], rots[1]);
          double d1 = d0;
@@ -919,7 +1033,7 @@ public class RotationUtil implements InstanceAccess {
       return objectMouseOver;
    }
 
-   /** 1.8 Entity.rayTraceCustom(reach, partialTicks, yaw, pitch): rayTraceBlocks(eyes, end, false, false, true). */
+  /** 1.8 Entity.rayTraceCustom(reach, partialTicks, yaw, pitch): rayTraceBlocks(eyes, end, false, false, true). */
    public static HitResult rayTraceCustom(Entity entity, double blockReachDistance, float partialTicks, float yaw, float pitch) {
       Vec3 vec3 = entity.getEyePosition(partialTicks);
       Vec3 vec31 = entity.getLookCustom(yaw, pitch);
@@ -976,7 +1090,7 @@ public class RotationUtil implements InstanceAccess {
       double maxX = Mth.clamp(xyz.x + boxSize, entity.getBoundingBox().minX - f11, entity.getBoundingBox().maxX + f11);
       double maxY = Mth.clamp(xyz.y + boxSize, entity.getBoundingBox().minY - f11, entity.getBoundingBox().maxY + f11);
       double maxZ = Mth.clamp(xyz.z + boxSize, entity.getBoundingBox().minZ - f11, entity.getBoundingBox().maxZ + f11);
-      // 1.8 mutated xyz in place; Vec3 is immutable on 26.2, callers use the return value
+  // 1.8 mutated xyz in place; Vec3 is immutable on 26.2, callers use the return value
       double x = Mth.clamp(xyz.x + MathUtil.randomSin(), minX, maxX);
       double y = Mth.clamp(xyz.y + MathUtil.randomSin(), minY, maxY);
       double z = Mth.clamp(xyz.z + MathUtil.randomSin(), minZ, maxZ);

@@ -24,7 +24,7 @@ final class ScriptScreens {
    private ScriptScreens() {
    }
 
-   /** 脚本卸载：关掉它打开的界面。 */
+  /** 脚本卸载：关掉它打开的界面。 */
    static void release(Script s) {
       if (mc.gui != null && mc.gui.screen() instanceof JsScreen js && js.script == s) {
          Runnable close = () -> mc.gui.setScreen(null);
@@ -344,7 +344,7 @@ final class ScriptScreens {
    private static Scriptable widget(JsScreen s, String kind, Args a) {
       Scriptable h = a.isObj(1) ? a.obj(1) : Js.obj();
       if (!a.isObj(1)) {
-         // 位置参数：(text, x, y, width, height, onX)
+  // 位置参数：(text, x, y, width, height, onX)
          Js.set(h, "text", a.s(1, ""));
          Js.set(h, "x", a.d(2, 0));
          Js.set(h, "y", a.d(3, 0));
@@ -375,7 +375,7 @@ final class ScriptScreens {
 
    static Scriptable create(Script script) {
       Scriptable gui = Js.obj();
-      // gui.screen({title, pause=false, background=true, closeOnEsc=true, allowMove=false, init, draw, click, ...}) -> 界面句柄
+  // gui.screen({title, pause=false, background=true, closeOnEsc=true, allowMove=false, init, draw, click, ...}) -> 界面句柄
       Js.def(gui, "screen", a -> {
          Scriptable h = a.isObj(1) ? a.obj(1) : Js.obj();
          if (a.isStr(1)) {
@@ -390,7 +390,7 @@ final class ScriptScreens {
          Js.defProc(h, "clear", b -> s.widgets.clear());
          Js.defProc(h, "open", b -> {
             OPEN.add(s);
-            // 下一轮主线程循环再打开：不在别的界面的回调中间换界面
+  // 下一轮主线程循环再打开：不在别的界面的回调中间换界面
             mc.execute(() -> mc.gui.setScreen(s));
          });
          Js.defProc(h, "close", b -> mc.execute(() -> {
@@ -408,7 +408,7 @@ final class ScriptScreens {
          });
          return h;
       });
-      // gui.current() -> 当前界面的类名（1.8 名字，和 client.screen() 一样）；gui.isScript() 当前是不是脚本界面
+  // gui.current() -> 当前界面的类名（1.8 名字，和 client.screen() 一样）；gui.isScript() 当前是不是脚本界面
       Js.def(gui, "isScriptScreen", a -> mc.gui.screen() instanceof JsScreen);
       Js.defProc(gui, "close", a -> mc.execute(() -> mc.gui.setScreen(null)));
       return gui;

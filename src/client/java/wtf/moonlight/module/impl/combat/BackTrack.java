@@ -51,7 +51,7 @@ import wtf.moonlight.util.player.PlayerUtil;
 import wtf.moonlight.util.render.RenderUtil;
 
 /**
- * EdNaven 3.3 BackTrack 移植（Module_BackTrack，CFR 反编译还原）。
+ * EdLumen 3.3 BackTrack 对齐（Module_BackTrack，CFR 反编译还原）。
  * 打过的玩家在 Valid Time 内、客户端距离 ≤ Max Range、真实位置比客户端位置更远且 ≤ Max Real Range 时，
  * 把入站包扣 Delay 毫秒再按原顺序放出；自己吃击退、被拉回、扣血到 0、目标死亡/消失时立即全放。
  */
@@ -68,9 +68,9 @@ public class BackTrack extends Module {
    private final BoolValue esp = new BoolValue("ESP", true, this);
    private final ColorValue espColor = new ColorValue("ESP Color", new Color(51, 127, 255, 76), this, this.esp::get);
 
-   /** 最近一次打到的玩家（RavenBridge / ArmorBreakerTrace 读）。 */
+  /** 最近一次打到的玩家（BriskBridge / ArmorBreakerTrace 读）。 */
    public volatile Player target;
-   /** 目标的服务端真实位置；没在扣包时就是目标当前位置（ArmorBreakerTrace 读）。 */
+  /** 目标的服务端真实位置；没在扣包时就是目标当前位置（ArmorBreakerTrace 读）。 */
    public volatile Vec3 realPosition = Vec3.ZERO;
    private volatile long lastAttack;
    private final Map<Entity, Vec3> realPositions = new ConcurrentHashMap<>();
@@ -79,7 +79,7 @@ public class BackTrack extends Module {
    private record Held(Packet<?> packet, PacketListener listener, long millis) {
    }
 
-   /** 本 tick 是否在扣包（ArmorBreakerTrace 记录用）。 */
+  /** 本 tick 是否在扣包（ArmorBreakerTrace 记录用）。 */
    public boolean isOn() {
       return !this.packets.isEmpty();
    }
@@ -104,7 +104,7 @@ public class BackTrack extends Module {
 
    @EventTarget
    public void onTick(TickEvent event) {
-      // 原版只在下一个入站包到达时检查到期；这里每 tick 也放一次，服务器安静时不会多扣
+  // 原版只在下一个入站包到达时检查到期；这里每 tick 也放一次，服务器安静时不会多扣
       this.release(false);
       Player t = this.target;
       if (t != null && !this.realPositions.containsKey(t)) {
@@ -179,7 +179,7 @@ public class BackTrack extends Module {
             this.putReal(t, PositionMoveRotation.calculateAbsolute(from, teleport.change(), teleport.relatives()).position());
          }
 
-         // 1.21.2+ 的绝对位置同步，对应 1.20.6 的 EntityPositionS2CPacket
+  // 1.21.2+ 的绝对位置同步，对应 1.20.6 的 EntityPositionS2CPacket
          if (packet instanceof ClientboundEntityPositionSyncPacket sync && sync.id() == t.getId()) {
             this.putReal(t, sync.values().position());
          }
@@ -258,7 +258,7 @@ public class BackTrack extends Module {
       this.realPosition = pos;
    }
 
-   /** 到期（或 all=true 时全部）的包按原顺序交给 PacketProcessor，和之后正常到达的包保持先后。 */
+  /** 到期（或 all=true 时全部）的包按原顺序交给 PacketProcessor，和之后正常到达的包保持先后。 */
    @SuppressWarnings({"unchecked", "rawtypes"})
    private void release(boolean all) {
       synchronized (this.packets) {

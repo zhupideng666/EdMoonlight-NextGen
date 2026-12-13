@@ -1,0 +1,49 @@
+{
+  "alwaysExclude": [
+    ".gradle*/**",
+    ".kotlin/**",
+    ".idea/**",
+    "**/build/**",
+    "**/out/**",
+    "**/node_modules/**",
+    "**/__pycache__/**",
+    "**/*.pyc",
+    "**/*.iml",
+    "_tmp*/**",
+    "_tmp*",
+    "run/**",
+    "run-*/**",
+    "**/logs/**",
+    "**/crash-reports/**",
+    "**/*.log",
+    "**/*.jfr",
+    "**/*.bak",
+    "**/*.tmp"
+  ],
+  "tests": [
+    "test-scripts/**",
+    "src/test/**",
+    "src/clientTest/**",
+    "src/gametest/**",
+    "src/client/java/wtf/moonlight/core/test/**",
+    "server/irc/test_*.py"
+  ],
+  "screenshots": [
+    "**/screenshots/**",
+    "**/recordings/**",
+    "**/截图/**",
+    "*.png",
+    "*.jpg",
+    "*.jpeg",
+    "*.webp",
+    "*.bmp",
+    "*.gif",
+    "*.mp4",
+    "*.mkv",
+    "*.webm"
+  ],
+  "references": [
+    "_port/**",
+    "port/**"
+  ]
+}

@@ -22,7 +22,7 @@ public final class Hooks {
         handler = hookHandler;
     }
 
-    /** Delivers {@code event} to the client and returns it (so call sites can read results/cancel state). */
+  /** Delivers {@code event} to the client and returns it (so call sites can read results/cancel state). */
     public static <T extends Event> T call(T event) {
         EventManager b = bus;
         if (b != null) {
@@ -31,17 +31,17 @@ public final class Hooks {
         return event;
     }
 
-    /**
-     * Starts the client if it is part of this build (it is absent with -PnoClient): loads
-     * {@code wtf.moonlight.Client} reflectively and calls its {@code bootstrap()}, which installs the bus and handler.
-     */
+  /**
+  * Starts the client if it is part of this build (it is absent with -PnoClient): loads
+  * {@code wtf.moonlight.Client} reflectively and calls its {@code bootstrap()}, which installs the bus and handler.
+  */
     public static void bootClient() {
         try {
             Class<?> client = Class.forName("wtf.moonlight.Client");
             Object instance = client.getField("INSTANCE").get(null);
             client.getMethod("bootstrap").invoke(instance);
         } catch (ClassNotFoundException e) {
-            // build without the client
+  // build without the client
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException("Failed to start EdMoonlight", e);
         }

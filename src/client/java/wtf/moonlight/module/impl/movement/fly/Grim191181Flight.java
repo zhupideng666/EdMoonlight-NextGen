@@ -11,13 +11,13 @@ import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.PostStrafeEvent;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.packet.PacketUtils;
 import wtf.moonlight.util.player.MovementUtil;
 
-/** RiseGrim 礼包 Grim191181Flight，逻辑未改，仅适配 Moonlight API（原空 TeleportEvent 监听已省略）。 */
+/** PrimeGrim 礼包 Grim191181Flight，逻辑未改，仅适配 Moonlight API（原空 TeleportEvent 监听已省略）。 */
 public class Grim191181Flight extends Mode<Fly> {
    public BoolValue glideLessFlyMore = this.bool("Glide less/Fly more", true);
    public SliderValue timer;

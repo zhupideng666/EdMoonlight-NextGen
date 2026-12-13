@@ -37,7 +37,7 @@ final class TargetHudPreview extends Preview {
          return;
       }
 
-      // 原生 HUD 绘制不吃卡片透明度：淡入基本完成后再画
+  // 原生 HUD 绘制不吃卡片透明度：淡入基本完成后再画
       if (!s.solid()) {
          return;
       }
@@ -45,7 +45,7 @@ final class TargetHudPreview extends Preview {
       float k = PreviewUtil.hudScale(s.gui);
       float[] size = TargetHudPreviewBridge.size(p);
       float scale = this.hud.hudScale.getValue();
-      // 卡片在虚拟坐标里的尺寸（HUD 坐标 / k），留边距后放不下就缩小
+  // 卡片在虚拟坐标里的尺寸（HUD 坐标 / k），留边距后放不下就缩小
       float vw = size[0] * scale / k;
       float vh = size[1] * scale / k;
       float fit = Math.min(1.0F, Math.min((s.w - 24.0F) / Math.max(1.0F, vw), (s.h - 36.0F) / Math.max(1.0F, vh)));

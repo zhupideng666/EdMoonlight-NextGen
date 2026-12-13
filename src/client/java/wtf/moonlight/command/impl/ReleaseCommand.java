@@ -233,10 +233,10 @@ public final class ReleaseCommand extends Command {
       return hasJar && hasJson;
    }
 
-   /**
-    * Only the version's own jar/json (matching the folder or launched version name) are packaged;
-    * unrelated files like usercache.json in the same folder are excluded.
-    */
+  /**
+  * Only the version's own jar/json (matching the folder or launched version name) are packaged;
+  * unrelated files like usercache.json in the same folder are excluded.
+  */
    private List<File> findVersionFiles(File versionDir, String version) {
       List<File> result = new ArrayList<>();
       File[] roots = versionDir.listFiles();

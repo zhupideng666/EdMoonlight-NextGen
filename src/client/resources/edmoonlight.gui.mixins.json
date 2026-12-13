@@ -8,6 +8,7 @@
 		"AbstractSliderButtonMixin",
 		"AbstractWidgetMixin",
 		"ChatComponentIrcMixin",
+		"ChatLineGradientMixin",
 		"ChatScreenMixin",
 		"CommandSuggestionsMixin",
 		"ConnectScreenAccessor",

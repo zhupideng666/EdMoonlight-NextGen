@@ -8,11 +8,22 @@ Flow (like a device code, but approved with the browser's existing session):
   4. client  POST /api/irc/auth/poll {requestId}  -> pending | token + username (once)
   5. IRC relay POST /api/irc/verify {token}       -> username (the website account name shown in IRC)
      client  POST /api/irc/logout {token}         -> token revoked
+  6. nginx   GET  /api/irc/cfg-auth (auth_request for the config market, server/cloudcfg/)
+             Authorization: Bearer <IRC token> -> 204 + X-Cfg-Uid / X-Cfg-Name, or 401 / 403
+
+Password sign-in (game login window, no browser):
+  client  POST /api/irc/auth/password {email, password} -> token + username
+          same rate limits and argon2 check as the website's /api/auth/login; no website session is created.
+
+Loopback callback: the game may add cb=<port>&state=<random> to the authorize url; after approving, the page
+redirects to http://127.0.0.1:<port>/edm-callback?state=... so the game polls at once. The token is still only
+handed out by poll (requestId), the callback carries no secret.
 
 IRC tokens are separate from client_tokens: no subscription and no HWID binding are needed to chat.
 Only SHA-256 hashes of tokens, request ids and codes are stored.
 """
 
+import hashlib
 import os
 import re
 import secrets
@@ -21,7 +32,7 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 import app as core
@@ -150,7 +161,10 @@ def _poll(connection: sqlite3.Connection, request_id: str):
     connection.execute("UPDATE irc_auth_requests SET consumed_at = ? WHERE id = ?", (now, row["id"]))
     if row["disabled"]:
         return 403, {"ok": False, "error": "account_disabled"}
-    user_id = row["approved_by"]
+    return 200, {"ok": True, "status": "approved", **_issue_token(connection, row["approved_by"], row["username"], now)}
+
+
+def _issue_token(connection: sqlite3.Connection, user_id: str, username: str, now: int) -> dict[str, Any]:
     connection.execute(
         "DELETE FROM irc_tokens WHERE user_id = ? AND (expires_at <= ? OR revoked_at IS NOT NULL)", (user_id, now))
     # keep the newest tokens only, so old installs drop off instead of piling up
@@ -165,8 +179,7 @@ def _poll(connection: sqlite3.Connection, request_id: str):
         "INSERT INTO irc_tokens(user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?)",
         (user_id, sha256(token), now, expires_at),
     )
-    return 200, {"ok": True, "status": "approved", "token": token, "username": row["username"],
-                 "expiresAt": dashboard.iso(expires_at)}
+    return {"token": token, "username": username, "expiresAt": dashboard.iso(expires_at)}
 
 
 @router.post("/api/irc/auth/poll")
@@ -176,6 +189,41 @@ async def irc_auth_poll(request: Request):
     if request_id is None:
         return error(400, "invalid_token")
     status, payload = await run_in_threadpool(dashboard.run_tx, _poll, request_id)
+    return JSONResponse(payload, status_code=status)
+
+
+def _password(connection: sqlite3.Connection, user_id: str, username: str):
+    return 200, {"ok": True, **_issue_token(connection, user_id, username, int(time.time()))}
+
+
+@router.post("/api/irc/auth/password")
+async def irc_auth_password(request: Request):
+    """E-mail + password from the game. Mirrors /api/auth/login (dummy hash for unknown e-mails, per IP and per
+    e-mail rate limits, verified e-mail required) but returns an IRC token instead of setting a cookie."""
+    if not core.csrf_allowed(request):
+        return error(403, "server_error")
+    body = await core.json_body(request)
+    if body is None:
+        return error(400, "server_error")
+    email = core.normalize_email(body.get("email"))
+    password = body.get("password")
+    password = password if isinstance(password, str) and len(password) <= 1024 else ""
+    if core.rate_limited(request, "irc_password", email):
+        return error(429, "rate_limited")
+    connection = core.connect_db()
+    try:
+        row = connection.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    finally:
+        connection.close()
+    password_hash = row["password_hash"] if row and row["password_hash"] else core.DUMMY_PASSWORD_HASH
+    matches = await core.check_password(password, password_hash)
+    if row is None or not row["password_hash"] or not matches:
+        return error(401, "invalid_credentials")
+    if row["disabled"]:
+        return error(403, "account_disabled")
+    if not row["email_verified"]:
+        return error(403, "email_not_verified")
+    status, payload = await run_in_threadpool(dashboard.run_tx, _password, row["id"], row["username"])
     return JSONResponse(payload, status_code=status)
 
 
@@ -225,3 +273,27 @@ async def irc_logout(request: Request):
         return error(400, "invalid_token")
     status, payload = await run_in_threadpool(dashboard.run_tx, _logout, token)
     return JSONResponse(payload, status_code=status)
+
+
+# ---------------------------------------------------------------- config market (server/cloudcfg/nginx-cloudcfg.conf)
+CFG_NAME_MAX = 64
+
+
+@router.get("/api/irc/cfg-auth")
+async def irc_cfg_auth(request: Request):
+    """auth_request target for config-market uploads: the same IRC token, sent as a Bearer header.
+
+    204 headers (both are path-safe hex, nginx puts them straight into the inbox file path):
+      X-Cfg-Uid   first 32 hex chars of sha256("cloudcfg:" + user id); stable across username changes
+      X-Cfg-Name  hex of the UTF-8 username (at most 64 characters); cron decodes it into the index "by" field
+    """
+    header = request.headers.get("authorization", "")
+    token = header[7:].strip() if header[:7].lower() == "bearer " else ""
+    if not 0 < len(token) <= 200:
+        return Response(status_code=401, headers={"Cache-Control": "no-store"})
+    status, payload = await run_in_threadpool(dashboard.run_tx, _verify, token, "")
+    if status != 200:
+        return Response(status_code=403 if status == 403 else 401, headers={"Cache-Control": "no-store"})
+    uid = hashlib.sha256(("cloudcfg:" + str(payload["id"])).encode("utf-8")).hexdigest()[:32]
+    name = str(payload["username"])[:CFG_NAME_MAX].encode("utf-8").hex()
+    return Response(status_code=204, headers={"X-Cfg-Uid": uid, "X-Cfg-Name": name, "Cache-Control": "no-store"})

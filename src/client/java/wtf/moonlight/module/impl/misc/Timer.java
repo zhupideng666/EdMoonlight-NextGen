@@ -28,9 +28,9 @@ import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.KeyValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
-import wtf.moonlight.module.values.impl.StringValue;
 import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.KeyUtil;
 import wtf.moonlight.util.MathUtil;
@@ -42,15 +42,18 @@ import wtf.moonlight.util.render.RenderUtil;
 
 @ModuleInfo(name = "Timer", category = Categor.Misc)
 public class Timer extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Balance", "Hypixel Cancel"}, "Vanilla", this);
+   public final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Balance", "Hypixel Cancel", "Edge"}, "Vanilla", this);
    public final SliderValue speed = new SliderValue("Speed", 1.0F, 0.1F, 5.0F, 0.05F, this);
-   public final StringValue chargeKey = new StringValue("Charge Key", "m3", this, () -> this.mode.is("Balance"));
-   public final StringValue releaseKey = new StringValue("Release Key", "m4", this, () -> this.mode.is("Balance"));
+   public final KeyValue chargeKey = new KeyValue("Charge Key", KeyUtil.mouseCode(3), this, () -> this.mode.is("Balance"));
+   public final KeyValue releaseKey = new KeyValue("Release Key", KeyUtil.mouseCode(4), this, () -> this.mode.is("Balance") || this.mode.is("Edge"));
    public final SliderValue balanceValue = new SliderValue("Balance", 3000.0F, 0.0F, 10000.0F, 10.0F, this, () -> this.mode.is("Balance"));
    public final SliderValue prepareSpeed = new SliderValue("Prepare Speed", 0.25F, 0.1F, 1.0F, 0.05F, this, () -> this.mode.is("Balance"));
    public final BoolValue renderOtherPosition = new BoolValue("Render Other Position", true, this, () -> this.mode.is("Balance"));
    public final BoolValue disableAfterRelease = new BoolValue("Disable After Release", false, this, () -> this.mode.is("Balance"));
    public final BoolValue onlyWhenStill = new BoolValue("Only Still", false, this, () -> this.mode.is("Balance"));
+  /** Edge 3.0.0 Timer: balance cap in ticks (charged passively, spent while Release Key is held at Speed). */
+   public final SliderValue edgeTicks = new SliderValue("Edge Ticks", 8.0F, 1.0F, 20.0F, 1.0F, this, () -> this.mode.is("Edge"));
+   private float edgeBalance;
 
    public boolean blinked;
    private double balance;
@@ -65,25 +68,63 @@ public class Timer extends Module {
    public void onEnable() {
       this.blinked = false;
       this.balance = 0.0;
+      this.edgeBalance = 0.0F;
       this.timerUtil.reset();
       this.hypixelTimer.reset();
       this.speeding = false;
       this.playerPositions.clear();
 
       if (this.mode.is("Balance")) {
-         if (!KeyUtil.isValidInput(this.chargeKey.getText()) || !KeyUtil.isValidInput(this.releaseKey.getText())) {
-            DebugUtil.sendMessage("无效的按键，有效格式为A键(a),鼠标左键(m0)");
+         if (!this.chargeKey.isBound() || !this.releaseKey.isBound()) {
+            DebugUtil.sendMessage("请先在 ClickGUI 里绑定 Charge Key 和 Release Key（点按键按钮，再按要用的键或鼠标键）");
             this.setEnabled(false);
             return;
          }
          this.captureCurrentPlayerPositions();
+      } else if (this.mode.is("Edge") && !this.releaseKey.isBound()) {
+         DebugUtil.sendMessage("请先在 ClickGUI 里绑定 Release Key（点按键按钮，再按要用的键或鼠标键）");
+         this.setEnabled(false);
+         return;
       }
+   }
+
+  /**
+  * Edge 3.0.0 Timer, tick head: below the cap the game runs slow (0.8 standing still on ground, else 0.96)
+  * and every tick adds 1 - speed to the balance; holding Release Key spends speed - 1 per tick at Speed.
+  * No packets are held: the balance is real time the server has seen us run slow.
+  */
+   @EventTarget
+   public void onTick(wtf.moonlight.events.misc.TickEvent event) {
+      if (!this.mode.is("Edge")) return;
+      if (mc.player == null || mc.level == null) {
+         this.edgeBalance = 0.0F;
+         GameTimer.setSpeed(1.0F);
+         return;
+      }
+      float cap = this.edgeTicks.getValue();
+      boolean moving = mc.options.keyUp.isDown() || mc.options.keyDown.isDown() || mc.options.keyLeft.isDown() || mc.options.keyRight.isDown();
+      float boost = this.speed.getValue();
+      if (this.releaseKey.isPressed() && this.edgeBalance > 0.1F) {
+         if (this.edgeBalance >= boost - 1.0F) {
+            GameTimer.setSpeed(boost);
+            this.edgeBalance -= boost - 1.0F;
+         } else {
+            GameTimer.setSpeed(1.0F);
+         }
+      } else if (this.edgeBalance >= cap) {
+         GameTimer.setSpeed(1.0F);
+      } else {
+         float slow = !moving && mc.player.onGround() ? 0.8F : 0.96F;
+         GameTimer.setSpeed(slow);
+         this.edgeBalance += 1.0F - slow;
+      }
+      this.edgeBalance = Math.max(0.0F, Math.min(this.edgeBalance, cap));
    }
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
       if (this.mode.is("Balance") && this.balance > 0.0) {
-         // Mirror the source module's long server-side delay and packet groups.
+  // Mirror the source module's long server-side delay and packet groups.
          PingSpoofComponent.spoof(200000, false, true, true, false, true, true, true, true);
       }
    }
@@ -99,16 +140,16 @@ public class Timer extends Module {
                return;
             }
 
-            if (KeyUtil.isKeyPressed(this.chargeKey.getText())) {
+            if (this.chargeKey.isPressed()) {
                GameTimer.setSpeed(this.prepareSpeed.getValue());
-            } else if (this.balance > this.balanceValue.getValue() || KeyUtil.isKeyPressed(this.releaseKey.getText())) {
+            } else if (this.balance > this.balanceValue.getValue() || this.releaseKey.isPressed()) {
                GameTimer.setSpeed(this.speed.getValue());
                this.speeding = this.balance > this.balanceValue.getValue();
             } else if (!this.speeding) {
                GameTimer.setSpeed(1.0F);
             }
 
-            if ((this.speeding || KeyUtil.isKeyPressed(this.releaseKey.getText())) && this.balance <= 50.0) {
+            if ((this.speeding || this.releaseKey.isPressed()) && this.balance <= 50.0) {
                this.reset();
             }
          }

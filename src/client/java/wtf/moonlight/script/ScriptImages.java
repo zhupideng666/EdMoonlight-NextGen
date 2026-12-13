@@ -56,12 +56,18 @@ final class ScriptImages {
          return e;
       }
 
-      File f = new File(path);
-      if (!f.isAbsolute() && script.dir != null) {
-         f = new File(script.dir, path);
+  // 本地图片同样只能在沙箱 / 脚本目录里；不是合法相对路径就当资源 id（minecraft:textures/...）
+      File f = null;
+      if (!path.contains(":")) {
+         f = ScriptSandbox.forRead(script, path);
       }
 
-      if (f.isFile()) {
+      if (f != null && f.isFile()) {
+         if (f.length() > ScriptSandbox.MAX_READ) {
+            e.failed = true;
+            return e;
+         }
+
          try {
             upload(e, ImageIO.read(f), path);
          } catch (Exception ex) {
@@ -93,7 +99,7 @@ final class ScriptImages {
       }
    }
 
-   /** 画图；图片还没下载好 / 读取失败时返回 false。 */
+  /** 画图；图片还没下载好 / 读取失败时返回 false。 */
    static boolean draw(Script script, String path, float x, float y, float w, float h, int tint) {
       Entry e = get(script, path);
       if (e.failed || e.location == null) {
@@ -104,7 +110,7 @@ final class ScriptImages {
       return true;
    }
 
-   /** {width, height}；未加载好时 null。 */
+  /** {width, height}；未加载好时 null。 */
    static int[] size(Script script, String path) {
       Entry e = get(script, path);
       return e.location == null ? null : new int[]{e.width, e.height};

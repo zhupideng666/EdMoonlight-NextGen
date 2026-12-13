@@ -14,16 +14,16 @@ public abstract class Command {
 
    public abstract String getUsage();
 
-   /**
-    * Completion candidates for the argument currently being typed.
-    * {@code args} holds the tokens after the command name; its last element is the token being completed (may be empty).
-    * Also used by the command manager to expand unique prefix abbreviations of arguments before execution.
-    */
+  /**
+  * Completion candidates for the argument currently being typed.
+  * {@code args} holds the tokens after the command name; its last element is the token being completed (may be empty).
+  * Also used by the command manager to expand unique prefix abbreviations of arguments before execution.
+  */
    public List<String> getCompletions(String[] args) {
       return Collections.emptyList();
    }
 
-   /** True: an ambiguous abbreviation is passed through to {@link #execute} instead of being reported. */
+  /** True: an ambiguous abbreviation is passed through to {@link #execute} instead of being reported. */
    public boolean acceptsAmbiguousArguments() {
       return false;
    }

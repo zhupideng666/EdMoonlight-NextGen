@@ -23,7 +23,7 @@ final class Skeleton {
    private Skeleton() {
    }
 
-   /** width = 模块的 Skeletons Width（游戏里的线宽，像素）。 */
+  /** width = 模块的 Skeletons Width（游戏里的线宽，像素）。 */
    static void draw(float width, int argb) {
       Fx3D.depth(false);
       GL11.glEnable(GL11.GL_LINE_SMOOTH);

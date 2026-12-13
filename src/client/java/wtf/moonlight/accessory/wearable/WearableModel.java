@@ -18,7 +18,7 @@ import wtf.moonlight.accessory.AccessoryAssets;
  * 以及 rescale。法线由四个顶点的对角线叉积算出，与绕向一致。
  */
 public final class WearableModel {
-   /** 一组共享同一纹理、同一 shade 的四边形。data 每顶点 8 个 float：x y z u v nx ny nz。 */
+  /** 一组共享同一纹理、同一 shade 的四边形。data 每顶点 8 个 float：x y z u v nx ny nz。 */
    public static final class Group {
       public final String texture;
       public final boolean shade;
@@ -49,11 +49,11 @@ public final class WearableModel {
    }
 
    public final List<Group> groups;
-   /** display.head：平移（方块）、旋转（度，XYZ）、缩放。 */
+  /** display.head：平移（方块）、旋转（度，XYZ）、缩放。 */
    public final float[] translation;
    public final float[] rotation;
    public final float[] scale;
-   /** 物品空间的包围盒 {minX, minY, minZ, maxX, maxY, maxZ}（缩略图居中用）。 */
+  /** 物品空间的包围盒 {minX, minY, minZ, maxX, maxY, maxZ}（缩略图居中用）。 */
    public final float[] bounds;
 
    private WearableModel(List<Group> groups, float[] translation, float[] rotation, float[] scale, float[] bounds) {
@@ -64,7 +64,7 @@ public final class WearableModel {
       this.bounds = bounds;
    }
 
-   /** path 相对 wearable/models/，不含 .json。失败抛 IllegalArgumentException。 */
+  /** path 相对 wearable/models/，不含 .json。失败抛 IllegalArgumentException。 */
    public static WearableModel load(String path) {
       Map<String, String> textures = new HashMap<>();
       JsonArray elements = null;
@@ -113,7 +113,7 @@ public final class WearableModel {
       float[] r = vec(head, "rotation", 0.0F);
       float[] s = vec(head, "scale", 1.0F);
       for (int i = 0; i < 3; i++) {
-         // 与原版 ItemTransform 反序列化一致：平移按 1/16 并限制在 ±5 格，缩放限制在 ±4
+  // 与原版 ItemTransform 反序列化一致：平移按 1/16 并限制在 ±5 格，缩放限制在 ±4
          t[i] = clamp(t[i] * 0.0625F, -5.0F, 5.0F);
          s[i] = clamp(s[i], -4.0F, 4.0F);
       }
@@ -137,7 +137,7 @@ public final class WearableModel {
       return Math.max(lo, Math.min(hi, v));
    }
 
-   /** "#key" 链式解析到纹理路径（相对 wearable/textures/，不含 .png）。 */
+  /** "#key" 链式解析到纹理路径（相对 wearable/textures/，不含 .png）。 */
    private static String resolve(String ref, Map<String, String> textures) {
       for (int i = 0; i < 8 && ref != null && ref.startsWith("#"); i++) {
          ref = textures.get(ref.substring(1));
@@ -187,7 +187,7 @@ public final class WearableModel {
             quad[o] = p[0] / 16.0F;
             quad[o + 1] = p[1] / 16.0F;
             quad[o + 2] = p[2] / 16.0F;
-            // FaceBakery：第 v 个顶点取 UV 角 (v + rotation) % 4；角 0 = (u1,v1)，1 = (u1,v2)，2 = (u2,v2)，3 = (u2,v1)
+  // FaceBakery：第 v 个顶点取 UV 角 (v + rotation) % 4；角 0 = (u1,v1)，1 = (u1,v2)，2 = (u2,v2)，3 = (u2,v1)
             int k = (v + uvRot) % 4;
             quad[o + 3] = (k == 0 || k == 1 ? uv[0] : uv[2]) / 16.0F;
             quad[o + 4] = (k == 0 || k == 3 ? uv[1] : uv[3]) / 16.0F;
@@ -197,7 +197,7 @@ public final class WearableModel {
             }
          }
 
-         // 法线 = (v2 - v0) × (v3 - v1)，与逆时针绕向同侧
+  // 法线 = (v2 - v0) × (v3 - v1)，与逆时针绕向同侧
          float ax = quad[16] - quad[0], ay = quad[17] - quad[1], az = quad[18] - quad[2];
          float bx = quad[24] - quad[8], by = quad[25] - quad[9], bz = quad[26] - quad[10];
          float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
@@ -226,7 +226,7 @@ public final class WearableModel {
 
    private static final float[][] NORMALS = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 
-   /** down, up, north, south, west, east → 0..5 */
+  /** down, up, north, south, west, east → 0..5 */
    private static int direction(String name) {
       return switch (name) {
          case "down" -> 0;
@@ -248,7 +248,7 @@ public final class WearableModel {
       return v;
    }
 
-   /** 缺省 UV（原版 BlockPart 的规则）。 */
+  /** 缺省 UV（原版 BlockPart 的规则）。 */
    private static float[] defaultUv(int dir, float[] f, float[] t) {
       return switch (dir) {
          case 0 -> new float[]{f[0], 16.0F - t[2], t[0], 16.0F - f[2]};
@@ -260,7 +260,7 @@ public final class WearableModel {
       };
    }
 
-   /** 面的第 v 个顶点（EnumFaceDirection 的顺序，从面外看逆时针：左上、左下、右下、右上）。 */
+  /** 面的第 v 个顶点（EnumFaceDirection 的顺序，从面外看逆时针：左上、左下、右下、右上）。 */
    private static float[] corner(int dir, int v, float[] f, float[] t) {
       float x0 = f[0], y0 = f[1], z0 = f[2], x1 = t[0], y1 = t[1], z1 = t[2];
       return switch (dir) {
@@ -303,10 +303,10 @@ public final class WearableModel {
       };
    }
 
-   /**
-    * 元素旋转矩阵（3×3 行主序，已含 rescale），没有旋转返回 null。
-    * 单轴：{axis, angle}；1.21.11 多轴：{x, y, z}，矩阵 = Rz·Ry·Rx（先绕 X）。
-    */
+  /**
+  * 元素旋转矩阵（3×3 行主序，已含 rescale），没有旋转返回 null。
+  * 单轴：{axis, angle}；1.21.11 多轴：{x, y, z}，矩阵 = Rz·Ry·Rx（先绕 X）。
+  */
    private static float[] rotationMatrix(JsonObject r) {
       if (r == null) {
          return null;
@@ -335,7 +335,7 @@ public final class WearableModel {
       }
 
       if (r.has("rescale") && r.get("rescale").getAsBoolean()) {
-         // 与 1.21 BlockElementRotation 相同：每个轴按“旋转后最大分量”的倒数放大
+  // 与 1.21 BlockElementRotation 相同：每个轴按“旋转后最大分量”的倒数放大
          for (int col = 0; col < 3; col++) {
             float max = Math.max(Math.abs(m[col]), Math.max(Math.abs(m[3 + col]), Math.abs(m[6 + col])));
             if (max > 1.0E-6F) {

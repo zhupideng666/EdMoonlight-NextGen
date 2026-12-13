@@ -9,12 +9,12 @@ import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.MoveEvent;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.DebugUtil;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
- * LiquidBounce FlyVulcan286（Vulcan 2.8.6，1.13+ 服务端）：幽灵方块飞行。
+ *  FlyVulcan286（Vulcan 2.8.6，1.13+ 服务端）：幽灵方块飞行。
  * 开启时发一个 Y-0.1 的位置包让服务端拉回，扣下第一个拉回包不处理（客户端与服务端位置失步）；
  * 脚下那格当实心方块（潜行除外），其余方块碰撞全部去掉，于是可以在空中走。
  * 按右键结束：放出扣下的拉回包，落地前锁住水平移动。第二次被拉回自动关闭。

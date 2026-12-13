@@ -10,6 +10,20 @@
 在 Java 25 环境中执行：
 
 ```powershell
+python test-scripts/check-mode-naming.py
 .\gradlew.bat compileClientJava jar --no-daemon
 .\deploy.ps1
 ```
+
+## 模式命名
+
+- 模块下拉框（`ListValue`）的选择器和模式名统一遵循 `docs/MODE-NAMING.md`；
+  规范名与旧名迁移表在 `wtf.moonlight.module.values.ModeNames`。
+- 新增模式先查 `ModeNames`，再跑 `python test-scripts/check-mode-naming.py`，0 问题再构建。
+- 旧名字只允许写在 `ModeNames` 的迁移表里；配置和脚本靠这张表继续兼容。
+
+## 设置分组
+- 设置项多的模块（`InvManager`、`ChestStealer` 已统一）用 `LabelValue(title, true)` 声明分组，ClickGUI 会渲染成可折叠卡片；声明顺序就是卡片顺序和卡片内顺序，分组只影响显示。
+- 分组标题不算设置项，不参与配置保存；设置的可见性只写真实功能依赖（例如数量滑块依赖对应开关），不要再加一个 `Page` 下拉做分页。
+- 设置项改名同样在 `ModeNames.selector` 里登记旧键，旧配置继续读回新设置。
+- 每个设置在构造时记下默认值，ClickGUI 右键设置行据此还原；新增 `Value` 类型要覆盖 `isDefault()` / `reset()`，否则不能还原。

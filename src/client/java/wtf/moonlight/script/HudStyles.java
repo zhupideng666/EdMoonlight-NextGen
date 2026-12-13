@@ -13,7 +13,7 @@ import wtf.moonlight.module.values.impl.ListValue;
  * target：island arraylist notifications keybind playerlist targethud potion armor progressbar scoreboard。
  */
 public final class HudStyles {
-   /** target → {模块类, 样式设置字段名}。 */
+  /** target → {模块类, 样式设置字段名}。 */
    private static final Map<String, Object[]> TARGETS = new LinkedHashMap<>();
 
    static {
@@ -66,15 +66,15 @@ public final class HudStyles {
       return e != null && e.script.active() ? e : null;
    }
 
-   /** 这个 HUD 现在用的是脚本样式（内置的绘制 / 模糊遮罩都跳过）。 */
+  /** 这个 HUD 现在用的是脚本样式（内置的绘制 / 模糊遮罩都跳过）。 */
    public static boolean active(String target) {
       return selected(target) != null;
    }
 
-   /**
-    * 画脚本样式。builder 往 ctx 里填这个 HUD 的数据。返回 false = 没选脚本样式（照常画内置的）。
-    * 坐标是屏幕坐标（缩放后的 GUI 像素）。
-    */
+  /**
+  * 画脚本样式。builder 往 ctx 里填这个 HUD 的数据。返回 false = 没选脚本样式（照常画内置的）。
+  * 坐标是屏幕坐标（缩放后的 GUI 像素）。
+  */
    public static boolean draw(String target, java.util.function.Consumer<Scriptable> builder) {
       ScriptModes.Entry e = selected(target);
       if (e == null) {
@@ -98,10 +98,10 @@ public final class HudStyles {
       return true;
    }
 
-   /**
-    * Widget 类 HUD（keybind / playerlist / targethud / potion / armor / progressbar）：在 HUD 编辑器里的位置和缩放里画，
-    * 坐标是局部坐标（左上角 0,0）。脚本把 ctx.width / ctx.height 改成实际大小，编辑器的框跟着变。
-    */
+  /**
+  * Widget 类 HUD（keybind / playerlist / targethud / potion / armor / progressbar）：在 HUD 编辑器里的位置和缩放里画，
+  * 坐标是局部坐标（左上角 0,0）。脚本把 ctx.width / ctx.height 改成实际大小，编辑器的框跟着变。
+  */
    public static boolean drawWidget(String target, Widget w, java.util.function.Consumer<Scriptable> builder) {
       ScriptModes.Entry e = selected(target);
       if (e == null) {
@@ -119,7 +119,7 @@ public final class HudStyles {
       Js.set(ctx, "x", w.getRenderX());
       Js.set(ctx, "y", w.getRenderY());
       builder.accept(ctx);
-      // WidgetManager 已经按 Scale 以 (renderX, renderY) 为原点缩放过了，这里只再平移到元素左上角
+  // WidgetManager 已经按 Scale 以 (renderX, renderY) 为原点缩放过了，这里只再平移到元素左上角
       ScriptDraw.beginLocalTracked(w.getRenderX(), w.getRenderY(), w.getScale());
       try {
          e.script.invoke(target + " style " + e.name, e.fn, e.handle, new Object[]{ctx, e.handle}, Script.FRAME_BUDGET);

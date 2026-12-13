@@ -42,7 +42,7 @@ public final class Eagle extends Module {
 
     @Override
     public void onDisable() {
-        // Input is rebuilt from the real keys every tick; Eagle never holds KeyMapping.keyShift down.
+  // Input is rebuilt from the real keys every tick; Eagle never holds KeyMapping.keyShift down.
         this.reset();
     }
 
@@ -67,7 +67,7 @@ public final class Eagle extends Module {
 
         Vec3 direction = this.moveDirection(event);
         boolean moving = direction.lengthSqr() > 0;
-        // A/D and S+A/D are valid. Walking forwards while looking down is not speed bridging.
+  // A/D and S+A/D are valid. Walking forwards while looking down is not speed bridging.
         if (event.getForward() > 0 || !moving && !this.autoSneaking) {
             this.reset();
             return;
@@ -132,8 +132,8 @@ public final class Eagle extends Module {
 
     private Vec3 predictMovement(Vec3 direction, boolean moving) {
         Vec3 velocity = mc.player.getDeltaMovement().multiply(1, 0, 1);
-        // Predict the next STANDING step even while crouching, so releasing sneak cannot immediately leave support.
-        // Include velocity separately: changing keys at the edge does not instantly cancel existing momentum.
+  // Predict the next STANDING step even while crouching, so releasing sneak cannot immediately leave support.
+  // Include velocity separately: changing keys at the edge does not instantly cancel existing momentum.
         return moving ? velocity.add(direction.scale(mc.player.getSpeed() * 0.98)) : velocity;
     }
 
@@ -142,7 +142,7 @@ public final class Eagle extends Module {
         AABB feet = mc.player.getBoundingBox();
         int top = Mth.floor(feet.minY - 0.001);
         CollisionContext context = CollisionContext.of(mc.player);
-        // Only the local footprint and the next step, using collision shapes (including slabs/stairs), not isAir().
+  // Only the local footprint and the next step, using collision shapes (including slabs/stairs), not isAir().
         for (int x = Mth.floor(feet.minX - 0.8); x <= Mth.floor(feet.maxX + 0.8); x++) {
             for (int z = Mth.floor(feet.minZ - 0.8); z <= Mth.floor(feet.maxZ + 0.8); z++) {
                 for (int y = top - 1; y <= top; y++) {
@@ -163,7 +163,7 @@ public final class Eagle extends Module {
         double x = mc.player.getX(), z = mc.player.getZ();
         Vec3 step = movement.add(margin);
         int samples = Math.max(1, (int) Math.ceil(step.horizontalDistance() / 0.04));
-        // Check the whole path, so a diagonal corner or a small gap cannot be skipped by the end point.
+  // Check the whole path, so a diagonal corner or a small gap cannot be skipped by the end point.
         for (int i = 0; i <= samples; i++) {
             double t = (double) i / samples;
             boolean supported = false;

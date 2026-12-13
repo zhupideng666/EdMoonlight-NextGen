@@ -13,7 +13,7 @@ public final class ScriptModule extends Module {
    final Scriptable handle;
    final ScriptListeners listeners = new ScriptListeners();
    final String description;
-   /** 没有保存过的状态时，加载后是否默认开启（script.module{enabled=true}）。 */
+  /** 没有保存过的状态时，加载后是否默认开启（script.module{enabled=true}）。 */
    boolean defaultEnabled;
 
    ScriptModule(Script script, String name, Categor category, int key, String description, Scriptable handle) {
@@ -34,12 +34,12 @@ public final class ScriptModule extends Module {
    @Override
    public void onEnable() {
       this.script.fireModule(this, "enable");
-      RavenRuntime.moduleToggled(this, true);
+      BriskRuntime.moduleToggled(this, true);
    }
 
    @Override
    public void onDisable() {
       this.script.fireModule(this, "disable");
-      RavenRuntime.moduleToggled(this, false);
+      BriskRuntime.moduleToggled(this, false);
    }
 }

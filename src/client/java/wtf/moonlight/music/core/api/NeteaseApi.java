@@ -21,13 +21,13 @@ import wtf.moonlight.music.core.api.model.StreamUrl;
 public interface NeteaseApi {
    CompletableFuture<QrKey> qrKey();
 
-   /** 800 过期 / 801 待扫 / 802 待确认 / 803 成功（cookie 由传输层写入 CookieJar）。 */
+  /** 800 过期 / 801 待扫 / 802 待确认 / 803 成功（cookie 由传输层写入 CookieJar）。 */
    CompletableFuture<QrStatus> qrCheck(String key);
 
-   /** 未登录或登录失效返回 Account.ANONYMOUS。 */
+  /** 未登录或登录失效返回 Account.ANONYMOUS。 */
    CompletableFuture<Account> account();
 
-   /** 返回本次 Set-Cookie 的变化（可能为空）；不写 CookieJar，由 LoginManager 先落盘再替换。 */
+  /** 返回本次 Set-Cookie 的变化（可能为空）；不写 CookieJar，由 LoginManager 先落盘再替换。 */
    CompletableFuture<Map<String, String>> refreshToken();
 
    CompletableFuture<SearchResult> search(String keyword, int offset, int limit);
@@ -48,6 +48,6 @@ public interface NeteaseApi {
 
    CompletableFuture<Lyric> lyric(long id);
 
-   /** 最近一次搜索的失败链（每级的原因）；最近一次成功则为 null。 */
+  /** 最近一次搜索的失败链（每级的原因）；最近一次成功则为 null。 */
    String lastSearchError();
 }

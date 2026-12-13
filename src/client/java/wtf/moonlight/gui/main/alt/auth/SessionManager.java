@@ -11,15 +11,15 @@ public class SessionManager {
       return InstanceAccess.mc.getUser();
    }
 
-   /** 1.8 set Minecraft.session by reflection; 1.21 also rebuilds the session-bound services. */
+  /** 1.8 set Minecraft.session by reflection; 1.21 also rebuilds the session-bound services. */
    public static void setSession(User session) {
       wtf.moonlight.gui.ext.UserSwitchExt.of(InstanceAccess.mc).ed$setUser(session);
    }
 
-   /**
-    * 1.8 {@code new Session(name, uuid, token, type)}. An empty or invalid uuid becomes the offline uuid of the name;
-    * type "microsoft"/"msa" becomes a Microsoft account, everything else a legacy/offline session.
-    */
+  /**
+  * 1.8 {@code new Session(name, uuid, token, type)}. An empty or invalid uuid becomes the offline uuid of the name;
+  * type "microsoft"/"msa" becomes a Microsoft account, everything else a legacy/offline session.
+  */
    public static User create(String name, String uuid, String token, String type) {
       UUID id;
       try {

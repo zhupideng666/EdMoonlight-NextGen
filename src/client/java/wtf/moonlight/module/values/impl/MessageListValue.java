@@ -41,7 +41,7 @@ public class MessageListValue extends Value {
       return this.saver.test(entries);
    }
 
-   /** 文本展开占位符后的样子；name 为示例玩家名。 */
+  /** 文本展开占位符后的样子；name 为示例玩家名。 */
    public String preview(String text, String name) {
       return this.preview.apply(text, name);
    }

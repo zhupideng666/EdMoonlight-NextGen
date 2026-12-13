@@ -8,7 +8,7 @@ public final class ShaderCompat {
    private ShaderCompat() {
    }
 
-   /** 在光影合成完成后执行 3D 模块渲染；调用方须保证 composite final 已经画到主帧缓冲。 */
+  /** 在光影合成完成后执行 3D 模块渲染；调用方须保证 composite final 已经画到主帧缓冲。 */
    public static void renderAfterComposite(Runnable render) {
       render.run();
    }

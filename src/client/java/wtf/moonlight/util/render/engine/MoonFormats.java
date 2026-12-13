@@ -32,7 +32,7 @@ public final class MoonFormats {
     private MoonFormats() {
     }
 
-    /** Writes up to 4 floats of {@code element} into the vertex the builder is currently filling. */
+  /** Writes up to 4 floats of {@code element} into the vertex the builder is currently filling. */
     public static void put(BufferBuilder buffer, VertexFormatElement element, float a, float b, float c, float d) {
         long pointer = buffer.vertexPointer;
         if (pointer == -1L) {

@@ -28,16 +28,16 @@ final class ScriptClientLib {
 
    static Scriptable create(Script script) {
       Scriptable t = Js.obj();
-      // message(msg)：本地聊天栏显示（带客户端前缀）；print(msg)：不带前缀；chat(msg)：发到服务器（Raven 的写法）
+  // message(msg)：本地聊天栏显示（带客户端前缀）；print(msg)：不带前缀；chat(msg)：发到服务器（Brisk 的写法）
       Js.defProc(t, "message", a -> main(() -> DebugUtil.sendMessage(Js.str(a.arg(1)))));
       Js.defProc(t, "print", a -> main(() -> {
          if (mc.player != null) {
             mc.gui.hud.getChat().addClientSystemMessage(Component.literal(Js.str(a.arg(1))));
          }
       }));
-      // send(msg)：发到服务器（以 . 开头会被客户端命令拦下，和玩家自己打字一样）
+  // send(msg)：发到服务器（以 . 开头会被客户端命令拦下，和玩家自己打字一样）
       Js.defProc(t, "send", a -> main(() -> {
-         // 1.8 EntityPlayerSP.sendChatMessage：斜杠开头是命令（26.2 单独的命令包）
+  // 1.8 EntityPlayerSP.sendChatMessage：斜杠开头是命令（26.2 单独的命令包）
          String msg = a.str(1);
          if (mc.player != null && mc.getConnection() != null) {
             if (msg.startsWith("/")) {
@@ -47,12 +47,12 @@ final class ScriptClientLib {
             }
          }
       }));
-      // command("toggle Sprint")：执行客户端命令（不带 . 也行）
+  // command("toggle Sprint")：执行客户端命令（不带 . 也行）
       Js.defProc(t, "command", a -> {
          String c = a.str(1);
          main(() -> Client.INSTANCE.getCommandManager().onSendMessageEvent(new SendMessageEvent(c.startsWith(".") ? c : "." + c)));
       });
-      // notify(title, text, type="info"|"okay"|"notify"|"warning", seconds=2)
+  // notify(title, text, type="info"|"okay"|"notify"|"warning", seconds=2)
       Js.defProc(t, "notify", a -> {
          NotificationType type = switch (a.s(3, "info").toLowerCase()) {
             case "okay", "success", "ok" -> NotificationType.OKAY;
@@ -79,15 +79,15 @@ final class ScriptClientLib {
          : mc.getCurrentServer().ip);
       Js.def(t, "singleplayer", a -> mc.hasSingleplayerServer());
       Js.def(t, "inGame", a -> mc.player != null && mc.level != null);
-      // screen() -> 当前界面类名（没有界面时 nil）；gui() -> 界面对象
-      // 1.8 界面类名（"GuiChat"、"GuiInventory"...），见 ScreenNames
+  // screen() -> 当前界面类名（没有界面时 nil）；gui() -> 界面对象
+  // 1.8 界面类名（"GuiChat"、"GuiInventory"...），见 ScreenNames
       Js.def(t, "screen", a -> mc.gui.screen() == null ? null : ScreenNames.name(mc.gui.screen()));
       Js.def(t, "gui", a -> mc.gui.screen());
       Js.defProc(t, "openScreen", a -> main(() -> mc.gui.setScreen(a.nil(1) ? null : a.java(1, Screen.class, "Screen"))));
       Js.defProc(t, "closeScreen", a -> main(() -> mc.gui.setScreen(null)));
       Js.def(t, "timer", a -> wtf.moonlight.util.misc.GameTimer.getSpeed());
       Js.defProc(t, "setTimer", a -> wtf.moonlight.util.misc.GameTimer.setSpeed(Math.max(0.05F, Math.min(10.0F, a.f(1, 1)))));
-      // sound("random.orb", pitch=1)
+  // sound("random.orb", pitch=1)
       Js.defProc(t, "sound", a -> main(() -> {
          net.minecraft.sounds.SoundEvent sound = Legacy18.sound(a.str(1));
          if (sound != null) {
@@ -96,7 +96,7 @@ final class ScriptClientLib {
       }));
       Js.def(t, "clipboard", a -> mc.keyboardHandler.getClipboard());
       Js.defProc(t, "setClipboard", a -> mc.keyboardHandler.setClipboard(a.str(1)));
-      // schedule(fn)：放到主线程下一次循环执行（网络线程的 packetReceive 里碰世界 / 界面要用它）
+  // schedule(fn)：放到主线程下一次循环执行（网络线程的 packetReceive 里碰世界 / 界面要用它）
       Js.defProc(t, "schedule", a -> {
          Object fn = a.fn(1);
          mc.execute(() -> script.invoke("schedule", fn, null, new Object[0]));
@@ -109,7 +109,7 @@ final class ScriptClientLib {
          return bot != null && bot.isEnabled() && bot.isBot(a.java(1, Player.class, "player"));
       });
       Js.def(t, "isTeam", a -> PlayerUtil.isInTeam(a.java(1, Entity.class, "entity")));
-      // target()：KillAura 当前目标（没有时 nil）
+  // target()：KillAura 当前目标（没有时 nil）
       Js.def(t, "target", a -> {
          KillAura ka = Client.INSTANCE.getModuleManager().getModule(KillAura.class);
          return ka == null || !ka.isEnabled() ? null : ka.target;
@@ -127,7 +127,7 @@ final class ScriptClientLib {
       return Js.isJava(v) && Js.java(v) instanceof Entity e ? e.getName().getString() : Js.str(v);
    }
 
-   /** 在主线程执行（已经在主线程就立刻执行）。 */
+  /** 在主线程执行（已经在主线程就立刻执行）。 */
    static void main(Runnable r) {
       if (mc.isSameThread()) {
          r.run();

@@ -12,10 +12,10 @@ import wtf.moonlight.events.packet.PacketEvent;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.PostStrafeEvent;
 import wtf.moonlight.module.impl.movement.LongJump;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.packet.PacketUtils;
 
-/** RiseGrim 礼包 GrimLongJump，逻辑未改，仅适配 Moonlight API（反编译残留的 0xFFFFFFC0 ^ 0xFFFFFFC0 即 0）。 */
+/** PrimeGrim 礼包 GrimLongJump，逻辑未改，仅适配 Moonlight API（反编译残留的 0xFFFFFFC0 ^ 0xFFFFFFC0 即 0）。 */
 public class GrimLongJump extends Mode<LongJump> {
    public int strafeTicks;
    public int cancelNextPacket;

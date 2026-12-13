@@ -6,8 +6,8 @@ import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.StringValue;
 
 /**
- * IngameIME 原版的 Forge Configuration 换成模块设置（{@link wtf.moonlight.module.impl.misc.IngameIMEModule}）。
- * 保留原来的 Property 调用方式（getString / getBoolean / set），移植代码不用改。
+ * IngameIME 原版的 Forge Configuration 换成模块设置（）。
+ * 保留原来的 Property 调用方式（getString / getBoolean / set），对齐代码不用改。
  */
 public class Config {
    public static Config.Property API_Windows = null;

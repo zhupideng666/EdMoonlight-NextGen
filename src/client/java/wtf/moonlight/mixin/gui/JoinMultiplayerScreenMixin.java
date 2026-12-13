@@ -19,7 +19,7 @@ public abstract class JoinMultiplayerScreenMixin implements MultiplayerScreenExt
    @Shadow
    private Button selectButton;
 
-   /** menuJoin: the camera stays at the server list while connecting (also Enter / direct connect). */
+  /** menuJoin: the camera stays at the server list while connecting (also Enter / direct connect). */
    @Inject(method = "join", at = @At("HEAD"))
    private void ed$menuJoin(ServerData data, CallbackInfo ci) {
       boolean hide = net.minecraft.client.Minecraft.getInstance().options.hideServerAddress;

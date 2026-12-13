@@ -25,7 +25,7 @@ import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.movement.longjump.GrimLongJump;
-import wtf.moonlight.module.rise.ModeHost;
+import wtf.moonlight.module.submode.ModeHost;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.util.packet.PacketUtils;
 
@@ -34,18 +34,20 @@ import wtf.moonlight.util.packet.PacketUtils;
    category = Categor.Movement
 )
 public class LongJump extends Module {
-   // 原 LongJump 只有火焰弹逻辑，归为默认的 "Fireball" 模式；"Grim" 为 RiseGrim 子模式
-   public final ListValue mode = new ListValue("Mode", new String[]{"Fireball", "Grim", "Cubecraft", "Cubecraft 2", "NCP (NightX)", "Vulcan 2.8.9"}, "Fireball", this);
+  // 原 LongJump 只有火焰弹逻辑，归为默认的 "Fireball" 模式；"Grim" 为 PrimeGrim 子模式
+   public final ListValue mode = new ListValue("Mode", new String[]{"Fireball", "Grim", "CubeCraft", "CubeCraft 2", "NCP (Legacy)", "Vulcan 2.8.9", "Grim (Edge)"}, "Fireball", this);
    private final ModeHost riseModes = ModeHost.of(this, this.mode);
    {
       this.riseModes.add(new GrimLongJump("Grim", this));
-      // Remix 1.6.3 移植
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.CubecraftLongJump("Cubecraft", this));
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.Cubecraft2LongJump("Cubecraft 2", this));
-      // NightX Client 移植
-      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.NightXNCPLongJump("NCP (NightX)", this));
-      // LiquidBounce (CCBlueX) VulcanLongJump
+  // Modern 1.6.3 对齐
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.CubeCraftLongJump("CubeCraft", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.CubeCraft2LongJump("CubeCraft 2", this));
+  // Legacy Client 对齐
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.LegacyNCPLongJump("NCP (Legacy)", this));
+  //  (CCBlueX) VulcanLongJump
       this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.VulcanLongJump("Vulcan 2.8.9", this));
+  // Edge 3.0.0 ShiftRecode LongJump2
+      this.riseModes.add(new wtf.moonlight.module.impl.movement.longjump.EdgeLongJump("Grim (Edge)", this));
    }
    private int kbCount = 0;
    public static LinkedBlockingQueue<Packet<?>> packets = new LinkedBlockingQueue<>();
@@ -72,7 +74,7 @@ public class LongJump extends Module {
       }
 
       this.kbCount = 0;
-      // Rise LongJump.onDisable 会重置 timer（GrimLongJump 运行时把 timer 设为 2.0）
+  // Prime LongJump.onDisable 会重置 timer（GrimLongJump 运行时把 timer 设为 2.0）
       if (this.riseModes.isAnySelected()) {
          GameTimer.setSpeed(1.0F);
       }

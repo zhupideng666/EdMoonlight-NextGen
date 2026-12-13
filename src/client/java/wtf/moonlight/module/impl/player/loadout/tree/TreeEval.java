@@ -190,6 +190,30 @@ public final class TreeEval {
       return plan;
    }
 
+   /**
+    * 背包外的这组物品（箱子里的）对这个格子有没有用：它在格子链里，而且背包里没有档次更高、或同档且不比它差的物品。
+    */
+   public boolean slotWants(Inventory inventory, int slot, ItemStack stack) {
+      List<Tier> chain = tiers(this.tree.slot(slot));
+      int r = rank(chain, stack);
+      if (r < 0) {
+         return false;
+      }
+      TreeNode sortBy = chain.get(r).sortBy();
+      double mine = score(sortBy, stack, 36);
+      for (int i = 0; i < 36; i++) {
+         ItemStack own = inventory.getItem(i);
+         if (own == stack || own.isEmpty()) {
+            continue;
+         }
+         int ownRank = rank(chain, own);
+         if (ownRank >= 0 && (ownRank < r || ownRank == r && score(sortBy, own, i) >= mine)) {
+            return false;
+         }
+      }
+      return true;
+   }
+
    // ---------------------------------------------------------------- 保留 / 丢弃
 
    public boolean tossMatches(ItemStack stack) {

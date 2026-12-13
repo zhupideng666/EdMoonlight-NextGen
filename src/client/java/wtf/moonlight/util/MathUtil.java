@@ -58,6 +58,10 @@ public class MathUtil {
       return interpolate(old, now, partialTicks());
    }
 
+   public static float clamp01(float value) {
+      return Math.max(0.0F, Math.min(1.0F, value));
+   }
+
    public static float clampValue(float value, float floor, float cap) {
       return value < floor ? floor : Math.min(value, cap);
    }

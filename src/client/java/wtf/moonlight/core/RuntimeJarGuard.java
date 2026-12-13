@@ -13,13 +13,13 @@ import java.util.Map;
 
 /** Keeps Windows from truncating or replacing a jar that the class loader is still reading. */
 public final class RuntimeJarGuard {
-    // Keep the handles until process exit, including while shutdown hooks load their classes.
+  // Keep the handles until process exit, including while shutdown hooks load their classes.
     private static final Map<Path, FileChannel> OPEN_JARS = new HashMap<>();
 
     private RuntimeJarGuard() {
     }
 
-    /** Development class directories and non-Windows platforms need no Windows sharing handle. */
+  /** Development class directories and non-Windows platforms need no Windows sharing handle. */
     public static synchronized boolean protect(Path path) throws IOException {
         if (!System.getProperty("os.name", "").startsWith("Windows")
                 || Files.isDirectory(path)

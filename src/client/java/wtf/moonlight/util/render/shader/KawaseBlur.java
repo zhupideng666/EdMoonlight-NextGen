@@ -6,7 +6,7 @@ import wtf.moonlight.util.render.engine.BlurEngine;
 import wtf.moonlight.util.render.engine.Draw2D;
 
 public class KawaseBlur {
-   /** PostProcessing 的 Full Res Shaders：BlurEngine 自行选择分辨率链。 */
+  /** PostProcessing 的 Full Res Shaders：BlurEngine 自行选择分辨率链。 */
    public static boolean fullRes;
 
    public static void startBlur() {

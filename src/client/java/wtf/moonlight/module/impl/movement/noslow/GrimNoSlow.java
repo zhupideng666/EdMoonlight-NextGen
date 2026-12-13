@@ -13,13 +13,13 @@ import wtf.moonlight.component.SpoofSlotComponent;
 import wtf.moonlight.events.player.MotionEvent;
 import wtf.moonlight.events.player.SlowDownEvent;
 import wtf.moonlight.module.impl.movement.NoSlowdown;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.util.packet.PacketUtils;
 
 /**
- * RiseGrim 礼包 GrimNoSlow，逻辑未改，仅适配 Moonlight API。
+ * PrimeGrim 礼包 GrimNoSlow，逻辑未改，仅适配 Moonlight API。
  * 混淆映射：l = ServerboundSetCarriedItemPacket，SlotComponent.bQ() = 服务端真实槽位（SpoofSlotComponent.getRealSlot）。
- * Moonlight 的 SlowDownEvent 不读取取消标记，Rise 的“取消减速”等价为把前进/横移倍率设为 1。
+ * Moonlight 的 SlowDownEvent 不读取取消标记，Prime 的“取消减速”等价为把前进/横移倍率设为 1。
  */
 public class GrimNoSlow extends Mode<NoSlowdown> {
    public GrimNoSlow(String name, NoSlowdown noSlow) {

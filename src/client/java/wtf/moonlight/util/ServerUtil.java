@@ -29,11 +29,11 @@ public final class ServerUtil {
    }
 
    public static boolean isHypixelLobby() {
-      // PacketEvent is also delivered on Netty. Read the client-thread snapshot there.
+  // PacketEvent is also delivered on Netty. Read the client-thread snapshot there.
       return hypixelLobby;
    }
 
-   /** Refreshes the lobby marker on the client thread; Legacy checked playerEntities only. */
+  /** Refreshes the lobby marker on the client thread; Legacy checked playerEntities only. */
    public static void refreshHypixelLobby() {
       Minecraft mc = Minecraft.getInstance();
       if (!mc.isSameThread()) {

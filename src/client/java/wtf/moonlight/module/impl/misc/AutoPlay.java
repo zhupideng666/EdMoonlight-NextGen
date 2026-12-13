@@ -16,7 +16,6 @@ import net.minecraft.world.scores.Scoreboard;
 
 import com.cubk.EventTarget;
 import java.awt.image.BufferedImage;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -50,9 +49,11 @@ import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.combat.KillAura;
+import wtf.moonlight.module.impl.misc.Debug;
 import wtf.moonlight.module.impl.player.ChestStealer;
 import wtf.moonlight.module.impl.player.InvManager;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.MessageListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
@@ -63,6 +64,7 @@ import wtf.moonlight.util.ServerUtil;
 import wtf.moonlight.util.TimerUtil;
 import wtf.moonlight.util.Workers;
 import wtf.moonlight.util.misc.Multithreading;
+import wtf.moonlight.util.misc.MessageFile;
 
 /**
  * 对局结束后自动处理：检测胜利消息 → 延迟截图（可切第三人称）→ 可选地在聊天栏发消息。
@@ -86,8 +88,18 @@ public class AutoPlay extends Module {
    private static final int CHAT_LIMIT = 100;
    private static final long MESSAGE_EXPIRE_MS = 15000L;
    private static final String DEFAULT_MESSAGES_FILE_NAME = "autoplay.txt";
-   private static final String DEFAULT_VICTORY_WORDS = "victory, you win, you won, winner, game won, 1st place, 胜利, 获胜, 你赢了, 恭喜";
+  // 强胜利短语：必须出现在句首附近、整句不含失败/统计词才算胜利，不再用 "winner"/"恭喜" 这种到处都能命中的词
+   private static final String DEFAULT_VICTORY_WORDS = "you won, you win, you have won, you are the winner, victory, 1st place, winner, 胜利, 获胜, 你赢了, 你胜利了, 夺冠, 恭喜获胜";
    private static final String DEFAULT_RESET_WORDS = "starting in, game start, new game, next round, 新的一局, 游戏开始, 准备开始";
+  // 命中任意一条直接否决：胜点/胜率/胜场统计、被击败、下一局预告等都不是本局胜利
+   private static final String DEFAULT_DEFEAT_WORDS =
+      "defeat, you lost, you lose, loser, better luck, try again, victory points, victory condition, win rate, wins:, "
+      + "失败, 输了, 败北, 被淘汰, 被击败, 胜利点数, 胜利条件, 胜率, 胜场";
+  /** 自己的名字/“你”必须出现在胜利关键词附近这么多字符以内，才认为胜利消息指向自己。 */
+   private static final int SELF_WINDOW_CHARS = 24;
+   private static final String[] SELF_MARKERS = new String[]{"你", "您", "you"};
+  /** 同一局里同一条胜利文本在这段时间内只算一次（防止服务器重复广播把胜场刷高）。 */
+   private static final long SAME_TEXT_REARM_MS = 120000L;
    private static final String[] DEFAULT_MESSAGES = new String[]{
       "gg",
       "Good game!",
@@ -101,10 +113,7 @@ public class AutoPlay extends Module {
       "# Placeholders: <Name> = your name, <Random> = random 5-char string, <Wins> = session wins, <Time> = HH:mm:ss",
       "# Edit in game via the AutoPlay settings in the ClickGUI"
    );
-   private static final String RANDOM_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-   private static final Pattern ENTRY_PATTERN = Pattern.compile("^(\\d+)\\.\\s*(.*)$");
    private static final Pattern NAME_PATTERN = Pattern.compile("<name>", Pattern.CASE_INSENSITIVE);
-   private static final Pattern RANDOM_PATTERN = Pattern.compile("<random>", Pattern.CASE_INSENSITIVE);
    private static final Pattern WINS_PATTERN = Pattern.compile("<wins>", Pattern.CASE_INSENSITIVE);
    private static final Pattern TIME_PATTERN = Pattern.compile("<time>", Pattern.CASE_INSENSITIVE);
    private static final Pattern INVALID_FILE_CHARS = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
@@ -114,34 +123,26 @@ public class AutoPlay extends Module {
    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH.mm.ss");
    private static final DateTimeFormatter CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-   // ---- 原有 AutoPlay / AutoGG ----
-   private final BoolValue autoGG = new BoolValue("AutoGG", true, this);
-   private final StringValue autoGGMessage = new StringValue("AutoGG Message", "gg", (Module)null);
+  // ---- General ----
+   private final LabelValue groupGeneral = this.group("General");
    private final BoolValue autoPlay = new BoolValue("AutoPlay", true, this);
-   private final SliderValue autoPlayDelay = new SliderValue("Delay", 3.5F, 1.0F, 10.0F, 0.5F, (Module)null);
    private final BoolValue respawnProperty = new BoolValue("On Respawn", true, this);
-
-   // ---- 胜利检测（固定参数，不再暴露成设置） ----
-   private final BoolValue victoryDetect = new BoolValue("Victory Detect", true);
-   private final BoolValue detectChat = new BoolValue("Detect Chat", true);
-   private final BoolValue detectPlayerChat = new BoolValue("Player Chat", false);
-   private final BoolValue onlyOwnWin = new BoolValue("Only Own Win", true);
-   private final BoolValue detectTitle = new BoolValue("Detect Title", true);
-   private final BoolValue detectSidebar = new BoolValue("Detect Sidebar", false);
-   private final StringValue victoryWords = new StringValue("Victory Words", DEFAULT_VICTORY_WORDS, (Module)null);
-   private final StringValue resetWords = new StringValue("Reset Words", DEFAULT_RESET_WORDS, (Module)null);
-   private final SliderValue duplicateWindow = new SliderValue(
-      "Duplicate Window (s)", 30.0F, 5.0F, 300.0F, 5.0F, (Module)null
-   );
-
-   // ---- 胜利动画（仿 CS2 胜利横幅，见 VictoryBanner） ----
+  // ---- 胜利动画（仿 CS2 胜利横幅，见 VictoryBanner） ----
    private final BoolValue victoryAnimation = new BoolValue("Victory Animation", true, this);
-
-   // ---- 截图 ----
-   private final BoolValue screenshot = new BoolValue("Screenshot", true, this);
-   private final SliderValue shotDelay = new SliderValue(
-      "Shot Delay (ms)", 1500.0F, 0.0F, 10000.0F, 100.0F, (Module)null
+  // ---- 原有 AutoPlay / AutoGG ----
+   private final BoolValue autoGG = new BoolValue("AutoGG", true, this);
+  // ---- 自动消息 ----
+   private final BoolValue autoMessage = new BoolValue("Auto Message", false, this);
+  // ClickGUI 里的消息列表编辑器：数据不进模块配置，直接读写 autoplay.txt
+   private final MessageListValue messages = new MessageListValue(
+      "Messages", this, this.autoMessage::get, this::listMessageEntries, this::saveMessages,
+      (text, name) -> MessageFile.sanitize(this.applyPlaceholders(text, name)), DEFAULT_MESSAGES
    );
+
+  // ---- Capture ----
+   private final LabelValue groupCapture = this.group("Capture");
+  // ---- 截图 ----
+   private final BoolValue screenshot = new BoolValue("Screenshot", true, this);
    private final ListValue captureMode = new ListValue(
       "Capture Mode", new String[]{"Fullscreen", "Region"}, "Fullscreen", this, this.screenshot::get
    );
@@ -161,19 +162,41 @@ public class AutoPlay extends Module {
       "Region Height (%)", 100.0F, 1.0F, 100.0F, 1.0F, this,
       () -> this.screenshot.get() && this.captureMode.is("Region")
    );
-   // 保存目录/文件名模板固定为 EdMoonlight/autoplay 和 victory-{timestamp}
+  // ---- 第三人称 ----
+   private final BoolValue thirdPerson = new BoolValue("Third Person", false, this, this.screenshot::get);
+
+  // ---- 以下为固定参数：用 (Module)null / 双参构造声明，不进 module.getValues()，ClickGUI 不显示 ----
+   private final StringValue autoGGMessage = new StringValue("AutoGG Message", "gg", (Module)null);
+   private final SliderValue autoPlayDelay = new SliderValue("Delay", 3.5F, 1.0F, 10.0F, 0.5F, (Module)null);
+
+  // ---- 胜利检测：Strict Detect 暴露给 ClickGUI，其余为固定参数 ----
+  /** 严格匹配：关键词必须出现在句首附近、整句不能含失败/统计词、聊天里还要指向自己。关掉退回旧的全字符串包含。 */
+   private final BoolValue strictDetect = new BoolValue("Strict Detect", true, this);
+   private final BoolValue victoryDetect = new BoolValue("Victory Detect", true);
+   private final BoolValue detectChat = new BoolValue("Detect Chat", true);
+   private final BoolValue detectPlayerChat = new BoolValue("Player Chat", false);
+   private final BoolValue onlyOwnWin = new BoolValue("Only Own Win", true);
+   private final BoolValue detectTitle = new BoolValue("Detect Title", true);
+   private final BoolValue detectSidebar = new BoolValue("Detect Sidebar", false);
+   private final StringValue victoryWords = new StringValue("Victory Words", DEFAULT_VICTORY_WORDS, (Module)null);
+   private final StringValue resetWords = new StringValue("Reset Words", DEFAULT_RESET_WORDS, (Module)null);
+   private final StringValue defeatWords = new StringValue("Defeat Words", DEFAULT_DEFEAT_WORDS, (Module)null);
+   private final SliderValue duplicateWindow = new SliderValue(
+      "Duplicate Window (s)", 60.0F, 5.0F, 300.0F, 5.0F, (Module)null
+   );
+
+   private final SliderValue shotDelay = new SliderValue(
+      "Shot Delay (ms)", 1500.0F, 0.0F, 10000.0F, 100.0F, (Module)null
+   );
+  // 保存目录/文件名模板固定为 EdMoonlight/autoplay 和 victory-{timestamp}
    private final StringValue saveFolder = new StringValue("Save Folder", "autoplay", (Module)null);
    private final StringValue fileName = new StringValue("File Name", "victory-{timestamp}", (Module)null);
 
-   // ---- 第三人称 ----
-   private final BoolValue thirdPerson = new BoolValue("Third Person", false, this, this.screenshot::get);
    private final ListValue thirdPersonView = new ListValue("View", new String[]{"Back", "Front"}, "Back", (Module)null);
    private final SliderValue viewSwitchDelay = new SliderValue(
       "Switch Delay (ms)", 300.0F, 0.0F, 2000.0F, 50.0F, (Module)null
    );
 
-   // ---- 自动消息 ----
-   private final BoolValue autoMessage = new BoolValue("Auto Message", false, this);
    private final SliderValue messageDelay = new SliderValue(
       "Message Delay (ms)", 1200.0F, 0.0F, 15000.0F, 100.0F, (Module)null
    );
@@ -185,56 +208,51 @@ public class AutoPlay extends Module {
    private final SliderValue roundCooldown = new SliderValue(
       "Round Cooldown (s)", 5.0F, 0.0F, 60.0F, 1.0F, (Module)null
    );
-   // ClickGUI 里的消息列表编辑器：数据不进模块配置，直接读写 autoplay.txt
-   private final MessageListValue messages = new MessageListValue(
-      "Messages", this, this.autoMessage::get, this::listMessageEntries, this::saveMessages,
-      (text, name) -> sanitize(this.applyPlaceholders(text, name)), DEFAULT_MESSAGES
-   );
-   private final BoolValue debug = new BoolValue("Debug", false);
-
-   /** Not shown in the ClickGUI; Misc > Debug switches it. */
-   public BoolValue debugValue() {
-      return this.debug;
-   }
 
    private List<Module> disableOnRespawn;
    private final TimerUtil respawnTimer = new TimerUtil();
 
-   // ---- 消息文件 ----
+  // ---- 消息文件 ----
    private final TreeMap<Integer, String> messageList = new TreeMap<>();
    private long messageFileLastModified = -1L;
    private int messageCursor;
 
-   // ---- 本局状态（都在客户端线程读写） ----
+  // ---- 本局状态（都在客户端线程读写） ----
    private int wins;
    private boolean victoryHandled;
    private long lastVictoryAt;
-   /** 世界/回合版本号：网络线程排进主线程的旧胜利信号不能在新回合里触发。 */
+  /** 上一次判定胜利的规范化文本：同一局里同样的广播再来一次不算新的一胜。 */
+   private String lastVictoryText = "";
+  /** 世界/回合版本号：网络线程排进主线程的旧胜利信号不能在新回合里触发。 */
    private final AtomicInteger roundEpoch = new AtomicInteger();
    private final AtomicInteger sequenceId = new AtomicInteger();
    private volatile boolean sequenceActive;
    private Stage stage = Stage.IDLE;
-   /** 消息延迟的定时器还没回来：此时队列为空也不能判定本局已经结束。 */
+  /** 消息延迟的定时器还没回来：此时队列为空也不能判定本局已经结束。 */
    private boolean messageDelayPending;
    private final Deque<PendingMessage> pendingMessages = new ArrayDeque<>();
    private long lastMessageAt;
    private long lastRoundMessageAt;
    private boolean roundMessageSent;
 
-   // ---- 第三人称恢复 ----
+  // ---- 第三人称恢复 ----
    private boolean thirdPersonApplied;
    private int thirdPersonPrevious;
    private long thirdPersonRestoreAt;
 
-   // ---- 侧边栏扫描 ----
+  // ---- 侧边栏扫描 ----
    private int sidebarTicker;
    private String lastSidebarVictoryText;
+  /** 上一次扫描看到的胜利行：连续两次扫描都在才确认，避免抄家/换图时的瞬时文本。 */
+   private String pendingSidebarVictoryText;
 
-   // ---- 关键词缓存（网络线程也会读） ----
+  // ---- 关键词缓存（网络线程也会读） ----
    private volatile String victoryKeywordSource;
    private volatile List<String> victoryKeywordCache = List.of();
    private volatile String resetKeywordSource;
    private volatile List<String> resetKeywordCache = List.of();
+   private volatile String defeatKeywordSource;
+   private volatile List<String> defeatKeywordCache = List.of();
 
    public AutoPlay() {
       this.ensureMessageFile();
@@ -254,8 +272,10 @@ public class AutoPlay extends Module {
       this.roundEpoch.incrementAndGet();
       this.victoryHandled = false;
       this.lastVictoryAt = 0L;
+      this.lastVictoryText = "";
       this.sidebarTicker = 0;
       this.lastSidebarVictoryText = null;
+      this.pendingSidebarVictoryText = null;
       this.loadMessages();
       super.onEnable();
    }
@@ -267,6 +287,8 @@ public class AutoPlay extends Module {
       this.restoreThirdPerson();
       this.victoryHandled = false;
       this.lastVictoryAt = 0L;
+      this.lastVictoryText = "";
+      this.pendingSidebarVictoryText = null;
       VictoryBanner.INSTANCE.stop();
       super.onDisable();
    }
@@ -282,7 +304,7 @@ public class AutoPlay extends Module {
 
    @EventTarget
    private void onTick(TickEvent event) {
-      // 第三视角看门狗：即使定时任务/截图回调没有回来，也不会一直卡在第三人称
+  // 第三视角看门狗：即使定时任务/截图回调没有回来，也不会一直卡在第三人称
       if (this.thirdPersonApplied && System.currentTimeMillis() > this.thirdPersonRestoreAt) {
          Client.LOGGER.warn("[AutoPlay] Third-person restore watchdog fired; restoring the original view.");
          this.restoreThirdPerson();
@@ -313,7 +335,7 @@ public class AutoPlay extends Module {
       Packet<?> packet = event.getPacket();
 
       if (packet instanceof ClientboundRespawnPacket) {
-         // 新一局/复活：清掉上一局的胜利锁和还在等待的截图
+  // 新一局/复活：清掉上一局的胜利锁和还在等待的截图
          this.runOnClient(() -> {
             if (this.isEnabled()) {
                this.beginNewRound("respawn");
@@ -324,7 +346,7 @@ public class AutoPlay extends Module {
       } else if (packet instanceof ClientboundSetTitleTextPacket title) {
          this.handleTitlePacket(title.text(), false);
       } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket subtitle) {
-         // EdMoonlight: 1.21 把标题和副标题拆成了两个包
+  // EdMoonlight: 1.21 把标题和副标题拆成了两个包
          this.handleTitlePacket(subtitle.text(), true);
       }
 
@@ -336,9 +358,9 @@ public class AutoPlay extends Module {
          return;
       }
 
-      // type 0 里的原版玩家聊天/表情默认跳过，避免别人打一句 "victory" 就触发；
-      // 插件用 type 0 发的系统消息仍会检测。type 1/2 是系统消息/动作栏。
-      // EdMoonlight: 1.21 系统消息只有 overlay 标志（动作栏 = 1.8 type 2）；玩家聊天走另一个包
+  // type 0 里的原版玩家聊天/表情默认跳过，避免别人打一句 "victory" 就触发；
+  // 插件用 type 0 发的系统消息仍会检测。type 1/2 是系统消息/动作栏。
+  // EdMoonlight: 1.21 系统消息只有 overlay 标志（动作栏 = 1.8 type 2）；玩家聊天走另一个包
       byte type = (byte)(chat.overlay() ? 2 : 1);
       Component component = chat.content();
       if (type == 0 && !this.detectPlayerChat.get() && isPlayerChatComponent(component)) {
@@ -350,11 +372,11 @@ public class AutoPlay extends Module {
          return;
       }
 
-      if (this.isVictoryText(text)) {
-         // 聊天里经常也会广播“XXX 取得了本场胜利”；默认只认提到自己名字/“你”的消息，
-         // 避免别人赢一局就在自己这边触发截图。动作栏是只发给自己的，不做该过滤。
+      if (this.isVictoryText(text, type == 2 ? Source.ACTIONBAR : Source.CHAT)) {
+  // 聊天里经常也会广播“XXX 取得了本场胜利”；默认只认提到自己名字/“你”的消息，
+  // 避免别人赢一局就在自己这边触发截图。动作栏是只发给自己的，不做该过滤。
          if (type != 2 && this.onlyOwnWin.get() && !this.isOwnVictoryText(text)) {
-            this.debug("Ignored another player's victory text: " + shorten(text));
+            this.debug("Ignored a victory line that does not point at me: " + shorten(text));
             return;
          }
 
@@ -374,10 +396,10 @@ public class AutoPlay extends Module {
          return;
       }
 
-      if (this.isVictoryText(text)) {
+      if (this.isVictoryText(text, subtitle ? Source.SUBTITLE : Source.TITLE)) {
          this.signalVictory(subtitle ? "subtitle" : "title", text);
       } else if (this.isResetText(text)) {
-         // 标题出现“游戏开始”时，如果上一局的截图还没落盘，直接取消，避免截到新一局
+  // 标题出现“游戏开始”时，如果上一局的截图还没落盘，直接取消，避免截到新一局
          this.runOnClient(() -> this.beginNewRound("title marker"));
       }
    }
@@ -407,16 +429,28 @@ public class AutoPlay extends Module {
             PlayerTeam team = scoreboard.getPlayersTeam(name);
             String text = team == null ? name : team.getPlayerPrefix().getString() + name + team.getPlayerSuffix().getString();
             text = ChatFormatting.stripFormatting(text);
-            if (text != null && this.isVictoryText(text)) {
-               // 侧边栏不会像标题那样消失；同一条胜利文本只处理一次，换局时再清空
-               if (!text.equals(this.lastSidebarVictoryText)) {
+            if (text != null && this.isVictoryText(text, Source.SIDEBAR)) {
+  // 侧边栏不会像标题那样消失：同一条胜利行要连续两次扫描（间隔 1 秒）都在才确认，
+  // 确认过的那条在本局里不会再触发，换局时清空
+               if (text.equals(this.lastSidebarVictoryText)) {
+                  return;
+               }
+
+               if (text.equals(this.pendingSidebarVictoryText)) {
+                  this.pendingSidebarVictoryText = null;
                   this.lastSidebarVictoryText = text;
+                  Client.LOGGER.info("[AutoPlay] Sidebar victory line confirmed on the second scan: {}", shorten(text));
                   this.handleVictory("sidebar", text);
+               } else {
+                  this.pendingSidebarVictoryText = text;
                }
 
                return;
             }
          }
+
+  // 这一轮扫描没看到胜利行：把还没确认的候选清掉，避免它和下一局的行拼成一次误判
+         this.pendingSidebarVictoryText = null;
       } catch (Throwable throwable) {
          Client.LOGGER.error("[AutoPlay] Sidebar victory scan failed", throwable);
       }
@@ -443,9 +477,19 @@ public class AutoPlay extends Module {
          }
 
          long now = System.currentTimeMillis();
-         if (this.victoryHandled && now - this.lastVictoryAt < this.duplicateWindowMs()) {
-            this.debug("Duplicate victory ignored (source=" + source + ", " + (now - this.lastVictoryAt) + "ms into the lock).");
-            return;
+         String fingerprint = normalize(text);
+         if (this.victoryHandled) {
+            long since = now - this.lastVictoryAt;
+  // 本局已经算过一胜：同一条广播文本在 SAME_TEXT_REARM_MS 内不再算，换个来源也不算
+            if (fingerprint.equals(this.lastVictoryText) && since < SAME_TEXT_REARM_MS) {
+               this.debug("Duplicate victory text ignored (source=" + source + ", " + since + "ms into the round).");
+               return;
+            }
+
+            if (since < this.duplicateWindowMs()) {
+               this.debug("Duplicate victory ignored (source=" + source + ", " + since + "ms into the lock).");
+               return;
+            }
          }
 
          if (this.sequenceActive) {
@@ -459,6 +503,7 @@ public class AutoPlay extends Module {
 
          this.victoryHandled = true;
          this.lastVictoryAt = now;
+         this.lastVictoryText = fingerprint;
          this.wins++;
          this.playVictoryAnimation();
 
@@ -498,7 +543,7 @@ public class AutoPlay extends Module {
       }
    }
 
-   /** 与截图/发消息完全独立：只记一个开始时间，由 VictoryBanner 在 HUD 层自己画。 */
+  /** 与截图/发消息完全独立：只记一个开始时间，由 VictoryBanner 在 HUD 层自己画。 */
    private void playVictoryAnimation() {
       if (!this.victoryAnimation.get()) {
          return;
@@ -513,6 +558,15 @@ public class AutoPlay extends Module {
 
    public int getWins() {
       return this.wins;
+   }
+
+  /** HUD 编辑器里「Victory Animation」元素的显示状态 = 胜利动画开关。 */
+   public boolean isVictoryAnimationEnabled() {
+      return this.victoryAnimation.get();
+   }
+
+   public void setVictoryAnimationEnabled(boolean on) {
+      this.victoryAnimation.set(on);
    }
 
    private void captureForSequence(int token) {
@@ -533,7 +587,7 @@ public class AutoPlay extends Module {
       } catch (Throwable throwable) {
          Client.LOGGER.error("[AutoPlay] Failed to read the framebuffer for a victory screenshot", throwable);
       } finally {
-         // 截图像素已经拿到（或读取失败），立刻把视角恢复，避免停留在第三人称
+  // 截图像素已经拿到（或读取失败），立刻把视角恢复，避免停留在第三人称
          this.restoreThirdPerson();
       }
 
@@ -620,7 +674,7 @@ public class AutoPlay extends Module {
          String template = ordered.get(this.messageCursor % ordered.size());
          this.messageCursor = (this.messageCursor + 1) % ordered.size();
 
-         String text = sanitize(this.applyPlaceholders(template, this.playerName()));
+         String text = MessageFile.sanitize(this.applyPlaceholders(template, this.playerName()));
          if (text.isEmpty()) {
             Client.LOGGER.warn("[AutoPlay] Skipping an empty auto message from {}.", this.getMessageFile().getAbsolutePath());
             continue;
@@ -696,7 +750,7 @@ public class AutoPlay extends Module {
             continue;
          }
 
-         // 聊天框开着时不抢输入；等用户关掉，超时后丢弃
+  // 聊天框开着时不抢输入；等用户关掉，超时后丢弃
          if (mc.gui.screen() instanceof ChatScreen) {
             return;
          }
@@ -806,7 +860,7 @@ public class AutoPlay extends Module {
    }
 
    private void beginNewRound(String reason) {
-      // 新一局开始后，上一局还没执行的截图/消息都不应该再落到新对局里
+  // 新一局开始后，上一局还没执行的截图/消息都不应该再落到新对局里
       this.cancelSequence("new round (" + reason + ")");
       this.resetRound(reason);
    }
@@ -819,7 +873,9 @@ public class AutoPlay extends Module {
       this.roundEpoch.incrementAndGet();
       this.victoryHandled = false;
       this.lastVictoryAt = 0L;
+      this.lastVictoryText = "";
       this.lastSidebarVictoryText = null;
+      this.pendingSidebarVictoryText = null;
    }
 
    private boolean applyThirdPerson() {
@@ -916,7 +972,7 @@ public class AutoPlay extends Module {
          }
 
          String expanded = this.replaceFilePlaceholders(configured.trim());
-         // 旧版的默认值（相对 .minecraft）迁移到新的 EdMoonlight/autoplay
+  // 旧版的默认值（相对 .minecraft）迁移到新的 EdMoonlight/autoplay
          if ("screenshots/autoplay".equalsIgnoreCase(expanded)
             || "screenshots\\autoplay".equalsIgnoreCase(expanded)) {
             expanded = "autoplay";
@@ -965,7 +1021,7 @@ public class AutoPlay extends Module {
       LocalDateTime now = LocalDateTime.now();
       String player = safeNamePart(this.playerName());
       String server = safeNamePart(this.currentServerName());
-      String random = randomString();
+      String random = MessageFile.randomToken();
       String result = template;
 
       result = result.replace("{date}", DATE_FORMAT.format(now));
@@ -1067,62 +1123,201 @@ public class AutoPlay extends Module {
       return Math.max(0L, (long)(this.roundCooldown.getValue() * 1000.0F));
    }
 
-   /**
-    * 聊天广播里的胜利消息是否指向自己：
-    * 包含自己的 ID、“你/您”，或英文的 you/your 才算；别人赢一局的消息不会触发。
-    */
+  /**
+  * 聊天广播里的胜利消息是否指向自己：自己的 ID、“你/您”、英文的 you 必须出现在胜利关键词附近
+  * （{@link #SELF_WINDOW_CHARS} 个字符以内），而不是整句里随便出现一个“你”就算。
+  */
    private boolean isOwnVictoryText(String text) {
-      if (text == null || text.isEmpty()) {
+      String normalized = normalize(text);
+      if (normalized.isEmpty()) {
          return false;
       }
 
-      String lower = text.toLowerCase(Locale.ROOT);
+      int keywordIndex = this.victoryKeywordIndex(normalized);
+      if (keywordIndex < 0) {
+         return false;
+      }
+
+      int bestDistance = Integer.MAX_VALUE;
       if (mc.player != null) {
          String ownName = mc.player.getName().getString();
-         if (ownName != null && ownName.length() >= 3 && lower.contains(ownName.toLowerCase(Locale.ROOT))) {
-            return true;
+         if (ownName != null && ownName.length() >= 3) {
+            bestDistance = nearestDistance(normalized, ownName.toLowerCase(Locale.ROOT), keywordIndex);
          }
       }
 
-      if (text.contains("你") || text.contains("您")) {
-         return true;
+      for (String marker : SELF_MARKERS) {
+         bestDistance = Math.min(bestDistance, nearestDistance(normalized, marker, keywordIndex));
       }
 
-      return lower.startsWith("you ")
-         || lower.contains(" you ")
-         || lower.contains("your ")
-         || lower.contains("you've won")
-         || lower.contains("you have won");
+      return bestDistance <= SELF_WINDOW_CHARS;
    }
 
-   private boolean isVictoryText(String text) {
-      if (text == null || text.isEmpty()) {
+   private static int nearestDistance(String haystack, String needle, int keywordIndex) {
+      int best = Integer.MAX_VALUE;
+      int index = haystack.indexOf(needle);
+      while (index >= 0) {
+         best = Math.min(best, Math.abs(index - keywordIndex));
+         index = haystack.indexOf(needle, index + 1);
+      }
+
+      return best;
+   }
+
+  /**
+  * 按信号源判定胜利文本。严格模式要求：
+  * 1) 整句不超过该信号源的长度上限（标题/副标题 40 字符，动作栏 64，聊天 160，侧边栏 48）；
+  * 2) 不含失败/统计类词（{@link #DEFAULT_DEFEAT_WORDS}）；
+  * 3) 胜利关键词必须出现在句首附近（标题 8、动作栏 24、侧边栏 4、聊天 48 字符以内）；
+  * 4) 英文关键词按单词边界匹配，防止 "winner" 命中 "winners"、"victory" 命中 "victorious"。
+  */
+   private boolean isVictoryText(String text, Source source) {
+      String normalized = normalize(text);
+      if (normalized.isEmpty()) {
          return false;
       }
 
-      String lower = text.toLowerCase(Locale.ROOT);
-      for (String keyword : this.victoryKeywordList()) {
-         if (!keyword.isEmpty() && lower.contains(keyword)) {
-            return true;
-         }
+      if (!this.strictDetect.get()) {
+         return this.victoryKeywordIndex(normalized) >= 0;
+      }
+
+      if (normalized.length() > source.maxLength) {
+         return this.rejectVictoryCandidate(source, text, "too long: " + normalized.length() + " chars");
+      }
+
+      if (this.containsAny(normalized, this.defeatKeywordList())) {
+         return this.rejectVictoryCandidate(source, text, "defeat/stat wording");
+      }
+
+      int index = this.victoryKeywordIndex(normalized);
+      if (index < 0) {
+         return false;
+      }
+
+      if (index > source.maxKeywordOffset) {
+         return this.rejectVictoryCandidate(source, text, "keyword buried at " + index);
+      }
+
+      return true;
+   }
+
+   private boolean rejectVictoryCandidate(Source source, String text, String reason) {
+  // 侧边栏每秒都会扫一次，被否决的行不进调试输出，避免刷屏
+      if (source != Source.SIDEBAR) {
+         this.debug("Rejected a " + source.label + " victory candidate (" + reason + "): " + shorten(text));
       }
 
       return false;
    }
 
    private boolean isResetText(String text) {
-      if (text == null || text.isEmpty()) {
+      String normalized = normalize(text);
+      if (normalized.isEmpty()) {
          return false;
       }
 
-      String lower = text.toLowerCase(Locale.ROOT);
-      for (String keyword : this.resetKeywordList()) {
-         if (!keyword.isEmpty() && lower.contains(keyword)) {
+      return this.containsAny(normalized, this.resetKeywordList());
+   }
+
+  /** 返回最早出现的胜利关键词下标；ASCII 关键词按单词边界匹配，中文按子串匹配。 */
+   private int victoryKeywordIndex(String normalized) {
+      int best = -1;
+      for (String keyword : this.victoryKeywordList()) {
+         if (keyword.isEmpty()) {
+            continue;
+         }
+
+         int index = indexOfKeyword(normalized, keyword);
+         if (index >= 0 && (best < 0 || index < best)) {
+            best = index;
+         }
+      }
+
+      return best;
+   }
+
+   private boolean containsAny(String normalized, List<String> keywords) {
+      for (String keyword : keywords) {
+         if (!keyword.isEmpty() && indexOfKeyword(normalized, keyword) >= 0) {
             return true;
          }
       }
 
       return false;
+   }
+
+   private static int indexOfKeyword(String haystack, String keyword) {
+      if (haystack == null || keyword == null || keyword.isEmpty()) {
+         return -1;
+      }
+
+      if (!isAscii(keyword)) {
+         return haystack.indexOf(keyword);
+      }
+
+      int from = 0;
+      while (from <= haystack.length() - keyword.length()) {
+         int index = haystack.indexOf(keyword, from);
+         if (index < 0) {
+            return -1;
+         }
+
+         boolean leftOk = index == 0 || !isWordChar(haystack.charAt(index - 1));
+         int end = index + keyword.length();
+         boolean rightOk = end >= haystack.length() || !isWordChar(haystack.charAt(end));
+         if (leftOk && rightOk) {
+            return index;
+         }
+
+         from = index + 1;
+      }
+
+      return -1;
+   }
+
+   private static boolean isAscii(String text) {
+      for (int i = 0; i < text.length(); i++) {
+         if (text.charAt(i) >= 128) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   private static boolean isWordChar(char c) {
+      return c == '_' || Character.isLetterOrDigit(c);
+   }
+
+  /** 去颜色码、去零宽字符、合并连续空白并转小写；所有匹配都在这份规范化文本上做。 */
+   private static String normalize(String text) {
+      if (text == null || text.isEmpty()) {
+         return "";
+      }
+
+      String stripped = ChatFormatting.stripFormatting(text);
+      if (stripped == null) {
+         stripped = text;
+      }
+
+      StringBuilder builder = new StringBuilder(stripped.length());
+      boolean pendingSpace = false;
+      for (int i = 0; i < stripped.length(); i++) {
+         char c = stripped.charAt(i);
+         if (c < ' ' || c == '\u00a0' || c == '\u200b' || Character.isWhitespace(c)) {
+            pendingSpace = builder.length() > 0;
+            continue;
+         }
+
+         if (pendingSpace) {
+            builder.append(' ');
+            pendingSpace = false;
+         }
+
+         builder.append(Character.toLowerCase(c));
+      }
+
+      return builder.toString();
    }
 
    private List<String> victoryKeywordList() {
@@ -1151,6 +1346,20 @@ public class AutoPlay extends Module {
       }
 
       return this.resetKeywordCache;
+   }
+
+   private List<String> defeatKeywordList() {
+      String source = this.defeatWords.getValue();
+      if (source == null) {
+         source = "";
+      }
+
+      if (!source.equals(this.defeatKeywordSource)) {
+         this.defeatKeywordCache = parseKeywords(source, DEFAULT_DEFEAT_WORDS);
+         this.defeatKeywordSource = source;
+      }
+
+      return this.defeatKeywordCache;
    }
 
    private static List<String> parseKeywords(String source, String defaults) {
@@ -1186,31 +1395,7 @@ public class AutoPlay extends Module {
       replaced = WINS_PATTERN.matcher(replaced).replaceAll(Matcher.quoteReplacement(Integer.toString(this.wins)));
       replaced = TIME_PATTERN.matcher(replaced).replaceAll(Matcher.quoteReplacement(CLOCK_FORMAT.format(LocalDateTime.now())));
 
-      Matcher matcher = RANDOM_PATTERN.matcher(replaced);
-      StringBuffer buffer = new StringBuffer();
-      while (matcher.find()) {
-         matcher.appendReplacement(buffer, Matcher.quoteReplacement(randomString()));
-      }
-
-      matcher.appendTail(buffer);
-      return buffer.toString();
-   }
-
-   private static String sanitize(String text) {
-      if (text == null) {
-         return "";
-      }
-
-      return text.replace('\r', ' ').replace('\n', ' ').replace("§", "").trim();
-   }
-
-   private static String randomString() {
-      StringBuilder builder = new StringBuilder(5);
-      for (int i = 0; i < 5; i++) {
-         builder.append(RANDOM_CHARS.charAt(ThreadLocalRandom.current().nextInt(RANDOM_CHARS.length())));
-      }
-
-      return builder.toString();
+      return MessageFile.replaceRandom(replaced);
    }
 
    private static String findRunCommand(Component component, String prefix) {
@@ -1267,7 +1452,7 @@ public class AutoPlay extends Module {
 
    private void debug(String message) {
       Client.LOGGER.debug("[AutoPlay] {}", message);
-      if (!this.debug.get() || !this.isEnabled()) {
+      if (!Debug.on(Debug.Channel.AUTO_PLAY) || !this.isEnabled()) {
          return;
       }
 
@@ -1275,7 +1460,7 @@ public class AutoPlay extends Module {
       this.runOnClient(() -> DebugUtil.sendMessage(line));
    }
 
-   // ---- EdMoonlight/autoplay/autoplay.txt（与 Spammer / KillSay 相同的格式和读写方式） ----
+  // ---- EdMoonlight/autoplay/autoplay.txt（与 Spammer / KillSay 相同的格式和读写方式） ----
 
    public File getMessageFile() {
       return new File(Client.INSTANCE.getAutoPlayDir(), DEFAULT_MESSAGES_FILE_NAME);
@@ -1288,7 +1473,7 @@ public class AutoPlay extends Module {
       }
 
       try {
-         // 之前版本把 autoplay.txt 直接放在 EdMoonlight 根目录，升级时自动挪进 autoplay 子目录
+  // 之前版本把 autoplay.txt 直接放在 EdMoonlight 根目录，升级时自动挪进 autoplay 子目录
          File legacy = new File(Client.INSTANCE.getMainDir(), DEFAULT_MESSAGES_FILE_NAME);
          if (legacy.exists()) {
             File directory = file.getParentFile();
@@ -1339,99 +1524,19 @@ public class AutoPlay extends Module {
       }
 
       this.messageFileLastModified = lastModified;
-      this.messageList.clear();
-
-      try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
-         String line;
-         int lineNumber = 0;
-
-         while ((line = reader.readLine()) != null) {
-            lineNumber++;
-            String trimmed = line.trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("//")) {
-               continue;
-            }
-
-            Matcher matcher = ENTRY_PATTERN.matcher(trimmed);
-            if (!matcher.matches()) {
-               Client.LOGGER.warn("[AutoPlay] Ignoring invalid line {} in autoplay.txt: {}", lineNumber, trimmed);
-               continue;
-            }
-
-            int index;
-            try {
-               index = Integer.parseInt(matcher.group(1));
-            } catch (NumberFormatException exception) {
-               Client.LOGGER.warn("[AutoPlay] Ignoring line {} with an invalid index in autoplay.txt: {}", lineNumber, trimmed);
-               continue;
-            }
-
-            if (index <= 0) {
-               Client.LOGGER.warn("[AutoPlay] Ignoring line {} with a non-positive index in autoplay.txt: {}", lineNumber, trimmed);
-               continue;
-            }
-
-            if (this.messageList.put(index, matcher.group(2)) != null) {
-               Client.LOGGER.warn("[AutoPlay] Duplicate index {} in autoplay.txt; using the last occurrence (line {}).", index, lineNumber);
-            }
-         }
-      } catch (IOException exception) {
-         Client.LOGGER.error("[AutoPlay] Failed to read autoplay.txt", exception);
-      }
+      MessageFile.read(file, "AutoPlay", this.messageList);
    }
 
-   /**
-    * 把编辑后的列表写回 autoplay.txt（按序号排序，保留注释头）。
-    * 同时更新内存列表，避免同一秒内修改后因文件时间戳没变而读不到。
-    */
+  /**
+  * 把编辑后的列表写回 autoplay.txt（按序号排序，保留注释头）。
+  * 同时更新内存列表，避免同一秒内修改后因文件时间戳没变而读不到。
+  */
    private boolean saveMessages(Map<Integer, String> entries) {
       File file = this.getMessageFile();
-      List<String> lines = new ArrayList<>();
-
-      try {
-         if (file.exists()) {
-            for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
-               String trimmed = line.trim();
-               if (trimmed.startsWith("#") || trimmed.startsWith("//")) {
-                  lines.add(line);
-               }
-            }
-         }
-      } catch (IOException exception) {
-         Client.LOGGER.warn("[AutoPlay] Failed to read the autoplay.txt header; writing a fresh one", exception);
-         lines.clear();
-      }
-
-      if (lines.isEmpty()) {
-         lines.addAll(DEFAULT_HEADER);
-      }
-
-      TreeMap<Integer, String> sorted = new TreeMap<>();
-      for (Map.Entry<Integer, String> entry : entries.entrySet()) {
-         String text = sanitize(entry.getValue());
-         if (entry.getKey() != null && entry.getKey() > 0 && !text.isEmpty()) {
-            sorted.put(entry.getKey(), text);
-         }
-      }
-
-      for (Map.Entry<Integer, String> entry : sorted.entrySet()) {
-         lines.add(entry.getKey() + "." + entry.getValue());
-      }
-
-      try {
-         File directory = file.getParentFile();
-         if (directory != null && !directory.exists()) {
-            directory.mkdirs();
-         }
-
-         Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
-      } catch (IOException exception) {
-         Client.LOGGER.error("[AutoPlay] Failed to write autoplay.txt", exception);
+      if (!MessageFile.write(file, "AutoPlay", DEFAULT_HEADER, entries, this.messageList)) {
          return false;
       }
 
-      this.messageList.clear();
-      this.messageList.putAll(sorted);
       this.messageFileLastModified = file.lastModified();
       return true;
    }
@@ -1441,7 +1546,7 @@ public class AutoPlay extends Module {
       return new TreeMap<>(this.messageList);
    }
 
-   // ---- 原有 AutoGG / 自动重开逻辑 ----
+  // ---- 原有 AutoGG / 自动重开逻辑 ----
 
    private void handleLegacyPacket(PacketEvent event, Packet<?> packet) {
       if (mc.level == null || ServerUtil.isHypixelLobby()) {
@@ -1455,7 +1560,7 @@ public class AutoPlay extends Module {
          }
 
          String strippedMessage = ChatFormatting.stripFormatting(message);
-         // EdMoonlight: 1.8 在 toString() 里找 ClickEvent{action=RUN_COMMAND, value='/play ...'}；1.21 直接遍历组件找点击命令
+  // EdMoonlight: 1.8 在 toString() 里找 ClickEvent{action=RUN_COMMAND, value='/play ...'}；1.21 直接遍历组件找点击命令
          String playCommand = findRunCommand(chat.content(), "/play ");
          if (playCommand != null) {
             if (this.autoGG.get() && !strippedMessage.startsWith("You died!")) {
@@ -1496,6 +1601,28 @@ public class AutoPlay extends Module {
       String delayText = delay > 0.0F ? String.format("in %.1f s", delay) : "immediately";
       NotificationManager.post(NotificationType.INFO, "Playing Again!", "Playing again " + delayText + ".", delay);
       Multithreading.schedule(() -> DebugUtil.send(mode), (long)delay, TimeUnit.SECONDS);
+   }
+
+  /**
+  * 胜利信号源及其判定门槛。标题/副标题是服务器单独发给自己的，门槛最紧；
+  * 聊天最容易被别人打字误伤，所以还额外要求自己的名字/“你”出现在关键词附近。
+  */
+   private enum Source {
+      CHAT("chat", 160, 48),
+      ACTIONBAR("actionbar", 64, 24),
+      TITLE("title", 40, 8),
+      SUBTITLE("subtitle", 40, 8),
+      SIDEBAR("sidebar", 48, 4);
+
+      private final String label;
+      private final int maxLength;
+      private final int maxKeywordOffset;
+
+      Source(String label, int maxLength, int maxKeywordOffset) {
+         this.label = label;
+         this.maxLength = maxLength;
+         this.maxKeywordOffset = maxKeywordOffset;
+      }
    }
 
    private enum Stage {

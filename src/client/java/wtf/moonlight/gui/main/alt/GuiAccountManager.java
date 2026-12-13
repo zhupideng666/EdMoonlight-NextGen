@@ -38,7 +38,7 @@ import wtf.moonlight.util.render.legacy.LegacyTextField;
 
 /**
  * Account manager in the out-of-world orbit language (accounts on the orbit right of the moon, no frames, dot + text),
- * with LiquidBounce's AltManager features: search, Premium Only / Favorites Only, favourites, drag to reorder,
+ * with 's AltManager features: search, Premium Only / Favorites Only, favourites, drag to reorder,
  * Add / Direct (Cracked / Microsoft / Session, see {@link GuiAltForm}), Random and Restore.
  */
 public class GuiAccountManager extends LegacyScreen {
@@ -61,13 +61,13 @@ public class GuiAccountManager extends LegacyScreen {
    private MenuStyle.OrbitAction loginButton;
    private MenuStyle.OrbitAction randomButton;
 
-   // drag to reorder (LB: only while nothing is filtered out)
+  // drag to reorder (LB: only while nothing is filtered out)
    private Account pressed;
    private int pressY;
    private boolean dragging;
    private long lastClick;
 
-   /** Click areas of this frame that are not buttons: filter toggles and the row links (Favorite / Delete). */
+  /** Click areas of this frame that are not buttons: filter toggles and the row links (Favorite / Delete). */
    private final List<Hit> hits = new ArrayList<>();
    private int mouseX;
    private int mouseY;
@@ -107,7 +107,7 @@ public class GuiAccountManager extends LegacyScreen {
       this.orbit.reset();
       this.updateScreen();
 
-      // glyphs and avatars ahead of the fade-in
+  // glyphs and avatars ahead of the fade-in
       List<String> texts = new ArrayList<>();
       texts.add("Account Manager");
       texts.add("Premium Only  Favorites Only  Search  Favorite  Unfavorite  Delete  Microsoft  Session  Cracked  Logged in as");
@@ -133,13 +133,13 @@ public class GuiAccountManager extends LegacyScreen {
       this.randomButton.enabled = !this.rendered.isEmpty() && !busy;
    }
 
-   // ================================================================ helpers
+  // ================================================================ helpers
 
    static String name(Account account) {
       return StringUtils.isBlank(account.getUsername()) ? "???" : account.getUsername();
    }
 
-   /** Version-4 UUIDs are real Minecraft profiles; offline names get a version-3 UUID with no avatar. */
+  /** Version-4 UUIDs are real Minecraft profiles; offline names get a version-3 UUID with no avatar. */
    static boolean premiumUuid(String uuid) {
       if (uuid == null) {
          return false;
@@ -148,7 +148,7 @@ public class GuiAccountManager extends LegacyScreen {
       return u.length() == 32 && u.charAt(12) == '4';
    }
 
-   /** Rounded avatar; offline names and avatars still downloading show the initial on a muted tint. */
+  /** Rounded avatar; offline names and avatars still downloading show the initial on a muted tint. */
    static void head(float x, float y, float size, String uuid, String name, float alpha) {
       if (premiumUuid(uuid)) {
          SkinUtil.getResourceLocation(uuid);
@@ -166,7 +166,7 @@ public class GuiAccountManager extends LegacyScreen {
       MenuStyle.text(initial, x + (size - MenuStyle.textWidth(initial, fs, true)) / 2.0F, y + size / 2.0F, fs, true, alpha);
    }
 
-   /** Five-pointed star (favourite marker). */
+  /** Five-pointed star (favourite marker). */
    static void star(float cx, float cy, float r, float alpha) {
       int color = (int)(255 * Math.max(0.0F, Math.min(1.0F, alpha))) << 24 | 0xFFC428;
       float[] px = new float[10];
@@ -187,7 +187,7 @@ public class GuiAccountManager extends LegacyScreen {
       return this.mouseX >= x && this.mouseX < x + w && this.mouseY >= y && this.mouseY < y + h;
    }
 
-   /** A dot + text switch (filters / online UUID): the dot is lit in the accent colour while on. Returns the width. */
+  /** A dot + text switch (filters / online UUID): the dot is lit in the accent colour while on. Returns the width. */
    static float toggle(String label, float x, float cy, boolean on, boolean hover, float alpha) {
       Color dot = on ? MenuStyle.accent() : new Color(150, 150, 160);
       MenuStyle.dot(x + 3.0F, cy, on || hover ? 2.4F : 1.6F, dot, (on ? 1.0F : hover ? 0.8F : 0.5F) * alpha);
@@ -195,7 +195,7 @@ public class GuiAccountManager extends LegacyScreen {
       return 12.0F + MenuStyle.text(label, x + 12.0F, cy, 12.0F, true, (on ? 0.95F : hover ? 0.75F : 0.5F) * alpha);
    }
 
-   /** A small text link in a row (Favorite / Delete). */
+  /** A small text link in a row (Favorite / Delete). */
    private float link(String label, float x, float cy, float alpha, boolean danger, Runnable action) {
       float w = MenuStyle.textWidth(label, 11.0F, true);
       boolean hover = this.over(x - 2.0F, cy - 7.0F, w + 4.0F, 14.0F);
@@ -232,7 +232,7 @@ public class GuiAccountManager extends LegacyScreen {
       return this.rendered.size() == AccountConfig.size();
    }
 
-   /** Status line under the title: progress, results and errors, else the current session. */
+  /** Status line under the title: progress, results and errors, else the current session. */
    static String statusLine() {
       AltManager.Status status = AltManager.status();
       if (status != null && (status.progress() && AltManager.isLoggingIn() || System.currentTimeMillis() - status.time() < 5000L)) {
@@ -241,7 +241,7 @@ public class GuiAccountManager extends LegacyScreen {
       return "Logged in as " + SessionManager.getSession().getName() + "  ·  " + AltManager.currentType();
    }
 
-   // ================================================================ drawing
+  // ================================================================ drawing
 
    @Override
    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
@@ -254,11 +254,12 @@ public class GuiAccountManager extends LegacyScreen {
       float tw = MenuStyle.textWidth("Account Manager", 20.0F, true);
       MenuStyle.title("Account Manager", 16.0F, 22.0F);
       String count = this.rendered.size() == AccountConfig.size() ? String.valueOf(AccountConfig.size()) : this.rendered.size() + " / " + AccountConfig.size();
-      MenuStyle.text(count, 16.0F + tw + 10.0F, 23.0F, 13.0F, true, 0.32F);
-      MenuStyle.text(statusLine(), 16.0F, 37.0F, 11.0F, false, 0.5F);
+      float col = MenuStyle.columnX(this.width);
+      MenuStyle.text(count, col + tw + 10.0F, 31.0F, 13.0F, true, 0.32F);
+      MenuStyle.text(statusLine(), col, 46.0F, 11.0F, false, 0.5F);
 
-      // search + filters top right, on the title line (the orbit keeps the whole height)
-      float fcy = 23.0F;
+  // search + filters top right, on the title line (the orbit keeps the whole height)
+      float fcy = 31.0F;
       float w2 = MenuStyle.textWidth("Favorites Only", 12.0F, true) + 12.0F;
       float w1 = MenuStyle.textWidth("Premium Only", 12.0F, true) + 12.0F;
       float fx2 = this.width - 16.0F - w2;
@@ -277,7 +278,7 @@ public class GuiAccountManager extends LegacyScreen {
 
       if (this.rendered.isEmpty()) {
          String empty = AccountConfig.size() == 0 ? "No accounts yet  ·  Add one below" : "No accounts match";
-         MenuStyle.text(empty, this.width * 0.42F, this.height / 2.0F, 13.0F, false, 0.4F);
+         MenuStyle.text(empty, MenuStyle.columnX(this.width), this.height / 2.0F, 13.0F, false, 0.4F);
       }
 
       int sel = this.selected == null ? -1 : this.rendered.indexOf(this.selected);
@@ -301,7 +302,7 @@ public class GuiAccountManager extends LegacyScreen {
          after += 12.0F;
       }
       if (active) {
-         // the account in use: an accent dot after the name (as before)
+  // the account in use: an accent dot after the name (as before)
          MenuStyle.dot(after + 2.0F, cy - 5.5F, 1.8F, MenuStyle.accent(), alpha);
          GlStateManager.enableTexture2D();
          after += 10.0F;
@@ -312,7 +313,7 @@ public class GuiAccountManager extends LegacyScreen {
       String meta = account.getType() + uuid + "  ·  " + DATE.format(new Date(account.getTimestamp()));
       MenuStyle.text(MenuStyle.trim(meta, 11.0F, false, maxW - head - 8.0F), tx, cy + 7.5F, 11.0F, false, (0.3F + 0.15F * emph) * alpha);
 
-      // hover / selected: LB's per-row Favorite and Delete as text links after the name
+  // hover / selected: LB's per-row Favorite and Delete as text links after the name
       if ((emph > 0.5F || isSelected) && !this.dragging) {
          float lx = after + 6.0F;
          float la = Math.min(1.0F, Math.max(emph, isSelected ? 1.0F : 0.0F)) * alpha;
@@ -326,7 +327,7 @@ public class GuiAccountManager extends LegacyScreen {
       }
    }
 
-   // ================================================================ input
+  // ================================================================ input
 
    @Override
    protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws java.io.IOException {
@@ -369,7 +370,7 @@ public class GuiAccountManager extends LegacyScreen {
          this.dragging = true;
       }
       if (this.dragging) {
-         // the pressed account takes the place of the row under the mouse
+  // the pressed account takes the place of the row under the mouse
          int target = this.orbit.hovered();
          int from = AccountConfig.indexOf(this.pressed);
          if (target >= 0 && target < AccountConfig.size() && target != from) {
@@ -435,7 +436,7 @@ public class GuiAccountManager extends LegacyScreen {
             return;
          }
          if (typedChar >= ' ' && typedChar != 127 && keyCode == 0) {
-            // typing anywhere searches (LB Search)
+  // typing anywhere searches (LB Search)
             this.search.setFocused(true);
          } else {
             return;
@@ -444,7 +445,7 @@ public class GuiAccountManager extends LegacyScreen {
       this.search.textboxKeyTyped(typedChar, keyCode);
    }
 
-   /** Up / down select; with Ctrl the selected account moves (the old shortcut). */
+  /** Up / down select; with Ctrl the selected account moves (the old shortcut). */
    private void moveSelection(int dir) {
       if (this.rendered.isEmpty()) {
          return;
@@ -538,7 +539,7 @@ public class GuiAccountManager extends LegacyScreen {
       thread.start();
    }
 
-   /** GameTest hook: select the i-th listed account (shows its Favorite / Delete links). */
+  /** GameTest hook: select the i-th listed account (shows its Favorite / Delete links). */
    public void testSelect(int i) {
       this.filter();
       if (i >= 0 && i < this.rendered.size()) {

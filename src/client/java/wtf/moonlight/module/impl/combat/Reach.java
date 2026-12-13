@@ -14,7 +14,7 @@ import wtf.moonlight.module.values.impl.SliderValue;
 public final class Reach extends Module {
    public final SliderValue range = new SliderValue("Range", 3.0F, 3.0F, 6.0F, 0.1F, this);
 
-   /** Extends vanilla entity picking for manual attacks and the crosshair. */
+  /** Extends vanilla entity picking for manual attacks and the crosshair. */
    @EventTarget
    public void onMouseOver(MouseOverEvent event) {
       if (mc.player != null && mc.level != null) {

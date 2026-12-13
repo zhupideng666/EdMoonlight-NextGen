@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.fun;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -24,6 +25,7 @@ import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.render.RenderUtil;
+import static wtf.moonlight.util.render.animations.Ease.easeOutBack;
 
 /**
  * 卡通打击：打中的人被一锤压扁再弹回来，头顶绕一圈小星星，冒出漫画拟声字（啪！咚！BONK!），连击越多字越大、音越高。
@@ -129,7 +131,7 @@ public class Bonk extends Module {
          text = words[r.nextInt(words.length)];
       }
 
-      // 字冒在对方身上朝向自己那一侧
+  // 字冒在对方身上朝向自己那一侧
       Vec3 eye = mc.player.getEyePosition();
       double cx = e.getX();
       double cy = e.getY() + e.getBbHeight() * 0.75;
@@ -182,7 +184,7 @@ public class Bonk extends Module {
       return t != null && System.currentTimeMillis() - t.bonkAt < SQUASH_MS;
    }
 
-   /** Vertical scale of the bonked body: flattened at the hit, then a damped bounce back. */
+  /** Vertical scale of the bonked body: flattened at the hit, then a damped bounce back. */
    public float squash(LivingEntity e) {
       Target t = this.targets.get(e.getId());
       if (t == null) {
@@ -243,7 +245,7 @@ public class Bonk extends Module {
          }
       }
 
-      // 远的先画，近的盖在上面；后面那半圈暗一点
+  // 远的先画，近的盖在上面；后面那半圈暗一点
       pieces.sort((p, q) -> Float.compare(q[3], p[3]));
       float nearest = Float.MAX_VALUE;
       float farthest = -Float.MAX_VALUE;
@@ -265,8 +267,8 @@ public class Bonk extends Module {
          }
 
          int yellow = 0xFF000000 | Math.round(255 * shade) << 16 | Math.round(222 * shade) << 8 | Math.round(60 * shade);
-         this.draw.star(p[0], p[1], outline, 0.48F, p[5] - (float)Math.PI / 2.0F, FunDraw.alpha(0xFF3A2A00, p[4]));
-         this.draw.star(p[0], p[1], fill, 0.45F, p[5] - (float)Math.PI / 2.0F, FunDraw.alpha(yellow, p[4]));
+         this.draw.star(p[0], p[1], outline, 0.48F, p[5] - (float)Math.PI / 2.0F, ColorUtil.scaleAlpha(0xFF3A2A00, p[4]));
+         this.draw.star(p[0], p[1], fill, 0.45F, p[5] - (float)Math.PI / 2.0F, ColorUtil.scaleAlpha(yellow, p[4]));
       }
 
       this.draw.flush();
@@ -281,7 +283,7 @@ public class Bonk extends Module {
       }
 
       float in = Math.min(1.0F, (now - p.born()) / 130.0F);
-      float scaleIn = easeOutBack(in);
+      float scaleIn = easeOutBack(in, 2.2F);
       float alpha = t > 0.7F ? 1.0F - (t - 0.7F) / 0.3F : 1.0F;
       if (alpha <= 0.02F) {
          return;
@@ -289,7 +291,7 @@ public class Bonk extends Module {
 
       String text = p.combo() > 1 ? p.text() + " x" + p.combo() : p.text();
       float comboBoost = 1.0F + Math.min(p.combo() - 1, 6) * 0.12F + (p.crit() ? 0.25F : 0.0F);
-      // 字高约 0.4 格，远了也保持能看清
+  // 字高约 0.4 格，远了也保持能看清
       float fontScale = Mth.clamp(a[2] * 0.4F / 9.0F, 0.9F, 4.0F) * this.textSize.getValue() * comboBoost;
       float sc = fontScale * scaleIn * (1.0F + (1.0F - alpha) * 0.25F);
       int w = mc.font.width("§l" + text);
@@ -297,7 +299,7 @@ public class Bonk extends Module {
       float ry = 4.5F + 7.0F;
       float[] outer = new float[p.spikes().length];
       float[] inner = new float[p.spikes().length];
-      // 爆炸框按字的宽高拉成椭圆
+  // 爆炸框按字的宽高拉成椭圆
       for (int i = 0; i < outer.length; i++) {
          double ang = i * Math.PI * 2.0 / outer.length;
          float ell = (float)(rx * ry / Math.sqrt(Math.pow(ry * Math.cos(ang), 2) + Math.pow(rx * Math.sin(ang), 2)));
@@ -312,13 +314,13 @@ public class Bonk extends Module {
       pose.translate(a[0], a[1]);
       pose.rotate(p.angle());
       pose.scale(sc, sc);
-      this.draw.star(0.0F, 0.0F, outer, 0.78F, 0.0F, FunDraw.alpha(0xFF151515, alpha));
-      this.draw.star(0.0F, 0.0F, inner, 0.78F, 0.0F, FunDraw.alpha(burst, alpha));
+      this.draw.star(0.0F, 0.0F, outer, 0.78F, 0.0F, ColorUtil.scaleAlpha(0xFF151515, alpha));
+      this.draw.star(0.0F, 0.0F, inner, 0.78F, 0.0F, ColorUtil.scaleAlpha(burst, alpha));
       this.draw.flush();
       String bold = "§l" + text;
       float tx = -w * 0.5F;
       float ty = -4.0F;
-      int outline = FunDraw.alpha(0xFF151515, alpha);
+      int outline = ColorUtil.scaleAlpha(0xFF151515, alpha);
       if ((outline >>> 24) >= 4) {
          for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
@@ -328,15 +330,10 @@ public class Bonk extends Module {
             }
          }
 
-         RenderUtil.drawVanillaString(mc.font, bold, tx, ty, FunDraw.alpha(ink, alpha));
+         RenderUtil.drawVanillaString(mc.font, bold, tx, ty, ColorUtil.scaleAlpha(ink, alpha));
       }
 
       pose.popMatrix();
    }
 
-   private static float easeOutBack(float x) {
-      float c1 = 2.2F;
-      float c3 = c1 + 1.0F;
-      return 1.0F + c3 * (float)Math.pow(x - 1.0F, 3) + c1 * (float)Math.pow(x - 1.0F, 2);
-   }
 }

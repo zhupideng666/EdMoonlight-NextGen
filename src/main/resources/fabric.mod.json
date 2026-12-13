@@ -1,93 +1,93 @@
 {
-	"schemaVersion": 1,
-	"id": "edmoonlight",
-	"version": "${version}",
-	"name": "EdMoonlight",
-	"description": "EdMoonlight client",
-	"authors": [
-		"EdMoonlight"
-	],
-	"license": "All-Rights-Reserved",
-	"icon": "assets/edmoonlight/icon.png",
-	"environment": "client",
-	"entrypoints": {
-		"preLaunch": [
-			"wtf.moonlight.EdMoonlightPreLaunch"
-		],
-		"client": [
-			"wtf.moonlight.EdMoonlightClient"
-		]
-	},
-	"accessWidener": "edmoonlight.classtweaker",
-	"mixins": [
-		{
-			"config": "edmoonlight.client.mixins.json",
-			"environment": "client"
-		},
-		{
-			"config": "edmoonlight.render.mixins.json",
-			"environment": "client"
-		},
-		{
-			"config": "edmoonlight.combat.mixins.json",
-			"environment": "client"
-		},
-		{
-			"config": "edmoonlight.visual.mixins.json",
-			"environment": "client"
-		},
-		{
-			"config": "edmoonlight.script.mixins.json",
-			"environment": "client"
-		},
-		{
-			"config": "edmoonlight.gui.mixins.json",
-			"environment": "client"
-		}
-	],
-	"depends": {
-		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.2",
-		"java": ">=25",
-		"fabric-api-base": "*",
-		"fabric-lifecycle-events-v1": "*",
-		"fabric-networking-api-v1": "*",
-		"fabric-rendering-v1": "*",
-		"fabric-resource-loader-v1": "*",
-		"fabric-key-mapping-api-v1": "*",
-		"fabric-screen-api-v1": "*",
-		"fabric-message-api-v1": "*"
-	},
-	"recommends": {
-		"sodium": "*",
-		"lithium": "*",
-		"ferritecore": "*",
-		"immediatelyfast": "*",
-		"viafabricplus": "*"
-	},
-	"custom": {
-		"loom:injected_interfaces": {
-			"net/minecraft/world/entity/Entity": [
-				"wtf/moonlight/core/ext/EntityExt"
-			],
-			"net/minecraft/client/player/LocalPlayer": [
-				"wtf/moonlight/core/ext/LocalPlayerExt"
-			],
-			"net/minecraft/core/BlockPos": [
-				"wtf/moonlight/core/ext/BlockPosExt"
-			],
-			"net/minecraft/world/phys/HitResult": [
-				"wtf/moonlight/core/ext/HitResultExt"
-			],
-			"net/minecraft/network/Connection": [
-				"wtf/moonlight/core/ext/ConnectionExt"
-			],
-			"net/minecraft/client/multiplayer/ClientPacketListener": [
-				"wtf/moonlight/core/ext/ClientPacketListenerExt"
-			],
-			"net/minecraft/client/multiplayer/MultiPlayerGameMode": [
-				"wtf/moonlight/core/ext/MultiPlayerGameModeExt"
-			]
-		}
-	}
+  "schemaVersion": 1,
+  "id": "edmoonlight",
+  "version": "${version}",
+  "name": "EdMoonlight",
+  "description": "EdMoonlight client",
+  "authors": [
+    "EdMoonlight"
+  ],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/edmoonlight/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": [
+      "wtf.moonlight.EdMoonlightPreLaunch"
+    ],
+    "client": [
+      "wtf.moonlight.EdMoonlightClient"
+    ]
+  },
+  "accessWidener": "edmoonlight.classtweaker",
+  "mixins": [
+    {
+      "config": "edmoonlight.client.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "edmoonlight.render.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "edmoonlight.combat.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "edmoonlight.visual.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "edmoonlight.script.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "edmoonlight.gui.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api-base": "*",
+    "fabric-lifecycle-events-v1": "*",
+    "fabric-networking-api-v1": "*",
+    "fabric-rendering-v1": "*",
+    "fabric-resource-loader-v1": "*",
+    "fabric-key-mapping-api-v1": "*",
+    "fabric-screen-api-v1": "*",
+    "fabric-message-api-v1": "*"
+  },
+  "recommends": {
+    "sodium": "*",
+    "lithium": "*",
+    "ferritecore": "*",
+    "immediatelyfast": "*",
+    "viafabricplus": "*"
+  },
+  "custom": {
+    "loom:injected_interfaces": {
+      "net/minecraft/world/entity/Entity": [
+        "wtf/moonlight/core/ext/EntityExt"
+      ],
+      "net/minecraft/client/player/LocalPlayer": [
+        "wtf/moonlight/core/ext/LocalPlayerExt"
+      ],
+      "net/minecraft/core/BlockPos": [
+        "wtf/moonlight/core/ext/BlockPosExt"
+      ],
+      "net/minecraft/world/phys/HitResult": [
+        "wtf/moonlight/core/ext/HitResultExt"
+      ],
+      "net/minecraft/network/Connection": [
+        "wtf/moonlight/core/ext/ConnectionExt"
+      ],
+      "net/minecraft/client/multiplayer/ClientPacketListener": [
+        "wtf/moonlight/core/ext/ClientPacketListenerExt"
+      ],
+      "net/minecraft/client/multiplayer/MultiPlayerGameMode": [
+        "wtf/moonlight/core/ext/MultiPlayerGameModeExt"
+      ]
+    }
+  }
 }

@@ -65,7 +65,7 @@ public final class MusicCore {
       }
    }
 
-   /** dir = EdMoonlight/music。重复调用无效果。 */
+  /** dir = EdMoonlight/music。重复调用无效果。 */
    public static synchronized void init(Path dir) {
       if (instance != null) {
          return;

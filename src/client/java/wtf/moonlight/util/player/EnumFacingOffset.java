@@ -4,7 +4,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 移植自 OpenRise 的 com.alan.clients.util.player.EnumFacingOffset：
+ * 的 ：
  * 一次方块放置的朝向（要右键的面）以及从该放置面指向目标空气格的偏移。
  */
 public class EnumFacingOffset {

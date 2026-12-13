@@ -25,7 +25,7 @@ public final class M3Motion {
     }
 
     public static float pop(float progress) {
-        // Visibility is already eased by the caller; scale reaches 1 without overshooting.
+  // Visibility is already eased by the caller; scale reaches 1 without overshooting.
         return Math.max(0, Math.min(1, progress));
     }
 }

@@ -7,7 +7,7 @@ import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.util.misc.InstanceAccess;
 
 /**
- * 移植自 OpenRise {@code com.alan.clients.component.impl.event.EntityTickComponent}。
+ * 。
  * <p>
  * 只维护战斗模块实际使用的本地攻击计时器，避免每 tick 为世界中的每个实体分配状态。
  */

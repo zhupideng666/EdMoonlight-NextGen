@@ -4,3 +4,26 @@ run/
 .idea/
 *.iml
 out/
+
+# Local validation instances, caches and generated diagnostics.
+.gradle-*/
+.kotlin/
+/_tmp*/
+/run-*/
+logs/
+crash-reports/
+node_modules/
+__pycache__/
+*.pyc
+*.log
+*.jfr
+*.bak
+*.tmp
+
+# Local build output, backups and scratch (not part of source)
+/bin/
+/backups/
+/.backup/
+/_ks_sheet.png
+/_tmp_trace*
+/javac.*.args

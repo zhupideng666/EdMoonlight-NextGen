@@ -21,17 +21,17 @@ import org.jspecify.annotations.Nullable;
  * The upload happens before the render pass opens, as Vulkan requires.
  */
 public final class ImmediateDraw {
-    /** Vertex data alignment inside transient memory (all client vertex sizes are multiples of 4). */
+  /** Vertex data alignment inside transient memory (all client vertex sizes are multiples of 4). */
     private static final long VERTEX_ALIGNMENT = 16L;
 
     private ImmediateDraw() {
     }
 
-    /**
-     * Draws {@code mesh} (closed afterwards) with {@code pipeline} into {@code color} (+ {@code depth} if the pipeline has a
-     * depth state and a depth view is given). {@code transforms} = DynamicTransforms slice, {@code texture} may be null.
-     * {@code extra} binds additional uniforms/samplers on the pass before drawing.
-     */
+  /**
+  * Draws {@code mesh} (closed afterwards) with {@code pipeline} into {@code color} (+ {@code depth} if the pipeline has a
+  * depth state and a depth view is given). {@code transforms} = DynamicTransforms slice, {@code texture} may be null.
+  * {@code extra} binds additional uniforms/samplers on the pass before drawing.
+  */
     public static void draw(String label, RenderPipeline pipeline, @Nullable MeshData mesh, GpuTextureView color, @Nullable GpuTextureView depth,
                             GpuBufferSlice transforms, @Nullable TextureSetup texture, @Nullable Consumer<RenderPass> extra) {
         if (mesh == null) {
@@ -78,7 +78,7 @@ public final class ImmediateDraw {
         }
     }
 
-    /** A full-screen triangle pass ({@code core/screenquad} vertex shader, no vertex buffer) into {@code target}. */
+  /** A full-screen triangle pass ({@code core/screenquad} vertex shader, no vertex buffer) into {@code target}. */
     public static void screenPass(String label, RenderPipeline pipeline, GpuTextureView target, Consumer<RenderPass> bind) {
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 () -> label, target, Optional.empty(), null, OptionalDouble.empty())) {

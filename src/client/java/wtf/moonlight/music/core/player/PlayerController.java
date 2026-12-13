@@ -26,9 +26,9 @@ public final class PlayerController implements Engine.Listener {
       SHUFFLE
    }
 
-   /** 连续这么多首拿不到地址或播放失败就停下，避免整张歌单刷接口。 */
+  /** 连续这么多首拿不到地址或播放失败就停下，避免整张歌单刷接口。 */
    static final int MAX_CONSECUTIVE_FAILURES = 3;
-   /** 播放超过这个时长后按"上一首"是回到本首开头。 */
+  /** 播放超过这个时长后按"上一首"是回到本首开头。 */
    static final long RESTART_THRESHOLD_MS = 3000L;
    private static final Logger LOGGER = LogManager.getLogger("MoonlightMusic");
    private final NeteaseApi api;
@@ -46,7 +46,7 @@ public final class PlayerController implements Engine.Listener {
    private volatile StreamUrl.Source source;
    private volatile String error;
    private volatile long trackSerial;
-   /** 每次切歌 +1；引擎和取地址的过期回调按它丢弃。 */
+  /** 每次切歌 +1；引擎和取地址的过期回调按它丢弃。 */
    private long token;
    private int failures;
 
@@ -63,7 +63,7 @@ public final class PlayerController implements Engine.Listener {
       engine.setVolume(this.volume);
    }
 
-   /** 切歌时回调（在调用线程或 API 执行器上），界面用它预取封面。 */
+  /** 切歌时回调（在调用线程或 API 执行器上），界面用它预取封面。 */
    public void addTrackListener(Runnable listener) {
       this.trackListeners.add(listener);
    }
@@ -83,7 +83,7 @@ public final class PlayerController implements Engine.Listener {
       );
    }
 
-   // ---------------------------------------------------------------- 队列
+  // ---------------------------------------------------------------- 队列
 
    public synchronized void playQueue(List<Song> songs, int index) {
       this.queue.set(songs, index);
@@ -124,7 +124,7 @@ public final class PlayerController implements Engine.Listener {
       this.notifyTrack();
    }
 
-   // ---------------------------------------------------------------- 控制
+  // ---------------------------------------------------------------- 控制
 
    public synchronized void toggle() {
       switch (this.status) {
@@ -155,7 +155,7 @@ public final class PlayerController implements Engine.Listener {
       this.engine.setVolume(this.volume);
    }
 
-   /** 频谱电平（见 {@link Spectrum}）；引擎不支持时为 null。 */
+  /** 频谱电平（见 {@link Spectrum}）；引擎不支持时为 null。 */
    public Spectrum spectrum() {
       return this.engine.spectrum();
    }
@@ -172,7 +172,7 @@ public final class PlayerController implements Engine.Listener {
       return this.mode;
    }
 
-   /** 下一首起生效。 */
+  /** 下一首起生效。 */
    public void setQuality(Quality q) {
       this.wanted = q;
    }
@@ -181,7 +181,7 @@ public final class PlayerController implements Engine.Listener {
       return this.wanted;
    }
 
-   // ---------------------------------------------------------------- 内部
+  // ---------------------------------------------------------------- 内部
 
    private void advance(boolean auto) {
       int next = this.queue.next(this.mode, auto);
@@ -240,7 +240,7 @@ public final class PlayerController implements Engine.Listener {
       }
 
       this.failures = 0;
-      // 以解码器给出的时长为准，接口里的 dt 偶尔和实际文件差几百毫秒
+  // 以解码器给出的时长为准，接口里的 dt 偶尔和实际文件差几百毫秒
       if (durationMs > 0L) {
          this.durationMs = durationMs;
       }
@@ -267,7 +267,7 @@ public final class PlayerController implements Engine.Listener {
       this.fail("播放失败：" + error.getMessage());
    }
 
-   /** 当前曲目失败：记错误，连续失败不到上限就自动跳下一首。 */
+  /** 当前曲目失败：记错误，连续失败不到上限就自动跳下一首。 */
    private void fail(String message) {
       this.error = message;
       this.status = PlaybackState.Status.ERROR;
@@ -275,7 +275,7 @@ public final class PlayerController implements Engine.Listener {
       if (this.failures < MAX_CONSECUTIVE_FAILURES && this.queue.size() > 1) {
          String kept = message;
          this.advance(false);
-         // 跳到的下一首在加载中，但保留上一首的失败原因给界面提示
+  // 跳到的下一首在加载中，但保留上一首的失败原因给界面提示
          this.error = kept;
       }
    }

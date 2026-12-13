@@ -32,13 +32,13 @@ public final class MirrorDownload {
    private MirrorDownload() {
    }
 
-   /** 下载进度（任意线程读）。total 先填预计大小，拿到 Content-Length 后更新。 */
+  /** 下载进度（任意线程读）。total 先填预计大小，拿到 Content-Length 后更新。 */
    public static final class Progress {
       public volatile long done;
       public volatile long total;
-      /** 当前镜像的主机名 */
+  /** 当前镜像的主机名 */
       public volatile String host = "";
-      /** 最近一秒的速度（字节/秒） */
+  /** 最近一秒的速度（字节/秒） */
       public volatile long speed;
       private long windowStart;
       private long windowBytes;
@@ -80,11 +80,11 @@ public final class MirrorDownload {
       return fetch(target, algorithm, hash, urls, null);
    }
 
-   /**
-    * @param algorithm "SHA-1" / "SHA-256" / "SHA-512"
-    * @param hash 小写十六进制
-    * @return 已校验的文件
-    */
+  /**
+  * @param algorithm "SHA-1" / "SHA-256" / "SHA-512"
+  * @param hash 小写十六进制
+  * @return 已校验的文件
+  */
    public static Path fetch(Path target, String algorithm, String hash, List<String> urls, Progress progress) throws IOException {
       if (Files.isRegularFile(target) && hash.equalsIgnoreCase(digest(target, algorithm))) {
          if (progress != null) {

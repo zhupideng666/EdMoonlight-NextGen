@@ -15,9 +15,9 @@ public final class Hooks {
    private Hooks() {
    }
 
-   // =================================================================== MixinMinecraft
+  // =================================================================== MixinMinecraft
 
-   /** toggleFullscreen HEAD */
+  /** toggleFullscreen HEAD */
    public static void preToggleFullscreen() {
       if (Internal.InputCtx != null) {
          prevImeActivated = Internal.getActivated();
@@ -25,7 +25,7 @@ public final class Hooks {
       }
    }
 
-   /** toggleFullscreen RETURN */
+  /** toggleFullscreen RETURN */
    public static void postToggleFullscreen() {
       if (ClientProxy.isEnabled() && Internal.LIBRARY_LOADED && Internal.InputCtx == null) {
          Internal.createInputCtx();
@@ -33,7 +33,7 @@ public final class Hooks {
       }
    }
 
-   /** displayGuiScreen RETURN */
+  /** displayGuiScreen RETURN */
    public static void postDisplayScreen() {
       if (!ClientProxy.isEnabled()) {
          return;
@@ -53,16 +53,16 @@ public final class Hooks {
       }
    }
 
-   // =================================================================== MixinGuiTextField
+  // =================================================================== MixinGuiTextField
 
-   /** setFocused HEAD */
+  /** setFocused HEAD */
    public static void onSetFocus(LegacyTextField field, boolean focused) {
       if (ClientProxy.isEnabled()) {
          ClientProxy.INSTANCE.onControlFocus(field, focused);
       }
    }
 
-   /** drawTextBox RETURN（原版字体路径） */
+  /** drawTextBox RETURN（原版字体路径） */
    public static void onDrawCaret(
       LegacyTextField field, Font font, int xPosition, int yPosition, int width, int height, int cursorPosition, int lineScrollOffset, boolean enableBackgroundDrawing
    ) {
@@ -77,7 +77,7 @@ public final class Hooks {
       }
    }
 
-   /** drawTextBox RETURN（世界外的 Inter 字体输入框；光标位置已由输入框自己算好） */
+  /** drawTextBox RETURN（世界外的 Inter 字体输入框；光标位置已由输入框自己算好） */
    public static void onDrawCaretModern(LegacyTextField field, int caretX, int baseY) {
       if (IMStates.ActiveControl == field) {
          ClientProxy.Screen.setCaretPos(caretX, baseY);

@@ -43,7 +43,7 @@ public final class BadPacketsComponent {
          attack = true;
       } else if (!(packet instanceof ServerboundUseItemOnPacket) && !(packet instanceof ServerboundUseItemPacket) && !(packet instanceof ServerboundPlayerActionPacket)) {
          if (packet instanceof ServerboundContainerClickPacket || packet instanceof ServerboundContainerClosePacket) {
-            // 1.8 also counted C16 OPEN_INVENTORY_ACHIEVEMENT; 1.9+ clients never send it (ProtocolUtil.sendLegacyOpenInventory sends it raw)
+  // 1.8 also counted C16 OPEN_INVENTORY_ACHIEVEMENT; 1.9+ clients never send it (ProtocolUtil.sendLegacyOpenInventory sends it raw)
             inventory = true;
          } else if (packet instanceof ServerboundMovePlayerPacket) {
             reset();
@@ -53,7 +53,7 @@ public final class BadPacketsComponent {
       }
    }
 
-   /** A container click written straight into the translated protocol (no PacketEvent), see ProtocolUtil.sendLegacyCarriedClick. */
+  /** A container click written straight into the translated protocol (no PacketEvent), see ProtocolUtil.sendLegacyCarriedClick. */
    public static void markInventory() {
       inventory = true;
    }

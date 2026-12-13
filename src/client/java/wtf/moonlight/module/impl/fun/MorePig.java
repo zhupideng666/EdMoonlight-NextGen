@@ -14,7 +14,7 @@ import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.MultiBoolValue;
 
 /**
- * Remix (NTE) MorePig：把自己 / 其他玩家画成猪（只改本地渲染，碰撞箱和服务端都不变）。
+ * Modern (NTE) MorePig：把自己 / 其他玩家画成猪（只改本地渲染，碰撞箱和服务端都不变）。
  * 每个玩家一只客户端猪替身，渲染前同步位置、朝向、走路动画、潜行姿势和名字。
  */
 @ModuleInfo(
@@ -33,7 +33,7 @@ public class MorePig extends Module {
       Pig pig = this.proxies.get(player);
       if (pig == null || pig.level() != player.level()) {
          pig = new Pig(EntityTypes.PIG, player.level());
-         // 本地替身不进世界；给个不会和真实实体撞的 ID（NameTags 等按实体做 Map 键，未分配 ID 会抛异常）
+  // 本地替身不进世界；给个不会和真实实体撞的 ID（NameTags 等按实体做 Map 键，未分配 ID 会抛异常）
          pig.setId(-0x40000000 - (player.getId() & 0x3FFFFFFF));
          this.proxies.put(player, pig);
       }

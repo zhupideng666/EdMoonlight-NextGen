@@ -38,7 +38,7 @@ final class ScriptWorldLib {
       return Legacy18.blockName(b);
    }
 
-   /** 射线结果 → 表：{type="block"|"entity"|"miss", x, y, z, side, entity, hitX, hitY, hitZ}。 */
+  /** 射线结果 → 表：{type="block"|"entity"|"miss", x, y, z, side, entity, hitX, hitY, hitZ}。 */
    static Scriptable hit(HitResult m) {
       if (m == null) {
          return null;
@@ -46,7 +46,7 @@ final class ScriptWorldLib {
 
       Scriptable t = Js.obj();
       Js.set(t, "type", m.getType() == HitResult.Type.BLOCK ? "block" : m.getType() == HitResult.Type.ENTITY ? "entity" : "miss");
-      // 1.8：方块命中和未命中（MISS 也带方块坐标和面）都有 x/y/z/side；实体命中没有
+  // 1.8：方块命中和未命中（MISS 也带方块坐标和面）都有 x/y/z/side；实体命中没有
       if (m instanceof BlockHitResult bh) {
          Js.set(t, "x", bh.getBlockPos().getX());
          Js.set(t, "y", bh.getBlockPos().getY());
@@ -84,7 +84,7 @@ final class ScriptWorldLib {
       return out;
    }
 
-   /** 1.8 World.rayTraceBlocks(from, to, stopOnLiquid)。 */
+  /** 1.8 World.rayTraceBlocks(from, to, stopOnLiquid)。 */
    static BlockHitResult raycast(Vec3 from, Vec3 to, boolean liquids) {
       return mc.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, liquids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE, CollisionContext.empty()));
    }
@@ -108,7 +108,7 @@ final class ScriptWorldLib {
       });
       Js.def(t, "tileEntities", a -> mc.level == null ? Js.arr(List.of()) : Js.arr(wtf.moonlight.util.player.BlockUtil.blockEntities()));
       Js.def(t, "entity", a -> mc.level == null ? null : mc.level.getEntity(a.i(1, -1)));
-      // nearest(range=6, filter="player"|"living"|fn) -> 离自己最近的实体（不含自己）
+  // nearest(range=6, filter="player"|"living"|fn) -> 离自己最近的实体（不含自己）
       Js.def(t, "nearest", a -> {
          if (mc.level == null || mc.player == null) {
             return null;
@@ -140,7 +140,7 @@ final class ScriptWorldLib {
 
          return best;
       });
-      // block(x, y, z) -> {name, block}
+  // block(x, y, z) -> {name, block}
       Js.def(t, "block", a -> {
          if (mc.level == null) {
             return null;
@@ -155,15 +155,15 @@ final class ScriptWorldLib {
       Js.def(t, "blockId", a -> mc.level == null ? 0 : Legacy18.blockId(mc.level.getBlockState(pos(a, 1)).getBlock()));
       Js.def(t, "isAir", a -> mc.level == null || mc.level.isEmptyBlock(pos(a, 1)));
       Js.def(t, "blockState", a -> mc.level == null ? null : mc.level.getBlockState(pos(a, 1)));
-      // mouseOver()：准星指着的东西
+  // mouseOver()：准星指着的东西
       Js.def(t, "mouseOver", a -> hit(mc.hitResult));
-      // raycast(x1, y1, z1, x2, y2, z2, liquids=false)
+  // raycast(x1, y1, z1, x2, y2, z2, liquids=false)
       Js.def(t, "raycast", a -> mc.level == null ? null : hit(raycast(
          new Vec3(a.d(1, 0), a.d(2, 0), a.d(3, 0)), new Vec3(a.d(4, 0), a.d(5, 0), a.d(6, 0)), a.b(7, false)
       )));
       Js.def(t, "time", a -> mc.level == null ? 0 : (double)mc.level.getOverworldClockTime());
       Js.def(t, "raining", a -> mc.level != null && mc.level.isRaining());
-      // tabList() -> {{name, display, ping, gamemode, raw}, ...}
+  // tabList() -> {{name, display, ping, gamemode, raw}, ...}
       Js.def(t, "tabList", a -> {
          List<Object> out = new ArrayList<>();
          if (mc.getConnection() == null) {
@@ -183,7 +183,7 @@ final class ScriptWorldLib {
 
          return Js.arr(out);
       });
-      // sidebar() -> {title, lines}（行从上到下，已带队伍前后缀）
+  // sidebar() -> {title, lines}（行从上到下，已带队伍前后缀）
       Js.def(t, "sidebar", a -> {
          if (mc.level == null) {
             return null;
@@ -195,7 +195,7 @@ final class ScriptWorldLib {
             return null;
          }
 
-         // 和原版侧边栏同样的顺序：分数从大到小，同分按名字
+  // 和原版侧边栏同样的顺序：分数从大到小，同分按名字
          List<PlayerScoreEntry> scores = new ArrayList<>(sb.listPlayerScores(obj));
          scores.removeIf(PlayerScoreEntry::isHidden);
          scores.sort(java.util.Comparator.comparingInt(PlayerScoreEntry::value).reversed().thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER));

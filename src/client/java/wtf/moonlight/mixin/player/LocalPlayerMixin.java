@@ -64,24 +64,24 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         return (LocalPlayer) (Object) this;
     }
 
-    /**
-     * SimulatedPlayer's ShadowPlayer is a LocalPlayer and runs aiStep for predictions (AntiFall, TickBase, Scaffold...).
-     * 1.8 SimulatedPlayer had its own physics and fired no events; here every module saw an extra UpdateEvent / MoveEvent
-     * per predicted tick, sometimes from Netty, and changed its own state for a player that does not exist.
-     */
+  /**
+  * SimulatedPlayer's ShadowPlayer is a LocalPlayer and runs aiStep for predictions (NoFall, TickBase, Scaffold...).
+  * 1.8 SimulatedPlayer had its own physics and fired no events; here every module saw an extra UpdateEvent / MoveEvent
+  * per predicted tick, sometimes from Netty, and changed its own state for a player that does not exist.
+  */
     @Unique
     private boolean ed$isLocalPlayer() {
         return (Object) this == this.minecraft.player;
     }
 
-    // ---- PlayerTickEvent (1.8 EntityPlayerSP.onUpdate)
+  // ---- PlayerTickEvent (1.8 EntityPlayerSP.onUpdate)
 
-    /** 1.8 EntityPlayerSP.onUpdate head: Scaffold Stuck/Down Rescue freezes the player for playerStuckTicks ticks (no tick, no C03). */
+  /** 1.8 EntityPlayerSP.onUpdate head: Scaffold Stuck/Down Rescue freezes the player for playerStuckTicks ticks (no tick, no C03). */
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void ed$scaffoldStuck(CallbackInfo ci) {
         if (wtf.moonlight.module.impl.movement.Scaffold.playerStuckTicks > 0) {
             wtf.moonlight.module.impl.movement.Scaffold.playerStuckTicks--;
-            wtf.moonlight.module.impl.movement.Scaffold.frozenTicks++;
+            wtf.moonlight.module.impl.movement.Scaffold.froquietTicks++;
             ci.cancel();
         }
     }
@@ -98,7 +98,7 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         Hooks.call(new PlayerTickEvent(PlayerTickEvent.State.POST));
     }
 
-    // ---- MotionEvent (1.8 onUpdateWalkingPlayer): modules change the sent position/rotation/ground state
+  // ---- MotionEvent (1.8 onUpdateWalkingPlayer): modules change the sent position/rotation/ground state
 
     @Inject(method = "sendPosition", at = @At("HEAD"), cancellable = true)
     private void ed$sendPosition(CallbackInfo ci) {
@@ -106,14 +106,15 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         LocalPlayer self = this.ed$self();
         MotionEvent motion = Hooks.call(new MotionEvent(self.getX(), self.getY(), self.getZ(), self.getYRot(), self.getXRot(), self.onGround(), MotionEvent.State.PRE));
         if (motion.isCancelled()) {
+            wtf.moonlight.component.GrimPostComponent.afterMovement();
             return;
         }
-        // the rotation module's rotation replaces the sent one
+  // the rotation module's rotation replaces the sent one
         float[] rotation = Hooks.handler().motionRotation(motion.getYaw(), motion.getPitch());
         float yaw = rotation[0];
         float pitch = rotation[1];
         boolean onGround = motion.isOnGround();
-        // JS onPreMotion may override the sprint / sneak state sent this tick (1.8 onUpdateWalkingPlayer)
+  // JS onPreMotion may override the sprint / sneak state sent this tick (1.8 onUpdateWalkingPlayer)
         if (motion.sneaking != null && motion.sneaking != this.lastSentInput.shift()) {
             Input keys = this.lastSentInput;
             this.lastSentInput = new Input(keys.forward(), keys.backward(), keys.left(), keys.right(), keys.jump(), motion.sneaking, keys.sprint());
@@ -131,11 +132,11 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
             double dz = motion.getZ() - this.zLast;
             double dYaw = yaw - this.yRotLast;
             double dPitch = pitch - this.xRotLast;
-            // ViaFabricPlus patches vanilla sendPosition, which this method replaces, so its three changes are repeated here:
-            // <= 1.18 moves count from 0.03 blocks, <= 1.8 sends the reminder position every 21 ticks and an idle C03 every tick.
+  // ViaFabricPlus patches vanilla sendPosition, which this method replaces, so its three changes are repeated here:
+  // <= 1.18 moves count from 0.03 blocks, <= 1.8 sends the reminder position every 21 ticks and an idle C03 every tick.
             wtf.moonlight.util.ProtocolUtil.Version target = wtf.moonlight.util.ProtocolUtil.targetVersion();
             boolean legacy18 = target.olderThanOrEqualTo(wtf.moonlight.util.ProtocolUtil.Version.v1_8);
-            // VFP: olderThanOrEqualTo(1.18) = protocol <= 757 = older than 1.18.2 (758)
+  // VFP: olderThanOrEqualTo(1.18) = protocol <= 757 = older than 1.18.2 (758)
             double threshold = target.olderThan(wtf.moonlight.util.ProtocolUtil.Version.v1_18_2) ? 9.0E-4 : Mth.square(2.0E-4);
             if (!legacy18) {
                 this.positionReminder++;
@@ -144,8 +145,8 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
             boolean rot = dYaw != 0.0 || dPitch != 0.0;
             float[] serverRot = wtf.moonlight.util.player.RotationUtil.serverRotation;
             if (rot && serverRot != null && serverRot.length >= 2 && serverRot[0] == yaw && serverRot[1] == pitch) {
-                // the server already has this rotation from a packet sent outside this method (Scaffold rescue / OnTick
-                // sendPacketNoEvent): sending it again is a duplicate look (Grim AimDuplicateLook)
+  // the server already has this rotation from a packet sent outside this method (Scaffold rescue / OnTick
+  // sendPacketNoEvent): sending it again is a duplicate look (Grim AimDuplicateLook)
                 this.yRotLast = yaw;
                 this.xRotLast = pitch;
                 rot = false;
@@ -174,23 +175,25 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
                 this.yRotLast = yaw;
                 this.xRotLast = pitch;
             }
-            // the model's head shows the sent rotation
-            self.yHeadRot = yaw;
-            self.ed().rotationPitchHead = pitch;
+  // the model's head shows the sent rotation
+            Hooks.handler().localModelLook(self, yaw, pitch);
             this.lastOnGround = onGround;
             this.lastHorizontalCollision = hc;
             this.autoJumpEnabled = this.minecraft.options.autoJump().get();
         }
+  // Disabler Grim Post: server packets held since the last movement are handled right after it
+  // (after the last-sent fields are updated, so a held teleport is not overwritten by them)
+        wtf.moonlight.component.GrimPostComponent.afterMovement();
         Hooks.call(new MotionEvent(MotionEvent.State.POST));
     }
 
-    // ---- UpdateEvent / SlowDownEvent / SprintEvent (aiStep)
+  // ---- UpdateEvent / SlowDownEvent / SprintEvent (aiStep)
 
-    /**
-     * 1.8 EntityPlayerSP: the server never starts item use for the local player. 26.2 starts it when the server's living
-     * flags say "using"; on a 1.8 server behind Via, KillAura / AutoGapple sword blocks set that flag, the client then
-     * "uses" the sword and NoSlowdown etc. send their swap / use packets every tick, which breaks AutoGapple's eating.
-     */
+  /**
+  * 1.8 EntityPlayerSP: the server never starts item use for the local player. 26.2 starts it when the server's living
+  * flags say "using"; on a 1.8 server behind Via, KillAura / AutoGapple sword blocks set that flag, the client then
+  * "uses" the sword and NoSlowdown etc. send their swap / use packets every tick, which breaks AutoGapple's eating.
+  */
     @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "onSyncedDataUpdated",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;startUsingItem(Lnet/minecraft/world/InteractionHand;)V"))
     private void ed$noServerStartedUse(LocalPlayer self, net.minecraft.world.InteractionHand hand,
@@ -205,19 +208,19 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         }
     }
 
-    /**
-     * SlowDownEvent: item-use slowdown and sprint state, applied once to the move vector after input.tick().
-     * Must run before Tutorial.onInput: for <= 1.21.4 targets ViaFabricPlus calls modifyInput right AFTER Tutorial.onInput
-     * (v1_21_4 MixinLocalPlayer). Hooking later let vanilla's 0.2 item slowdown run first, so NoSlowdown did nothing on
-     * 1.17 and without NoSlowdown the move vector was slowed twice (0.2 * 0.2).
-     */
+  /**
+  * SlowDownEvent: item-use slowdown and sprint state, applied once to the move vector after input.tick().
+  * Must run before Tutorial.onInput: for <= 1.21.4 targets ViaFabricPlus calls modifyInput right AFTER Tutorial.onInput
+  * (v1_21_4 MixinLocalPlayer). Hooking later let vanilla's 0.2 item slowdown run first, so NoSlowdown did nothing on
+  * 1.17 and without NoSlowdown the move vector was slowed twice (0.2 * 0.2).
+  */
     @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/tutorial/Tutorial;onInput(Lnet/minecraft/client/player/ClientInput;)V"))
     private void ed$slowDown(CallbackInfo ci) {
         if (!this.ed$isLocalPlayer()) {
             return;
         }
         LocalPlayer self = this.ed$self();
-        // 1.8 EntityPlayerSP: KillAura Slowdown slows like a real block (0.2) while it holds a packet-only block
+  // 1.8 EntityPlayerSP: KillAura Slowdown slows like a real block (0.2) while it holds a packet-only block
         boolean auraSlow = !self.isUsingItem() && Hooks.handler().auraBlockSlow();
         if ((self.isUsingItem() || auraSlow) && !self.isPassenger()) {
             float itemSpeed = auraSlow ? 0.2F : this.itemUseSpeedMultiplier();
@@ -230,7 +233,7 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         }
     }
 
-    /** Vanilla item-use slowdown is skipped once SlowDownEvent applied its own. */
+  /** Vanilla item-use slowdown is skipped once SlowDownEvent applied its own. */
     @ModifyExpressionValue(method = "modifyInput", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isPassenger()Z"))
     private boolean ed$skipVanillaSlowDown(boolean passenger) {
         return passenger || this.ed$data.slowDownApplied;
@@ -243,7 +246,7 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         }
     }
 
-    // ---- Sprint "Omni": sprint without forward input and through horizontal collisions
+  // ---- Sprint "Omni": sprint without forward input and through horizontal collisions
 
     @ModifyExpressionValue(method = "shouldStopRunSprinting", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;hasForwardImpulse()Z"))
     private boolean ed$omniKeepSprint(boolean forward) {
@@ -260,7 +263,7 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         return forward || this.ed$data.omniSprint;
     }
 
-    // ---- MoveEvent (1.8 moveEntity)
+  // ---- MoveEvent (1.8 moveEntity)
 
     @WrapMethod(method = "move")
     private void ed$move(MoverType type, Vec3 delta, Operation<Void> original) {
@@ -275,7 +278,7 @@ public abstract class LocalPlayerMixin implements LocalPlayerExt {
         original.call(type, new Vec3(event.getX(), event.getY(), event.getZ()));
     }
 
-    // ---- MouseOverEvent reach
+  // ---- MouseOverEvent reach
 
     @ModifyExpressionValue(method = "raycastHitResult", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;entityInteractionRange()D"))
     private double ed$pickRange(double range) {

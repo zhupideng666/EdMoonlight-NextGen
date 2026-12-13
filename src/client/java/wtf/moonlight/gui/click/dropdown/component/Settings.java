@@ -17,6 +17,7 @@ import wtf.moonlight.module.values.Value;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.module.values.impl.ListValue;
+import wtf.moonlight.module.values.impl.LoadoutValue;
 import wtf.moonlight.module.values.impl.MessageListValue;
 import wtf.moonlight.module.values.impl.MultiBoolValue;
 import wtf.moonlight.module.values.impl.RangeValue;
@@ -39,8 +40,12 @@ public final class Settings {
          return new RangeSliderComponent(rangeValue);
       } else if (value instanceof SliderValue sliderValue) {
          return new SliderComponent(sliderValue);
-      } else if (value instanceof ListValue modeValue) {
-         return new ModeComponent(modeValue);
+      } else if (value instanceof LoadoutValue loadoutValue) {
+         return loadoutValue.kind() == LoadoutValue.Kind.INV_MANAGER
+            ? new wtf.moonlight.gui.click.dropdown.component.impl.LoadoutTreeCard(loadoutValue)
+            : new wtf.moonlight.gui.click.dropdown.component.impl.LoadoutComponent(loadoutValue);
+      } else if (value instanceof ListValue mode) {
+         return new ModeComponent(mode);
       } else if (value instanceof MultiBoolValue multiBoolValue) {
          return new MultiBooleanComponent(multiBoolValue);
       } else if (value instanceof MessageListValue messageList) {

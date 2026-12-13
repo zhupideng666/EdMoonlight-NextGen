@@ -25,7 +25,7 @@ public abstract class FunPoseMixin {
       try {
          pose = FunPose.of(entity, partialTicks);
       } catch (Throwable ignored) {
-         // a broken toy must never cost a frame
+  // a broken toy must never cost a frame
       }
 
       state.setData(FunPose.KEY, pose);
@@ -40,7 +40,7 @@ public abstract class FunPoseMixin {
       }
    }
 
-   /** Runs after the renderer's own scale(): the pose is at the feet with +Y pointing down. */
+  /** Runs after the renderer's own scale(): the pose is at the feet with +Y pointing down. */
    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
       at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;scale(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V", shift = At.Shift.AFTER))
    private void ed$funTransform(LivingEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {

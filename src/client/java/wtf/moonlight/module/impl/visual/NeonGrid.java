@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.events.misc.TickEvent;
@@ -29,7 +30,7 @@ public final class NeonGrid extends Module {
 
    private static final int MAX_R = 12;
    private static final int SIZE = MAX_R * 2 + 1;
-   /** 每格顶面高度，NaN = 没有可贴的面。以 (originX, originZ) 为中心。 */
+  /** 每格顶面高度，NaN = 没有可贴的面。以 (originX, originZ) 为中心。 */
    private final double[] heights = new double[SIZE * SIZE];
    private int originX, originZ;
    private boolean valid;
@@ -53,7 +54,7 @@ public final class NeonGrid extends Module {
          return;
       }
       int bx = (int) Math.floor(mc.player.getX()), bz = (int) Math.floor(mc.player.getZ());
-      // 每 4 tick 或跨格时重扫（最多 25×25 列 × 5 格深，很便宜）
+  // 每 4 tick 或跨格时重扫（最多 25×25 列 × 5 格深，很便宜）
       if (!this.valid || bx != this.originX || bz != this.originZ || ++this.refresh >= 4) {
          this.refresh = 0;
          this.originX = bx;
@@ -88,7 +89,7 @@ public final class NeonGrid extends Module {
       float bright = this.brightness.getValue();
       String pal = this.palette.getValue();
       double time = (System.currentTimeMillis() % 1000000L) / 1000.0;
-      // 扫描波：每 (2.2 / speed) 秒从 0 推到 r
+  // 扫描波：每 (2.2 / speed) 秒从 0 推到 r
       double period = 2.2 / this.waveSpeed.getValue();
       double wave = this.scanWave.get() ? (time % period) / period * (r + 1.5) : -100;
 
@@ -97,7 +98,7 @@ public final class NeonGrid extends Module {
       Draw3D.additive(true);
       try {
          int ri = (int) Math.ceil(r);
-         // colour / alpha of every grid corner once per frame (each corner is shared by up to 4 cells and 4 edges)
+  // colour / alpha of every grid corner once per frame (each corner is shared by up to 4 cells and 4 edges)
          int span = ri * 2 + 2;
          if (this.cornerColor.length < span * span) {
             this.cornerColor = new int[span * span];
@@ -138,7 +139,7 @@ public final class NeonGrid extends Module {
                      Draw3D.vertex(x1, y, z0, fc);
                   }
                }
-               // 北边、西边总画；南边、东边只在邻格不同高（或没有）时画，避免同一条边画两次变亮
+  // 北边、西边总画；南边、东边只在邻格不同高（或没有）时画，避免同一条边画两次变亮
                edge(dx, dz, dx + 1, dz, y);
                edge(dx, dz, dx, dz + 1, y);
                if (!same(h(dx, dz + 1), y - 0.008)) edge(dx, dz + 1, dx + 1, dz + 1, y);
@@ -174,14 +175,14 @@ public final class NeonGrid extends Module {
    private float[] cornerAlpha = new float[0];
    private int span, ri;
 
-   /** Edge between grid corners (ax, az) and (bx, bz), offsets from the origin cell. */
+  /** Edge between grid corners (ax, az) and (bx, bz), offsets from the origin cell. */
    private void edge(int ax, int az, int bx, int bz, double y) {
       int ka = (az + this.ri) * this.span + ax + this.ri, kb = (bz + this.ri) * this.span + bx + this.ri;
       float aa = this.cornerAlpha[ka], ab = this.cornerAlpha[kb];
       if (aa <= 0.0F && ab <= 0.0F) return;
       int ca = this.cornerColor[ka], cb = this.cornerColor[kb];
       double x0 = this.originX + ax, z0 = this.originZ + az, x1 = this.originX + bx, z1 = this.originZ + bz;
-      Draw3D.line(x0, y, z0, x1, y, z1, 6.0F, NeonPalette.withAlpha(ca, aa * 0.25F), NeonPalette.withAlpha(cb, ab * 0.25F));
+      Draw3D.line(x0, y, z0, x1, y, z1, 6.0F, ColorUtil.withAlpha(ca, aa * 0.25F), ColorUtil.withAlpha(cb, ab * 0.25F));
       Draw3D.line(x0, y, z0, x1, y, z1, 1.6F, ca, cb);
    }
 }

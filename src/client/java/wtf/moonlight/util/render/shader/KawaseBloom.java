@@ -10,7 +10,7 @@ public class KawaseBloom {
    public static float prevRadius;
 
    public static void renderBloom(int sourceTexture, int radius, int offset) {
-      // EdMoonlight-TODO: 1.21 不能用裸 GL 纹理 id 对旧离屏 HUD 帧缓冲执行 Bloom；请改用 Draw2D 的 SHADOW/GLOW pass。
+  // EdMoonlight-TODO: 1.21 不能用裸 GL 纹理 id 对旧离屏 HUD 帧缓冲执行 Bloom；请改用 Draw2D 的 SHADOW/GLOW pass。
    }
 
    public static void setupUniforms(int radius, int directionX, int directionY) {

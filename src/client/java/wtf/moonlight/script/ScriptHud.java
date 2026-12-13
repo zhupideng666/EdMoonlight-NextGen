@@ -22,7 +22,7 @@ public final class ScriptHud implements HudItem {
    final ScriptModule module;
    final SliderValue scale = new SliderValue("Scale", 1.0F, 0.5F, 3.0F, 0.05F, null);
    final List<Value> values = new ArrayList<>();
-   /** 左上角（屏幕宽高的比例）。 */
+  /** 左上角（屏幕宽高的比例）。 */
    float x;
    float y;
    boolean shown = true;
@@ -79,7 +79,7 @@ public final class ScriptHud implements HudItem {
       return Math.max(1.0F, Js.f(this.handle, "height", 20.0F));
    }
 
-   /** 本帧绘制区域（夹在屏幕内）。 */
+  /** 本帧绘制区域（夹在屏幕内）。 */
    float[] place(ScaledResolution sr) {
       float k = this.scale.getValue();
       float w = this.width() * k;
@@ -107,7 +107,7 @@ public final class ScriptHud implements HudItem {
       this.script.manager.markDirty();
    }
 
-   /** 屏幕坐标（缩放后的 GUI 像素）定位，脚本里 h:setPos(x, y) 用。 */
+  /** 屏幕坐标（缩放后的 GUI 像素）定位，脚本里 h:setPos(x, y) 用。 */
    void setPixel(float px, float py) {
       this.moveTo(px, py);
    }

@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.visual;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -13,6 +14,7 @@ import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.visual.neon.NeonPalette;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.render.engine.PostFx;
@@ -31,6 +33,8 @@ public final class Dreamcore extends Module {
    private static final RenderPipeline COMPOSITE = PostFx.pipeline("dream_composite", "InSampler", "BloomSampler");
    private static final int MAX_LEVELS = 6;
 
+  // ---- General ----
+   private final LabelValue groupGeneral = this.group("General");
    private final ListValue preset = new ListValue("Preset", new String[]{"Warm", "Pastel", "Sakura", "Sky", "Mint", "Cycle"}, "Warm", this);
    private final BoolValue fog = new BoolValue("Aerial Fog", true, this);
    private final SliderValue fogStart = new SliderValue("Fog Start", 6.0F, 0.0F, 30.0F, 0.5F, this, this.fog::get);
@@ -39,14 +43,23 @@ public final class Dreamcore extends Module {
    private final SliderValue fogFalloff = new SliderValue("Fog Height", 14.0F, 2.0F, 64.0F, 1.0F, this, this.fog::get);
    private final SliderValue skyFog = new SliderValue("Sky Fog", 0.5F, 0.0F, 1.0F, 0.05F, this, this.fog::get);
    private final SliderValue sunGlow = new SliderValue("Sun Glow", 1.0F, 0.0F, 2.0F, 0.05F, this, this.fog::get);
-   private final SliderValue exposure = new SliderValue("Exposure", 0.25F, 0.0F, 2.0F, 0.05F, this);
+
+  // ---- Bloom ----
+   private final LabelValue groupBloom = this.group("Bloom");
    private final SliderValue bloom = new SliderValue("Bloom", 0.8F, 0.0F, 2.5F, 0.05F, this);
    private final SliderValue bloomSize = new SliderValue("Bloom Size", 5.0F, 1.0F, 6.0F, 1.0F, this);
    private final SliderValue threshold = new SliderValue("Bloom Threshold", 0.55F, 0.0F, 0.9F, 0.05F, this);
-   private final SliderValue softFocus = new SliderValue("Soft Focus", 0.25F, 0.0F, 1.0F, 0.05F, this);
-   private final SliderValue haze = new SliderValue("Haze", 0.25F, 0.0F, 1.0F, 0.05F, this);
+
+  // ---- Colors ----
+   private final LabelValue groupColors = this.group("Colors");
+   private final SliderValue exposure = new SliderValue("Exposure", 0.25F, 0.0F, 2.0F, 0.05F, this);
    private final SliderValue saturation = new SliderValue("Saturation", 0.9F, 0.0F, 1.5F, 0.05F, this);
    private final SliderValue tint = new SliderValue("Tint", 0.3F, 0.0F, 1.0F, 0.05F, this);
+   private final SliderValue haze = new SliderValue("Haze", 0.25F, 0.0F, 1.0F, 0.05F, this);
+
+  // ---- Film ----
+   private final LabelValue groupFilm = this.group("Film");
+   private final SliderValue softFocus = new SliderValue("Soft Focus", 0.25F, 0.0F, 1.0F, 0.05F, this);
    private final SliderValue vignette = new SliderValue("White Vignette", 0.25F, 0.0F, 1.0F, 0.05F, this);
    private final SliderValue chroma = new SliderValue("Chromatic", 0.0F, 0.0F, 1.5F, 0.05F, this);
    private final SliderValue bokeh = new SliderValue("Bokeh", 0.0F, 0.0F, 1.5F, 0.05F, this);
@@ -57,10 +70,10 @@ public final class Dreamcore extends Module {
    private double fogBaseY = Double.NaN;
    private long lastFog;
 
-   /**
-    * Hook: after the level, before the hand clears depth. Height fog from the world depth buffer
-    * (the hand stays clear, like a shader pack).
-    */
+  /**
+  * Hook: after the level, before the hand clears depth. Height fog from the world depth buffer
+  * (the hand stays clear, like a shader pack).
+  */
    public void fogPass(Matrix4f projection, Matrix4fc viewRotation) {
       if (!this.isEnabled() || !this.fog.get() || mc.level == null || mc.player == null) return;
       RenderTarget main = mc.gameRenderer.mainRenderTarget();
@@ -75,7 +88,7 @@ public final class Dreamcore extends Module {
       long now = System.currentTimeMillis();
       float dt = this.lastFog == 0 ? 0.0F : Math.min(0.1F, (now - this.lastFog) / 1000.0F);
       this.lastFog = now;
-      // 雾的"地面"= 脚下地面，平滑跟随（站高台上往下看还能看清，平视远处才融进雾）
+  // 雾的"地面"= 脚下地面，平滑跟随（站高台上往下看还能看清，平视远处才融进雾）
       Vec3 me = mc.player.getPosition(partial);
       double gy = NeonPalette.surroundGroundY(mc.level, me.x, me.y, me.z, 12.0, 48);
       if (Double.isNaN(gy)) gy = me.y;
@@ -99,14 +112,14 @@ public final class Dreamcore extends Module {
       p[25] = sy;
       p[26] = 0.0F;
       p[27] = this.fogFalloff.getValue();
-      rgb(p, 28, NeonPalette.mix(colors[0], 0xFFFFD9B0, 0.5F));
+      rgb(p, 28, ColorUtil.mixRgb(colors[0], 0xFFFFD9B0, 0.5F));
       p[31] = (float) (camera.position().y - this.fogBaseY);
       p[32] = this.sunGlow.getValue() * day;
       PostFx.run(FOG, main.getColorTextureView(), p, false,
          "InSampler", this.fogScene.getColorTextureView(), "DepthSampler", main.getDepthTextureView());
    }
 
-   /** Hook: once per frame after the world (and hand) are drawn, before the GUI. */
+  /** Hook: once per frame after the world (and hand) are drawn, before the GUI. */
    public void apply() {
       if (!this.isEnabled() || mc.level == null) {
          return;
@@ -117,7 +130,7 @@ public final class Dreamcore extends Module {
       this.scene = PostFx.ensure(this.scene, "dreamcore scene", w, h);
       RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(main.getColorTexture(), this.scene.getColorTexture(), 0, 0, 0, 0, 0, w, h);
 
-      // 泛光：逐级降采样（第一级做柔和阈值）→ 逐级帐篷滤波升采样，比固定半分辨率反复模糊更宽更柔、没有条纹
+  // 泛光：逐级降采样（第一级做柔和阈值）→ 逐级帐篷滤波升采样，比固定半分辨率反复模糊更宽更柔、没有条纹
       int levels = 0;
       int want = Math.max(1, Math.min(MAX_LEVELS, this.bloomSize.getValue().intValue()));
       for (int i = 0; i < want; i++) {
@@ -161,7 +174,7 @@ public final class Dreamcore extends Module {
       PostFx.run(COMPOSITE, main, p, true, "InSampler", this.scene.getColorTextureView(), "BloomSampler", low.getColorTextureView());
    }
 
-   /** [tint（亮部）, haze（雾色/暗角的白）, shadow（暗部被抬到的颜色，偏冷形成分离色调）]。 */
+  /** [tint（亮部）, haze（雾色/暗角的白）, shadow（暗部被抬到的颜色，偏冷形成分离色调）]。 */
    private int[] presetColors() {
       return switch (this.preset.getValue()) {
          case "Sakura" -> new int[]{0xFFFFC8DE, 0xFFFFE8F1, 0xFFC9B6E8};
@@ -171,7 +184,7 @@ public final class Dreamcore extends Module {
             float t = (System.currentTimeMillis() % 30000L) / 30000.0F;
             int c = NeonPalette.lerpN(NeonPalette.DREAM, t);
             int s = NeonPalette.lerpN(NeonPalette.DREAM, (t + 0.5F) % 1.0F);
-            yield new int[]{c, NeonPalette.mix(c, 0xFFFFFFFF, 0.55F), NeonPalette.mix(s, 0xFF8C90C8, 0.45F)};
+            yield new int[]{c, ColorUtil.mixRgb(c, 0xFFFFFFFF, 0.55F), ColorUtil.mixRgb(s, 0xFF8C90C8, 0.45F)};
          }
          case "Pastel" -> new int[]{0xFFF4DAFF, 0xFFFFF1F7, 0xFFB7C3EE};
          default -> new int[]{0xFFFFE6CC, 0xFFFFF4E8, 0xFFC4B8E2};

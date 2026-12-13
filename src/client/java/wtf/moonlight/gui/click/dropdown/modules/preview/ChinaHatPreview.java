@@ -32,7 +32,7 @@ final class ChinaHatPreview extends PlayerPreview {
       }
 
       float y = 1.9F;
-      // 锥面：半透明（与游戏内 alpha 128 一致）
+  // 锥面：半透明（与游戏内 alpha 128 一致）
       GL11.glBegin(GL11.GL_TRIANGLE_FAN);
       Fx3D.color(0xFF000000 | colors[0].getRGB());
       GL11.glVertex3f(0.0F, y + radius / 2.0F, 0.0F);
@@ -43,7 +43,7 @@ final class ChinaHatPreview extends PlayerPreview {
       }
 
       GL11.glEnd();
-      // 帽沿：不透明的细线
+  // 帽沿：不透明的细线
       float[][] rim = new float[points][];
       int[] rimColors = new int[points];
       for (int i = 0; i < points; i++) {

@@ -49,7 +49,7 @@ public abstract class ScriptHudMixin {
 
     @Inject(method = "extractScoreboardSidebar", at = @At("HEAD"), cancellable = true)
     private void ed$scriptScoreboard(GuiGraphicsExtractor g, DeltaTracker d, CallbackInfo ci) {
-        // 原版侧边栏由 ScoreboardWidget 代画（可拖动），模块关闭时隐藏
+  // 原版侧边栏由 ScoreboardWidget 代画（可拖动），模块关闭时隐藏
         if (!ScriptVanillaHud.show(ScriptVanillaHud.SCOREBOARD) || wtf.moonlight.module.impl.display.ScoreboardMod.replacesVanilla()) ci.cancel();
     }
 

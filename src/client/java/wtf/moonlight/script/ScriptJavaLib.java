@@ -27,6 +27,11 @@ final class ScriptJavaLib {
 
    static Class<?> forName(String name) {
       try {
+  // 先查名单再加载：被禁的类连静态初始化都不触发
+         if (!ScriptSandbox.allowed(name)) {
+            throw Js.error("sandbox: class " + name + " is not available to scripts");
+         }
+
          return Class.forName(name, true, ScriptJavaLib.class.getClassLoader());
       } catch (ClassNotFoundException e) {
          Class<?> p = primitiveOrNull(name);
@@ -38,14 +43,14 @@ final class ScriptJavaLib {
       }
    }
 
-   /** 参数里的类：Java.type(...) 的结果、类名字符串、java.lang.Class。 */
+  /** 参数里的类：Java.type(...) 的结果、类名字符串、java.lang.Class。 */
    static Class<?> classOf(Object v) {
       if (v instanceof NativeJavaClass c) {
-         return c.getClassObject();
+         return ScriptSandbox.checkClass(c.getClassObject());
       }
 
-      if (v instanceof RavenJs.TypeFn t) {
-         return t.type;
+      if (v instanceof BriskJs.TypeFn t) {
+         return ScriptSandbox.checkClass(t.type);
       }
 
       if (v instanceof CharSequence s) {
@@ -54,7 +59,7 @@ final class ScriptJavaLib {
 
       Object o = v instanceof Wrapper w ? w.unwrap() : v;
       if (o instanceof Class<?> c) {
-         return c;
+         return ScriptSandbox.checkClass(c);
       }
 
       throw Js.error("class expected, got " + Js.typeName(v));
@@ -82,13 +87,13 @@ final class ScriptJavaLib {
       throw Js.error(c.getSimpleName() + " has no field '" + name + "'");
    }
 
-   /** 目标是类（Class / Java.type）时读写静态字段。 */
+  /** 目标是类（Class / Java.type）时读写静态字段。 */
    private static boolean isStatic(Object obj) {
       return obj instanceof Class<?>;
    }
 
    private static Object target(Object v) {
-      if (v instanceof NativeJavaClass || v instanceof RavenJs.TypeFn) {
+      if (v instanceof NativeJavaClass || v instanceof BriskJs.TypeFn) {
          return classOf(v);
       }
 
@@ -101,7 +106,7 @@ final class ScriptJavaLib {
          throw Js.error("cannot read field '" + name + "' of null");
       }
 
-      Class<?> c = isStatic(o) ? (Class<?>)o : o.getClass();
+      Class<?> c = ScriptSandbox.checkClass(isStatic(o) ? (Class<?>)o : o.getClass());
       try {
          return field(c, name).get(isStatic(o) ? null : o);
       } catch (IllegalAccessException e) {
@@ -115,10 +120,10 @@ final class ScriptJavaLib {
          throw Js.error("cannot set field '" + name + "' of null");
       }
 
-      Class<?> c = isStatic(o) ? (Class<?>)o : o.getClass();
+      Class<?> c = ScriptSandbox.checkClass(isStatic(o) ? (Class<?>)o : o.getClass());
       Field f = field(c, name);
       try {
-         f.set(isStatic(o) ? null : o, RavenJs.toJava(v, f.getType()));
+         f.set(isStatic(o) ? null : o, BriskJs.toJava(v, f.getType()));
       } catch (IllegalAccessException e) {
          throw Js.error(e.toString());
       }
@@ -131,7 +136,7 @@ final class ScriptJavaLib {
          return t;
       }
 
-      for (Class<?> k = o.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+      for (Class<?> k = ScriptSandbox.checkClass(o.getClass()); k != null && k != Object.class; k = k.getSuperclass()) {
          for (Field f : k.getDeclaredFields()) {
             if (Modifier.isStatic(f.getModifiers()) || Js.own(t, f.getName()) != null) {
                continue;
@@ -148,14 +153,14 @@ final class ScriptJavaLib {
       return t;
    }
 
-   /** 按名字和参数找方法（包括 private / 父类），按参数类型挑最匹配的重载。 */
+  /** 按名字和参数找方法（包括 private / 父类），按参数类型挑最匹配的重载。 */
    static Object call(Object obj, String name, Object[] args) {
       Object o = target(obj);
       if (o == null) {
          throw Js.error("cannot call '" + name + "' on null");
       }
 
-      Class<?> c = isStatic(o) ? (Class<?>)o : o.getClass();
+      Class<?> c = ScriptSandbox.checkClass(isStatic(o) ? (Class<?>)o : o.getClass());
       List<Executable> found = new ArrayList<>();
       for (Class<?> k = c; k != null; k = k.getSuperclass()) {
          for (Method m : k.getDeclaredMethods()) {
@@ -173,7 +178,7 @@ final class ScriptJavaLib {
          throw Js.error(c.getSimpleName() + " has no method " + name + " taking " + args.length + " argument(s)");
       }
 
-      // 目标是类时只要静态方法（self 为 null）
+  // 目标是类时只要静态方法（self 为 null）
       Object self = isStatic(o) ? null : o;
       if (self == null) {
          found.removeIf(e -> !Modifier.isStatic(e.getModifiers()));
@@ -182,7 +187,7 @@ final class ScriptJavaLib {
          }
       }
 
-      return RavenJs.call(found, self, args, c.getSimpleName() + "." + name, null);
+      return BriskJs.call(found, self, args, c.getSimpleName() + "." + name, null);
    }
 
    private static Class<?> primitiveOrNull(String name) {
@@ -202,14 +207,14 @@ final class ScriptJavaLib {
 
    static Scriptable create(Script script) {
       Scriptable t = Js.obj();
-      // Java.type("net.minecraft.world.phys.Vec3") -> 类（静态方法 / 字段直接用，new 构造）
+  // Java.type("net.minecraft.world.phys.Vec3") -> 类（静态方法 / 字段直接用，new 构造）
       Js.def(t, "type", a -> {
          Class<?> c = forName(a.str(1));
          return Js.with(cx -> cx.getWrapFactory().wrapJavaClass(cx, Js.scope(), c));
       });
       Js.set(t, "class", Js.get(t, "type"));
       Js.set(t, "import", Js.get(t, "type"));
-      // Java.new(类或类名, ...args)
+  // Java.new(类或类名, ...args)
       Js.def(t, "new", a -> {
          Class<?> c = classOf(a.arg1());
          List<Executable> ctors = new ArrayList<>(List.of(c.getConstructors()));
@@ -221,9 +226,9 @@ final class ScriptJavaLib {
          }
 
          Object[] rest = a.sub(2).raw();
-         return RavenJs.call(ctors, null, rest, c.getSimpleName() + ".new", null);
+         return BriskJs.call(ctors, null, rest, c.getSimpleName() + ".new", null);
       });
-      // Java.from(javaListOrArray) -> JS 数组；Java.to(jsArray, "int[]" | "java.util.List") -> Java 数组 / List
+  // Java.from(javaListOrArray) -> JS 数组；Java.to(jsArray, "int[]" | "java.util.List") -> Java 数组 / List
       Js.def(t, "from", a -> {
          Object o = a.java(1);
          if (o instanceof Map<?, ?> m) {
@@ -239,7 +244,7 @@ final class ScriptJavaLib {
             Class<?> ct = forName(type.substring(0, type.length() - 2));
             Object arr = Array.newInstance(ct, items.size());
             for (int i = 0; i < items.size(); i++) {
-               Array.set(arr, i, RavenJs.toJava(items.get(i), ct));
+               Array.set(arr, i, BriskJs.toJava(items.get(i), ct));
             }
 
             return Js.with(cx -> org.mozilla.javascript.Context.javaToJS(arr, Js.scope(), cx));
@@ -247,12 +252,12 @@ final class ScriptJavaLib {
 
          List<Object> out = new ArrayList<>();
          for (Object x : items) {
-            out.add(RavenJs.toJava(x, Object.class));
+            out.add(BriskJs.toJava(x, Object.class));
          }
 
          return Js.with(cx -> org.mozilla.javascript.Context.javaToJS(out, Js.scope(), cx));
       });
-      // Java.array("float", [1, 2]) 或 Java.array("int", 16)
+  // Java.array("float", [1, 2]) 或 Java.array("int", 16)
       Js.def(t, "array", a -> {
          Class<?> type = forName(a.str(1));
          List<Object> items = a.isObj(2) ? Js.list(a.arg(2)) : null;
@@ -260,7 +265,7 @@ final class ScriptJavaLib {
          Object arr = Array.newInstance(type, n);
          if (items != null) {
             for (int i = 0; i < n; i++) {
-               Array.set(arr, i, RavenJs.toJava(items.get(i), type));
+               Array.set(arr, i, BriskJs.toJava(items.get(i), type));
             }
          }
 
@@ -268,13 +273,13 @@ final class ScriptJavaLib {
       });
       Js.def(t, "get", a -> getField(a.arg1(), a.str(2)));
       Js.defProc(t, "set", a -> setField(a.arg1(), a.str(2), a.arg(3)));
-      // call(obj或类, "privateMethod", ...args)：包括 private 方法
+  // call(obj或类, "privateMethod", ...args)：包括 private 方法
       Js.def(t, "call", a -> call(a.arg1(), a.str(2), a.sub(3).raw()));
       Js.def(t, "fields", a -> fieldTable(a.arg1()));
-      // methods(obj或类) -> 公有方法名（含父类）
+  // methods(obj或类) -> 公有方法名（含父类）
       Js.def(t, "methods", a -> {
          Object o = target(a.arg1());
-         Class<?> c = o instanceof Class<?> k ? k : o == null ? Object.class : o.getClass();
+         Class<?> c = ScriptSandbox.checkClass(o instanceof Class<?> k ? k : o == null ? Object.class : o.getClass());
          List<String> names = new ArrayList<>();
          for (Method m : c.getMethods()) {
             if (!names.contains(m.getName()) && m.getDeclaringClass() != Object.class) {
@@ -295,7 +300,7 @@ final class ScriptJavaLib {
       });
       Js.def(t, "isJava", a -> Js.isJava(a.arg1()) || a.arg1() instanceof NativeJavaClass);
       Js.def(t, "isNull", a -> Js.java(a.arg1()) == null);
-      // Java.proxy("java.lang.Runnable", {run() {...}}) 或 Java.proxy(iface, fn)：实现接口；方法调用走脚本锁和看门狗
+  // Java.proxy("java.lang.Runnable", {run() {...}}) 或 Java.proxy(iface, fn)：实现接口；方法调用走脚本锁和看门狗
       Js.def(t, "proxy", a -> {
          Class<?> iface = classOf(a.arg1());
          if (!iface.isInterface()) {
@@ -303,7 +308,7 @@ final class ScriptJavaLib {
          }
 
          if (a.isFn(2)) {
-            return RavenJs.proxy(a.fn(2), iface);
+            return BriskJs.proxy(a.fn(2), iface);
          }
 
          Scriptable impl = a.obj(2);
@@ -322,7 +327,7 @@ final class ScriptJavaLib {
                   return java.lang.reflect.InvocationHandler.invokeDefault(self, m, jargs);
                }
 
-               return RavenJs.toJava(null, m.getReturnType() == void.class ? Object.class : m.getReturnType());
+               return BriskJs.toJava(null, m.getReturnType() == void.class ? Object.class : m.getReturnType());
             }
 
             Object r = script.invoke("proxy " + m.getName(), fn, impl, jargs == null ? new Object[0] : jargs);
@@ -331,7 +336,7 @@ final class ScriptJavaLib {
                return null;
             }
 
-            return RavenJs.toJava(r == Script.FAILED ? null : r, rt);
+            return BriskJs.toJava(r == Script.FAILED ? null : r, rt);
          });
       });
       return t;

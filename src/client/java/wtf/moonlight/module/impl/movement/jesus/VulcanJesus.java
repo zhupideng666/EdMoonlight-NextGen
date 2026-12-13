@@ -4,12 +4,12 @@ import com.cubk.EventTarget;
 import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Jesus;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 import wtf.moonlight.module.values.impl.SliderValue;
 import wtf.moonlight.util.misc.GameTimer;
 
 /**
- * LiquidBounce LiquidWalkVulcan291（Vulcan 2.9.1）：在水里时 Timer 1.125、Y 速度设为 Motion，
+ *  LiquidWalkVulcan291（Vulcan 2.9.1）：在水里时 Timer 1.125、Y 速度设为 Motion，
  * 从水里快速弹出；离开水恢复 Timer。
  */
 public class VulcanJesus extends Mode<Jesus> {

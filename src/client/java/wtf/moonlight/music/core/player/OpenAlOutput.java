@@ -55,7 +55,7 @@ final class OpenAlOutput implements AudioOutput {
             return false;
          }
 
-         // createCapabilities 可能改写进程级能力表：记下 MC 的那份，建完立刻还原，只把新的设成本线程的
+  // createCapabilities 可能改写进程级能力表：记下 MC 的那份，建完立刻还原，只把新的设成本线程的
          ALCapabilities previous = null;
          try {
             previous = AL.getCapabilities();

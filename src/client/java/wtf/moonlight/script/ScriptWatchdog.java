@@ -5,9 +5,9 @@ package wtf.moonlight.script;
  * Timeout 是 Error，脚本里的 try/catch 拦不住（Rhino 只把 JS 错误和 Java 异常交给 catch）。
  */
 final class ScriptWatchdog {
-   /** 本次 Java→JS 调用的截止时间（nanoTime）；0 = 不限时。 */
+  /** 本次 Java→JS 调用的截止时间（nanoTime）；0 = 不限时。 */
    volatile long deadline;
-   /** 脚本已卸载：在其他线程上还没结束的代码（client.async）下一次检查时停掉。 */
+  /** 脚本已卸载：在其他线程上还没结束的代码（client.async）下一次检查时停掉。 */
    volatile boolean killed;
 
    static final class Timeout extends Error {

@@ -29,7 +29,7 @@ public final class BlurEngine {
     private static boolean requestedLastFrame;
     private static int levels = 3;
     private static final RenderPipeline GAUSS = PostFx.pipeline("ed_gauss", "InSampler");
-    /** 1.8 PostProcessing blur (Gaussian radius / compression); radius <= 0 = dual Kawase with {@link #levels}. */
+  /** 1.8 PostProcessing blur (Gaussian radius / compression); radius <= 0 = dual Kawase with {@link #levels}. */
     private static float gaussRadius;
     private static float gaussStep;
     private static @Nullable RenderTarget gaussTemp;
@@ -48,25 +48,25 @@ public final class BlurEngine {
                 .build();
     }
 
-    /** Blur strength 1..5 (number of down/up passes). */
+  /** Blur strength 1..5 (number of down/up passes). */
     public static void setStrength(int strength) {
         levels = Math.max(1, Math.min(MAX_LEVELS, strength));
     }
 
     private static boolean splitThisFrame;
 
-    /**
-     * Blur source = what is on screen at this point of the GUI (1.8 blurred the framebuffer as it was when the shapes
-     * were drawn, so HUD panels over the hotbar show the hotbar). Splits the GUI draw here; the blur renders once the
-     * GUI submitted so far has been drawn.
-     */
+  /**
+  * Blur source = what is on screen at this point of the GUI (1.8 blurred the framebuffer as it was when the shapes
+  * were drawn, so HUD panels over the hotbar show the hotbar). Splits the GUI draw here; the blur renders once the
+  * GUI submitted so far has been drawn.
+  */
     public static void splitHere(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
         splitThisFrame = true;
         graphics.nextStratum();
         GuiSplits.splitBeforeThisStratum(graphics, BlurEngine::render);
     }
 
-    /** Called right before the GUI is drawn: renders the blur only if no split point took care of it this frame. */
+  /** Called right before the GUI is drawn: renders the blur only if no split point took care of it this frame. */
     public static void renderUnlessSplit() {
         if (splitThisFrame) {
             splitThisFrame = false;
@@ -75,19 +75,19 @@ public final class BlurEngine {
         render();
     }
 
-    /** 1.8 KawaseBlur.endBlur(radius, compression): Gaussian blur of the scene instead of the Kawase chain. */
+  /** 1.8 KawaseBlur.endBlur(radius, compression): Gaussian blur of the scene instead of the Kawase chain. */
     public static void setGaussian(float radius, float compression) {
         setGaussian(radius, compression, false);
     }
 
-    /** Sets the HUD Gaussian and whether its intermediate targets should stay at full resolution. */
+  /** Sets the HUD Gaussian and whether its intermediate targets should stay at full resolution. */
     public static void setGaussian(float radius, float compression, boolean fullRes) {
         gaussRadius = radius;
         gaussStep = compression;
         gaussFullRes = fullRes;
     }
 
-    /** Texture of the blurred scene for the current frame (requests the blur). */
+  /** Texture of the blurred scene for the current frame (requests the blur). */
     public static @Nullable TextureSetup texture() {
         requested = true;
         RenderTarget result = blurredTarget != null ? blurredTarget : chain[0];
@@ -97,13 +97,13 @@ public final class BlurEngine {
         return TextureSetup.singleTexture(result.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
     }
 
-    /**
-     * Called by the hook right before the GUI is drawn. Renders the blur if it was requested this frame
-     * (or the previous one, so the first frame after opening a blurred panel is not empty).
-     */
+  /**
+  * Called by the hook right before the GUI is drawn. Renders the blur if it was requested this frame
+  * (or the previous one, so the first frame after opening a blurred panel is not empty).
+  */
     public static void render() {
         boolean wanted = requested || requestedLastFrame;
-        // the Gaussian settings hold for one frame (PostProcessing sets them every HUD frame)
+  // the Gaussian settings hold for one frame (PostProcessing sets them every HUD frame)
         float radius = gaussRadius;
         gaussRadius = 0;
         boolean fullRes = gaussFullRes;
@@ -140,7 +140,7 @@ public final class BlurEngine {
         }
         blurredTarget = chain[0];
         int depth = levels;
-        // chain[0] = full-size copy that holds the final result; chain[i] = 1/2^i size
+  // chain[0] = full-size copy that holds the final result; chain[i] = 1/2^i size
         RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
                 main.getColorTexture(), chain[0].getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
         for (int i = 1; i <= depth; i++) {

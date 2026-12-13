@@ -14,10 +14,10 @@ import wtf.moonlight.hook.Hooks;
  */
 @Mixin(Screen.class)
 public abstract class ScreenMixin {
-   /** screenRender: true = the client drew the screen (orbit page); only the deferred elements (tooltips) stay vanilla. */
+  /** screenRender: true = the client drew the screen (orbit page); only the deferred elements (tooltips) stay vanilla. */
    @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"), cancellable = true)
    private void ed$screenRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
-      // 1.8 GuiContainer.drawScreen: ChestStealer Silent draws nothing (no chest, no dim/blur), the world stays visible
+  // 1.8 GuiContainer.drawScreen: ChestStealer Silent draws nothing (no chest, no dim/blur), the world stays visible
       if ((Object)this instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && Hooks.handler().hideContainerScreen((Screen)(Object)this)) {
          ci.cancel();
          return;
@@ -31,14 +31,14 @@ public abstract class ScreenMixin {
       }
    }
 
-   /** End of the screen's own text, before the deferred tooltips. */
+  /** End of the screen's own text, before the deferred tooltips. */
    @Inject(method = "extractRenderStateWithTooltipAndSubtitles",
       at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V"))
    private void ed$screenTextEnd(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
       Hooks.handler().screenText((Screen)(Object)this, false);
    }
 
-   /** screenBackground: the menu sky out of world. */
+  /** screenBackground: the menu sky out of world. */
    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
    private void ed$screenBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
       if (Hooks.handler().screenBackground((Screen)(Object)this, graphics)) {

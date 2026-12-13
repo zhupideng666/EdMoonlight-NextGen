@@ -4,10 +4,10 @@ import com.cubk.EventTarget;
 import net.minecraft.world.phys.Vec3;
 import wtf.moonlight.events.player.PlayerTickEvent;
 import wtf.moonlight.module.impl.movement.Fly;
-import wtf.moonlight.module.rise.Mode;
+import wtf.moonlight.module.submode.Mode;
 
 /**
- * LiquidBounce FlyVulcan277（Vulcan 2.7.7）：下落时 Y 速度在 -0.155 / -0.1 之间交替，缓降滑翔。
+ *  FlyVulcan277（Vulcan 2.7.7）：下落时 Y 速度在 -0.155 / -0.1 之间交替，缓降滑翔。
  */
 public class VulcanGlideFlight extends Mode<Fly> {
    public VulcanGlideFlight(String name, Fly parent) {

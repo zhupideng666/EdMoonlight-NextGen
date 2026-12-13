@@ -1,5 +1,6 @@
 package wtf.moonlight.module.impl.fun;
 
+import wtf.moonlight.util.render.ColorUtil;
 import com.cubk.EventTarget;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -49,7 +50,7 @@ public class Balloon extends Module {
    private final FunDraw draw = new FunDraw();
    private int ticks;
 
-   /** Model transform for one frame. */
+  /** Model transform for one frame. */
    public record Shape(float lift, float scaleXZ, float scaleY, float roll, int tint, boolean hidden) {
    }
 
@@ -85,7 +86,7 @@ public class Balloon extends Module {
       return entity instanceof Player ? this.targets.isEnabled("Players") : this.targets.isEnabled("Mobs");
    }
 
-   /** 0 = full health, 1 = (almost) dead. */
+  /** 0 = full health, 1 = (almost) dead. */
    private static float lost(LivingEntity e) {
       float max = e.getMaxHealth();
       if (max <= 0.0F) {
@@ -117,7 +118,7 @@ public class Balloon extends Module {
 
          st.seen = this.ticks;
          st.prev = st.cur;
-         // 充气要"噗"一下就鼓起来，放气慢慢瘪
+  // 充气要"噗"一下就鼓起来，放气慢慢瘪
          st.cur += (target - st.cur) * (target > st.cur ? 0.35F : 0.08F);
          float health = living.getHealth();
          boolean near = living.distanceToSqr(mc.player) < 24.0 * 24.0;
@@ -203,7 +204,7 @@ public class Balloon extends Module {
             c.vx *= 0.9;
             c.vy *= 0.9;
             c.vz *= 0.9;
-            // 纸片飘落时左右荡
+  // 纸片飘落时左右荡
             c.vx += Math.sin(c.age * 0.4 + c.spin) * 0.006;
             c.vz += Math.cos(c.age * 0.35 + c.spin) * 0.006;
             c.x += c.vx;
@@ -218,7 +219,7 @@ public class Balloon extends Module {
       }
    }
 
-   /** Called while the render state is extracted. */
+  /** Called while the render state is extracted. */
    public @Nullable Shape shape(LivingEntity e, float pt) {
       State st = this.states.get(e.getId());
       if (st == null) {
@@ -238,7 +239,7 @@ public class Balloon extends Module {
       float sxz = 1.0F + inf;
       float sy = 1.0F + inf * 0.35F;
       if (e.hurtTime > 0) {
-         // 挨打时像果冻一样抖
+  // 挨打时像果冻一样抖
          float h = Math.max(0.0F, (e.hurtTime - pt) / 10.0F);
          float j = (float)Math.sin((1.0F - h) * 18.0F) * 0.14F * h;
          sxz *= 1.0F + j;
@@ -284,14 +285,14 @@ public class Balloon extends Module {
          float fade = c.life - c.age < 15 ? (c.life - c.age) / 15.0F : 1.0F;
          float half = Math.max(0.6F, c.size * a[2]);
          float flip = Math.abs((float)Math.cos(Mth.lerp(pt, c.prevFlip, c.flip)));
-         int color = FunDraw.alpha(c.color, fade);
+         int color = ColorUtil.scaleAlpha(c.color, fade);
          this.draw.rect(a[0], a[1], half, half * (0.25F + 0.75F * flip) * 0.6F, Mth.lerp(pt, c.prevSpin, c.spin), color);
       }
 
       this.draw.flush();
    }
 
-   /** A wavy string from the floating feet down to where the entity really stands. */
+  /** A wavy string from the floating feet down to where the entity really stands. */
    private void drawStrings(float pt) {
       for (Entity entity : mc.level.entitiesForRendering()) {
          if (!(entity instanceof LivingEntity e) || !this.applies(e) || e.isInvisible()) {

@@ -16,7 +16,7 @@ final class HitBubblesPreview extends PlayerPreview {
    private static final float INTERVAL = 1.5F;
    private static final float LIFE = 1.0F;
    private int spawned = -1;
-   /** 生成那一刻的镜头朝向（游戏里 Bubble 记下 playerViewX / −playerViewY，之后不再跟随镜头）。 */
+  /** 生成那一刻的镜头朝向（游戏里 Bubble 记下 playerViewX / −playerViewY，之后不再跟随镜头）。 */
    private float bubbleYaw;
    private float bubblePitch;
 
@@ -42,7 +42,7 @@ final class HitBubblesPreview extends PlayerPreview {
       float y0 = net.minecraft.client.Minecraft.getInstance().player.getBbHeight() / 1.6F;
       double yaw = Math.toRadians(this.bubbleYaw);
       double pitch = Math.toRadians(this.bubblePitch);
-      // 朝镜头方向飘：模型空间里镜头方向 = (−sin yaw, sin pitch, cos yaw)
+  // 朝镜头方向飘：模型空间里镜头方向 = (−sin yaw, sin pitch, cos yaw)
       float x = (float)(-Math.sin(yaw) * t / 3.0);
       float y = y0 + (float)(Math.sin(pitch) * t / 2.0);
       float z = (float)(Math.cos(yaw) * t / 3.0);
@@ -57,11 +57,11 @@ final class HitBubblesPreview extends PlayerPreview {
       float pitchNow = Fx3D.viewPitch;
       FxQuad.beginGlow();
       try {
-         // 泡泡朝向固定为生成时的镜头：临时换掉公告板角度
+  // 泡泡朝向固定为生成时的镜头：临时换掉公告板角度
          Fx3D.viewYaw = this.bubbleYaw;
          Fx3D.viewPitch = this.bubblePitch;
          Fx3D.billboard(x, y, z);
-         // 游戏里的四个顶点：(0,0) 屏幕左上 = color 0；(0,r) 左下 = 90；(r,r) 右下 = 180；(r,0) 右上 = 270
+  // 游戏里的四个顶点：(0,0) 屏幕左上 = color 0；(0,r) 左下 = 90；(r,r) 右下 = 180；(r,0) 右上 = 270
          FxQuad.withTexture(BUBBLE, () -> FxQuad.quad(0.0F, 0.0F, size, spin, c0, c90, c180, c270));
          Fx3D.endBillboard();
       } finally {

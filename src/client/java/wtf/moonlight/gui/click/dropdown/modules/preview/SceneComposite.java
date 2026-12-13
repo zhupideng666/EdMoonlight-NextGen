@@ -13,21 +13,21 @@ import wtf.moonlight.util.render.legacy.Framebuffer;
 public final class SceneComposite {
    private static Framebuffer glowA;
    private static Framebuffer glowB;
-   /** GameTest: last glow result. */
+  /** GameTest: last glow result. */
    public static com.mojang.blaze3d.pipeline.RenderTarget lastGlow;
 
    private SceneComposite() {
    }
 
-   /** 原样贴回（预乘混合，乘卡片透明度，裁剪到舞台）。 */
+  /** 原样贴回（预乘混合，乘卡片透明度，裁剪到舞台）。 */
    public static void draw(Preview.Stage s, Framebuffer fb) {
       draw(s, fb, null);
    }
 
-   /**
-    * tint != null 时只取帧缓冲的 alpha，颜色换成 tint（剪影）：RGB = 常量色、A = 纹理 alpha × 常量 alpha。
-    * EdMoonlight 1.21：1.8 的纹理组合器换成两个着色器管线（预乘 / 剪影）。
-    */
+  /**
+  * tint != null 时只取帧缓冲的 alpha，颜色换成 tint（剪影）：RGB = 常量色、A = 纹理 alpha × 常量 alpha。
+  * EdMoonlight 1.21：1.8 的纹理组合器换成两个着色器管线（预乘 / 剪影）。
+  */
    public static void draw(Preview.Stage s, Framebuffer fb, Color tint) {
       if (fb == null) {
          return;
@@ -40,7 +40,7 @@ public final class SceneComposite {
       float th = fb.framebufferTextureHeight;
       float u0 = s.x * ps / tw;
       float u1 = (s.x + s.w) * ps / tw;
-      // 帧缓冲纹理原点在左下
+  // 帧缓冲纹理原点在左下
       float v0 = (mc.getWindow().getHeight() - (s.y + off) * ps) / th;
       float v1 = (mc.getWindow().getHeight() - (s.y + s.h + off) * ps) / th;
       s.scissor(s.x, s.y, s.w, s.h);
@@ -58,7 +58,7 @@ public final class SceneComposite {
       }
    }
 
-   /** GlowESP 光晕：对场景帧缓冲（当遮罩）跑模块自己的描边 + 模糊着色器，再贴回。场景应关闭 floor。 */
+  /** GlowESP 光晕：对场景帧缓冲（当遮罩）跑模块自己的描边 + 模糊着色器，再贴回。场景应关闭 floor。 */
    public static void glow(Preview.Stage s, GlowESP glow, Framebuffer mask) {
       glowA = Framebuffer.ensure(glowA);
       glowA.setFramebufferColor(0.0F, 0.0F, 0.0F, 0.0F);
@@ -68,7 +68,7 @@ public final class SceneComposite {
       draw(s, result == glowA.target().renderTarget() ? glowA : glowB);
    }
 
-   /** 卡片透明度对应的 DropdownStyle 颜色（便于在 2D 叠加里用）。 */
+  /** 卡片透明度对应的 DropdownStyle 颜色（便于在 2D 叠加里用）。 */
    static Color faded(Color c) {
       return DropdownStyle.fade(c);
    }

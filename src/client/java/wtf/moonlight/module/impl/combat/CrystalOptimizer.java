@@ -29,7 +29,7 @@ import wtf.moonlight.module.values.impl.SliderValue;
 /**
  * Crystal Optimizer.
  *
- * <p><b>Marlow part</b> (port of Marlow's Crystal Optimizer 2.0.0, MIT): a crystal we hit that the hit breaks is hidden
+ * <p><b>Marlow part</b> (等价实现, MIT): a crystal we hit that the hit breaks is hidden
  * right away ("kept") instead of waiting for the server's removal packet, so the next right click places on the
  * obsidian under it and the next left click hits a crystal behind it. Kept crystals are released when the server acks
  * a later block sequence, or after 30 ticks.
@@ -55,11 +55,11 @@ public class CrystalOptimizer extends Module {
    private static final Logger LOGGER = LogManager.getLogger("EdCrystal");
    private static CrystalOptimizer instance;
 
-   /** place + break cycles per second while the player is crystalling; above 20 = more than one per tick */
+  /** place + break cycles per second while the player is crystalling; above 20 = more than one per tick */
    private final SliderValue crystalsPerSecond = new SliderValue("Crystals/s", 12.0F, 1.0F, 40.0F, 1.0F, this);
    private static final int DETECT_WINDOW = 20;
 
-   /** ticks of the player's last crystal clicks (their rhythm decides how long the session lasts without a click) */
+  /** ticks of the player's last crystal clicks (their rhythm decides how long the session lasts without a click) */
    private final int[] hits = new int[5];
    private int hitCount;
    private int interval;
@@ -67,23 +67,25 @@ public class CrystalOptimizer extends Module {
    private final KeptCrystals keptCrystals = new KeptCrystals();
    private final PastKeptCrystal pastKeptCrystal = new PastKeptCrystal(this.keptCrystals);
    private final CrystalRate rate = new CrystalRate();
-   /** base block pos -> tick of the place packet, until its crystal spawns or the timeout passes */
+  /** base block pos -> tick of the place packet, until its crystal spawns or the timeout passes */
    private final Long2IntOpenHashMap pending = new Long2IntOpenHashMap();
 
    private int tick;
    private int lastManualBreak = Integer.MIN_VALUE / 2;
    private int lastManualPlace = Integer.MIN_VALUE / 2;
-   /** tick of the player's last manual break that followed a manual place (one whole cycle by hand) */
+  /** tick of the player's last manual break that followed a manual place (one whole cycle by hand) */
    private int lastCycle = Integer.MIN_VALUE / 2;
    private boolean session;
    private boolean acting;
    private boolean placingCrystal;
+  /** the tag text last set: recomputing it every tick rebuilds a string and looks the ArrayList module up */
+   private String lastTag = "";
 
    public CrystalOptimizer() {
       instance = this;
    }
 
-   // ---- static entry points for the mixins (Level.getEntities is a hot path: keep the disabled check cheap) ----
+  // ---- static entry points for the mixins (Level.getEntities is a hot path: keep the disabled check cheap) ----
 
    public static CrystalOptimizer active() {
       CrystalOptimizer module = instance;
@@ -129,6 +131,9 @@ public class CrystalOptimizer extends Module {
       this.lastSessionEnd = Integer.MIN_VALUE / 2;
       this.hitCount = 0;
       this.interval = 0;
+      this.placingCrystal = false;
+      this.lastTag = "";
+      this.setTag("");
    }
 
    @EventTarget
@@ -146,10 +151,14 @@ public class CrystalOptimizer extends Module {
       this.measureSpawns();
       this.updateSession();
       String limit = this.rate.pingLimited(this.target()) ? " ping " + (int) Math.round(this.rate.pingLimit()) : "";
-      this.setTag((this.session ? this.rate.lastSecond(this.tick) + "/s" : String.valueOf((int) this.target())) + limit);
+      String tag = (this.session ? this.rate.lastSecond(this.tick) + "/s" : String.valueOf((int) this.target())) + limit;
+      if (!tag.equals(this.lastTag)) {
+         this.lastTag = tag;
+         this.setTag(tag);
+      }
    }
 
-   /** A placed crystal appeared: its place-to-spawn delay sets how fast the ping lets crystals cycle. */
+  /** A placed crystal appeared: its place-to-spawn delay sets how fast the ping lets crystals cycle. */
    private void measureSpawns() {
       if (mc.level == null || this.pending.isEmpty()) {
          return;
@@ -158,8 +167,8 @@ public class CrystalOptimizer extends Module {
       var it = this.pending.long2IntEntrySet().iterator();
       while (it.hasNext()) {
          var entry = it.next();
-         // a place the server never answered (rejected, or lost to a setback): drop it without a sample, or the next
-         // crystal on that base seconds later would read as a huge spawn delay and throttle everything to 1/s
+  // a place the server never answered (rejected, or lost to a setback): drop it without a sample, or the next
+  // crystal on that base seconds later would read as a huge spawn delay and throttle everything to 1/s
          if (this.tick - entry.getIntValue() > timeout) {
             it.remove();
             continue;
@@ -179,7 +188,7 @@ public class CrystalOptimizer extends Module {
    private int sessionOurs;
    private int sessionBlocked;
 
-   /** One info line per session in latest.log: enough to tell from a user's log what the module did and why. */
+  /** One info line per session in latest.log: enough to tell from a user's log what the module did and why. */
    private void summary(String reason) {
       int ticks = Math.max(1, this.tick - this.sessionStart);
       LOGGER.info("[Crystal] session {} after {} ticks (your clicks every {} ticks, stops {} ticks after the last): {} breaks "
@@ -194,7 +203,7 @@ public class CrystalOptimizer extends Module {
       return this.crystalsPerSecond.getValue();
    }
 
-   /** 1 per tick up to 20/s; above that as many per tick as the target needs (plus the ±1 drift) */
+  /** 1 per tick up to 20/s; above that as many per tick as the target needs (plus the ±1 drift) */
    private int perTick() {
       return Math.max(1, (int) Math.ceil((this.target() + 1.0F) / 20.0F));
    }
@@ -214,16 +223,16 @@ public class CrystalOptimizer extends Module {
       boolean wasActive = this.session;
       int sinceHit = this.tick - this.lastHit();
       if (this.session) {
-         // keeps going while the player keeps clicking: about two of their click gaps (4-8 ticks) without a click ends it
+  // keeps going while the player keeps clicking: about two of their click gaps (4-8 ticks) without a click ends it
          this.session = this.hitCount > 0 && sinceHit <= this.holdTicks();
       } else if (this.tick - this.lastSessionEnd <= DETECT_WINDOW && this.lastHit() > this.lastSessionEnd && sinceHit <= 1) {
-         // a short pause in the clicking (under a second): the next click resumes without a new manual cycle
+  // a short pause in the clicking (under a second): the next click resumes without a new manual cycle
          this.session = true;
       } else {
-         // starts only once the player did one whole cycle by hand (placed a crystal, then broke one) and then clicks
-         // again: a single place + break on its own does nothing
-         // (with right click held, vanilla places the next crystal right after the break, so "the break is the
-         // latest action" is never true: the cycle is remembered at the break instead)
+  // starts only once the player did one whole cycle by hand (placed a crystal, then broke one) and then clicks
+  // again: a single place + break on its own does nothing
+  // (with right click held, vanilla places the next crystal right after the break, so "the break is the
+  // latest action" is never true: the cycle is remembered at the break instead)
          boolean cycle = this.tick - this.lastCycle <= DETECT_WINDOW;
          this.session = cycle && this.lastHit() > this.lastCycle && sinceHit <= 1;
       }
@@ -246,11 +255,11 @@ public class CrystalOptimizer extends Module {
       return this.hitCount == 0 ? Integer.MIN_VALUE / 2 : this.hits[(this.hitCount - 1) % this.hits.length];
    }
 
-   /**
-    * A left click by the player ({@code startAttack} head) while holding crystals. It counts as trying to break a
-    * crystal when the crosshair is on a crystal (kept ones included) or on obsidian / bedrock, where the crystal has
-    * not spawned yet: with ping most spam clicks land there.
-    */
+  /**
+  * A left click by the player ({@code startAttack} head) while holding crystals. It counts as trying to break a
+  * crystal when the crosshair is on a crystal (kept ones included) or on obsidian / bedrock, where the crystal has
+  * not spawned yet: with ping most spam clicks land there.
+  */
    public void onAttackClick() {
       if (mc.player == null || mc.level == null || this.crystalHand() == null) {
          return;
@@ -265,7 +274,7 @@ public class CrystalOptimizer extends Module {
       }
    }
 
-   /** One crystal click by the player: re-estimates their rhythm (median of the last gaps). */
+  /** One crystal click by the player: re-estimates their rhythm (median of the last gaps). */
    public void onManualCrystalHit() {
       if (this.acting) {
          return;
@@ -298,7 +307,7 @@ public class CrystalOptimizer extends Module {
       return this.interval > 0 ? this.interval : 4;
    }
 
-   /** how long the module may keep acting after the player's last click */
+  /** how long the module may keep acting after the player's last click */
    private int holdTicks() {
       return Math.clamp(this.rhythm() * 2, 4, 8);
    }
@@ -311,7 +320,7 @@ public class CrystalOptimizer extends Module {
       return PastKeptCrystal.isCrystal(mc.player.getOffhandItem()) ? InteractionHand.OFF_HAND : null;
    }
 
-   // ---- top up (Minecraft.handleKeybinds return) ----
+  // ---- top up (Minecraft.handleKeybinds return) ----
 
    public void afterKeybinds() {
       if (!this.session || mc.player == null || mc.level == null || mc.gameMode == null || mc.gui.screen() != null) {
@@ -323,8 +332,8 @@ public class CrystalOptimizer extends Module {
       int perTick = this.perTick();
       float target = this.target();
       HitResult hit = this.pastKeptCrystal.pickPast(mc);
-      // break whatever crystal is there, as far as the rate allows (the session already ends 2-6 ticks after the
-      // player's last click)
+  // break whatever crystal is there, as far as the rate allows (the session already ends 2-6 ticks after the
+  // player's last click)
       for (int i = 0; i < perTick; i++) {
          if (!(hit instanceof EntityHitResult entityHit) || !(entityHit.getEntity() instanceof EndCrystal crystal)
             || !this.breakCrystal(crystal, target, perTick)) {
@@ -332,8 +341,8 @@ public class CrystalOptimizer extends Module {
          }
          hit = this.pastKeptCrystal.pickPast(mc);
       }
-      // place: keep a crystal on the base so the next hit (the player's or ours) has something to break.
-      // The placed crystal only exists after the server's spawn packet.
+  // place: keep a crystal on the base so the next hit (the player's or ours) has something to break.
+  // The placed crystal only exists after the server's spawn packet.
       if (hit instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK) {
          this.placeCrystal(blockHit);
       }
@@ -353,7 +362,7 @@ public class CrystalOptimizer extends Module {
       }
       this.log("break id=" + crystal.getId() + " rate=" + this.rate.lastSecond(this.tick) + "/s spawnDelay="
          + String.format("%.1f", this.rate.spawnDelay()));
-      // the hit was cancelled (AttackEvent, IRC friend, ...) if the crystal is still visible: stop instead of looping on it
+  // the hit was cancelled (AttackEvent, IRC friend, ...) if the crystal is still visible: stop instead of looping on it
       return this.keptCrystals.isHidden(crystal);
    }
 
@@ -392,7 +401,7 @@ public class CrystalOptimizer extends Module {
       int placedAt = this.pending.get(key);
       BlockPos above = base.above();
       AABB box = new AABB(above.getX(), above.getY(), above.getZ(), above.getX() + 1.0, above.getY() + 2.0, above.getZ() + 1.0);
-      // a kept crystal there is the one we just broke, not the one this place spawns
+  // a kept crystal there is the one we just broke, not the one this place spawns
       boolean spawned = !mc.level.getEntitiesOfClass(EndCrystal.class, box, crystal -> !this.keptCrystals.isHidden(crystal)).isEmpty();
       if (spawned && this.tick - placedAt <= this.pendingTimeout()) {
          this.rate.spawned(this.tick - placedAt);
@@ -404,7 +413,7 @@ public class CrystalOptimizer extends Module {
       return true;
    }
 
-   /** Round trip plus a few ticks of server slack: past this the place was lost (or rejected) and may be retried. */
+  /** Round trip plus a few ticks of server slack: past this the place was lost (or rejected) and may be retried. */
    private int pendingTimeout() {
       int ping = 100;
       if (mc.getConnection() != null && mc.player != null) {
@@ -416,9 +425,9 @@ public class CrystalOptimizer extends Module {
       return Math.clamp((ping + 49) / 50 + 3, 3, 20);
    }
 
-   // ---- MultiPlayerGameMode hooks ----
+  // ---- MultiPlayerGameMode hooks ----
 
-   /** After {@code Player.attack} on a crystal (manual or ours). */
+  /** After {@code Player.attack} on a crystal (manual or ours). */
    public void onCrystalAttacked(EndCrystal crystal) {
       if (mc.player == null || mc.level == null) {
          return;
@@ -427,7 +436,7 @@ public class CrystalOptimizer extends Module {
          return;
       }
       if (this.keptCrystals.keep(crystal, ((SequencedLevel) mc.level).ed$blockSequence())) {
-         // the place on this base resolved: the next one may go out right away
+  // the place on this base resolved: the next one may go out right away
          this.pending.remove(crystal.blockPosition().below().asLong());
          this.rate.record(this.tick, this.target());
          if (this.session) {
@@ -446,20 +455,20 @@ public class CrystalOptimizer extends Module {
       }
    }
 
-   /**
-    * {@code startDestroyBlock} / {@code continueDestroyBlock} head: with crystals in the main hand a click on obsidian
-    * or bedrock is a crystal click that came before the crystal spawned, not mining. Mining it would also block the
-    * next place (vanilla skips use-item while destroying).
-    */
+  /**
+  * {@code startDestroyBlock} / {@code continueDestroyBlock} head: with crystals in the main hand a click on obsidian
+  * or bedrock is a crystal click that came before the crystal spawned, not mining. Mining it would also block the
+  * next place (vanilla skips use-item while destroying).
+  */
    public boolean blockBaseMining(BlockPos pos) {
       return mc.player != null && mc.level != null && PastKeptCrystal.isCrystal(mc.player.getMainHandItem())
          && PastKeptCrystal.isCrystalBlock(mc.level, pos);
    }
 
-   /**
-    * {@code attack} head on a crystal by the player during a session: a hit ahead of the even schedule (including
-    * every hit while Crystals/s is above what the ping allows) is not sent; the module breaks that crystal on time.
-    */
+  /**
+  * {@code attack} head on a crystal by the player during a session: a hit ahead of the even schedule (including
+  * every hit while Crystals/s is above what the ping allows) is not sent; the module breaks that crystal on time.
+  */
    public boolean blockManualHit() {
       if (this.acting || !this.session || this.rate.canBreak(this.tick)) {
          return false;
@@ -469,7 +478,7 @@ public class CrystalOptimizer extends Module {
       return true;
    }
 
-   /** {@code useItemOn} head: true cancels it (a duplicate crystal place on a base whose crystal is on its way). */
+  /** {@code useItemOn} head: true cancels it (a duplicate crystal place on a base whose crystal is on its way). */
    public boolean blockUseItemOn(InteractionHand hand, BlockHitResult hit) {
       this.placingCrystal = mc.player != null && PastKeptCrystal.isCrystal(mc.player.getItemInHand(hand));
       if (this.acting || !this.placingCrystal || !this.session || mc.level == null) {
@@ -482,7 +491,7 @@ public class CrystalOptimizer extends Module {
       return false;
    }
 
-   /** {@code useItemOn} return. */
+  /** {@code useItemOn} return. */
    public void onUseItemOn(InteractionHand hand, BlockHitResult hit, InteractionResult result) {
       if (!this.placingCrystal || this.acting || !(result instanceof InteractionResult.Success)) {
          return;

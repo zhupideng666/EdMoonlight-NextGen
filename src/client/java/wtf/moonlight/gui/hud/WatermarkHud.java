@@ -6,7 +6,7 @@ package wtf.moonlight.gui.hud;
 import wtf.moonlight.util.render.legacy.GlStateManager;
 import wtf.moonlight.Client;
 import wtf.moonlight.gui.widget.impl.WatermarkWidget;
-import wtf.moonlight.gui.widget.impl.XylitolWatermarks;
+import wtf.moonlight.gui.widget.impl.ClassicWatermarks;
 import wtf.moonlight.module.impl.display.Watermark;
 import wtf.moonlight.module.values.impl.ListValue;
 
@@ -23,7 +23,7 @@ public final class WatermarkHud extends HudInstance {
       this.values.add(this.style);
       this.values.add(module().nlOptions);
       this.values.add(module().edOptions);
-      this.values.add(module().fluxTabGui);
+      this.values.add(module().surgeTabGui);
    }
 
    static Watermark module() {
@@ -41,7 +41,7 @@ public final class WatermarkHud extends HudInstance {
 
    @Override
    public boolean visible() {
-      // Watermark 模块关掉时所有水印都不显示（总开关）
+  // Watermark 模块关掉时所有水印都不显示（总开关）
       return this.shown && module().isEnabled();
    }
 
@@ -53,7 +53,7 @@ public final class WatermarkHud extends HudInstance {
       }
    }
 
-   /** 样式原坐标里的包围盒。 */
+  /** 样式原坐标里的包围盒。 */
    private float[] box() {
       if (this.style.is("NeverLose")) {
          float[] m = nl().measure();
@@ -86,7 +86,7 @@ public final class WatermarkHud extends HudInstance {
             GlStateManager.popMatrix();
          }
       } catch (Exception e) {
-         // 个别样式依赖服务器信息，进服前拿不到时跳过这一帧；每个样式第一次失败记一条日志，方便查"不显示"
+  // 个别样式依赖服务器信息，进服前拿不到时跳过这一帧；每个样式第一次失败记一条日志，方便查"不显示"
          if (LOGGED.add(this.style.getValue())) {
             Client.LOGGER.warn("[Watermark] style {} failed to draw", this.style.getValue(), e);
          }
@@ -114,14 +114,14 @@ public final class WatermarkHud extends HudInstance {
             }
          } catch (Exception var5) {
          }
-      } else if (XylitolWatermarks.is(this.style.getValue())) {
-         // Xylitol 的 EventShader 分支：按原坐标画黑色底板，平移方式同 draw()
+      } else if (ClassicWatermarks.is(this.style.getValue())) {
+  // Classic 的 EventShader 分支：按原坐标画黑色底板，平移方式同 draw()
          try {
             float[] b = this.box();
             GlStateManager.pushMatrix();
             try {
                GlStateManager.translate(-b[0], -b[1], 0.0F);
-               XylitolWatermarks.drawMask(this.style.getValue());
+               ClassicWatermarks.drawMask(this.style.getValue());
             } finally {
                GlStateManager.popMatrix();
             }

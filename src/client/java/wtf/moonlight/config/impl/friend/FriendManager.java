@@ -37,7 +37,7 @@ public final class FriendManager {
    }
 
    public boolean isFriend(String name) {
-      // IRC Friend: other online EdMoonlight IRC users count as friends everywhere
+  // IRC Friend: other online EdMoonlight IRC users count as friends everywhere
       if (wtf.moonlight.module.impl.misc.IRC.isIrcFriend(name)) {
          return true;
       }

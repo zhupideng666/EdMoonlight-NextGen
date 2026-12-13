@@ -11,10 +11,10 @@ import wtf.moonlight.util.misc.InstanceAccess;
 
 public class DiscordInfo implements InstanceAccess {
    private static final String CLIENT_ID = "1266031153572479107";
-   /** discord-rpc 断线后的重连间隔（毫秒），和原库一样从 0.5 秒翻倍到 60 秒。 */
+  /** discord-rpc 断线后的重连间隔（毫秒），和原库一样从 0.5 秒翻倍到 60 秒。 */
    private static final long MIN_RECONNECT_DELAY = 500L;
    private static final long MAX_RECONNECT_DELAY = 60000L;
-   // EdMoonlight: discord-rpc（native + 旧 JNA，和游戏冲突）换成直接走 IPC 管道的 DiscordIpc
+  // EdMoonlight: discord-rpc（native + 旧 JNA，和游戏冲突）换成直接走 IPC 管道的 DiscordIpc
    private volatile DiscordIpc ipc;
    private long nextConnectAttempt = 0L;
    private long reconnectDelay = MIN_RECONNECT_DELAY;
@@ -37,7 +37,7 @@ public class DiscordInfo implements InstanceAccess {
       Workers.IO
          .execute(
             () -> {
-               // DiscordRPC.discordInitialize：先连一次
+  // DiscordRPC.discordInitialize：先连一次
                this.runCallbacks();
 
                for (; this.running; this.runCallbacks()) {
@@ -80,7 +80,7 @@ public class DiscordInfo implements InstanceAccess {
          );
    }
 
-   /** 对应 DiscordRPC.discordRunCallbacks()：没连上时按退避间隔重连，连上时触发 ready 回调。 */
+  /** 对应 DiscordRPC.discordRunCallbacks()：没连上时按退避间隔重连，连上时触发 ready 回调。 */
    private void runCallbacks() {
       if (!this.running || this.ipc != null || System.currentTimeMillis() < this.nextConnectAttempt) {
          return;
@@ -129,7 +129,7 @@ public class DiscordInfo implements InstanceAccess {
          return;
       }
 
-      // 和 discord-rpc 一样：空字符串 / null 的字段不发（Discord 拒收空的 state）
+  // 和 discord-rpc 一样：空字符串 / null 的字段不发（Discord 拒收空的 state）
       JsonObject activity = new JsonObject();
       putOptional(activity, "state", line2);
       putOptional(activity, "details", line1);
@@ -148,7 +148,7 @@ public class DiscordInfo implements InstanceAccess {
       try {
          current.setActivity(activity);
       } catch (IOException e) {
-         // 断线：下一轮 runCallbacks 重连
+  // 断线：下一轮 runCallbacks 重连
          this.ipc = null;
          current.close();
          this.nextConnectAttempt = System.currentTimeMillis() + this.reconnectDelay;

@@ -14,10 +14,10 @@ public class StencilUtil {
       endMask();
    }
 
-   /**
-    * 1.8 glStencilFunc(EQUAL, ref): the shapes drawn since {@link #initStencilToWrite} (captured by Draw2D, not shown)
-    * become a rounded clip — one shape gives its own rounded rect, several give their union rectangle.
-    */
+  /**
+  * 1.8 glStencilFunc(EQUAL, ref): the shapes drawn since {@link #initStencilToWrite} (captured by Draw2D, not shown)
+  * become a rounded clip — one shape gives its own rounded rect, several give their union rectangle.
+  */
    public static void readStencilBuffer(int ref) {
       float[] mask = Draw2D.endMaskCapture();
       if (mask == null) {
@@ -31,14 +31,14 @@ public class StencilUtil {
    }
 
    public static void erase(boolean invert) {
-      // 遮罩由 Draw2D 的抗锯齿裁剪实现，不需要模板函数。
+  // 遮罩由 Draw2D 的抗锯齿裁剪实现，不需要模板函数。
    }
 
    public static void checkSetupFBO(RenderTarget framebuffer) {
-      // RenderTarget 的深度纹理由其构造参数管理，无模板附件可设置。
+  // RenderTarget 的深度纹理由其构造参数管理，无模板附件可设置。
    }
 
-   /** 1.8: following shapes write the stencil mask only; here Draw2D records their bounds instead of drawing them. */
+  /** 1.8: following shapes write the stencil mask only; here Draw2D records their bounds instead of drawing them. */
    public static void initStencilToWrite() {
       Draw2D.beginMaskCapture();
    }

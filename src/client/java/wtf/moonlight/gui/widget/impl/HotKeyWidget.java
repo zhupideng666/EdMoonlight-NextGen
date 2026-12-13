@@ -1,6 +1,7 @@
 // EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.gui.widget.impl;
 
+import wtf.moonlight.util.render.HudIcon;
 import wtf.moonlight.util.render.ScaledResolution;
 
 import java.awt.Color;
@@ -67,7 +68,7 @@ public class HotKeyWidget extends Widget {
    }
 
    private ArrayList<Module> getModuleArrayList(FontRenderer string) {
-      // 每个模块只测一次宽度（原先在比较器里测，约 100 个模块排序时每帧 ~1200 次拼接 + 测宽，且三个 pass 各来一遍）
+  // 每个模块只测一次宽度（原先在比较器里测，约 100 个模块排序时每帧 ~1200 次拼接 + 测宽，且三个 pass 各来一遍）
       boolean minecraft = this.arrayListMod.fontMode.is("Minecraft");
       ArrayList<Module> enabledMods = new ArrayList<>(INSTANCE.getModuleManager().getModules());
       java.util.IdentityHashMap<Module, Integer> widths = new java.util.IdentityHashMap<>(enabledMods.size() * 2);
@@ -123,7 +124,7 @@ public class HotKeyWidget extends Widget {
 
          if (!shadow) {
             Fonts.interSemiBold.get(16.0F).drawStringWithShadow("HotKeys", (double)(renderx - 1 + xOffset), rendery - 18.5, -1);
-            Fonts.Icon.get(22.0F).drawStringWithShadow("W", (double)(renderx - 14 + xOffset), rendery - 18.5, NeverLose.iconRGB);
+            HudIcon.draw(HudIcon.Kind.KEYBOARD, renderx - 8 + xOffset, rendery - 16.5F, 10.0F, NeverLose.iconRGB | 0xFF000000);
          }
       } else {
          renderx = (int)this.renderX + 60;
@@ -207,21 +208,12 @@ public class HotKeyWidget extends Widget {
                   );
                }
 
-               Categor category = module.getCategory();
-               String icon = category != null ? category.getIcon() : "A";
-
-               float xOffsetx = switch (icon.charAt(0)) {
-                  case 'B' -> 2.95F;
-                  case 'G' -> 1.0F;
-                  default -> 2.0F;
-               };
+               HudIcon.Kind icon = this.arrayListMod.iconStyle.is("Category") ? HudIcon.of(module.getCategory()) : HudIcon.Kind.DOT;
+               if (!shadow) {
+                  HudIcon.draw(icon, x1 + 6.5F, rendery + count - 4 + hight / 2.0F, 9.0F, textColor);
+               }
                if (this.arrayListMod.fontMode.is("Minecraft")) {
                   RenderUtil.drawVanillaShadow(mc.font, displayText, x + 1, y - hight - 1.0F, textColor);
-                  if (this.arrayListMod.iconStyle.is("Categor")) {
-                     Fonts.Icon.get(20.0F).drawStringWithShadow(icon, x1 + xOffsetx, y - hight + 1.0F, textColor);
-                  } else {
-                     Fonts.Icon.get(20.0F).drawStringWithShadow("X", x1 + 1.8, (double)(y - hight + 1.0F), textColor);
-                  }
                } else {
                   float yOffset = 2 + switch (this.arrayListMod.fontSize.getValue().intValue()) {
                      case 10, 11, 12 -> 0;
@@ -231,12 +223,6 @@ public class HotKeyWidget extends Widget {
                   };
                   float textY = y - hight + (hight - this.arrayListMod.fontSize.getValue() + yOffset) / 2.0F;
                   font.drawStringWithShadow(displayText, (float)(x + 1), textY, textColor);
-                  float iconY = y - hight + (hight - 10.0F) / 2.0F;
-                  if (this.arrayListMod.iconStyle.is("Categor")) {
-                     Fonts.Icon.get(20.0F).drawStringWithShadow(icon, x1 + xOffsetx, iconY, textColor);
-                  } else {
-                     Fonts.Icon.get(20.0F).drawStringWithShadow("X", x1 + 1.8, (double)(iconY - 1.0F), textColor);
-                  }
                }
 
                RenderUtil.scaleEnd();

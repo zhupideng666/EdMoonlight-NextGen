@@ -9,9 +9,9 @@ public class Account {
    private String username;
    private long timestamp;
    private String uuid;
-   /** LiquidBounce AltManager: favourites are listed with a star and can be filtered. */
+  /**  AltManager: favourites are listed with a star and can be filtered. */
    private boolean favorite;
-   /** "Microsoft", "Session" or "Cracked"; null in old configs, then derived from the tokens. */
+  /** "Microsoft", "Session" or "Cracked"; null in old configs, then derived from the tokens. */
    private String type;
 
    public Account(String refreshToken, String accessToken, String username, long timestamp, String uuid) {

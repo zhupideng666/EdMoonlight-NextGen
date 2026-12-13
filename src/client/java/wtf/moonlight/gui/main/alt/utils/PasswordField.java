@@ -10,7 +10,17 @@ public final class PasswordField extends LegacyTextField {
       super(componentId, fontrendererObj, x, y, width, height);
    }
 
-   /** 世界外绘制时显示为圆点 */
+  /** 不允许把明文密码复制 / 剪切到剪贴板（与 Swing 的 JPasswordField 一致）。 */
+   @Override
+   public boolean textboxKeyTyped(char character, int key) {
+      if (wtf.moonlight.util.render.legacy.LegacyScreen.isKeyComboCtrlC(key) || wtf.moonlight.util.render.legacy.LegacyScreen.isKeyComboCtrlX(key)) {
+         return this.isFocused();
+      }
+
+      return super.textboxKeyTyped(character, key);
+   }
+
+  /** 世界外绘制时显示为圆点 */
    @Override
    protected String displayText() {
       return org.apache.commons.lang3.StringUtils.repeat('•', this.getText().length());
@@ -23,7 +33,7 @@ public final class PasswordField extends LegacyTextField {
          return;
       }
 
-      // 画之前临时换成同样长度的 *，画完换回来；光标和选区位置保留
+  // 画之前临时换成同样长度的 *，画完换回来；光标和选区位置保留
       String s = this.getText();
       int cursor = this.getCursorPosition();
       int selection = this.getSelectionEnd();

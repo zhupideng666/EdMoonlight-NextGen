@@ -5,7 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import wtf.moonlight.module.impl.combat.crystal.KeptCrystal;
 
-/** CrystalOptimizer: per-crystal "kept" state (port of Marlow's EndCrystalMixin, MIT). */
+/** CrystalOptimizer: per-crystal "kept" state (等价实现, MIT). */
 @Mixin(EndCrystal.class)
 public abstract class CrystalEndCrystalMixin implements KeptCrystal {
     @Unique private boolean ed$kept;

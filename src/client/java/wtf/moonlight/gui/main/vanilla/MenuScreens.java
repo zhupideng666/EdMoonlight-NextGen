@@ -44,14 +44,14 @@ public final class MenuScreens {
    private MenuScreens() {
    }
 
-   /** Vanilla (and mod) screens out of world; the client's own screens draw themselves. */
+  /** Vanilla (and mod) screens out of world; the client's own screens draw themselves. */
    public static boolean managed(Screen screen) {
-      // Lunar 下世界外界面都是 Lunar 的风格（主菜单也让给 Lunar），不再换成月亮夜空
+  // Lunar 下世界外界面都是 Lunar 的风格（主菜单也让给 Lunar），不再换成月亮夜空
       if (wtf.moonlight.util.LunarCompat.isLunar()) {
          return false;
       }
 
-      // 1.8 GuiDownloadTerrain: the world loading screen stays in the menu sky while joining (the level already exists then)
+  // 1.8 GuiDownloadTerrain: the world loading screen stays in the menu sky while joining (the level already exists then)
       boolean sky = MenuSky.active() || MenuSky.joining() && screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen;
       return screen != null && sky && !(screen instanceof MainMenu) && !(screen instanceof LegacyScreen)
          && !screen.getClass().getName().startsWith("wtf.moonlight.");
@@ -98,7 +98,7 @@ public final class MenuScreens {
       return managed(screen) ? page(screen) : null;
    }
 
-   // ---------------------------------------------------------------- screen
+  // ---------------------------------------------------------------- screen
 
    public static boolean render(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
       MenuPage page = activePage(screen);
@@ -111,7 +111,7 @@ public final class MenuScreens {
       try {
          g.nextStratum();
          if (!(page instanceof JoinPage)) {
-            // the join view draws the sky itself (1.8 JoinView.draw)
+  // the join view draws the sky itself (1.8 JoinView.draw)
             MenuSky.drawScene(screen.width, screen.height);
             g.nextStratum();
          }
@@ -143,7 +143,7 @@ public final class MenuScreens {
       textScreen = begin && managed(screen) ? screen : null;
    }
 
-   /** 1.8 MenuStyle.screenText for text the screen draws itself (titles, status lines, labels). */
+  /** 1.8 MenuStyle.screenText for text the screen draws itself (titles, status lines, labels). */
    public static boolean text(GuiGraphicsExtractor g, Font font, FormattedCharSequence text, int x, int y, int color) {
       Screen screen = textScreen;
       Minecraft mc = Minecraft.getInstance();
@@ -175,7 +175,7 @@ public final class MenuScreens {
       return sb.toString();
    }
 
-   // ---------------------------------------------------------------- lists
+  // ---------------------------------------------------------------- lists
 
    public static boolean menuList(AbstractSelectionList<?> list) {
       return managed(Minecraft.getInstance().gui.screen());
@@ -194,9 +194,9 @@ public final class MenuScreens {
       }
    }
 
-   // ---------------------------------------------------------------- widgets
+  // ---------------------------------------------------------------- widgets
 
-   /** Widgets that get the MenuStyle look; icon buttons, tabs and custom widgets stay vanilla. */
+  /** Widgets that get the MenuStyle look; icon buttons, tabs and custom widgets stay vanilla. */
    public static boolean styled(AbstractWidget w) {
       if (w instanceof EditBox box) {
          return box.isBordered();
@@ -230,10 +230,10 @@ public final class MenuScreens {
 
    private static final Map<AbstractWidget, long[]> TIME = new WeakHashMap<>();
 
-   /** Draws a styled widget at float coordinates (orbit rows move by fractions of a pixel). */
+  /** Draws a styled widget at float coordinates (orbit rows move by fractions of a pixel). */
    static void draw(AbstractWidget w, float x, float y, float width, float height, int style, float alpha, boolean hovered) {
       long[] t = TIME.computeIfAbsent(w, k -> new long[1]);
-      // [0] hover, [1] focus: eased per frame like 1.8 GuiButton.hoverAnim / GuiTextField.focusAnim
+  // [0] hover, [1] focus: eased per frame like 1.8 GuiButton.hoverAnim / GuiTextField.focusAnim
       float[] a = ANIM.computeIfAbsent(w, k -> new float[2]);
       long now = System.nanoTime();
       long last = t[0];
@@ -262,7 +262,7 @@ public final class MenuScreens {
       }
    }
 
-   // ---------------------------------------------------------------- mouse
+  // ---------------------------------------------------------------- mouse
 
    public static boolean mouseClicked(Screen screen, MouseButtonEvent event, boolean doubleClick) {
       MenuPage page = activePage(screen);

@@ -18,7 +18,7 @@ import wtf.moonlight.music.core.player.FFmpegNatives;
 public final class AssetDownloads {
    private static final Logger LOGGER = LogManager.getLogger("EdMoonlight/Download");
 
-   /** 一项下载：显示名、进度（可能分几个文件）、结果。 */
+  /** 一项下载：显示名、进度（可能分几个文件）、结果。 */
    public static final class Item {
       public final String label;
       public final String group;
@@ -88,13 +88,13 @@ public final class AssetDownloads {
    }
 
    private static volatile CompletableFuture<List<Item>> plan;
-   /** 用户在下载界面选了"跳过 / 继续"：剩下的在后台接着下，不再拦主菜单 */
+  /** 用户在下载界面选了"跳过 / 继续"：剩下的在后台接着下，不再拦主菜单 */
    private static volatile boolean dismissed;
 
    private AssetDownloads() {
    }
 
-   /** 客户端初始化时调用：在后台查缺什么，然后开始下载。 */
+  /** 客户端初始化时调用：在后台查缺什么，然后开始下载。 */
    public static synchronized void start() {
       if (plan != null) {
          return;
@@ -142,7 +142,7 @@ public final class AssetDownloads {
       });
    }
 
-   /** 主菜单之前要不要显示下载界面。查缺的步骤很快（几十毫秒），这里最多等它一秒。 */
+  /** 主菜单之前要不要显示下载界面。查缺的步骤很快（几十毫秒），这里最多等它一秒。 */
    public static boolean needsScreen() {
       if (dismissed || plan == null) {
          return false;
@@ -156,7 +156,7 @@ public final class AssetDownloads {
       }
    }
 
-   /** 还在查缺什么时为 null。 */
+  /** 还在查缺什么时为 null。 */
    public static List<Item> items() {
       CompletableFuture<List<Item>> p = plan;
       return p != null && p.isDone() ? p.getNow(List.of()) : null;
@@ -172,7 +172,7 @@ public final class AssetDownloads {
       return true;
    }
 
-   /** 重新下载失败的项。 */
+  /** 重新下载失败的项。 */
    public static void retryFailed() {
       List<Item> items = items();
       if (items != null) {
@@ -184,7 +184,7 @@ public final class AssetDownloads {
       }
    }
 
-   /** gametest dlpreview：假的三项下载，约 24 秒走完，用来截图看界面（不联网）。 */
+  /** gametest dlpreview：假的三项下载，约 24 秒走完，用来截图看界面（不联网）。 */
    private static List<Item> preview() {
       long[] sizes = {8800680L, 9036076L, 22000000L};
       String[] labels = {"Source Han Sans Regular", "Source Han Sans Bold", "FFmpeg"};

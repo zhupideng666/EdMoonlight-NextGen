@@ -9,10 +9,10 @@ import java.awt.RenderingHints;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
-import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
 import wtf.moonlight.util.render.legacy.GlStateManager;
+import wtf.moonlight.util.render.RasterIcons;
 import wtf.moonlight.util.render.legacy.GL11;
 
 /**
@@ -22,25 +22,25 @@ import wtf.moonlight.util.render.legacy.GL11;
  */
 public final class MoonIcon {
    private static final int MAX_CACHE = 16;
-   /** key -> {纹理 id, 边长(物理像素)} */
+  /** key -> {纹理 id, 边长(物理像素)} */
    private static final Map<Integer, int[]> CACHE = new HashMap<>();
 
    private MoonIcon() {
    }
 
-   /** 月牙：以 (cx, cy) 为中心、直径 size（虚拟单位）。 */
+  /** 月牙：以 (cx, cy) 为中心、直径 size（虚拟单位）。 */
    public static void drawCrescent(float cx, float cy, float size, Color color) {
       draw(texture(0, size), cx, cy, color);
    }
 
-   /** 柔光：中心最亮，向外平滑衰减到 0；直径 size。 */
+  /** 柔光：中心最亮，向外平滑衰减到 0；直径 size。 */
    public static void drawGlow(float cx, float cy, float size, Color color) {
       draw(texture(1, size), cx, cy, color);
    }
 
-   /** 椭圆柔光：同一张径向渐变纹理拉伸到 w×h，边缘四周都平滑衰减到 0。 */
+  /** 椭圆柔光：同一张径向渐变纹理拉伸到 w×h，边缘四周都平滑衰减到 0。 */
    public static void drawGlow(float cx, float cy, float w, float h, Color color) {
-      // 纹理按固定 64 单位光栅后线性拉伸，柔光本身没有细节，拉伸看不出来，也避免每帧换尺寸生成纹理
+  // 纹理按固定 64 单位光栅后线性拉伸，柔光本身没有细节，拉伸看不出来，也避免每帧换尺寸生成纹理
       int[] tex = texture(1, 64.0F);
       float k = tex[1] / rasterScale() / 64.0F;
       drawQuad(tex, cx, cy, w / 2.0F * k, h / 2.0F * k, color);
@@ -111,7 +111,7 @@ public final class MoonIcon {
       float c = dim / 2.0F;
       float d = size * raster;
       if (kind == 0) {
-         // 月牙：整圆减去向右上偏移的圆
+  // 月牙：整圆减去向右上偏移的圆
          Area moon = new Area(new Ellipse2D.Float(c - d / 2.0F, c - d / 2.0F, d, d));
          float cut = d * 0.86F;
          moon.subtract(new Area(new Ellipse2D.Float(c - d / 2.0F + d * 0.34F, c - d / 2.0F - d * 0.12F, cut, cut)));
@@ -125,20 +125,7 @@ public final class MoonIcon {
       }
 
       g.dispose();
-      int[] argb = img.getRGB(0, 0, dim, dim, null, 0, dim);
-      ByteBuffer buffer = ByteBuffer.allocateDirect(argb.length * 4);
-      for (int p : argb) {
-         buffer.put((byte)255).put((byte)255).put((byte)255).put((byte)(p >>> 24));
-      }
-
-      buffer.flip();
-      int id = GL11.glGenTextures();
-      GlStateManager.bindTexture(id);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, 33071);
-      GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, 33071);
-      GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, dim, dim, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, buffer);
+      int id = RasterIcons.uploadWhiteAlpha(img);
       int[] entry = new int[]{id, dim};
       CACHE.put(key, entry);
       return entry;

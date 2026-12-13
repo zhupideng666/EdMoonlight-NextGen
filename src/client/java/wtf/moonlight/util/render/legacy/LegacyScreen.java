@@ -43,7 +43,7 @@ public abstract class LegacyScreen extends Screen {
         this.fontRendererObj = Minecraft.getInstance().font;
     }
 
-    // ------------------------------------------------------------------ 1.8 API
+  // ------------------------------------------------------------------ 1.8 API
 
     public void initGui() {
     }
@@ -90,7 +90,7 @@ public abstract class LegacyScreen extends Screen {
     protected void actionPerformed(LegacyButton button) throws IOException {
     }
 
-    /** 1.8 called this per mouse event; here it runs for press, release and wheel events (state in {@link Mouse#getEventButton()} etc.). */
+  /** 1.8 called this per mouse event; here it runs for press, release and wheel events (state in {@link Mouse#getEventButton()} etc.). */
     public void handleMouseInput() throws IOException {
     }
 
@@ -100,7 +100,7 @@ public abstract class LegacyScreen extends Screen {
     public void onGuiClosed() {
     }
 
-    /** EdMoonlight 1.8 GuiScreen addition: true = InvMove must not move the player while this screen is open. */
+  /** EdMoonlight 1.8 GuiScreen addition: true = InvMove must not move the player while this screen is open. */
     public boolean GuiInvMove() {
         return true;
     }
@@ -109,7 +109,7 @@ public abstract class LegacyScreen extends Screen {
         return true;
     }
 
-    /** Out of world: the main menu sky (as EdMoonlight's GuiScreen did); in world: the vanilla dim/blur. */
+  /** Out of world: the main menu sky (as EdMoonlight's GuiScreen did); in world: the vanilla dim/blur. */
     public void drawDefaultBackground() {
         GuiGraphicsExtractor g = RenderContext.graphics();
         if (g == null) {
@@ -134,7 +134,7 @@ public abstract class LegacyScreen extends Screen {
         wtf.moonlight.util.render.RenderUtil.drawVanillaShadow(font, text, x, y, color);
     }
 
-    // ------------------------------------------------------------------ 1.8 static helpers
+  // ------------------------------------------------------------------ 1.8 static helpers
 
     public static boolean isCtrlKeyDown() {
         return Keyboard.isKeyDown(GLFW.GLFW_KEY_LEFT_CONTROL) || Keyboard.isKeyDown(GLFW.GLFW_KEY_RIGHT_CONTROL);
@@ -174,7 +174,7 @@ public abstract class LegacyScreen extends Screen {
         }
     }
 
-    // ------------------------------------------------------------------ 1.21 → 1.8 bridge
+  // ------------------------------------------------------------------ 1.21 → 1.8 bridge
 
     @Override
     protected void init() {
@@ -194,7 +194,7 @@ public abstract class LegacyScreen extends Screen {
         }
     }
 
-    /** 1.8 screens draw their own background in drawScreen (drawDefaultBackground). */
+  /** 1.8 screens draw their own background in drawScreen (drawDefaultBackground). */
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
     }
@@ -295,7 +295,7 @@ public abstract class LegacyScreen extends Screen {
         return this.doesGuiPauseGame();
     }
 
-    /** ESC goes through keyTyped like in 1.8. */
+  /** ESC goes through keyTyped like in 1.8. */
     @Override
     public boolean shouldCloseOnEsc() {
         return false;

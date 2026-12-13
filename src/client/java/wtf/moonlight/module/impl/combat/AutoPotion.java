@@ -32,8 +32,8 @@ import wtf.moonlight.util.player.RotationUtil;
 public class AutoPotion extends Module {
    private final SliderValue health = new SliderValue("Health", 15.0F, 1.0F, 20.0F, 1.0F, this);
    private final SliderValue delay = new SliderValue("Delay", 500.0F, 50.0F, 5000.0F, 50.0F, this);
-   /** 与 Scaffold 的 Switch Block 一致：Switch 直接切换手持槽位（热键栏会动）；
-    * Spoof 只冻结第一人称手部渲染，喷完下一 tick 自动切回原槽位，视觉上热键栏不动。 */
+  /** 与 Scaffold 的 Switch Block 一致：Switch 直接切换手持槽位（热键栏会动）；
+  * Spoof 只冻结第一人称手部渲染，喷完下一 tick 自动切回原槽位，视觉上热键栏不动。 */
    private final ListValue switchMode = new ListValue("Switch Mode", new String[]{"Switch", "Spoof"}, "Spoof", this);
    private final TimerUtil timer = new TimerUtil();
    private long nextThrow;
@@ -52,7 +52,7 @@ public class AutoPotion extends Module {
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
-      // Spoof 模式：上一 tick 已喷完，这里把槽位切回原位
+  // Spoof 模式：上一 tick 已喷完，这里把槽位切回原位
       if (this.spoofing) {
          SpoofSlotComponent.stopSpoofing(this);
          this.spoofing = false;
@@ -68,7 +68,7 @@ public class AutoPotion extends Module {
             if (contents != null) {
                java.util.List<MobEffectInstance> effects = new java.util.ArrayList<>();
                contents.getAllEffects().forEach(effects::add);
-               // 水瓶 / 粗制药水没有效果（返回 null）
+  // 水瓶 / 粗制药水没有效果（返回 null）
                if (effects.isEmpty()) {
                   continue;
                }
@@ -83,10 +83,10 @@ public class AutoPotion extends Module {
                         || !(mc.player.getHealth() > this.health.getValue())
                   )
                   && (!mc.player.hasEffect(effectType) || mc.player.getActiveEffectsMap().get(effectType).getDuration() == 0)) {
-                  // 没走动时垂直向下喷（溅射落在自己脚下）；移动中保持 87° 略微前倾。
-                  // 转头要等本 tick 稍后的姿态包（C03/C05）才发给服务端，而 UpdateEvent 先于它触发，
-                  // 所以真正扔药必须放到 MotionEvent POST——否则服务端先收到 C08 后收到低头，
-                  // 会按旧朝向把药往前扔。
+  // 没走动时垂直向下喷（溅射落在自己脚下）；移动中保持 87° 略微前倾。
+  // 转头要等本 tick 稍后的姿态包（C03/C05）才发给服务端，而 UpdateEvent 先于它触发，
+  // 所以真正扔药必须放到 MotionEvent POST——否则服务端先收到 C08 后收到低头，
+  // 会按旧朝向把药往前扔。
                   float pitch = MovementUtil.isMoving() ? 87.0F : 90.0F;
                   RotationUtil.setRotation(new float[]{mc.player.getYRot(), pitch});
                   this.pendingSlot = i;
@@ -117,7 +117,7 @@ public class AutoPotion extends Module {
       return -1;
    }
 
-   /** 姿态包（低头）发出之后再扔药，见 onUpdate 注释。 */
+  /** 姿态包（低头）发出之后再扔药，见 onUpdate 注释。 */
    @EventTarget
    public void onMotion(MotionEvent event) {
       if (!event.isPost() || this.pendingSlot < 0) {
@@ -131,10 +131,10 @@ public class AutoPotion extends Module {
          mc.player.getInventory().setSelectedSlot(this.pendingSlot);
       }
 
-      // sendUseItem 内部先 syncCurrentPlayItem()（槽位变了就立刻发 C09）再发 C08，
-      // 保证服务端先收到换槽包再收到扔药包（服务端按它当前记录的手持槽位处理 use-item）。
-      // 之前直接发裸 C08 时，C09 要等本 tick 稍后的 updateController() 才发，
-      // 顺序颠倒导致服务端按旧槽位处理扔药，表现为要喷好几次才喷上。
+  // sendUseItem 内部先 syncCurrentPlayItem()（槽位变了就立刻发 C09）再发 C08，
+  // 保证服务端先收到换槽包再收到扔药包（服务端按它当前记录的手持槽位处理 use-item）。
+  // 之前直接发裸 C08 时，C09 要等本 tick 稍后的 updateController() 才发，
+  // 顺序颠倒导致服务端按旧槽位处理扔药，表现为要喷好几次才喷上。
       mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
       this.resetThrow();
    }

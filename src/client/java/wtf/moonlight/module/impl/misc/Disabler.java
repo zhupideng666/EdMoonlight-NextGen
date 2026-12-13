@@ -40,7 +40,7 @@ import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.misc.disabler.GrimInventoryMoveDisabler;
 import wtf.moonlight.module.impl.misc.disabler.GrimSpectateDisabler;
-import wtf.moonlight.module.rise.ModeHost;
+import wtf.moonlight.module.submode.ModeHost;
 import wtf.moonlight.module.values.impl.BoolValue;
 import wtf.moonlight.module.values.impl.MultiBoolValue;
 import wtf.moonlight.module.values.impl.SliderValue;
@@ -61,6 +61,7 @@ public class Disabler extends Module {
          new BoolValue("Watchdog Inventory", false),
          new BoolValue("Matrix Semi", false),
          new BoolValue("Grim", false),
+         new BoolValue("Grim Checks (Alt)", false),
          new BoolValue("Verus", false),
          new BoolValue("Miniblox", false),
          new BoolValue("Grim Inventory Move", false),
@@ -69,8 +70,11 @@ public class Disabler extends Module {
          new BoolValue("Vulcan Scaffold", false),
          new BoolValue("Vulcan Checks", false),
          new BoolValue("Vulcan Riptide", false),
-         new BoolValue("Cancel C0B (Cryptix)", false),
-         new BoolValue("BlocksD (Cryptix)", false)
+         new BoolValue("Cancel C0B (Retro)", false),
+         new BoolValue("BlocksD (Retro)", false),
+         new BoolValue("ACA (Quiet)", false),
+         new BoolValue("Grim/ACA (Edge)", false),
+         new BoolValue("NCP", false)
       ),
       this
    );
@@ -85,19 +89,25 @@ public class Disabler extends Module {
    );
    public final MultiBoolValue verus = new MultiBoolValue("Verus Addons", List.of(new BoolValue("Combat", false)), this, () -> this.options.isEnabled("Verus"));
    public final BoolValue singlePlayerCheck = new BoolValue("Singleplayer Check", true, this, () -> this.options.isEnabled("Watchdog Motion"));
-   // RiseGrim 子模式：与 Rise Disabler 一样按勾选项独立启用（可同时启用多个）
+  // PrimeGrim 子模式：与 Prime Disabler 一样按勾选项独立启用（可同时启用多个）
    private final ModeHost riseModes = ModeHost.of(this, this.options);
    {
       this.riseModes.add(new GrimInventoryMoveDisabler("Grim Inventory Move", this));
       this.riseModes.add(new GrimSpectateDisabler("Grim Spectate", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.AltGrimDisabler("Grim Checks (Alt)", this));
       this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.SentinelDisabler("Sentinel", this));
       this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.VulcanScaffoldDisabler("Vulcan Scaffold", this));
-      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.RiseVulcanDisabler("Vulcan Checks", this));
-      // LiquidBounce (CCBlueX) DisablerVulcanRiptide
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.PrimeVulcanDisabler("Vulcan Checks", this));
+  //  (CCBlueX) DisablerVulcanRiptide
       this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.VulcanRiptideDisabler("Vulcan Riptide", this));
-      // Cryptix 2.7 Disabler
-      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.CryptixCancelSprintDisabler("Cancel C0B (Cryptix)", this));
-      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.CryptixBlocksDDisabler("BlocksD (Cryptix)", this));
+  // Retro 2.7 Disabler
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.RetroCancelSprintDisabler("Cancel C0B (Retro)", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.RetroBlocksDDisabler("BlocksD (Retro)", this));
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.AcaDisabler("ACA (Quiet)", this));
+  // Edge 3.0.0 ShiftRecode Disabler (ACA rotation nudges + Grim BadPackets B/W/P/Y)
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.EdgeDisabler("Grim/ACA (Edge)", this));
+  // NoCheatPlus 3.16：OpenRise NCPSneak + NCPTower 的移植（潜行 desync / 挥手顺序 / 放置间隔 / 塔跳）
+      this.riseModes.add(new wtf.moonlight.module.impl.misc.disabler.NoCheatPlusDisabler("NCP", this));
    }
    public int testTicks;
    private boolean jump = false;
@@ -124,6 +134,7 @@ public class Disabler extends Module {
 
    @Override
    public void onDisable() {
+      wtf.moonlight.component.GrimPostComponent.setActive(false);
       if (!this.packetsQueue.isEmpty()) {
          for (Packet<?> packet : this.packetsQueue) {
             PacketUtils.sendPacketNoEvent(packet);
@@ -175,6 +186,17 @@ public class Disabler extends Module {
       if (this.options.isEnabled("Grim") && this.grim.isEnabled("Post") && event.isPre() && !this.getPost()) {
          this.processPackets();
       }
+   }
+
+   @EventTarget
+   public void onTick(wtf.moonlight.events.misc.TickEvent event) {
+  // Edge Grim Post: on while in a world, alive, not riding (no movement packet) and not on a loading/death screen
+      boolean post = this.options.isEnabled("Grim") && this.grim.isEnabled("Post")
+         && mc.player != null && mc.player.isAlive() && !mc.player.isPassenger()
+         && !wtf.moonlight.module.impl.player.nofall.GrimResyncNoFall.isBusy()
+         && !(mc.gui.screen() instanceof LevelLoadingScreen) && !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen);
+      wtf.moonlight.component.GrimPostComponent.setActive(post);
+      wtf.moonlight.component.GrimPostComponent.onTick();
    }
 
    @EventTarget
@@ -243,8 +265,8 @@ public class Disabler extends Module {
                }
 
                if (this.grim.isEnabled("BadPackets G")) {
-                  // EdMoonlight: 1.21.6+ 没有 START/STOP_SNEAKING，潜行随 ServerboundPlayerInputPacket 只在变化时发送，
-                  // 不会出现 1.8 那种重复的潜行包，这里只跟踪状态（输入包里还有移动键，不能取消）
+  // EdMoonlight: 1.21.6+ 没有 START/STOP_SNEAKING，潜行随 ServerboundPlayerInputPacket 只在变化时发送，
+  // 不会出现 1.8 那种重复的潜行包，这里只跟踪状态（输入包里还有移动键，不能取消）
                }
             }
 

@@ -1,5 +1,6 @@
 // EdMoonlight-PORT: mechanically pre-translated from 1.8, not reviewed yet
 package wtf.moonlight.module.impl.movement;
+import wtf.moonlight.module.values.ModeNames;
 import wtf.moonlight.util.misc.GameTimer;
 
 import net.minecraft.core.BlockPos;
@@ -34,20 +35,20 @@ import wtf.moonlight.util.player.PlayerUtil;
 public class Step extends Module {
    public final ListValue mode = new ListValue(
       "Mode",
-      new String[]{"NCP", "NCP (NightX)", "NewNCP1 (NightX)", "NewNCP2 (NightX)", "NCPPacket (NightX)", "MotionNCP (NightX)", "OldNCP (NightX)", "Vulcan 2.8.6", "BlocksMC (Cryptix)"},
+      new String[]{"NCP", "NCP (Legacy)", "NCP New 1 (Legacy)", "NCP New 2 (Legacy)", "NCP Packet (Legacy)", "NCP Motion (Legacy)", "NCP Old (Legacy)", "Vulcan 2.8.6", "BlocksMC (Retro)"},
       "NCP",
       this
    );
    public final SliderValue timer = new SliderValue("Timer", 1.0F, 0.05F, 1.0F, 0.05F, this, () -> this.mode.is("NCP"));
    public final SliderValue delay = new SliderValue("Delay", 1000.0F, 0.0F, 2500.0F, 100.0F, this, () -> this.mode.is("NCP"));
-   // NightX Client Step 设置
-   private final SliderValue nxHeight = new SliderValue("Height", 1.5F, 0.6F, 10.0F, 0.1F, this, this::isNightX);
-   private final SliderValue nxDelay = new SliderValue("Step Delay", 150.0F, 150.0F, 500.0F, 10.0F, this, this::isNightX);
-   private final BoolValue nxUseTimer = new BoolValue("Use Timer", true, this, this::isNightX);
+  // Legacy Client Step 设置
+   private final SliderValue nxHeight = new SliderValue("Height", 1.5F, 0.6F, 10.0F, 0.1F, this, this::isLegacy);
+   private final SliderValue nxDelay = new SliderValue("Step Delay", 150.0F, 150.0F, 500.0F, 10.0F, this, this::isLegacy);
+   private final BoolValue nxUseTimer = new BoolValue("Use Timer", true, this, this::isLegacy);
    private final double[] MOTION = new double[]{0.42, 0.75, 1.0};
    private long lastStep = 0L;
    private boolean stepped = false;
-   // NightX 状态
+  // Legacy 状态
    private static final double[] NCP1_VALUES = new double[]{0.425, 0.821, 0.699, 0.599, 1.022, 1.372, 1.652, 1.869, 2.019, 1.919};
    private static final double[] NCP2_VALUES = new double[]{0.42, 0.7532, 1.01, 1.093, 1.015};
    private final TimerUtil nxTimer = new TimerUtil();
@@ -57,13 +58,13 @@ public class Step extends Module {
    private double stepZ;
    private int ncpNextStep;
    private boolean usedTimer;
-   // LiquidBounce (CCBlueX) Step Vulcan286（InspectorBoat）：前方 1 格可上时起跳；每隔一次在起跳后第 2 tick
-   // Y 速度 0.2468 + strafe 0.2、第 3 tick Y 清零；第 4 tick Y 速度 -0.17 压回去。台阶高度保持原版 0.6。
+  //  (CCBlueX) Step Vulcan286（InspectorBoat）：前方 1 格可上时起跳；每隔一次在起跳后第 2 tick
+  // Y 速度 0.2468 + strafe 0.2、第 3 tick Y 清零；第 4 tick Y 速度 -0.17 压回去。台阶高度保持原版 0.6。
    private int vulcanStepCounter;
    private int vulcanTicks = -1;
 
-   private boolean isNightX() {
-      return this.mode.getValue().endsWith("(NightX)");
+   private boolean isLegacy() {
+      return ModeNames.hasTag(this.mode.getValue(), ModeNames.TAG_LEGACY);
    }
 
    @Override
@@ -80,7 +81,7 @@ public class Step extends Module {
 
    @EventTarget
    public void onPostStep(PostStepEvent event) {
-      if (this.isNightX()) {
+      if (this.isLegacy()) {
          this.nightXStepConfirm(event.getHeight());
          return;
       }
@@ -137,12 +138,12 @@ public class Step extends Module {
       }
    }
 
-   // ================= NightX Client Step（NCP 系列 1:1 移植） =================
+  // ================= Legacy Client Step（NCP 系列 1:1 对齐） =================
 
    @EventTarget
    public void onUpdate(UpdateEvent event) {
       this.setTag(this.mode.getValue());
-      if (!this.isNightX() || mc.player == null) {
+      if (!this.isLegacy() || mc.player == null) {
          return;
       }
 
@@ -157,10 +158,10 @@ public class Step extends Module {
       }
    }
 
-   /** 1.8 MoveEvent：MotionNCP 分三 tick 走完 0.42 → 0.7532 → 1.0013 的跳跃轨迹。 */
+  /** 1.8 MoveEvent：MotionNCP 分三 tick 走完 0.42 → 0.7532 → 1.0013 的跳跃轨迹。 */
    @EventTarget
    public void onMove(MoveEvent event) {
-      if (!this.mode.is("MotionNCP (NightX)") || this.isEnabled(Speed.class)) {
+      if (!this.mode.is("NCP Motion (Legacy)") || this.isEnabled(Speed.class)) {
          return;
       }
 
@@ -183,10 +184,10 @@ public class Step extends Module {
       }
    }
 
-   /** 1.8 StepEvent：地面且过了延迟才把台阶高度抬到 Height，并记下起步位置。 */
+  /** 1.8 StepEvent：地面且过了延迟才把台阶高度抬到 Height，并记下起步位置。 */
    @EventTarget
    public void onPreStep(PreStepEvent event) {
-      if (!this.isNightX() || mc.player == null) {
+      if (!this.isLegacy() || mc.player == null) {
          return;
       }
 
@@ -195,7 +196,7 @@ public class Step extends Module {
          return;
       }
 
-      if (!mc.player.onGround() || !this.nxTimer.hasTimeElapsed((long) this.nxDelay.getValue().floatValue()) || this.mode.is("MotionNCP (NightX)")) {
+      if (!mc.player.onGround() || !this.nxTimer.hasTimeElapsed((long) this.nxDelay.getValue().floatValue()) || this.mode.is("NCP Motion (Legacy)")) {
          event.setHeight(0.6);
          return;
       }
@@ -211,7 +212,7 @@ public class Step extends Module {
       }
    }
 
-   /** 1.8 StepConfirmEvent：台阶移动已选定，rHeight = 实际抬升高度。 */
+  /** 1.8 StepConfirmEvent：台阶移动已选定，rHeight = 实际抬升高度。 */
    private void nightXStepConfirm(double rHeight) {
       if (mc.player == null || !this.isStep) {
          return;
@@ -227,7 +228,7 @@ public class Step extends Module {
          }
 
          switch (this.mode.getValue()) {
-            case "NCPPacket (NightX)":
+            case "NCP Packet (Legacy)":
                if (rHeight > 2.019) {
                   for (double v : NCP1_VALUES) {
                      this.stepPacket(v, false);
@@ -254,7 +255,7 @@ public class Step extends Module {
 
                mc.player.setDeltaMovement(0.0, mc.player.getDeltaMovement().y, 0.0);
                break;
-            case "NewNCP1 (NightX)": {
+            case "NCP New 1 (Legacy)": {
                this.fakeJump();
                BlockPos feet = mc.player.blockPosition();
                BlockPos pos = BlockPos.containing(feet.getX(), feet.getY() - 1.5, feet.getZ());
@@ -265,14 +266,14 @@ public class Step extends Module {
                this.nxTimer.reset();
                break;
             }
-            case "NCP (NightX)":
+            case "NCP (Legacy)":
                this.fakeJump();
-               // 半合法台阶（少发一个包）
+  // 半合法台阶（少发一个包）
                this.stepPacket(0.41999998688698, false);
                this.stepPacket(0.7531999805212, false);
                this.nxTimer.reset();
                break;
-            case "NewNCP2 (NightX)":
+            case "NCP New 2 (Legacy)":
                this.fakeJump();
                this.stepPacket(0.41999998688698, false);
                this.stepPacket(0.7531999805212, false);
@@ -288,10 +289,10 @@ public class Step extends Module {
       this.stepZ = 0.0;
    }
 
-   /** 1.8 onPacket：OldNCP 在台阶后的下一个 C03 上 +0.07。 */
+  /** 1.8 onPacket：OldNCP 在台阶后的下一个 C03 上 +0.07。 */
    @EventTarget
    public void onMotion(MotionEvent event) {
-      if (event.isPre() && this.isStep && this.mode.is("OldNCP (NightX)")) {
+      if (event.isPre() && this.isStep && this.mode.is("NCP Old (Legacy)")) {
          event.setY(event.getY() + 0.07);
          this.isStep = false;
       }
@@ -301,7 +302,7 @@ public class Step extends Module {
       PacketUtils.sendPacket(new ServerboundMovePlayerPacket.Pos(this.stepX, this.stepY + offset, this.stepZ, onGround, mc.player.horizontalCollision));
    }
 
-   /** 1.8 fakeJump：isAirBorne + 跳跃统计，都只在客户端、不发包；26.2 没有对应物，保留调用位置。 */
+  /** 1.8 fakeJump：isAirBorne + 跳跃统计，都只在客户端、不发包；26.2 没有对应物，保留调用位置。 */
    private void fakeJump() {
    }
 
@@ -312,30 +313,30 @@ public class Step extends Module {
       return mc.level.noCollision(mc.player, mc.player.getBoundingBox().move(x, 1.001335979112147, z));
    }
 
-   // Cryptix 2.7 Step BlocksMC：撞墙且在地上时 Y 速度 0.42（跳上去），离地第 4 tick 压成 -0.098 快速落下。台阶高度保持原版。
-   private boolean cryptixCollided;
+  // Retro 2.7 Step BlocksMC：撞墙且在地上时 Y 速度 0.42（跳上去），离地第 4 tick 压成 -0.098 快速落下。台阶高度保持原版。
+   private boolean retroCollided;
 
    @EventTarget
-   public void onCryptixMotion(MotionEvent event) {
-      if (!event.isPre() || mc.player == null || !this.mode.is("BlocksMC (Cryptix)")) {
+   public void onRetroMotion(MotionEvent event) {
+      if (!event.isPre() || mc.player == null || !this.mode.is("BlocksMC (Retro)")) {
          return;
       }
 
-      wtf.moonlight.util.player.CryptixMove.update();
+      wtf.moonlight.util.player.RetroMove.update();
       if (mc.player.onGround()) {
-         this.cryptixCollided = false;
+         this.retroCollided = false;
       }
 
       if (mc.player.horizontalCollision) {
          if (mc.player.onGround()) {
-            wtf.moonlight.util.player.CryptixMove.setMotionY(0.42F);
+            wtf.moonlight.util.player.RetroMove.setMotionY(0.42F);
          }
 
-         this.cryptixCollided = true;
+         this.retroCollided = true;
       }
 
-      if (wtf.moonlight.util.player.CryptixMove.offGroundTicks == 4 && this.cryptixCollided) {
-         wtf.moonlight.util.player.CryptixMove.setMotionY(-0.09800000190734863);
+      if (wtf.moonlight.util.player.RetroMove.offGroundTicks == 4 && this.retroCollided) {
+         wtf.moonlight.util.player.RetroMove.setMotionY(-0.09800000190734863);
       }
    }
 
@@ -386,7 +387,7 @@ public class Step extends Module {
       }
    }
 
-   /** LiquidBounce canStep(1.0)：贴墙在地面且不在下降，朝视线 0.1 格处有碰撞、抬高 1 格后没有。 */
+  /**  canStep(1.0)：贴墙在地面且不在下降，朝视线 0.1 格处有碰撞、抬高 1 格后没有。 */
    private static boolean canStepVulcan() {
       if (!mc.player.horizontalCollision || !mc.player.onGround() || mc.player.isDescending()) {
          return false;

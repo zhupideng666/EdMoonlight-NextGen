@@ -21,7 +21,7 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
  * 只在主线程（AttackEvent / UpdateEvent）使用，非线程安全。
  */
 final class ArmorBreakerLadder {
-   /** 背包 0..35 每格最多贡献一个候选（剑和斧互斥），36 足够。 */
+  /** 背包 0..35 每格最多贡献一个候选（剑和斧互斥），36 足够。 */
    final int[] slots = new int[36];
    final float[] scores = new float[36];
    int size;
@@ -30,10 +30,10 @@ final class ArmorBreakerLadder {
       this.build(inventory, includeAxe, keepEqual, onlyDiamondAxe, minSharpness, false);
    }
 
-   /**
-    * @param serverKey false = 旧评分（材质值 + 锋利*1.25，斧 +100 强制排在剑后）；
-    *                  true = 服务端实际结算值（1 + 物品攻击修饰 + 锋利*1.25，见 {@link #serverDamage}），剑斧混排
-    */
+  /**
+  * @param serverKey false = 旧评分（材质值 + 锋利*1.25，斧 +100 强制排在剑后）；
+  *  true = 服务端实际结算值（1 + 物品攻击修饰 + 锋利*1.25，见 {@link #serverDamage}），剑斧混排
+  */
    void build(Inventory inventory, boolean includeAxe, boolean keepEqual, boolean onlyDiamondAxe, float minSharpness, boolean serverKey) {
       this.size = 0;
 
@@ -57,7 +57,7 @@ final class ArmorBreakerLadder {
          }
       }
 
-      // 稳定插入排序：只在严格大于时后移，相等元素保持扫描顺序（等价 Arrays.sort 的稳定性 + Float.compare）
+  // 稳定插入排序：只在严格大于时后移，相等元素保持扫描顺序（等价 Arrays.sort 的稳定性 + Float.compare）
       for (int i = 1; i < this.size; i++) {
          float key = this.scores[i];
          int slot = this.slots[i];
@@ -76,7 +76,7 @@ final class ArmorBreakerLadder {
 
    private void offer(int slot, float score, boolean keepEqual) {
       if (!keepEqual) {
-         // 等价 ArrayList<Float>.contains：Float.equals 按 floatToIntBits 比较
+  // 等价 ArrayList<Float>.contains：Float.equals 按 floatToIntBits 比较
          int bits = Float.floatToIntBits(score);
 
          for (int k = 0; k < this.size; k++) {
@@ -91,7 +91,7 @@ final class ArmorBreakerLadder {
       this.size++;
    }
 
-   /** 只保留评分最高的 n 个（n <= 0 不裁剪）；裁掉的是低端，顺序不变。 */
+  /** 只保留评分最高的 n 个（n <= 0 不裁剪）；裁掉的是低端，顺序不变。 */
    void keepTop(int n) {
       if (n > 0 && this.size > n) {
          int from = this.size - n;
@@ -101,19 +101,19 @@ final class ArmorBreakerLadder {
       }
    }
 
-   /**
-    * 服务端 C02 结算时的基础伤害（不含暴击/药水）：玩家基础 1.0 + 物品 attackDamage 加法修饰 + 锋利 1.25/级。
-    * 对应 Player.attackTargetEntityWithCurrentItem（attr + EnchantmentHelper.getModifierForCreature）。
-    * 无自定义 AttributeModifiers NBT 时直接用原版常量（剑 4+材质，斧 3+材质），避免每次构造 Multimap。
-    */
+  /**
+  * 服务端 C02 结算时的基础伤害（不含暴击/药水）：玩家基础 1.0 + 物品 attackDamage 加法修饰 + 锋利 1.25/级。
+  * 对应 Player.attackTargetEntityWithCurrentItem（attr + EnchantmentHelper.getModifierForCreature）。
+  * 无自定义 AttributeModifiers NBT 时直接用原版常量（剑 4+材质，斧 3+材质），避免每次构造 Multimap。
+  */
    static float serverDamage(ItemStack stack) {
       return itemAttr(stack) + InventoryUtil.enchantLevel(InventoryUtil.legacyEnchantment(16), stack) * 1.25F;
    }
 
-   /**
-    * 手持该物品时服务端玩家 attackDamage 属性值（不含药水）：基础 1.0 + 物品加法修饰。空手 = 1.0。
-    * 服务端只在处理 C03（onUpdateEntity → 装备比对）时把它换成当前手持的值，C02 结算读的是上一次 C03 时的值。
-    */
+  /**
+  * 手持该物品时服务端玩家 attackDamage 属性值（不含药水）：基础 1.0 + 物品加法修饰。空手 = 1.0。
+  * 服务端只在处理 C03（onUpdateEntity → 装备比对）时把它换成当前手持的值，C02 结算读的是上一次 C03 时的值。
+  */
    static float itemAttr(ItemStack stack) {
       if (stack == null || stack.isEmpty()) {
          return 1.0F;
@@ -157,7 +157,7 @@ final class ArmorBreakerLadder {
       return 0.0F;
    }
 
-   /** 等价 {@code removeIf(stack != null && InventoryUtil.isAxe(stack))}，保持相对顺序。 */
+  /** 等价 {@code removeIf(stack != null && InventoryUtil.isAxe(stack))}，保持相对顺序。 */
    void removeAxes(Inventory inventory) {
       int w = 0;
 
@@ -173,11 +173,11 @@ final class ArmorBreakerLadder {
       this.size = w;
    }
 
-   /**
-    * 手持是否是"梯子候选武器"（剑，或满足 Include Axe 过滤条件的斧），与去重 / keepTop 裁剪无关。
-    * 门控用它而不用 {@link #containsStack}：同分去重只保留先扫到的那把、Auto/Max Ladder Size 会裁掉低级，
-    * 手里那把一旦被去重或裁掉，containsStack 恒为 false，模块就再也不换手（直到手动切武器）。
-    */
+  /**
+  * 手持是否是"梯子候选武器"（剑，或满足 Include Axe 过滤条件的斧），与去重 / keepTop 裁剪无关。
+  * 门控用它而不用 {@link #containsStack}：同分去重只保留先扫到的那把、Auto/Max Ladder Size 会裁掉低级，
+  * 手里那把一旦被去重或裁掉，containsStack 恒为 false，模块就再也不换手（直到手动切武器）。
+  */
    static boolean isCandidate(ItemStack stack, boolean includeAxe, boolean onlyDiamondAxe, float minSharpness) {
       if (stack == null || stack.isEmpty()) {
          return false;
@@ -193,11 +193,11 @@ final class ArmorBreakerLadder {
          && !(InventoryUtil.enchantLevel(InventoryUtil.legacyEnchantment(16), stack) < minSharpness);
    }
 
-   /**
-    * Attr Dip 候选：拿着过一个 C03 只为把服务端 attackDamage 压低（方块/空手 1、锹 2–5、镐 3–6），不能是剑/斧（已在梯子里），
-    * 也不能是右键有动作的（食物/药水/珍珠/弓/桶/打火石/锄等：KillAura 或玩家的右键会用掉它）。方块右键只在看着方块且按住右键时放置，
-    * 调用方已在按住右键时整体关掉 Dip。
-    */
+  /**
+  * Attr Dip 候选：拿着过一个 C03 只为把服务端 attackDamage 压低（方块/空手 1、锹 2–5、镐 3–6），不能是剑/斧（已在梯子里），
+  * 也不能是右键有动作的（食物/药水/珍珠/弓/桶/打火石/锄等：KillAura 或玩家的右键会用掉它）。方块右键只在看着方块且按住右键时放置，
+  * 调用方已在按住右键时整体关掉 Dip。
+  */
    static boolean isDipItem(ItemStack stack) {
       if (stack == null || stack.isEmpty()) {
          return false;
@@ -211,7 +211,7 @@ final class ArmorBreakerLadder {
       return item instanceof BlockItem || InventoryUtil.isPickaxe(stack) || stack.is(ItemTags.SHOVELS) || item instanceof ShearsItem || item.getClass() == Item.class;
    }
 
-   /** 等价 {@code stream().anyMatch(x -> getStackInSlot(x) == held)}（引用比较）。 */
+  /** 等价 {@code stream().anyMatch(x -> getStackInSlot(x) == held)}（引用比较）。 */
    boolean containsStack(Inventory inventory, ItemStack held) {
       for (int k = 0; k < this.size; k++) {
          if (inventory.getItem(this.slots[k]) == held) {

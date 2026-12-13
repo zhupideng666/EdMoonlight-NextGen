@@ -18,7 +18,7 @@ public final class PixelImage {
       this.argb = argb;
    }
 
-   /** PNG 或 WebP（无损）。 */
+  /** PNG 或 WebP（无损）。 */
    public static PixelImage decode(byte[] data) throws IOException {
       if (data == null) {
          throw new IOException("no data");
@@ -38,7 +38,7 @@ public final class PixelImage {
       return new PixelImage(w, h, img.getRGB(0, 0, w, h, null, 0, w));
    }
 
-   /** 从 (x, y) 取 w×h 的子图；越界部分为透明。 */
+  /** 从 (x, y) 取 w×h 的子图；越界部分为透明。 */
    public int[] crop(int x, int y, int w, int h) {
       int[] out = new int[w * h];
       for (int j = 0; j < h; j++) {

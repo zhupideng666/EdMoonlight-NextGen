@@ -39,7 +39,7 @@ public class FlyCheck extends Check {
       PlayerData.Sample now = data.get(0);
       PlayerData.Sample old = data.get(WINDOW);
       double rise = now.y - old.y;
-      // 1.9+ 鞘翅标记可能被 Via 去掉：高速水平移动且在缓慢下降的当作滑翔
+  // 1.9+ 鞘翅标记可能被 Via 去掉：高速水平移动且在缓慢下降的当作滑翔
       if (PlayerUtil.modern() && data.speedXZ(WINDOW) > 0.5 && rise < 0.0) {
          return;
       }

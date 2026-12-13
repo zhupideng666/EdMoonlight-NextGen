@@ -43,7 +43,7 @@ final class ScriptPlayerLib {
       return t;
    }
 
-   /** 目标：实体（看向身体中间）或 x, y, z。 */
+  /** 目标：实体（看向身体中间）或 x, y, z。 */
    private static float[] rotationsTo(Args a, int i) {
       if (a.isJava(i)) {
          return RotationUtil.getAngles(a.java(i, Entity.class, "entity"));
@@ -62,7 +62,7 @@ final class ScriptPlayerLib {
       Js.def(t, "blockPos", a -> v3(Math.floor(p().getX()), Math.floor(p().getY()), Math.floor(p().getZ())));
       Js.defProc(t, "setPos", a -> p().setPos(a.d(1, 0), a.d(2, 0), a.d(3, 0)));
       Js.def(t, "motion", a -> v3(p().getDeltaMovement().x, p().getDeltaMovement().y, p().getDeltaMovement().z));
-      // setMotion(x, y, z)：传 nil 的分量保持不变
+  // setMotion(x, y, z)：传 nil 的分量保持不变
       Js.defProc(t, "setMotion", a -> {
          LocalPlayer p = p();
          Vec3 m = p.getDeltaMovement();
@@ -74,7 +74,7 @@ final class ScriptPlayerLib {
          p.setYRot(a.f(1, p.getYRot()));
          p.setXRot(Math.max(-90.0F, Math.min(90.0F, a.f(2, p.getXRot()))));
       });
-      // silentRotate(yaw, pitch, correction="silent"|"strict"|"off")：只发给服务器、不转视角；每 tick 都要调用
+  // silentRotate(yaw, pitch, correction="silent"|"strict"|"off")：只发给服务器、不转视角；每 tick 都要调用
       Js.defProc(t, "silentRotate", a -> {
          MovementCorrection mc = switch (a.s(3, "silent").toLowerCase()) {
             case "strict" -> MovementCorrection.STRICT;
@@ -83,12 +83,12 @@ final class ScriptPlayerLib {
          };
          RotationUtil.setRotation(new float[]{a.f(1, 0), Math.max(-90.0F, Math.min(90.0F, a.f(2, 0)))}, mc);
       });
-      // serverRotation() -> 服务器那边的 {yaw, pitch}
+  // serverRotation() -> 服务器那边的 {yaw, pitch}
       Js.def(t, "serverRotation", a -> {
          float[] r = RotationUtil.serverRotation;
          return r == null || r.length < 2 ? v2(p().getYRot(), p().getXRot()) : v2(r[0], r[1]);
       });
-      // rotationsTo(entity | x, y, z) -> {yaw, pitch}
+  // rotationsTo(entity | x, y, z) -> {yaw, pitch}
       Js.def(t, "rotationsTo", a -> {
          float[] r = rotationsTo(a, 1);
          return r == null ? null : v2(r[0], r[1]);
@@ -97,7 +97,7 @@ final class ScriptPlayerLib {
       Js.def(t, "moving", a -> mc.player != null && MovementUtil.isMoving());
       Js.def(t, "speed", a -> p().getDeltaMovement().horizontalDistance());
       Js.def(t, "bps", a -> mc.player == null ? 0.0 : MovementUtil.getBPS());
-      // strafe([speed])：按按键方向重设水平速度
+  // strafe([speed])：按按键方向重设水平速度
       Js.defProc(t, "strafe", a -> {
          p();
          if (a.isNum(1)) {
@@ -123,16 +123,16 @@ final class ScriptPlayerLib {
       Js.def(t, "using", a -> p().isUsingItem());
       Js.def(t, "blocking", a -> p().isBlocking());
       Js.defProc(t, "swing", a -> p().swing(InteractionHand.MAIN_HAND));
-      // attack(entity)：挥手 + 攻击（走 PlayerController，会触发 attack 事件）
+  // attack(entity)：挥手 + 攻击（走 PlayerController，会触发 attack 事件）
       Js.defProc(t, "attack", a -> {
          Entity e = a.java(1, Entity.class, "entity");
          p().swing(InteractionHand.MAIN_HAND);
          mc.gameMode.attack(p(), e);
       });
-      // useItem()：右键手里的物品
+  // useItem()：右键手里的物品
       Js.def(t, "useItem", a -> !p().getMainHandItem().isEmpty() && mc.gameMode.useItem(p(), InteractionHand.MAIN_HAND).consumesAction());
       Js.defProc(t, "stopUsing", a -> mc.gameMode.releaseUsingItem(p()));
-      // distance(entity | x, y, z)
+  // distance(entity | x, y, z)
       Js.def(t, "distance", a -> a.isJava(1)
          ? p().distanceTo(a.java(1, Entity.class, "entity"))
          : Math.sqrt(p().distanceToSqr(a.d(1, 0), a.d(2, 0), a.d(3, 0))));

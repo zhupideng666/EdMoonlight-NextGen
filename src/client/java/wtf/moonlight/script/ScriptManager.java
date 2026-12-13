@@ -45,7 +45,7 @@ public final class ScriptManager {
       return instance;
    }
 
-   /** HudManager 用：所有已加载脚本的 HUD 元素（脚本系统没初始化时为空）。 */
+  /** HudManager 用：所有已加载脚本的 HUD 元素（脚本系统没初始化时为空）。 */
    public static List<HudItem> hudItems() {
       List<HudItem> out = new ArrayList<>();
       if (instance != null) {
@@ -57,12 +57,12 @@ public final class ScriptManager {
       return out;
    }
 
-   /** ipc.set 写的共享值（Java 数据：Map / List / 原始值）；测试和别的 Java 代码读脚本结果用。 */
+  /** ipc.set 写的共享值（Java 数据：Map / List / 原始值）；测试和别的 Java 代码读脚本结果用。 */
    public static Object sharedValue(String key) {
       return ScriptIpc.shared(key);
    }
 
-   /** .js 控制台求值（测试用）：返回结果字符串，出错时 null。 */
+  /** .js 控制台求值（测试用）：返回结果字符串，出错时 null。 */
    public static String consoleEval(String code) {
       ScriptManager m = get();
       if (m.console == null) {
@@ -74,7 +74,7 @@ public final class ScriptManager {
       return m.console.eval(code);
    }
 
-   /** 游戏退出：脚本收到 unload，状态写盘。 */
+  /** 游戏退出：脚本收到 unload，状态写盘。 */
    public static void shutdownIfLoaded() {
       if (instance != null && instance.initialized) {
          instance.shutdown();
@@ -125,7 +125,7 @@ public final class ScriptManager {
 
    private static final Script[] NONE = new Script[0];
 
-   /** 脚本系统还没初始化时为空数组（原版类里的挂钩可能很早就被调用）。 */
+  /** 脚本系统还没初始化时为空数组（原版类里的挂钩可能很早就被调用）。 */
    static Script[] activeScripts() {
       ScriptManager m = instance;
       return m == null ? NONE : m.active;
@@ -172,7 +172,7 @@ public final class ScriptManager {
       this.active = list.toArray(new Script[0]);
    }
 
-   /** ClickGUI Scripts 分类的 Folder 按钮 / .script folder：用系统文件管理器打开脚本目录。 */
+  /** ClickGUI Scripts 分类的 Folder 按钮 / .script folder：用系统文件管理器打开脚本目录。 */
    public static void openFolder() {
       File dir = get().dir;
       dir.mkdirs();
@@ -195,14 +195,14 @@ public final class ScriptManager {
       t.start();
    }
 
-   /** Reload 按钮。 */
+  /** Reload 按钮。 */
    public static void reloadAllScripts() {
       if (instance != null && instance.initialized) {
          instance.reloadAll();
       }
    }
 
-   /** AI Prompt 按钮 / .script prompt：把给 AI 用的脚本系统说明（scripts/AI_PROMPT.md）复制到剪贴板。 */
+  /** AI Prompt 按钮 / .script prompt：把给 AI 用的脚本系统说明（scripts/AI_PROMPT.md）复制到剪贴板。 */
    public static void copyAiPrompt() {
       File f = new File(get().dir, "AI_PROMPT.md");
       try {
@@ -222,7 +222,7 @@ public final class ScriptManager {
       }
    }
 
-   // ---------------------------------------------------------------- 加载 / 卸载
+  // ---------------------------------------------------------------- 加载 / 卸载
 
    boolean load(Script s, boolean announce) {
       if (s.loaded) {
@@ -265,7 +265,7 @@ public final class ScriptManager {
       }
    }
 
-   /** 按名字重载；名字找不到时先重新扫一遍目录（刚新建的文件）。 */
+  /** 按名字重载；名字找不到时先重新扫一遍目录（刚新建的文件）。 */
    boolean reload(String name, boolean announce) {
       Script s = this.find(name);
       if (s == null) {
@@ -306,7 +306,7 @@ public final class ScriptManager {
       ScriptLog.chat("§7脚本重载完成：§a" + ok + "§7/" + this.scripts.size() + " 个加载成功。");
    }
 
-   /** disabled = 不自动加载（持久保存）。 */
+  /** disabled = 不自动加载（持久保存）。 */
    void setDisabled(Script s, boolean disabled) {
       this.state.setDisabled(s.name, disabled);
       if (disabled) {
@@ -318,7 +318,7 @@ public final class ScriptManager {
       this.state.save();
    }
 
-   /** 目录有变化：新文件加载、改过的文件重载、删掉的卸载。autoLoad=false 时只登记不加载。 */
+  /** 目录有变化：新文件加载、改过的文件重载、删掉的卸载。autoLoad=false 时只登记不加载。 */
    void rescan(boolean autoLoad) {
       Set<String> seen = new HashSet<>();
       long now = System.currentTimeMillis();

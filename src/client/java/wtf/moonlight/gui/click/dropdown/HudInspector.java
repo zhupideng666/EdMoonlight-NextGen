@@ -19,6 +19,7 @@ import wtf.moonlight.gui.hud.HudItem;
 import wtf.moonlight.gui.hud.HudManager;
 import wtf.moonlight.module.values.Value;
 import wtf.moonlight.util.render.RenderUtil;
+import static wtf.moonlight.util.render.animations.Ease.easeOutBack;
 
 /**
  * 选中 HUD 的设置卡片：与模块页三栏同样的卡片，停靠在被选中元素的旁边（右侧优先，放不下换左侧 / 上下），
@@ -29,9 +30,9 @@ public final class HudInspector {
    private static final float PAD = 8.0F;
    private static final float HEADER_H = 34.0F;
    private static final float ACTIONS_H = 20.0F;
-   /** 设置卡片的内边距（与模块页右栏的卡片一致）。 */
+  /** 设置卡片的内边距（与模块页右栏的卡片一致）。 */
    private static final float CARD_PAD = 3.0F;
-   /** 卡片与元素之间的间距。 */
+  /** 卡片与元素之间的间距。 */
    private static final float GAP = 10.0F;
    private final Minecraft mc = Minecraft.getInstance();
    private final HudEditor editor;
@@ -42,26 +43,26 @@ public final class HudInspector {
    private long shownAt;
    private float scroll;
    private float scrollTarget;
-   /** 本帧卡片在虚拟坐标里的位置 {x, y, w, h}（命中用）。 */
+  /** 本帧卡片在虚拟坐标里的位置 {x, y, w, h}（命中用）。 */
    private float[] rect;
    private float cardX;
    private float cardY;
-   /** 卡片停靠位置（动画中）与当前高度。 */
+  /** 卡片停靠位置（动画中）与当前高度。 */
    private float[] dock;
    private float cardH;
-   /** 拖动元素时卡片收起：当前是否收起、状态切换的时刻、收起时朝向元素的方向（收起途中元素会动，方向固定在开始那一刻）。 */
+  /** 拖动元素时卡片收起：当前是否收起、状态切换的时刻、收起时朝向元素的方向（收起途中元素会动，方向固定在开始那一刻）。 */
    private boolean hidden;
    private long hiddenAt;
-   /** 取消选中后卡片还要播完收起动画：期间继续画最后一个选中的元素。 */
+  /** 取消选中后卡片还要播完收起动画：期间继续画最后一个选中的元素。 */
    private HudItem lastItem;
    private boolean closing;
-   /** 收起时圆收回的那一点（收起途中元素会动，固定在开始那一刻）。 */
+  /** 收起时圆收回的那一点（收起途中元素会动，固定在开始那一刻）。 */
    private float[] hideAnchor = {0.0F, 0.0F};
-   /** 收起时卡片相对元素左上角的位置（虚拟坐标）：拖动中卡片跟着元素走。null = 元素没有区域，原地收起。 */
+  /** 收起时卡片相对元素左上角的位置（虚拟坐标）：拖动中卡片跟着元素走。null = 元素没有区域，原地收起。 */
    private float[] followOffset;
-   /** 开始收起时卡片已展开的程度（还没完全出现就开始拖时，从当时的程度往回收，不跳）。 */
+  /** 开始收起时卡片已展开的程度（还没完全出现就开始拖时，从当时的程度往回收，不跳）。 */
    private float hideFrom = 1.0F;
-   /** 展开 / 收起时长：收起比展开略快。 */
+  /** 展开 / 收起时长：收起比展开略快。 */
    private static final float SHOW_MS = 340.0F;
    private static final float HIDE_MS = 260.0F;
 
@@ -109,10 +110,10 @@ public final class HudInspector {
       return cardX + PAD + CARD_PAD;
    }
 
-   /**
-    * 内容高度。target=true 时用组件的最终高度（颜色选择器展开到一半也按展开完算）：
-    * 岛的尺寸用它，岛的弹簧只朝一个固定目标运动一次，不会每帧追着组件自己的展开动画跑。
-    */
+  /**
+  * 内容高度。target=true 时用组件的最终高度（颜色选择器展开到一半也按展开完算）：
+  * 岛的尺寸用它，岛的弹簧只朝一个固定目标运动一次，不会每帧追着组件自己的展开动画跑。
+  */
    private float contentHeight(HudItem item, boolean target) {
       float h = this.componentsHeight(item, target);
       return (h > 0.0F ? h + CARD_PAD * 2.0F : 0.0F) + (item.custom() ? ACTIONS_H : 0.0F) + PAD;
@@ -134,7 +135,7 @@ public final class HudInspector {
       return this.contentHeight(item, false);
    }
 
-   /** 虚拟坐标 → HUD 坐标 的比例。 */
+  /** 虚拟坐标 → HUD 坐标 的比例。 */
    private float k(DropdownGUI gui) {
       return gui.getPixelScale() / new ScaledResolution(this.mc).getScaleFactor();
    }
@@ -143,12 +144,12 @@ public final class HudInspector {
       return gui.getVirtualHeight() * 0.62F - HEADER_H;
    }
 
-   // ---------------------------------------------------------------- 绘制
+  // ---------------------------------------------------------------- 绘制
 
-   /**
-    * 卡片停靠位置（虚拟坐标 {x, y}）：优先放在元素右侧，放不下放左侧，再不行放在元素下方 / 上方；
-    * 竖直方向与元素顶边对齐并限制在内容区内。没有区域的元素（岛、计分板等固定元素）停在屏幕右上。
-    */
+  /**
+  * 卡片停靠位置（虚拟坐标 {x, y}）：优先放在元素右侧，放不下放左侧，再不行放在元素下方 / 上方；
+  * 竖直方向与元素顶边对齐并限制在内容区内。没有区域的元素（岛、计分板等固定元素）停在屏幕右上。
+  */
    private float[] dockTarget(DropdownGUI gui, HudItem item, float cardH) {
       float k = this.k(gui);
       float vw = gui.getVirtualWidth();
@@ -173,7 +174,7 @@ public final class HudInspector {
          x = bx - GAP - W;
          y = by;
       } else {
-         // 元素很宽：放在它下方（下方放不下就放上方），水平对齐元素中心
+  // 元素很宽：放在它下方（下方放不下就放上方），水平对齐元素中心
          x = bx + bw / 2.0F - W / 2.0F;
          y = by + bh + GAP + cardH <= bottom ? by + bh + GAP : by - GAP - cardH;
       }
@@ -183,7 +184,7 @@ public final class HudInspector {
       return new float[]{x, y};
    }
 
-   /** 卡片当前的展开程度 0..1（出现 / 收起动画中的值）。 */
+  /** 卡片当前的展开程度 0..1（出现 / 收起动画中的值）。 */
    private float progress(long now, boolean animate) {
       if (!animate) {
          return this.hidden ? 0.0F : 1.0F;
@@ -196,7 +197,7 @@ public final class HudInspector {
       return Math.min(1.0F, (now - this.shownAt) / SHOW_MS);
    }
 
-   /** 开始收起（拖动元素 / 取消选中），从当前展开程度往回收。 */
+  /** 开始收起（拖动元素 / 取消选中），从当前展开程度往回收。 */
    private void startHide(DropdownGUI gui, HudItem item, long now, boolean animate) {
       this.hideFrom = this.progress(now, animate);
       this.hiddenAt = now;
@@ -204,7 +205,7 @@ public final class HudInspector {
       if (this.dock == null) {
          this.hideAnchor = new float[]{0.0F, 0.0F};
       } else {
-         // 收回原点固定为开始收起时“离元素最近的那一点”，记成相对卡片的位置；卡片相对元素的位置也记下来，之后跟着元素走
+  // 收回原点固定为开始收起时“离元素最近的那一点”，记成相对卡片的位置；卡片相对元素的位置也记下来，之后跟着元素走
          float[] near = this.anchor(gui, item.bounds(), this.dock[0], this.dock[1], this.cardH);
          this.hideAnchor = new float[]{near[0] - this.dock[0], near[1] - this.dock[1]};
          float[] eb = item.bounds();
@@ -222,7 +223,7 @@ public final class HudInspector {
       long now = System.currentTimeMillis();
       HudItem item = this.selected();
       if (item == null) {
-         // 点空白 / Esc / 删除 取消了选中：不直接消失，用最后一个元素播完收起动画
+  // 点空白 / Esc / 删除 取消了选中：不直接消失，用最后一个元素播完收起动画
          if (this.lastItem == null || this.dock == null) {
             this.rect = null;
             this.shownId = null;
@@ -246,7 +247,7 @@ public final class HudInspector {
             return;
          }
       } else if (this.closing) {
-         // 收起途中又选中了：同一个元素就从当前程度接着展开，换了元素按新元素出现
+  // 收起途中又选中了：同一个元素就从当前程度接着展开，换了元素按新元素出现
          float f = this.progress(now, animate);
          this.closing = false;
          this.hidden = false;
@@ -263,24 +264,25 @@ public final class HudInspector {
          this.shownId = item.id();
          this.shownAt = System.currentTimeMillis();
          this.scroll = this.scrollTarget = 0.0F;
+         this.knob.reset(item.visible() ? 1.0F : 0.0F);
       }
 
       float[] b = item.bounds();
-      // 拖动元素（真的移动了）时卡片收起，松开后在新位置重新弹出
+  // 拖动元素（真的移动了）时卡片收起，松开后在新位置重新弹出
       boolean moving = this.closing || this.editor.isMoving() && item.id().equals(this.editor.selectedId);
       if (moving != this.hidden) {
          if (moving) {
             this.startHide(gui, item, now, animate);
          } else {
             this.hidden = false;
-            // 重新出现：直接停到新位置，再按出现动画弹出
+  // 重新出现：直接停到新位置，再按出现动画弹出
             this.dock = this.dockTarget(gui, item, targetH);
             this.shownAt = now;
          }
       }
 
       if (this.hidden && this.followOffset != null && b != null && this.dock != null) {
-         // 收起途中跟着元素走：保持开始收起时卡片与元素的相对位置
+  // 收起途中跟着元素走：保持开始收起时卡片与元素的相对位置
          float k = this.k(gui);
          this.dock[0] = b[0] / k + this.followOffset[0];
          this.dock[1] = b[1] / k + this.followOffset[1];
@@ -297,11 +299,11 @@ public final class HudInspector {
          }
       }
 
-      // 高度跟随内容（颜色选择器展开等）平滑变化，内容按当前高度裁剪
+  // 高度跟随内容（颜色选择器展开等）平滑变化，内容按当前高度裁剪
       this.cardH = animate ? approach(this.cardH, targetH) : targetH;
-      // 展开程度 f：0 = 完全收起，1 = 完全展开
+  // 展开程度 f：0 = 完全收起，1 = 完全展开
       float f = this.progress(now, animate);
-      // 第一帧就处于收起状态（打开编辑器时正好在关闭/拖动）时 dock 还没算过
+  // 第一帧就处于收起状态（打开编辑器时正好在关闭/拖动）时 dock 还没算过
       if (this.dock == null) {
          this.dock = this.dockTarget(gui, item, targetH);
       }
@@ -311,18 +313,18 @@ public final class HudInspector {
       float cardH = this.cardH;
       this.cardX = cardX;
       this.cardY = cardY;
-      // 收起中 / 还没展开到位时不接收点击、不挡住元素的悬停
+  // 收起中 / 还没展开到位时不接收点击、不挡住元素的悬停
       this.rect = this.hidden || f < 0.85F ? null : new float[]{cardX, cardY, W, cardH};
       if (f <= 0.001F || alpha <= 0.02F) {
          return;
       }
 
-      // 弹出：卡片以“离元素最近的那一点”为原点从 0 放大到 1，同时淡入；收起倒放，缩回那一点。
-      // 只用矩阵缩放 + 透明度（圆形揭开依赖模板缓冲，主帧缓冲没有模板时整张卡片都不显示）。
-      // 拖动中收起时卡片跟着元素走（相对位置不变，中间始终隔着间距），所以不会压到元素上
+  // 弹出：卡片以“离元素最近的那一点”为原点从 0 放大到 1，同时淡入；收起倒放，缩回那一点。
+  // 只用矩阵缩放 + 透明度（圆形揭开依赖模板缓冲，主帧缓冲没有模板时整张卡片都不显示）。
+  // 拖动中收起时卡片跟着元素走（相对位置不变，中间始终隔着间距），所以不会压到元素上
       float[] o = this.hidden ? new float[]{cardX + this.hideAnchor[0], cardY + this.hideAnchor[1]} : this.anchor(gui, b, cardX, cardY, cardH);
-      // 从离元素最近的那一点完整地冒出来：0 → 1（结尾轻轻回弹）；收起是同一条曲线倒放（先微微鼓一下再缩回那一点）
-      float scale = Math.max(0.001F, easeOutBack(f));
+  // 从离元素最近的那一点完整地冒出来：0 → 1（结尾轻轻回弹）；收起是同一条曲线倒放（先微微鼓一下再缩回那一点）
+      float scale = Math.max(0.001F, easeOutBack(f, 1.4F));
       float in = Math.min(1.0F, f / 0.3F);
       in = in * in * (3.0F - 2.0F * in);
       float prev = DropdownStyle.alpha();
@@ -335,7 +337,7 @@ public final class HudInspector {
          GlStateManager.translate(-o[0], -o[1], 0.0F);
       }
 
-      // 裁剪按缩放后的卡片矩形（裁剪是屏幕坐标，不吃矩阵）
+  // 裁剪按缩放后的卡片矩形（裁剪是屏幕坐标，不吃矩阵）
       float sx = o[0] + (cardX - o[0]) * scale;
       float sy = o[1] + (cardY - o[1]) * scale;
       DropdownStyle.round(cardX, cardY, W, cardH, DropdownStyle.RADIUS + 2.0F, DropdownStyle.panel());
@@ -351,18 +353,10 @@ public final class HudInspector {
       }
    }
 
-   /** 缓出带一点回弹（最大约 1.02）：弹出到位时轻轻多走一点再回来。 */
-   private static float easeOutBack(float t) {
-      t = Math.max(0.0F, Math.min(1.0F, t));
-      float c = 1.4F;
-      float u = t - 1.0F;
-      return 1.0F + (c + 1.0F) * u * u * u + c * u * u;
-   }
-
-   /**
-    * 弹出的原点：卡片边框上离元素中心最近的点（卡片在元素右边 → 左边缘上与元素同高的点，依此类推）。
-    * 没有区域的固定元素从卡片右上角弹出。
-    */
+  /**
+  * 弹出的原点：卡片边框上离元素中心最近的点（卡片在元素右边 → 左边缘上与元素同高的点，依此类推）。
+  * 没有区域的固定元素从卡片右上角弹出。
+  */
    private float[] anchor(DropdownGUI gui, float[] b, float cardX, float cardY, float cardH) {
       if (b == null) {
          return new float[]{cardX + W, cardY};
@@ -373,7 +367,7 @@ public final class HudInspector {
       float iy = (b[1] + b[3] / 2.0F) / k;
       float px = Math.max(cardX, Math.min(cardX + W, ix));
       float py = Math.max(cardY, Math.min(cardY + cardH, iy));
-      // 元素中心落在卡片里（极少见）：从卡片中心弹出
+  // 元素中心落在卡片里（极少见）：从卡片中心弹出
       if (px > cardX && px < cardX + W && py > cardY && py < cardY + cardH) {
          return new float[]{cardX + W / 2.0F, cardY + cardH / 2.0F};
       }
@@ -389,7 +383,7 @@ public final class HudInspector {
       return cardX + W - PAD - 4.0F - DropdownStyle.SWITCH_W;
    }
 
-   /** 与模块页右栏同样的两行标题：名称 / 类型与缩放；右侧主题色开关（不能隐藏的元素显示 Fixed / Auto 胶囊）。 */
+  /** 与模块页右栏同样的两行标题：名称 / 类型与缩放；右侧主题色开关（不能隐藏的元素显示 Fixed / Auto 胶囊）。 */
    private void drawHeader(HudItem item, float cardX, float cardY, int mx, int my, boolean interactive) {
       DropdownFont title = DropdownStyle.header();
       DropdownFont small = DropdownStyle.small();
@@ -448,7 +442,7 @@ public final class HudInspector {
       float cardTop = bodyY - this.scroll;
       float compsH = this.componentsHeight(item, false);
       if (compsH > 0.0F) {
-         // 设置放在一张淡色圆角卡片里，与模块页右栏一致
+  // 设置放在一张淡色圆角卡片里，与模块页右栏一致
          DropdownStyle.round(cardX + PAD, cardTop, W - PAD * 2.0F, compsH + CARD_PAD * 2.0F, 6.0F, DropdownStyle.white(7));
       }
 
@@ -478,12 +472,12 @@ public final class HudInspector {
       RenderUtil.stopGlScissor();
       if (maxScroll > 0.5F) {
          float thumbH = Math.max(12.0F, bodyH * bodyH / (bodyH + maxScroll));
-         float thumbY = bodyY + (bodyH - thumbH - 4.0F) * (this.scroll / maxScroll);
+         float thumbY = bodyY + 2.0F + (bodyH - thumbH - 4.0F) * (this.scroll / maxScroll);
          DropdownStyle.round(cardX + W - 4.5F, thumbY, 1.5F, thumbH, 0.75F, DropdownStyle.white(50));
       }
    }
 
-   /** 卡片下方右对齐的两个胶囊：Duplicate / Delete。返回 {dupX, dupW, delX, delW, 中心 y}。 */
+  /** 卡片下方右对齐的两个胶囊：Duplicate / Delete。返回 {dupX, dupW, delX, delW, 中心 y}。 */
    private float[] actionRects(float cardX, float cy) {
       float delW = DropdownStyle.chipWidth("Delete");
       float dupW = DropdownStyle.chipWidth("Duplicate");
@@ -501,13 +495,13 @@ public final class HudInspector {
       DropdownStyle.drawChip(r[2] + r[3], r[4], "Delete", false, true, delHover);
    }
 
-   // ---------------------------------------------------------------- 交互
+  // ---------------------------------------------------------------- 交互
 
    boolean contains(int mx, int my) {
       return this.rect != null && mx >= this.rect[0] && mx <= this.rect[0] + this.rect[2] && my >= this.rect[1] && my <= this.rect[1] + this.rect[3];
    }
 
-   /** 返回是否点在卡片上。 */
+  /** 返回是否点在卡片上。 */
    boolean mouseClicked(int mx, int my, int button) {
       HudItem item = this.selected();
       if (item == null || !this.contains(mx, my)) {
@@ -584,6 +578,10 @@ public final class HudInspector {
             if (c instanceof StringComponent s && s.isInputting()) {
                return true;
             }
+
+            if (c instanceof wtf.moonlight.gui.click.dropdown.component.impl.KeyComponent k && k.isListening()) {
+               return true;
+            }
          }
       }
 
@@ -595,6 +593,8 @@ public final class HudInspector {
          for (Component c : list) {
             if (c instanceof StringComponent s) {
                s.blur();
+            } else if (c instanceof wtf.moonlight.gui.click.dropdown.component.impl.KeyComponent k) {
+               k.blur();
             }
          }
       }
@@ -605,7 +605,7 @@ public final class HudInspector {
       this.componentValues.remove(id);
    }
 
-   /** 返回是否消费了按键（输入框、删除、方向键微调）。 */
+  /** 返回是否消费了按键（输入框、删除、方向键微调）。 */
    boolean keyTyped(char c, int keyCode) {
       HudItem item = this.selected();
       if (item == null) {

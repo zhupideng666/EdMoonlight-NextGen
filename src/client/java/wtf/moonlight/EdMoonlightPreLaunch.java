@@ -21,7 +21,7 @@ public final class EdMoonlightPreLaunch implements PreLaunchEntrypoint {
         var loader = FabricLoader.getInstance();
         Set<Path> paths = new LinkedHashSet<>(loader.getModContainer("edmoonlight")
                 .orElseThrow().getOrigin().getPaths());
-        // Also protect the actual class source if Fabric has processed the original mod jar.
+  // Also protect the actual class source if Fabric has processed the original mod jar.
         var source = EdMoonlightPreLaunch.class.getProtectionDomain().getCodeSource();
         if (source != null && "file".equalsIgnoreCase(source.getLocation().getProtocol())) {
             try {
@@ -41,5 +41,8 @@ public final class EdMoonlightPreLaunch implements PreLaunchEntrypoint {
                         + ". Finish any mod update before starting Minecraft; deploy with deploy.ps1 after exiting.", e);
             }
         }
+
+  // Website sign-in: verify the stored token in the background while the game loads
+        wtf.moonlight.auth.ui.AuthGate.run();
     }
 }

@@ -45,8 +45,8 @@ public class BedPlates extends Module {
    private final Set<Block>[] bedBlocks = new Set[8];
    private final TimerUtil timer = new TimerUtil();
    private ClientLevel scanLevel;
-   // 1.8 的 wool / stained_hardened_clay / stained_glass / planks / log / log2 是带 meta 的单个方块；
-   // 1.21 拆成了按颜色/木种的多个方块，见 normalize()：统一映射回 1.8 meta 0 时显示的那个方块
+  // 1.8 的 wool / stained_hardened_clay / stained_glass / planks / log / log2 是带 meta 的单个方块；
+  // 1.21 拆成了按颜色/木种的多个方块，见 normalize()：统一映射回 1.8 meta 0 时显示的那个方块
    private static final Set<Block> targetBlocks = Set.of(
       Blocks.WOOL.white(),
       Blocks.DYED_TERRACOTTA.white(),
@@ -59,7 +59,7 @@ public class BedPlates extends Module {
       Blocks.BEDROCK
    );
 
-   /** 把 1.21 的变体方块映射成 1.8 的对应方块（targetBlocks 里的条目），其它方块原样返回。 */
+  /** 把 1.21 的变体方块映射成 1.8 的对应方块（targetBlocks 里的条目），其它方块原样返回。 */
    private static Block normalize(BlockState state) {
       Block block = state.getBlock();
       if (state.is(BlockTags.WOOL)) {
@@ -71,7 +71,7 @@ public class BedPlates extends Module {
       } else if (state.is(BlockTags.PLANKS)) {
          return Blocks.OAK_PLANKS;
       } else if (block == Blocks.ACACIA_LOG || block == Blocks.DARK_OAK_LOG) {
-         // 1.8 log2 = acacia / dark oak
+  // 1.8 log2 = acacia / dark oak
          return Blocks.ACACIA_LOG;
       } else if (block == Blocks.OAK_LOG || block == Blocks.SPRUCE_LOG || block == Blocks.BIRCH_LOG || block == Blocks.JUNGLE_LOG) {
          return Blocks.OAK_LOG;
@@ -127,8 +127,8 @@ public class BedPlates extends Module {
       int minY = center.getY() - radius, maxY = center.getY() + radius;
       int minZ = center.getZ() - radius, maxZ = center.getZ() + radius;
       Set<BlockPos> candidates = new HashSet<>();
-      // Beds no longer have block entities in 26.2. Section palettes let us skip
-      // all sections without beds instead of querying millions of world positions.
+  // Beds no longer have block entities in 26.2. Section palettes let us skip
+  // all sections without beds instead of querying millions of world positions.
       for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
          for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
             var chunk = mc.level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
@@ -145,7 +145,7 @@ public class BedPlates extends Module {
                         BlockState state = section.getBlockState(x, y, z);
                         if (!(state.getBlock() instanceof BedBlock)) continue;
                         BlockPos pos = new BlockPos((chunkX << 4) + x, baseY + y, (chunkZ << 4) + z);
-                        // Normalize both halves to the foot, preserving distinct adjacent beds.
+  // Normalize both halves to the foot, preserving distinct adjacent beds.
                         if (state.getValue(BedBlock.PART) == BedPart.HEAD) {
                            pos = pos.relative(state.getValue(BedBlock.FACING).getOpposite());
                         }
@@ -174,7 +174,7 @@ public class BedPlates extends Module {
       for (int index = 0; index < MAX_SIZE; index++) {
          BlockPos blockPos = this.beds[index];
          if (blockPos != null) {
-            // Projection 用绝对世界坐标（1.8 是相对 viewerPos），不需要 setupCameraTransform
+  // Projection 用绝对世界坐标（1.8 是相对 viewerPos），不需要 setupCameraTransform
             double x = blockPos.getX();
             double y = blockPos.getY();
             double z = blockPos.getZ();
@@ -210,10 +210,10 @@ public class BedPlates extends Module {
       }
    }
 
-   /**
-    * 一张床的防御层标签：距离文字 + 每种防御方块一个物品图标（每个 20 宽）。x = 投影框左边（标签以它为中心），y = 投影框顶部。
-    * HUD 坐标；ClickGUI 预览也调用它。
-    */
+  /**
+  * 一张床的防御层标签：距离文字 + 每种防御方块一个物品图标（每个 20 宽）。x = 投影框左边（标签以它为中心），y = 投影框顶部。
+  * HUD 坐标；ClickGUI 预览也调用它。
+  */
    public void drawPlate(float x, float y, String distance, Iterable<Block> blocks) {
       GuiGraphicsExtractor graphics = RenderContext.graphics();
       if (graphics != null) {
@@ -236,9 +236,9 @@ public class BedPlates extends Module {
       for (Block block : blocks) {
          ItemStack stack = new ItemStack(block);
          int itemY = (int)(posY + Fonts.interMedium.get(15.0F).getHeight() + 8.0F);
-         // GuiGraphicsExtractor owns the 26.2 GUI pipeline and its lighting/depth state.
-         // Do not change the legacy GL emulation state here: it is shared by later HUD
-         // elements and can otherwise leak into the next world frame on Vulkan.
+  // GuiGraphicsExtractor owns the 26.2 GUI pipeline and its lighting/depth state.
+  // Do not change the legacy GL emulation state here: it is shared by later HUD
+  // elements and can otherwise leak into the next world frame on Vulkan.
          graphics.item(stack, (int)curX, itemY);
          graphics.itemDecorations(mc.font, stack, (int)curX, itemY, null);
          curX += 20.0F;
@@ -276,7 +276,7 @@ public class BedPlates extends Module {
       }
    }
 
-   /** 1.8 Entity.getDistance(BlockPos)（玩家脚下位置到方块角的距离）。 */
+  /** 1.8 Entity.getDistance(BlockPos)（玩家脚下位置到方块角的距离）。 */
    private static double getDistance(BlockPos pos) {
       double x = mc.player.getX() - pos.getX();
       double y = mc.player.getY() - pos.getY();

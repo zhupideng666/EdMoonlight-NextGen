@@ -39,12 +39,12 @@ public final class PlayerUtil {
       }
    }
 
-   /** 服务端 >= 1.9：有副手/盾/鞘翅/横扫/攻击冷却。 */
+  /** 服务端 >= 1.9：有副手/盾/鞘翅/横扫/攻击冷却。 */
    public static boolean modern() {
       return version().newerThanOrEqualTo(ProtocolUtil.Version.v1_9);
    }
 
-   /** 服务端 >= 1.14：Swift Sneak/潜行冲刺 bug（MC-152728）/爬行。 */
+  /** 服务端 >= 1.14：Swift Sneak/潜行冲刺 bug（MC-152728）/爬行。 */
    public static boolean v114() {
       return version().newerThanOrEqualTo(ProtocolUtil.Version.v1_14);
    }
@@ -66,7 +66,7 @@ public final class PlayerUtil {
       return mc.getConnection() != null && mc.getConnection().getPlayerInfo(player.getUUID()) != null;
    }
 
-   /** 创造/旁观：飞行、无摔伤、5 格距离都合法。 */
+  /** 创造/旁观：飞行、无摔伤、5 格距离都合法。 */
    public static boolean exemptGameMode(Player player) {
       if (player == mc.player) {
          return mc.player.getAbilities().flying || mc.player.isCreative();
@@ -85,7 +85,7 @@ public final class PlayerUtil {
       return type == GameType.CREATIVE || type == GameType.SPECTATOR;
    }
 
-   /** 近战武器或空手（排除钓竿/雪球/弓等会挥手的远程物品）。 */
+  /** 近战武器或空手（排除钓竿/雪球/弓等会挥手的远程物品）。 */
    public static boolean meleeItem(Player player) {
       ItemStack stack = player.getMainHandItem();
       return stack.isEmpty()
@@ -104,12 +104,12 @@ public final class PlayerUtil {
       return Math.abs(wrap(a - b));
    }
 
-   /** 从 (x,z) 看向 (tx,tz) 需要的 yaw。 */
+  /** 从 (x,z) 看向 (tx,tz) 需要的 yaw。 */
    public static float yawTo(double x, double z, double tx, double tz) {
       return (float)(Math.toDegrees(Math.atan2(tz - z, tx - x)) - 90.0);
    }
 
-   /** 点到 AABB 的最近距离。 */
+  /** 点到 AABB 的最近距离。 */
    public static double distToBox(double x, double y, double z, AABB bb) {
       double dx = Math.max(Math.max(bb.minX - x, 0.0), x - bb.maxX);
       double dy = Math.max(Math.max(bb.minY - y, 0.0), y - bb.maxY);
@@ -117,7 +117,7 @@ public final class PlayerUtil {
       return Math.sqrt(dx * dx + dy * dy + dz * dz);
    }
 
-   /** 扫描玩家周围方块，填充 sample 的环境标记。 */
+  /** 扫描玩家周围方块，填充 sample 的环境标记。 */
    public static void scanEnvironment(Level world, PlayerData.Sample s) {
       AABB body = s.box(0.6, 1.8);
       int minX = Mth.floor(body.minX - 0.3);
@@ -132,7 +132,7 @@ public final class PlayerUtil {
             for (int y = minY; y <= maxY; y++) {
                BlockPos pos = new BlockPos(x, y, z);
                if (!world.isLoaded(pos)) {
-                  // 区块没加载：当成复杂环境，所有检测跳过
+  // 区块没加载：当成复杂环境，所有检测跳过
                   s.liquid = true;
                   s.climb = true;
                   continue;
@@ -172,7 +172,7 @@ public final class PlayerUtil {
                   }
                }
 
-               // 高版本方块经 Via 映射后可能落在未知/非完整方块上（脚手架、蜂蜜、细雪、气泡柱…），统一当成攀爬/复杂地形
+  // 高版本方块经 Via 映射后可能落在未知/非完整方块上（脚手架、蜂蜜、细雪、气泡柱…），统一当成攀爬/复杂地形
                if (feetLevel && !state.isCollisionShapeFullBlock(world, pos) && state.getFluidState().isEmpty() && state.blocksMotion()) {
                   s.climb |= !(block instanceof SlabBlock) && !(block instanceof StairBlock);
                }
@@ -185,7 +185,7 @@ public final class PlayerUtil {
       }
    }
 
-   /** 脚下 depth 范围内是否有碰撞箱（含方块和船等实体）。 */
+  /** 脚下 depth 范围内是否有碰撞箱（含方块和船等实体）。 */
    public static boolean hasSupport(Level world, Player player, PlayerData.Sample s, double depth, double expand) {
       AABB feet = new AABB(s.x - 0.3 - expand, s.y - depth, s.z - 0.3 - expand, s.x + 0.3 + expand, s.y + 0.01, s.z + 0.3 + expand);
       int minX = Mth.floor(feet.minX);

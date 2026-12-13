@@ -59,7 +59,7 @@ public abstract class Widget implements InstanceAccess {
 
    public abstract boolean shouldRender();
 
-   /** Measure before alignment, clamping, drawing, or editor hit testing. */
+  /** Measure before alignment, clamping, drawing, or editor hit testing. */
    protected void updateSize() {
    }
 
@@ -85,7 +85,7 @@ public abstract class Widget implements InstanceAccess {
          }
       }
 
-      // 缩放以左上角为原点，屏幕内限制按缩放后的尺寸算
+  // 缩放以左上角为原点，屏幕内限制按缩放后的尺寸算
       if (this.renderX < 0.0F) {
          this.renderX = 0.0F;
       } else if (this.renderX > this.sr.getScaledWidth() - this.width * scale) {
@@ -98,11 +98,11 @@ public abstract class Widget implements InstanceAccess {
          this.renderY = Math.max(0.0F, this.sr.getScaledHeight() - this.height * scale);
       }
 
-      // x/y store the alignment anchor. Preserve it while a panel changes size;
-      // writing the clamped top-left here caused drift on every aligned frame.
+  // x/y store the alignment anchor. Preserve it while a panel changes size;
+  // writing the clamped top-left here caused drift on every aligned frame.
    }
 
-   /** HUD 编辑器里的“Scale”设置；随 elements.json 保存。 */
+  /** HUD 编辑器里的“Scale”设置；随 elements.json 保存。 */
    public final wtf.moonlight.module.values.impl.SliderValue scaleValue = new wtf.moonlight.module.values.impl.SliderValue(
       "Scale", 1.0F, 0.5F, 2.0F, 0.05F, null
    );
@@ -119,7 +119,7 @@ public abstract class Widget implements InstanceAccess {
       return this.renderY;
    }
 
-   /** HUD 编辑器用：把左上角移到 (left, top)（ScaledResolution 坐标），按对齐方式换回归一化坐标。 */
+  /** HUD 编辑器用：把左上角移到 (left, top)（ScaledResolution 坐标），按对齐方式换回归一化坐标。 */
    public void moveTo(float left, float top) {
       ScaledResolution res = new ScaledResolution(mc);
       float ax = left;
@@ -149,7 +149,7 @@ public abstract class Widget implements InstanceAccess {
       this.hoverAnimation.setDirection(hovering ? Direction.FORWARDS : Direction.BACKWARDS);
       if (!this.hoverAnimation.isDone() || this.hoverAnimation.finished(Direction.FORWARDS)) {
          RoundedUtil.drawRoundOutline(
-            // 四周等距 3px（原先左 2/上 4/右 4/下 2，框和控件对不齐）
+  // 四周等距 3px（原先左 2/上 4/右 4/下 2，框和控件对不齐）
             this.renderX - 3.0F,
             this.renderY - 3.0F,
             this.width + 6.0F,

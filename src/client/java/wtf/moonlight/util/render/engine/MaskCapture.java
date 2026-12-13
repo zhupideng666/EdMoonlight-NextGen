@@ -51,7 +51,7 @@ public final class MaskCapture {
         shapes.add(element);
     }
 
-    /** Stops capturing; draws what was captured into {@code target} (cleared first). Returns false if nothing was captured. */
+  /** Stops capturing; draws what was captured into {@code target} (cleared first). Returns false if nothing was captured. */
     public static boolean end(RenderTarget target) {
         collecting = false;
         if (shapes.isEmpty()) {
@@ -68,7 +68,7 @@ public final class MaskCapture {
         return bounds;
     }
 
-    /** Draws GUI shape elements into {@code target} with the GUI projection (same as GuiRenderer.draw). */
+  /** Draws GUI shape elements into {@code target} with the GUI projection (same as GuiRenderer.draw). */
     static void rasterize(List<ShapeElement> elements, RenderTarget target, String label) {
         Minecraft mc = Minecraft.getInstance();
         if (bytes == null) {
@@ -111,7 +111,7 @@ public final class MaskCapture {
                 .writeTransform(new Matrix4f().setTranslation(0.0F, 0.0F, -11000.0F), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
         java.util.function.Consumer<com.mojang.blaze3d.systems.RenderPass> clip = null;
         if (scissor != null) {
-            // same as GuiRenderer.enableScissor: shapes under a scissor (scrolled lists ...) only mark their visible part
+  // same as GuiRenderer.enableScissor: shapes under a scissor (scrolled lists ...) only mark their visible part
             int scale = Minecraft.getInstance().getWindow().getGuiScale();
             int tw = target.width, th = target.height;
             int left = Math.max(0, Math.min(tw, scissor.left() * scale));

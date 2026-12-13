@@ -1,102 +1,131 @@
 package wtf.moonlight.module.impl.misc;
 
 import com.cubk.EventTarget;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
-import wtf.moonlight.Client;
 import wtf.moonlight.events.misc.TickEvent;
 import wtf.moonlight.module.Categor;
 import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
-import wtf.moonlight.module.impl.combat.AutoGapple;
-import wtf.moonlight.module.impl.combat.AutoProjectile;
-import wtf.moonlight.module.impl.combat.NewArmorBreaker;
-import wtf.moonlight.module.impl.combat.Velocity;
-import wtf.moonlight.module.impl.movement.Scaffold;
-import wtf.moonlight.module.impl.player.ChestStealer;
-import wtf.moonlight.module.impl.player.Clutch;
-import wtf.moonlight.module.impl.player.InvManager;
-import wtf.moonlight.module.values.Value;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.LabelValue;
 
 /**
- * One switch for every module's debug output. While enabled, each ticked entry forces that module's own debug option on;
- * turning the entry (or this module) off puts the module's option back to what it was. Output goes to chat and latest.log.
+ * 所有调试输出的唯一开关面板。
+ * <p>
+ * 各功能模块不再自带 Debug / Trace Log / Logging / Predict Log 这类设置：开关全部集中在这里按功能分组，
+ * 功能代码统一用 {@link #on(Channel)} 判断要不要输出（聊天栏 + latest.log，和以前一样）。
+ * 本模块是总开关：模块关闭时所有通道静音；开启后按各通道自己的开关生效。
+ * latest.log 里原本就常驻的诊断行（[ChestSteal] / [InvRefill] / [InvDrop] 等）不受影响。
  */
 @ModuleInfo(
    name = "Debug",
    category = Categor.Misc
 )
 public class Debug extends Module {
-   private record Target(BoolValue toggle, Supplier<BoolValue> option) {}
+  /** 一条调试通道。名字就是配置里的键；旧版 Debug 模块的同名键沿用原名字，老配置继续生效。 */
+   public enum Channel {
+      AUTO_GAPPLE("AutoGapple", true),
+      ARMOR_BREAKER("ArmorBreaker", true),
+      ARMOR_BREAKER_TRACE("ArmorBreaker Trace Log", false),
+      HIT_FLICK("HitFlick", false),
+      VELOCITY("Velocity Grim", true),
+      VELOCITY_GRIM2("Velocity Grim 2", false),
+      VELOCITY_TEST("Velocity Grim Test", false),
+      AUTO_PROJECTILE("AutoProjectile Predict", true),
+      INV_MANAGER("InvManager", true),
+      CHEST_STEALER("ChestStealer", true),
+      CLUTCH("Clutch", true),
+      NO_FALL_WATER("NoFall Water", false),
+      SCAFFOLD("Scaffold", true),
+      SPEED("Speed", false),
+      AUTO_PLAY("AutoPlay", true),
+      SPAMMER("Spammer", false),
+      HEYPIXEL("HeyPixel Trace", false),
+      DISABLER("Disabler Log", false);
 
-   private final List<Target> targets = new ArrayList<>();
-   /** Module option -> value before this module forced it. */
-   private final Map<BoolValue, Boolean> saved = new HashMap<>();
+      private final String label;
+      private final boolean defaultValue;
 
-   private final BoolValue scaffold = new BoolValue("Scaffold", true, this);
-   private final BoolValue autoGapple = this.target("AutoGapple", true, () -> option(AutoGapple.class, "Debug"));
-   private final BoolValue armorBreaker = this.target("ArmorBreaker", true, () -> option(NewArmorBreaker.class, "Debug"));
-   private final BoolValue armorBreakerTrace = this.target("ArmorBreaker Trace Log", false, () -> option(NewArmorBreaker.class, "Trace Log"));
-   private final BoolValue velocity = this.target("Velocity Grim", true, () -> option(Velocity.class, "Grim Debug"));
-   private final BoolValue invManager = this.target("InvManager", true, () -> option(InvManager.class, "Debug"));
-   private final BoolValue chestStealer = this.target("ChestStealer", true, () -> option(ChestStealer.class, "Debug"));
-   private final BoolValue clutch = this.target("Clutch", true, () -> option(Clutch.class, "Debug"));
-   private final BoolValue autoProjectile = this.target("AutoProjectile Predict", true, () -> option(AutoProjectile.class, "Predict Log"));
-   /** Setback (S08): block under the feet, movement state, speed attribute (was ViaFix Debug). */
+      Channel(String label, boolean defaultValue) {
+         this.label = label;
+         this.defaultValue = defaultValue;
+      }
+   }
+
+   private static Debug instance;
+
+   private final BoolValue[] switches = new BoolValue[Channel.values().length];
+
+   private final LabelValue groupCombat = this.group("Combat");
+   private final BoolValue autoGapple = this.channel(Channel.AUTO_GAPPLE);
+   private final BoolValue armorBreaker = this.channel(Channel.ARMOR_BREAKER);
+   private final BoolValue armorBreakerTrace = this.channel(Channel.ARMOR_BREAKER_TRACE);
+   private final BoolValue hitFlick = this.channel(Channel.HIT_FLICK);
+   private final BoolValue velocity = this.channel(Channel.VELOCITY);
+   private final BoolValue velocityGrim2 = this.channel(Channel.VELOCITY_GRIM2);
+   private final BoolValue velocityTest = this.channel(Channel.VELOCITY_TEST);
+   private final BoolValue autoProjectile = this.channel(Channel.AUTO_PROJECTILE);
+
+   private final LabelValue groupPlayer = this.group("Player");
+   private final BoolValue invManager = this.channel(Channel.INV_MANAGER);
+   private final BoolValue chestStealer = this.channel(Channel.CHEST_STEALER);
+   private final BoolValue clutch = this.channel(Channel.CLUTCH);
+   private final BoolValue noFallWater = this.channel(Channel.NO_FALL_WATER);
+
+   private final LabelValue groupMovement = this.group("Movement");
+   private final BoolValue scaffold = this.channel(Channel.SCAFFOLD);
+   private final BoolValue speed = this.channel(Channel.SPEED);
+
+   private final LabelValue groupMisc = this.group("Misc");
+   private final BoolValue autoPlay = this.channel(Channel.AUTO_PLAY);
+   private final BoolValue spammer = this.channel(Channel.SPAMMER);
+   private final BoolValue heyPixel = this.channel(Channel.HEYPIXEL);
+   private final BoolValue disabler = this.channel(Channel.DISABLER);
+
+  /** Setback (S08)：脚下方块、移动状态、速度属性（原 ViaFix Debug）。 */
    private final BoolValue setbackLog = new BoolValue("Setback Log", true, this);
-   private final BoolValue autoPlay = this.target("AutoPlay", true, () -> {
-      AutoPlay m = Client.INSTANCE.getModuleManager().getModule(AutoPlay.class);
-      return m == null ? null : m.debugValue();
-   });
-   private final BoolValue spammer = this.target("Spammer", false, () -> option(Spammer.class, "Debug"));
-   /** Screen / camera / player state, logged when it changes and when F2 is pressed ([StateDbg] in latest.log). */
+  /** Screen / camera / player state, logged when it changes and when F2 is pressed ([StateDbg] in latest.log). */
    private final BoolValue stateProbe = new BoolValue("Screen State", true, this);
+
    private String lastState = "";
    private boolean f2Down;
-
-   private BoolValue target(String name, boolean on, Supplier<BoolValue> option) {
-      BoolValue toggle = new BoolValue(name, on, this);
-      this.targets.add(new Target(toggle, option));
-      return toggle;
-   }
-
-   private static BoolValue option(Class<? extends Module> type, String name) {
-      Module m = Client.INSTANCE.getModuleManager() == null ? null : Client.INSTANCE.getModuleManager().getModule(type);
-      if (m == null) {
-         return null;
-      }
-
-      for (Value v : m.getValues()) {
-         if (v instanceof BoolValue b && v.getName().equals(name)) {
-            return b;
-         }
-      }
-
-      return null;
-   }
-
-   @Override
-   public void onEnable() {
-      this.apply();
-      super.onEnable();
-   }
-
-   @Override
-   public void onDisable() {
-      for (Map.Entry<BoolValue, Boolean> e : this.saved.entrySet()) {
-         e.getKey().set(e.getValue());
-      }
-
-      this.saved.clear();
-      Scaffold.liveTrace = false;
-      super.onDisable();
-   }
-
    private int worldTicks;
+
+   public Debug() {
+      instance = this;
+   }
+
+  /**
+  * 功能代码唯一的调试判断入口：本模块开启 + 该功能的通道打开才返回 true。
+  * 模块还没构造好（启动早期）时返回 false。
+  */
+   public static boolean on(Channel channel) {
+      Debug debug = instance;
+      if (debug == null || !debug.isEnabled()) {
+         return false;
+      }
+
+      BoolValue value = debug.switches[channel.ordinal()];
+      return value != null && value.get();
+   }
+
+  /** 通道自己的值，不受总开关影响（设置面板的可见性用）。 */
+   public static boolean channelValue(Channel channel) {
+      Debug debug = instance;
+      if (debug == null) {
+         return false;
+      }
+
+      BoolValue value = debug.switches[channel.ordinal()];
+      return value != null && value.get();
+   }
+
+   private BoolValue channel(Channel channel) {
+      BoolValue value = channel == Channel.ARMOR_BREAKER_TRACE
+         ? new BoolValue(channel.label, channel.defaultValue, this, () -> this.channelValue(Channel.ARMOR_BREAKER))
+         : new BoolValue(channel.label, channel.defaultValue, this);
+      this.switches[channel.ordinal()] = value;
+      return value;
+   }
 
    @EventTarget
    public void onWorld(wtf.moonlight.events.misc.WorldEvent event) {
@@ -118,7 +147,6 @@ public class Debug extends Module {
          this.worldTicks--;
       }
 
-      this.apply();
       if (this.stateProbe.get()) {
          this.probe();
       }
@@ -144,25 +172,6 @@ public class Debug extends Module {
       if (shot || !state.equals(this.lastState)) {
          this.lastState = state;
          wtf.moonlight.Client.LOGGER.info("[StateDbg]{} {}", shot ? " (F2)" : "", state);
-      }
-   }
-
-   private void apply() {
-      Scaffold.liveTrace = this.scaffold.get();
-      for (Target t : this.targets) {
-         BoolValue option = t.option().get();
-         if (option == null) {
-            continue;
-         }
-
-         if (t.toggle().get()) {
-            this.saved.putIfAbsent(option, option.get());
-            if (!option.get()) {
-               option.set(true);
-            }
-         } else if (this.saved.containsKey(option)) {
-            option.set(this.saved.remove(option));
-         }
       }
    }
 }

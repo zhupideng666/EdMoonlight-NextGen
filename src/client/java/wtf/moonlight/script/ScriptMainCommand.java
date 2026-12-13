@@ -153,7 +153,7 @@ final class ScriptMainCommand extends Command {
       this.manager.reload(a[2], true);
    }
 
-   /** .js <代码>：在控制台脚本里执行（变量保留到 .js reset），表达式会打印结果。 */
+  /** .js <代码>：在控制台脚本里执行（变量保留到 .js reset），表达式会打印结果。 */
    static final class Eval extends Command {
       private final ScriptManager manager;
 

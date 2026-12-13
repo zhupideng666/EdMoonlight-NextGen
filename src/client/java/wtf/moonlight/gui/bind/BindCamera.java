@@ -9,7 +9,7 @@ import wtf.moonlight.util.render.engine.RenderContext;
  * player; the keyboard lies in the y = 0 plane. Results of {@link #project} are left in {@link #sx}/{@link #sy}.
  */
 final class BindCamera {
-   /** Local GUI pixels per key unit on {@link #pushPlane} planes. */
+  /** Local GUI pixels per key unit on {@link #pushPlane} planes. */
    static final float LOCAL = 40.0F;
    private static final float DISTANCE = 46.0F;
 
@@ -52,7 +52,7 @@ final class BindCamera {
       this.sy = this.centerY - yc * k;
    }
 
-   /** Screen point → world point on the y = 0 plane, as {x, z}. */
+  /** Screen point → world point on the y = 0 plane, as {x, z}. */
    float[] unproject(float screenX, float screenY) {
       float v = (screenY - this.centerY) / this.focal;
       float z1 = v * DISTANCE / (this.sinPitch + v * this.cosPitch);
@@ -61,10 +61,10 @@ final class BindCamera {
       return new float[]{x1 * this.cosYaw + z1 * this.sinYaw, -x1 * this.sinYaw + z1 * this.cosYaw};
    }
 
-   /**
-    * Maps local GUI coordinates (0..w*LOCAL, 0..d*LOCAL) onto the horizontal rectangle (x, z)-(x+w, z+d) at height y,
-    * so ordinary Draw2D shapes and text land on that face. Affine, so only exact for small faces; pop with {@link #pop()}.
-    */
+  /**
+  * Maps local GUI coordinates (0..w*LOCAL, 0..d*LOCAL) onto the horizontal rectangle (x, z)-(x+w, z+d) at height y,
+  * so ordinary Draw2D shapes and text land on that face. Affine, so only exact for small faces; pop with {@link #pop()}.
+  */
    boolean pushPlane(float x, float y, float z, float w, float d) {
       GuiGraphicsExtractor g = RenderContext.graphics();
       if (g == null) {
@@ -84,9 +84,9 @@ final class BindCamera {
       return true;
    }
 
-   /**
-    * Like {@link #pushPlane} for any flat face: local (0..lw, 0..lh) maps to origin + u * (lx / lw) + v * (ly / lh).
-    */
+  /**
+  * Like {@link #pushPlane} for any flat face: local (0..lw, 0..lh) maps to origin + u * (lx / lw) + v * (ly / lh).
+  */
    boolean pushFace(float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz, float lw, float lh) {
       GuiGraphicsExtractor g = RenderContext.graphics();
       if (g == null) {

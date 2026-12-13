@@ -27,12 +27,12 @@ public final class ProtocolUtil {
     private ProtocolUtil() {
     }
 
-    /**
-     * Protocol version, ordered like ViaVersion's ProtocolVersion for release versions
-     * (type ordinal first, then protocol id). {@link #NATIVE} is this game's own protocol.
-     */
+  /**
+  * Protocol version, ordered like ViaVersion's ProtocolVersion for release versions
+  * (type ordinal first, then protocol id). {@link #NATIVE} is this game's own protocol.
+  */
     public static final class Version {
-        /** VersionType ordinal of RELEASE in ViaVersion (CLASSIC, ALPHA_INITIAL, ALPHA_LATER, BETA_INITIAL, BETA_LATER, RELEASE_INITIAL, RELEASE, SPECIAL). */
+  /** VersionType ordinal of RELEASE in ViaVersion (CLASSIC, ALPHA_INITIAL, ALPHA_LATER, BETA_INITIAL, BETA_LATER, RELEASE_INITIAL, RELEASE, SPECIAL). */
         static final int RELEASE = 6;
         private final int type;
         private final int id;
@@ -92,7 +92,7 @@ public final class ProtocolUtil {
             return new Version(RELEASE, id, name);
         }
 
-        // protocol ids as registered by ViaVersion 5.x (verified against viaversion-common 5.7.2)
+  // protocol ids as registered by ViaVersion 5.x (verified against viaversion-common 5.7.2)
         public static final Version v1_7_6 = release(5, "1.7.6-1.7.10");
         public static final Version v1_8 = release(47, "1.8.x");
         public static final Version v1_9 = release(107, "1.9");
@@ -115,33 +115,33 @@ public final class ProtocolUtil {
         public static final Version v1_21_6 = release(771, "1.21.6");
         public static final Version v1_21_9 = release(773, "1.21.9-1.21.10");
         public static final Version v1_21_11 = release(774, "1.21.11");
-        /** The game's own protocol (no translation). */
+  /** The game's own protocol (no translation). */
         public static final Version NATIVE = release(SharedConstants.RELEASE_NETWORK_PROTOCOL_VERSION, SharedConstants.getCurrentVersion().name());
     }
 
-    /** True when ViaFabricPlus is installed (it may still be set to the native version). */
+  /** True when ViaFabricPlus is installed (it may still be set to the native version). */
     public static boolean isViaFabricPlusPresent() {
         return VFP_PRESENT;
     }
 
-    /** True when packets are actually translated to another protocol. */
+  /** True when packets are actually translated to another protocol. */
     public static boolean isTranslating() {
         return !targetVersion().equalTo(Version.NATIVE);
     }
 
-    /** Cached target version (connection it was read for, the raw ViaVersion object, the converted value, read time). */
+  /** Cached target version (connection it was read for, the raw ViaVersion object, the converted value, read time). */
     private record Cached(Object connection, Object raw, Version version, long readAt) {
     }
 
     private static volatile Cached cached;
-    /** Re-read at most this often per connection: ViaFabricPlus auto-detect can settle the version after login. */
+  /** Re-read at most this often per connection: ViaFabricPlus auto-detect can settle the version after login. */
     private static final long REFRESH_MS = 1000L;
 
-    /**
-     * The server's protocol version. Called from dozens of places every tick and frame; the ViaFabricPlus reflection call
-     * and the conversion run at most once per second per connection (LiquidBounce reads it the same way, but through a
-     * compiled-in compatibility class).
-     */
+  /**
+  * The server's protocol version. Called from dozens of places every tick and frame; the ViaFabricPlus reflection call
+  * and the conversion run at most once per second per connection ( reads it the same way, but through a
+  * compiled-in compatibility class).
+  */
     public static Version targetVersion() {
         Minecraft mc = Minecraft.getInstance();
         Object connection = mc.getConnection();
@@ -211,7 +211,7 @@ public final class ProtocolUtil {
         }
     }
 
-    // ---- ViaFabricPlus container action ids (1.8 Container.transactionID); 0 without ViaFabricPlus ----
+  // ---- ViaFabricPlus container action ids (1.8 Container.transactionID); 0 without ViaFabricPlus ----
 
     private static final Map<Class<?>, Method[]> ACTION_ID_METHODS = new ConcurrentHashMap<>();
 
@@ -225,7 +225,7 @@ public final class ProtocolUtil {
         });
     }
 
-    /** ViaFabricPlus' last action number for this container (1.16.4- servers), 0 if unavailable. */
+  /** ViaFabricPlus' last action number for this container (1.16.4- servers), 0 if unavailable. */
     public static short actionId(AbstractContainerMenu container) {
         return invokeActionId(container, 0);
     }
@@ -249,7 +249,7 @@ public final class ProtocolUtil {
         }
     }
 
-    /** 1.8 C16PacketClientStatus(OPEN_INVENTORY_ACHIEVEMENT): 1.9+ clients never send it; only meaningful for ≤1.8 servers. */
+  /** 1.8 C16PacketClientStatus(OPEN_INVENTORY_ACHIEVEMENT): 1.9+ clients never send it; only meaningful for ≤1.8 servers. */
     public static void sendLegacyOpenInventory() {
         if (isOlderThanOrEqual1_8() && VFP_PRESENT) {
             try {
@@ -259,10 +259,10 @@ public final class ProtocolUtil {
         }
     }
 
-    /**
-     * 1.21.5 及以下服务端的 PLAYER_COMMAND START/STOP_SNEAKING（LiquidBounce send1_21_5Start/StopSneaking）。
-     * 1.21.6+ 客户端没有这个包（潜行随 PlayerInput 发），经 ViaFabricPlus 写成 1.21.5 的包再往下翻译；原生服务端不发。
-     */
+  /**
+  * 1.21.5 及以下服务端的 PLAYER_COMMAND START/STOP_SNEAKING。
+  * 1.21.6+ 客户端没有这个包（潜行随 PlayerInput 发），经 ViaFabricPlus 写成 1.21.5 的包再往下翻译；原生服务端不发。
+  */
     public static void sendLegacySneak(boolean sneaking) {
         if (VFP_PRESENT && isTranslating() && targetVersion().olderThanOrEqualTo(Version.v1_21_5)) {
             try {
@@ -272,10 +272,10 @@ public final class ProtocolUtil {
         }
     }
 
-    /**
-     * ChestStealer window resync for translated servers (see ChestStealer.sendResyncClick).
-     * @return true if sent through ViaFabricPlus, false if the caller must send the native packet
-     */
+  /**
+  * ChestStealer window resync for translated servers (see ChestStealer.sendResyncClick).
+  * @return true if sent through ViaFabricPlus, false if the caller must send the native packet
+  */
     public static boolean sendLegacyResyncClick(AbstractContainerMenu container, ItemStack carried, short[] actionOut) {
         if (!VFP_PRESENT || !isTranslating()) {
             return false;
@@ -296,7 +296,7 @@ public final class ProtocolUtil {
         return false;
     }
 
-    /** 1.17 – 1.21.4 via ViaFabricPlus: a click can be written straight into the 1.21.4 protocol (see {@link #sendLegacyCarriedClick}). */
+  /** 1.17 – 1.21.4 via ViaFabricPlus: a click can be written straight into the 1.21.4 protocol (see {@link #sendLegacyCarriedClick}). */
     public static boolean canSendLegacyCarriedClick() {
         if (!VFP_PRESENT || !isTranslating()) {
             return false;
@@ -305,16 +305,16 @@ public final class ProtocolUtil {
         return target.newerThanOrEqualTo(Version.v1_17) && target.olderThanOrEqualTo(Version.v1_21_4);
     }
 
-    /**
-     * Sends an already predicted click whose carried item is the item that was in the clicked slot before the click,
-     * the way a 1.8 client through ViaBackwards (ViaMCP) sends it. Server-side ViaVersion (1.17 client on a 1.16.4- server)
-     * turns the carried item into the old "clicked item", and the old server compares that with the slot before the click:
-     * the real carried item (what this client sends) mismatches on every merge into an existing stack, the server rejects
-     * the click and drops all following clicks until the ping/pong round trip finishes. Native 1.17+ servers treat the
-     * carried item as a hint and just send a cursor correction.
-     *
-     * @return true if sent, false if the caller must send the normal packet
-     */
+  /**
+  * Sends an already predicted click whose carried item is the item that was in the clicked slot before the click,
+  * the way a 1.8 client through ViaBackwards (ViaMCP) sends it. Server-side ViaVersion (1.17 client on a 1.16.4- server)
+  * turns the carried item into the old "clicked item", and the old server compares that with the slot before the click:
+  * the real carried item (what this client sends) mismatches on every merge into an existing stack, the server rejects
+  * the click and drops all following clicks until the ping/pong round trip finishes. Native 1.17+ servers treat the
+  * carried item as a hint and just send a cursor correction.
+  *
+  * @return true if sent, false if the caller must send the normal packet
+  */
     public static boolean sendLegacyCarriedClick(int containerId, int stateId, int slot, int button, int mode,
                                                  Map<Integer, ItemStack> changed, ItemStack carried) {
         if (!canSendLegacyCarriedClick()) {
@@ -327,7 +327,7 @@ public final class ProtocolUtil {
         }
     }
 
-    /** Everything that links ViaVersion / ViaFabricPlus classes. Loaded only when ViaFabricPlus is present. */
+  /** Everything that links ViaVersion / ViaFabricPlus classes. Loaded only when ViaFabricPlus is present. */
     static final class Via {
         private Via() {
         }
@@ -375,11 +375,11 @@ public final class ProtocolUtil {
             }
         }
 
-        /**
-         * scheduleSendToServer(X) starts after protocol X of this connection's pipeline and throws NoSuchElementException
-         * (asynchronously, on the event loop) when X is not in it. ViaFabricPlus' own click writer
-         * (MixinMultiPlayerGameMode 1.21.4 / 1.16.4) uses these same ViaVersion classes.
-         */
+  /**
+  * scheduleSendToServer(X) starts after protocol X of this connection's pipeline and throws NoSuchElementException
+  * (asynchronously, on the event loop) when X is not in it. ViaFabricPlus' own click writer
+  * (MixinMultiPlayerGameMode 1.21.4 / 1.16.4) uses these same ViaVersion classes.
+  */
         static boolean inPipeline(com.viaversion.viaversion.api.connection.UserConnection connection,
                                   Class<? extends com.viaversion.viaversion.api.protocol.Protocol> protocol) {
             return connection.getProtocolInfo().getPipeline().contains(protocol);
@@ -396,7 +396,7 @@ public final class ProtocolUtil {
             wrapper.scheduleSendToServerRaw();
         }
 
-        /** Slot -1 performs no action, even with a nonempty cursor; -999 would drop the carried item. */
+  /** Slot -1 performs no action, even with a nonempty cursor; -999 would drop the carried item. */
         static boolean sendClick1_16(int containerId, short actionId, ItemStack carried) throws Exception {
             com.viaversion.viaversion.api.connection.UserConnection connection = userConnection();
             com.viaversion.viaversion.api.minecraft.item.Item item = translateItem(carried, com.viaversion.viaversion.api.protocol.version.ProtocolVersion.v1_16_4);
@@ -415,7 +415,7 @@ public final class ProtocolUtil {
             return true;
         }
 
-        /** 1.21.4 click packet with stateId -1 (server answers with a full window resend). */
+  /** 1.21.4 click packet with stateId -1 (server answers with a full window resend). */
         static boolean sendClick1_21_4(int containerId, ItemStack carried) throws Exception {
             com.viaversion.viaversion.api.connection.UserConnection connection = userConnection();
             if (connection == null || !inPipeline(connection, com.viaversion.viaversion.protocols.v1_21_4to1_21_5.Protocol1_21_4To1_21_5.class)) {
@@ -442,8 +442,8 @@ public final class ProtocolUtil {
                 return false;
             }
             com.viaversion.viaversion.api.protocol.version.ProtocolVersion v = com.viaversion.viaversion.api.protocol.version.ProtocolVersion.v1_21_4;
-            // Empty stacks must be translated too (ViaFabricPlus gives an empty Item): the 1.21.4 item handler NPEs on null,
-            // on the event loop, and the click is silently lost.
+  // Empty stacks must be translated too (ViaFabricPlus gives an empty Item): the 1.21.4 item handler NPEs on null,
+  // on the event loop, and the click is silently lost.
             com.viaversion.viaversion.api.minecraft.item.Item carriedItem = translateItem(carried, v);
             if (carriedItem == null) {
                 return false;

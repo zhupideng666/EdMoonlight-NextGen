@@ -19,52 +19,52 @@ public abstract class Preview {
       this.module = module;
    }
 
-   /** 舞台高度（虚拟单位）。 */
+  /** 舞台高度（虚拟单位）。 */
    public float height() {
       return 120.0F;
    }
 
-   /** 标题右侧的灰色小字（如当前模式名），null = 不显示。 */
+  /** 标题右侧的灰色小字（如当前模式名），null = 不显示。 */
    public String subtitle() {
       return null;
    }
 
-   /** 右上角胶囊的文字（从右往左排），null / 空 = 没有。 */
+  /** 右上角胶囊的文字（从右往左排），null / 空 = 没有。 */
    public String[] chips() {
       return null;
    }
 
-   /** 第 i 个胶囊是否为“选中”状态（主题色）。 */
+  /** 第 i 个胶囊是否为“选中”状态（主题色）。 */
    public boolean chipActive(int i) {
       return false;
    }
 
-   /** 点了第 i 个胶囊。 */
+  /** 点了第 i 个胶囊。 */
    public void chipClicked(int i) {
    }
 
-   /** 舞台是否能拖动（转视角等）；为 true 时卡片会显示拖动提示并转发拖动。 */
+  /** 舞台是否能拖动（转视角等）；为 true 时卡片会显示拖动提示并转发拖动。 */
    public boolean draggable() {
       return false;
    }
 
-   /** 拖动：本帧鼠标相对上一帧的位移（虚拟单位）。 */
+  /** 拖动：本帧鼠标相对上一帧的位移（虚拟单位）。 */
    public void drag(float dx, float dy) {
    }
 
-   /** 右键舞台：复位（视角回正、重播动画等）。 */
+  /** 右键舞台：复位（视角回正、重播动画等）。 */
    public void reset() {
    }
 
-   /** 鼠标在舞台上时左下角显示的提示，null = 不显示。 */
+  /** 鼠标在舞台上时左下角显示的提示，null = 不显示。 */
    public String hint() {
       return this.draggable() ? "Drag to rotate  ·  Right-click reset" : null;
    }
 
-   /** 画舞台内容。卡片底和标题已经画好，裁剪已设为舞台矩形。 */
+  /** 画舞台内容。卡片底和标题已经画好，裁剪已设为舞台矩形。 */
    public abstract void draw(Stage stage);
 
-   /** 每帧绘制时传给预览的上下文。 */
+  /** 每帧绘制时传给预览的上下文。 */
    public static final class Stage {
       public DropdownGUI gui;
       public float x;
@@ -73,11 +73,11 @@ public abstract class Preview {
       public float h;
       public int mx;
       public int my;
-      /** 卡片当前的整体透明度（0..1），直接画 GL / 字体时乘上它。 */
+  /** 卡片当前的整体透明度（0..1），直接画 GL / 字体时乘上它。 */
       public float alpha;
-      /** 鼠标是否在舞台上（且没有被别的东西挡住）。 */
+  /** 鼠标是否在舞台上（且没有被别的东西挡住）。 */
       public boolean hover;
-      /** 真实时间（毫秒），做循环动画用。 */
+  /** 真实时间（毫秒），做循环动画用。 */
       public long now;
 
       public float cx() {
@@ -88,12 +88,12 @@ public abstract class Preview {
          return this.y + this.h / 2.0F;
       }
 
-      /** 按虚拟坐标裁剪（与外层裁剪求交集），用 RenderUtil.stopGlScissor() 结束。 */
+  /** 按虚拟坐标裁剪（与外层裁剪求交集），用 RenderUtil.stopGlScissor() 结束。 */
       public void scissor(float sx, float sy, float sw, float sh) {
          this.gui.scissor(sx, sy, sw, sh);
       }
 
-      /** 内容是否可以“实心”地画：用不支持整体透明度的绘制（MC 字体、物品、HUD 原生绘制）时，只在卡片基本淡入完成后画。 */
+  /** 内容是否可以“实心”地画：用不支持整体透明度的绘制（MC 字体、物品、HUD 原生绘制）时，只在卡片基本淡入完成后画。 */
       public boolean solid() {
          return this.alpha > 0.9F;
       }

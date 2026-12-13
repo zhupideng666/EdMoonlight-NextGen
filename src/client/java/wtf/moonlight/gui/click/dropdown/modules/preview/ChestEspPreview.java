@@ -38,7 +38,7 @@ final class ChestEspPreview extends PlayerPreview {
       return this.opened() > 0.5F ? "Opened" : "Unopened";
    }
 
-   /** 本循环里的开盖进度 0..1。 */
+  /** 本循环里的开盖进度 0..1。 */
    private float lid() {
       float t = this.scene.seconds() % CYCLE;
       if (t < 1.6F) {
@@ -54,7 +54,7 @@ final class ChestEspPreview extends PlayerPreview {
       return 0.0F;
    }
 
-   /** 方框“已开过”的程度 0..1：开盖时变过去，循环末尾 0.4 秒淡回。 */
+  /** 方框“已开过”的程度 0..1：开盖时变过去，循环末尾 0.4 秒淡回。 */
    private float opened() {
       float t = this.scene.seconds() % CYCLE;
       if (t < 1.6F) {
@@ -76,7 +76,7 @@ final class ChestEspPreview extends PlayerPreview {
    protected void fx3d(Stage s) {
       PreviewModels.beginSolid(this.scene);
       try {
-         // 箱子方块占 [-0.5, 0.5] × [0, 1] × [-0.5, 0.5]，锁扣朝镜头
+  // 箱子方块占 [-0.5, 0.5] × [0, 1] × [-0.5, 0.5]，锁扣朝镜头
          PreviewModels.chest(-0.5F, 0.0F, -0.5F, this.lid());
       } finally {
          PreviewModels.endSolid();
@@ -85,7 +85,7 @@ final class ChestEspPreview extends PlayerPreview {
 
    @Override
    protected void overlay(Stage s) {
-      // 游戏里的方框关深度测试（透视），这里同样画在最上层
+  // 游戏里的方框关深度测试（透视），这里同样画在最上层
       int c = PreviewGl.lerp(this.closedColor(), this.esp.openedColor.getValue().getRGB(), this.opened());
       boolean filled = this.esp.filled.get();
       boolean outline = this.esp.outline.get();
@@ -93,7 +93,7 @@ final class ChestEspPreview extends PlayerPreview {
          return;
       }
 
-      // 线宽：游戏里 glLineWidth(2) 物理像素
+  // 线宽：游戏里 glLineWidth(2) 物理像素
       float width = 2.0F / Math.max(0.5F, DropdownGUI.currentPixelScale());
       this.scene.overlay(s, () -> Fx3D.box(-0.5F, 0.0F, -0.5F, 0.5F, 1.0F, 0.5F, filled ? c : 0, outline ? c : 0, width));
    }

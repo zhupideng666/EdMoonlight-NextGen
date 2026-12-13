@@ -12,7 +12,7 @@ import wtf.moonlight.util.render.RenderUtil;
 
 /** 1.8 GuiTextField.drawModern on a 1.21 EditBox: underline, Inter text, soft selection, breathing caret. */
 final class EditBoxStyle {
-   /** [0] first visible char, [1] last cursor, [2] last length */
+  /** [0] first visible char, [1] last cursor, [2] last length */
    private static final Map<EditBox, int[]> SCROLL = new WeakHashMap<>();
    private static final Map<EditBox, long[]> BLINK = new WeakHashMap<>();
 
@@ -39,7 +39,7 @@ final class EditBoxStyle {
 
       FontRenderer font = font();
       float inner = w - 6.0F;
-      // keep the cursor inside the visible part
+  // keep the cursor inside the visible part
       st[0] = Math.max(0, Math.min(st[0], d.length()));
       if (cursor < st[0]) {
          st[0] = cursor;
@@ -68,7 +68,8 @@ final class EditBoxStyle {
       }
 
       Component hint = wtf.moonlight.gui.ext.EditBoxExt.of(box).ed$hint();
-      if (d.isEmpty() && hint != null && !box.isFocused()) {
+  // 空的时候总显示提示（原版打开就聚焦搜索框，聚焦时不显示的话只剩一条线）；光标画在提示前面
+      if (d.isEmpty() && hint != null) {
          MenuStyle.text(hint.getString(), tx, cy, MenuStyle.FIELD_TEXT, false, 0.35F * alpha);
       } else {
          MenuStyle.text(d.substring(start, end), tx, cy, MenuStyle.FIELD_TEXT, true, (box.isActive() && wtf.moonlight.gui.ext.EditBoxExt.of(box).ed$editable() ? 0.92F : 0.4F) * alpha);

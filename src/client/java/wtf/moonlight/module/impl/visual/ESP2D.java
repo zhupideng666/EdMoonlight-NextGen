@@ -29,8 +29,9 @@ import wtf.moonlight.module.Module;
 import wtf.moonlight.module.ModuleInfo;
 import wtf.moonlight.module.impl.display.Interface;
 import wtf.moonlight.module.impl.misc.HackerDetector;
-import wtf.moonlight.module.impl.visual.xylitol.XylitolESP;
+import wtf.moonlight.module.impl.visual.classic.ClassicESP;
 import wtf.moonlight.module.values.impl.BoolValue;
+import wtf.moonlight.module.values.impl.LabelValue;
 import wtf.moonlight.module.values.impl.ColorValue;
 import wtf.moonlight.module.values.impl.ListValue;
 import wtf.moonlight.module.values.impl.SliderValue;
@@ -44,23 +45,45 @@ import wtf.moonlight.util.render.RenderUtil;
    category = Categor.Visual
 )
 public class ESP2D extends Module {
-   public final ListValue mode = new ListValue("Mode", new String[]{"Default", "Xylitol"}, "Default", this);
+  // ---- General ----
+   private final LabelValue groupGeneral = this.group("General");
+   public final ListValue mode = new ListValue("Mode", new String[]{"Default", "Classic"}, "Default", this);
+  // Classic 模式的设置（原版名 Armor / Health / Box / Name / BoxWidth，与上面重名的加前缀）
+   public final BoolValue xyArmor = new BoolValue("Classic Armor", true, this, this::isClassic);
+   public final BoolValue xyHealth = new BoolValue("Classic Health", true, this, this::isClassic);
+   public final BoolValue xyBox = new BoolValue("Classic Box", true, this, this::isClassic);
+   public final BoolValue xyName = new BoolValue("Classic Name", true, this, this::isClassic);
+   public final SliderValue xyBoxWidth = new SliderValue("Box Width", 0.5F, 0.1F, 1.0F, 0.1F, this, this::isClassic);
+
+  // ---- Elements ----
+   private final LabelValue groupElements = this.group("Elements");
    public final BoolValue tags = new BoolValue("Tags", true, this, this::isDefault);
    public final BoolValue fontTags = new BoolValue("Font Tags", true, this, this::isDefault);
    public final BoolValue fonttagsBackground = new BoolValue("Font Tags Background", true, this, () -> this.isDefault() && this.fontTags.get());
    public final BoolValue fonttagsHealth = new BoolValue("Font Tags Health", true, this, () -> this.isDefault() && this.fontTags.get());
-   public final SliderValue tagsSize = new SliderValue("Tags Size", 0.5F, 0.1F, 2.0F, 0.05F, this, () -> this.isDefault() && this.tags.get());
    public final BoolValue tagsHealth = new BoolValue("Tags Health", true, this, () -> this.isDefault() && this.tags.get());
    public final BoolValue tagsBackground = new BoolValue("Tags Background", true, this, () -> this.isDefault() && this.tags.get());
    public final BoolValue tagsHealthBar = new BoolValue("Tags Health Bar", true, this, () -> this.isDefault() && this.tags.get());
    public final BoolValue item = new BoolValue("Item", true, this, () -> this.isDefault() && this.tags.get());
+   public final SliderValue tagsSize = new SliderValue("Tags Size", 0.5F, 0.1F, 2.0F, 0.05F, this, () -> this.isDefault() && this.tags.get());
+
+  // ---- Render ----
+   private final LabelValue groupRender = this.group("Render");
    public final BoolValue esp2d = new BoolValue("2D ESP", true, this, this::isDefault);
    public final BoolValue box = new BoolValue("Box", true, this, () -> this.isDefault() && this.esp2d.get());
+   public final BoolValue healthBar = new BoolValue("Health Bar", true, this, () -> this.isDefault() && this.esp2d.get());
+   public final BoolValue armorBar = new BoolValue("Armor Bar", true, this, () -> this.isDefault() && this.esp2d.get());
+   public final BoolValue skeletons = new BoolValue("Skeletons", true, this, () -> this.isDefault() && this.esp2d.get());
+   public final SliderValue skeletonWidth = new SliderValue(
+      "Skeletons Width", 0.5F, 0.5F, 5.0F, 0.5F, this, () -> this.isDefault() && this.esp2d.get() && this.skeletons.get()
+   );
+
+  // ---- Colors ----
+   private final LabelValue groupColors = this.group("Colors");
    public final BoolValue boxSyncColor = new BoolValue("Box Sync Color", false, this, () -> this.isDefault() && this.esp2d.get() && this.box.get());
    public final ColorValue boxColor = new ColorValue(
       "Box Color", Color.RED, this, () -> this.isDefault() && this.esp2d.get() && this.box.get() && !this.boxSyncColor.get()
    );
-   public final BoolValue healthBar = new BoolValue("Health Bar", true, this, () -> this.isDefault() && this.esp2d.get());
    public final BoolValue healthBarSyncColor = new BoolValue("Health Bar Sync Color", false, this, () -> this.isDefault() && this.esp2d.get() && this.healthBar.get());
    public final ColorValue absorptionColor = new ColorValue(
       "Absorption Color",
@@ -68,22 +91,12 @@ public class ESP2D extends Module {
       this,
       () -> this.isDefault() && this.esp2d.get() && this.healthBar.get() && !this.healthBarSyncColor.get()
    );
-   public final BoolValue armorBar = new BoolValue("Armor Bar", true, this, () -> this.isDefault() && this.esp2d.get());
    public final ColorValue armorBarColor = new ColorValue(
       "Armor Bar Color", new Color(50, 255, 255), this, () -> this.isDefault() && this.esp2d.get() && this.armorBar.get()
    );
-   public final BoolValue skeletons = new BoolValue("Skeletons", true, this, () -> this.isDefault() && this.esp2d.get());
-   public final SliderValue skeletonWidth = new SliderValue(
-      "Skeletons Width", 0.5F, 0.5F, 5.0F, 0.5F, this, () -> this.isDefault() && this.esp2d.get() && this.skeletons.get()
-   );
    public final ColorValue skeletonsColor = new ColorValue("Skeletons Color", Color.WHITE, this, () -> this.isDefault() && this.esp2d.get() && this.skeletons.get());
-   // Xylitol 模式的设置（原版名 Armor / Health / Box / Name / BoxWidth，与上面重名的加前缀）
-   public final BoolValue xyArmor = new BoolValue("Xylitol Armor", true, this, this::isXylitol);
-   public final BoolValue xyHealth = new BoolValue("Xylitol Health", true, this, this::isXylitol);
-   public final BoolValue xyBox = new BoolValue("Xylitol Box", true, this, this::isXylitol);
-   public final BoolValue xyName = new BoolValue("Xylitol Name", true, this, this::isXylitol);
-   public final SliderValue xyBoxWidth = new SliderValue("Box Width", 0.5F, 0.1F, 1.0F, 0.1F, this, this::isXylitol);
-   private final XylitolESP xylitolESP = new XylitolESP();
+
+   private final ClassicESP classicESP = new ClassicESP();
    public final Map<Player, float[][]> playerRotationMap = new HashMap<>();
    private final Map<Player, float[]> entityPosMap = new HashMap<>();
 
@@ -91,8 +104,8 @@ public class ESP2D extends Module {
       return this.mode.is("Default");
    }
 
-   private boolean isXylitol() {
-      return this.mode.is("Xylitol");
+   private boolean isClassic() {
+      return this.mode.is("Classic");
    }
 
    @Override
@@ -104,8 +117,8 @@ public class ESP2D extends Module {
    @EventTarget
    public void onRenderNameTag(RenderNameTagEvent event) {
       Entity entity = event.getEntity();
-      if (this.isXylitol()) {
-         // Xylitol：开了 Name 就取消所有玩家的原版名字
+      if (this.isClassic()) {
+  // Classic：开了 Name 就取消所有玩家的原版名字
          if (this.xyName.get() && entity instanceof Player) {
             event.setCancelled(true);
          }
@@ -130,8 +143,8 @@ public class ESP2D extends Module {
 
    @EventTarget
    public void onRender2D(Render2DEvent event) {
-      if (this.isXylitol()) {
-         this.xylitolESP.onRender2D(
+      if (this.isClassic()) {
+         this.classicESP.onRender2D(
             this.xyArmor.get(), this.xyHealth.get(), this.xyBox.get(), this.xyName.get(), this.xyBoxWidth.getValue(), this.getModule(NameTags.class).isEnabled()
          );
          return;
@@ -191,7 +204,7 @@ public class ESP2D extends Module {
                   RenderUtil.drawRect(left, renderY + textHeight, (halfWidth + halfWidth + 1.0F) * healthPercentage, 0.5F, ColorUtil.getHealthColor(player));
                }
 
-               // 1.8 FontRenderer.drawScaledString：translate + scale 后 drawStringWithShadow
+  // 1.8 FontRenderer.drawScaledString：translate + scale 后 drawStringWithShadow
                GlStateManager.pushMatrix();
                GlStateManager.translate(middle - halfWidth, renderY + 0.5F, 0.0F);
                GlStateManager.scale(this.tagsSize.getValue(), this.tagsSize.getValue(), this.tagsSize.getValue());
@@ -355,9 +368,9 @@ public class ESP2D extends Module {
 
    @EventTarget
    public void onRender3D(Render3DEvent event) {
-      if (this.isXylitol()) {
+      if (this.isClassic()) {
          this.entityPosMap.clear();
-         this.xylitolESP.onRender3D();
+         this.classicESP.onRender3D();
          return;
       }
 
@@ -423,7 +436,7 @@ public class ESP2D extends Module {
             float[] position = new float[]{Float.MAX_VALUE, Float.MAX_VALUE, -1.0F, -1.0F};
 
             for (double[] vec : vectors) {
-               // 1.8 gluProject 用相对相机的坐标（结果已是 GUI 坐标）
+  // 1.8 gluProject 用相对相机的坐标（结果已是 GUI 坐标）
                float[] projection = GLUtil.project2D(
                   (float)vec[0], (float)vec[1], (float)vec[2], event.scaledResolution().getScaleFactor()
                );
@@ -592,7 +605,7 @@ public class ESP2D extends Module {
       return this.isEnabled() && this.isDefault() && this.skeletons.get();
    }
 
-   // 由游戏钩子在 LivingEntityRenderer.submit 里 model.setupAnim 之后调用（1.8 在 RendererLivingEntity 里调用）
+  // 由游戏钩子在 LivingEntityRenderer.submit 里 model.setupAnim 之后调用（1.8 在 RendererLivingEntity 里调用）
    public void addEntity(Player e, PlayerModel model) {
       this.playerRotationMap
          .put(

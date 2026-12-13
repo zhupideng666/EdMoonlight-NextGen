@@ -44,7 +44,7 @@ public final class ContainerModuleControls {
                     buttons[i].setMessage(label(modules[i]));
                 }
             });
-            // Recipe books can consume input before vanilla reaches the screen's widgets.
+  // Recipe books can consume input before vanilla reaches the screen's widgets.
             ScreenMouseEvents.allowMouseClick(screen).register((current, event) -> {
                 ChestStealer stealer = manager.getModule(ChestStealer.class);
                 if (stealer.silent.get() && stealer.canSteal()) {
@@ -60,7 +60,7 @@ public final class ContainerModuleControls {
                 }
                 return true;
             });
-            // Container mouse-up can place/drop the cursor stack even when mouse-down was consumed.
+  // Container mouse-up can place/drop the cursor stack even when mouse-down was consumed.
             ScreenMouseEvents.allowMouseRelease(screen).register((current, event) -> {
                 if (pressedButton[0] == event.button()) {
                     pressedButton[0] = -1;
